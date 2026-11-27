@@ -5,7 +5,8 @@
 .DESCRIPTION
     Changes <Version> in the Ui.Win csproj, then runs dotnet publish into artifacts\MyTools-<version>. If the publish
     fails, the csproj goes back to the old version. The exe, its licenses and the user guide (docs\user-guide) then go in
-    artifacts\MyTools-<version>-win-x64.zip, and the zip's SHA-256 hash is shown, for the release notes.
+    artifacts\MyTools-<version>-win-x64.zip, and the zip's SHA-256 hash, for the release notes, is saved beside it
+    (MyTools-<version>-win-x64.zip.sha256) and shown again as the script's last line, whatever happens after.
 
     Then it releases it, on the dev branch only: commits the csproj as "Version <version>." (only that file, when it
     changed), tags that commit v<version> (unless the tag is there already), pushes the common submodule when it has
@@ -139,90 +140,103 @@ $zipped = @(
 Compress-Archive -Path $zipped -DestinationPath $zip -Force
 
 Write-Host "Zipped to $zip" -ForegroundColor Green
-Write-Host "SHA-256: $((Get-FileHash $zip -Algorithm SHA256).Hash)" -ForegroundColor Green
 
-if ($NoGit) {
-    return
-}
+# The hash, for the release notes: saved beside the zip as sha256sum writes it, and shown again as the last line, also
+# when the release stops early, so it's there without scrolling back through dotnet's and git's output
+$hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+$hashFile = "$zip.sha256"
+[System.IO.File]::WriteAllText($hashFile, "$hash *$(Split-Path -Leaf $zip)`n", [System.Text.UTF8Encoding]::new($false))
+Write-Host "SHA-256: $hash" -ForegroundColor Green
 
-# Releasing, in the order the tag needs: it must include the commit that changes the version, and the submodule commit
-# it refers to must be on GitHub, or nobody else can build it
-function Invoke-Git([string] $folder) {
-    & git -C $folder @args
+try {
+    if ($NoGit) {
+        return
+    }
 
-    if ($LASTEXITCODE -ne 0) {
-        throw "git $($args -join ' ') failed with exit code $LASTEXITCODE"
+    # Releasing, in the order the tag needs: it must include the commit that changes the version, and the submodule commit
+    # it refers to must be on GitHub, or nobody else can build it
+    function Invoke-Git([string] $folder) {
+        & git -C $folder @args
+
+        if ($LASTEXITCODE -ne 0) {
+            throw "git $($args -join ' ') failed with exit code $LASTEXITCODE"
+        }
+    }
+
+    function Write-Step([string] $text) {
+        Write-Host $text -ForegroundColor Cyan
+    }
+
+    Write-Host ''
+
+    $tag = "v$version"
+    $commonFolder = Join-Path $repoRoot 'common'
+    $projectPath = 'src/CincoVertice.MyTools.Ui.Win/CincoVertice.MyTools.Ui.Win.csproj'
+    $branch = (& git -C $repoRoot branch --show-current).Trim()
+
+    # Anywhere else, the push would put a release on a branch nobody releases from
+    if ($branch -ne 'dev') {
+        Write-Warning "This is branch '$branch', not dev: nothing is committed, tagged or pushed. Switch to dev and run"
+        Write-Warning ".\scripts\Publish.ps1 -Bump None, or do it yourself."
+
+        return
+    }
+
+    # Changes other than the version: the zip has them, the tag doesn't
+    $others = @(& git -C $repoRoot status --porcelain | Where-Object { -not $_.EndsWith($projectPath) })
+
+    if ($others.Count -gt 0) {
+        Write-Warning "Changes not committed, which the zip has but the tag doesn't:"
+        $others | ForEach-Object { Write-Host "    $_" }
+    }
+
+    if (& git -C $repoRoot status --porcelain '--' $projectPath) {
+        Write-Step "Committing the csproj as 'Version $version.'"
+        # Only that file, even when others are staged
+        Invoke-Git $repoRoot commit -m "Version $version." '--' $projectPath
+    }
+
+    if (& git -C $repoRoot tag --list $tag) {
+        Write-Host "Tag $tag is there already, on $((& git -C $repoRoot log -1 --format='%h %s' $tag).Trim())" `
+            -ForegroundColor Yellow
+    }
+    else {
+        Write-Step "Tagging $tag on $((& git -C $repoRoot log -1 --format='%h %s').Trim())"
+        Invoke-Git $repoRoot tag $tag
+    }
+
+    # Windows PowerShell turns a native command's error output into an error, which would stop the script here
+    $ErrorActionPreference = 'Continue'
+    $commonUpstream = & git -C $commonFolder rev-parse --abbrev-ref '@{upstream}' 2>$null
+    $commonFailed = $LASTEXITCODE -ne 0
+    $ErrorActionPreference = 'Stop'
+
+    if ($commonFailed) {
+        Write-Warning "common's branch follows none on GitHub, so it isn't pushed: push it yourself if it has commits."
+    }
+    elseif ([int](& git -C $commonFolder rev-list --count '@{upstream}..HEAD') -gt 0) {
+        Write-Step "Pushing common to $commonUpstream"
+        # To the branch it follows, by name, whatever its own is called: origin/dev is origin, HEAD:dev
+        $remote, $remoteBranch = $commonUpstream.Trim() -split '/', 2
+        Invoke-Git $commonFolder push $remote "HEAD:$remoteBranch"
+    }
+
+    Write-Step "Pushing $branch and $tag to origin"
+    Invoke-Git $repoRoot push origin $branch
+    Invoke-Git $repoRoot push origin $tag
+
+    # Where the release is made, from the csproj's repository, as the app's update check reads it
+    $repository = [regex]::Match($original, '<RepositoryUrl>([^<]+)</RepositoryUrl>').Groups[1].Value.TrimEnd('/')
+
+    if ($repository) {
+        $releasePage = "$repository/releases/new?tag=$tag"
+
+        Write-Host "Released $tag. Create the release at $releasePage and attach $zip" -ForegroundColor Green
+        Start-Process $releasePage
     }
 }
-
-function Write-Step([string] $text) {
-    Write-Host $text -ForegroundColor Cyan
-}
-
-Write-Host ''
-
-$tag = "v$version"
-$commonFolder = Join-Path $repoRoot 'common'
-$projectPath = 'src/CincoVertice.MyTools.Ui.Win/CincoVertice.MyTools.Ui.Win.csproj'
-$branch = (& git -C $repoRoot branch --show-current).Trim()
-
-# Anywhere else, the push would put a release on a branch nobody releases from
-if ($branch -ne 'dev') {
-    Write-Warning "This is branch '$branch', not dev: nothing is committed, tagged or pushed. Switch to dev and run"
-    Write-Warning ".\scripts\Publish.ps1 -Bump None, or do it yourself."
-
-    return
-}
-
-# Changes other than the version: the zip has them, the tag doesn't
-$others = @(& git -C $repoRoot status --porcelain | Where-Object { -not $_.EndsWith($projectPath) })
-
-if ($others.Count -gt 0) {
-    Write-Warning "Changes not committed, which the zip has but the tag doesn't:"
-    $others | ForEach-Object { Write-Host "    $_" }
-}
-
-if (& git -C $repoRoot status --porcelain '--' $projectPath) {
-    Write-Step "Committing the csproj as 'Version $version.'"
-    # Only that file, even when others are staged
-    Invoke-Git $repoRoot commit -m "Version $version." '--' $projectPath
-}
-
-if (& git -C $repoRoot tag --list $tag) {
-    Write-Host "Tag $tag is there already, on $((& git -C $repoRoot log -1 --format='%h %s' $tag).Trim())" `
-        -ForegroundColor Yellow
-}
-else {
-    Write-Step "Tagging $tag on $((& git -C $repoRoot log -1 --format='%h %s').Trim())"
-    Invoke-Git $repoRoot tag $tag
-}
-
-# Windows PowerShell turns a native command's error output into an error, which would stop the script here
-$ErrorActionPreference = 'Continue'
-$commonUpstream = & git -C $commonFolder rev-parse --abbrev-ref '@{upstream}' 2>$null
-$commonFailed = $LASTEXITCODE -ne 0
-$ErrorActionPreference = 'Stop'
-
-if ($commonFailed) {
-    Write-Warning "common's branch follows none on GitHub, so it isn't pushed: push it yourself if it has commits."
-}
-elseif ([int](& git -C $commonFolder rev-list --count '@{upstream}..HEAD') -gt 0) {
-    Write-Step "Pushing common to $commonUpstream"
-    # To the branch it follows, by name, whatever its own is called: origin/dev is origin, HEAD:dev
-    $remote, $remoteBranch = $commonUpstream.Trim() -split '/', 2
-    Invoke-Git $commonFolder push $remote "HEAD:$remoteBranch"
-}
-
-Write-Step "Pushing $branch and $tag to origin"
-Invoke-Git $repoRoot push origin $branch
-Invoke-Git $repoRoot push origin $tag
-
-# Where the release is made, from the csproj's repository, as the app's update check reads it
-$repository = [regex]::Match($original, '<RepositoryUrl>([^<]+)</RepositoryUrl>').Groups[1].Value.TrimEnd('/')
-
-if ($repository) {
-    $releasePage = "$repository/releases/new?tag=$tag"
-
-    Write-Host "Released $tag. Create the release at $releasePage and attach $zip" -ForegroundColor Green
-    Start-Process $releasePage
+finally {
+    Write-Host ''
+    Write-Host "SHA-256: $hash" -ForegroundColor Green
+    Write-Host "Saved in $hashFile"
 }
