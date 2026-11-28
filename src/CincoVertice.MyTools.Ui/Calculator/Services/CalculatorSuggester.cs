@@ -37,6 +37,10 @@ public static partial class CalculatorSuggester
     private static readonly (string Symbol, string Name)[] _durations =
         [("d", "days"), ("wk", "weeks"), ("mo", "months"), ("yr", "years")];
 
+    // What a time moves by
+    private static readonly (string Symbol, string Name)[] _timeLengths =
+        [("h", "hours"), ("min", "minutes"), ("s", "seconds"), ("d", "days")];
+
     /// <param name="expression">What's typed.</param>
     /// <param name="caret">Where the caret is; there are suggestions only at the end.</param>
     /// <param name="utcNow">The time now, for each place's UTC offset, which changes with daylight saving time.</param>
@@ -57,8 +61,11 @@ public static partial class CalculatorSuggester
 
         Match time = TimeRegex().Match(expression);
 
-        // After a time, places or nothing: a word there is never a unit
-        return time.Success
+        // After a time, places or nothing: a word there is never a unit. But a time calculated with, as
+        // now + 90 min, has lengths of time after its numbers
+        bool isConversion = time.Success && !OperatorAfterRegex().IsMatch(expression, time.Index + time.Length);
+
+        return isConversion
             ? ForTime(expression, time, utcNow)
             : ForUnits(expression) ?? ForFunctions(expression, names ?? new Dictionary<string, CalculatorValue>());
     }
@@ -160,14 +167,17 @@ public static partial class CalculatorSuggester
 
     private static CalculatorSuggestionsModel? ForUnits(string expression)
     {
-        // With a date, a number is days, weeks, months or years to move it by
-        if (DateRegex().IsMatch(expression) && DurationRegex().Match(expression) is { Success: true } duration)
+        // With a date, a number is days, weeks, months or years to move it by; with a time, hours, minutes or seconds
+        bool hasTime = TimeValueRegex().IsMatch(expression);
+
+        if ((hasTime || DateRegex().IsMatch(expression))
+            && DurationRegex().Match(expression) is { Success: true } duration)
         {
             Group length = duration.Groups["query"];
 
             return Result(
                 length,
-                _durations
+                (hasTime ? _timeLengths : _durations)
                     .Where(unit => StartsWith(unit.Symbol, length.Value) || StartsWith(unit.Name, length.Value))
                     .Select(unit => new CalculatorSuggestionModel($"{unit.Symbol} ({unit.Name})", unit.Symbol)));
         }
@@ -319,6 +329,10 @@ public static partial class CalculatorSuggester
         RegexOptions.IgnoreCase)]
     private static partial Regex TimeRegex();
 
+    // An operator after a time: it's calculated with, not converted to a place
+    [GeneratedRegex(@"\G\s*[-+*/%^]")]
+    private static partial Regex OperatorAfterRegex();
+
     // After the time: a place, or none, then to, then the place being typed
     [GeneratedRegex(@"\G\s+(?:\S.*?\s+)?to\s+(?<query>.*)$", RegexOptions.IgnoreCase)]
     private static partial Regex DestinationRegex();
@@ -344,6 +358,10 @@ public static partial class CalculatorSuggester
     // today, or a date as year-month-day
     [GeneratedRegex(@"\btoday\b|\d{4}-\d{1,2}-\d{1,2}", RegexOptions.IgnoreCase)]
     private static partial Regex DateRegex();
+
+    // now, or a time as hours:minutes
+    [GeneratedRegex(@"\bnow\b|\b\d{1,2}:\d{2}\b", RegexOptions.IgnoreCase)]
+    private static partial Regex TimeValueRegex();
 
     // A number, then a space or the letters of what it is: "30 ", "30 d", "30d"
     [GeneratedRegex(@"\d(?:\s+(?<query>[A-Za-z]*)|(?<query>[A-Za-z]+))$")]

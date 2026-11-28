@@ -40,6 +40,7 @@ public static class CalculatorFunctionHelp
             [BuiltIns.Bin] = ("bin(x)", "x in binary; bin(\"101\") back to a number"),
             [BuiltIns.Unix] = ("unix(seconds)", "Unix time to a date; unix(\"date\") back, unix() now"),
             [BuiltIns.Cron] = ("cron(\"*/5 * * * *\")", "a cron expression in words, and when it runs next"),
+            [BuiltIns.Workdays] = ("workdays(from, to)", "Mondays to Fridays between two dates, both counted"),
         };
 
     /// <summary>The names that stand for a value: the constants, the last answer and today's date.</summary>

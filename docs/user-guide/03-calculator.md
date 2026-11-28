@@ -42,10 +42,14 @@ The calculator never touches your clipboard. To copy a result, select it with th
 
 ## What you can type
 
-- **Numbers:** `123`, `1.5`, `.5`. Use a decimal point only. `1,000` and `1e3` do not work.
+- **Numbers:** `123`, `1.5`, `.5`, with a decimal point. Numbers also work as you paste them:
+  - **Thousands** with commas: `1,000`, `3,332,000.00`. A comma groups thousands only when exactly 3 digits follow it and the number has 1 to 3 digits before its first comma. Otherwise it separates a function's values, so `max(1,000, 2)` is `1,000`, and `max(1, 234)` is `234`. Write a space after a comma between values: `max(1,234)` is the one number `1234`.
+  - **A `$`** before a number, with or without a space: `$3,332,000.00`, `$ 45.10`, `-$5`.
+  - **An exponent:** `1e3` is `1,000`, `2.5E-2` is `0.025`.
+  - **Hexadecimal and binary:** `0xFF` is `255`, `0b101` is `5`.
 - **Operators:** `+ - * / % ^` and parentheses.
   - `^` is right-associative and binds tighter than a leading minus: `-2^2` is `-4`, `2^3^2` is `512`.
-  - `%` is the remainder, with the sign of the first number: `-7 % 3` is `-1`.
+  - `%` with a value right after it is the remainder, with the sign of the first number: `-7 % 3` is `-1`. With nothing after it, or an operator, it's a percentage (see [Percentages](#percentages)): `16%` is `0.16`. So `7 % -3` is `7%` minus 3; write `7 % (-3)` for the remainder.
 - **Constants:** `pi`, `e` (any letter case).
 - **The last answer:** `ans` is the result of the last calculation that worked: after `2+3`, `ans * 2` is `10`. A time in another place has no number, so `ans` stays as it was.
 - **Names:** `x = 5` keeps 5 as `x`, and shows 5; then `x * 2` is `10`. A name keeps whatever its line gives: `rate = 5 km to m` keeps 5000, and `christmas = 2026-12-25` a date. Names are any letter case, kept until you exit the app, and can be given a new value at any time. A constant, a function, `ans`, `today`, `now` and `to` can't be given a value. A line that gives an error leaves the names as they were.
@@ -69,6 +73,7 @@ The calculator never touches your clipboard. To copy a result, select it with th
 | `unix(seconds)` | a Unix time to its date and time, in UTC and here; given a date, back to the number; `unix()` is now's |
 | `cron("expression")` | what a cron expression does, in words, and the next 3 times it runs |
 | `base64topdf("base64")` | saves the PDF the base64 stands for, where you choose |
+| `workdays(from, to)` | the Mondays to Fridays from one date to the other, both counted, as Excel's NETWORKDAYS: `workdays(today, 2026-12-25)`. Negative when the second date is earlier. Holidays aren't known, so they count. |
 
 Text goes in double quotes (`""` inside means a quote) and is allowed only as a function argument.
 
@@ -101,6 +106,30 @@ Text goes in double quotes (`""` inside means a quote) and is allowed only as a 
 - **Lengths of time** add up and multiply: `2 wk + 3 d` is `17 days`, `1 yr + 2 mo` is `14 months`, `2 * 1 wk` is `14 days`. A month isn't a fixed number of days, so months and days are kept apart: `1 month, 3 days`.
 - **Conversions are as before:** before `to`, a unit of time is converted: `1 yr to d` is `365.25 d`. And `2026 - 12 - 25`, with spaces, is still a subtraction.
 
+## Times and hours
+
+- **A time** is `17:30` or `5 pm`, and `now` is the time now, to the minute. Followed by a place or `to`, a time converts between places as before (see [Time zones](#time-zones)); otherwise it's a time to calculate with.
+- **Between two times:** subtract them: `17:30 - 9:15` is `8 h 15 min (8:15)`, and `5 pm - 9 am` is `8 h (8:00)`. Negative when the first is earlier, so a shift past midnight (`2:00 - 22:00`) is `-20 h`: write `2:00 + 24 h - 22:00`, or add the hours instead.
+- **Adding times** adds them as lengths: `1:30 + 2:45` is `4 h 15 min (4:15)`, as when you add up hours worked. `2 * 1:30` is `3 h (3:00)`.
+- **Moving a time:** add or subtract hours, minutes or seconds: `now + 90 min`, `9:15 + 8 h` is `17:15`. Past midnight, the result says so: `22:00 + 3 h` is `1:00, next day`, and `9:00 + 2 d` is `9:00, 2 days later`.
+- **Lengths of a day** are `h` (`hr`, `hour`, `hours`), `min` (`minute`, `minutes`) and `s` (`sec`, `second`, `seconds`), and add up with each other and with days: `2 h + 30 min` is `2 h 30 min (2:30)`, `1 d + 2 h` is `1 day, 2 h`. The result also shows it as a clock writes it, in brackets.
+- **To one unit:** a length of time, followed by `to` and a unit of time, with no unit before `to`: `2 h + 30 min to min` is `150 min`, `(17:30 - 9:15) to min` is `495 min`. A length with months can't be converted, since a month has no fixed length.
+- A date moves by whole days, so `today + 2 h` is refused, and a time doesn't move by months.
+
+## Percentages
+
+A `%` with nothing after it, or an operator, makes a percentage:
+
+| You type | You get | |
+|---|---|---|
+| `200 + 16%` | `232` | adding a tax: 200 and 16% of 200 |
+| `200 - 15%` | `170` | a discount: 200 less 15% of 200 |
+| `15% of 200` | `30` | |
+| `200 * 16%` | `32` | a percentage alone is its hundredth: `16%` is `0.16` |
+| `30 is what % of 120` | `25%` | what part one number is of another; a name keeps it as `25` |
+
+`200 + 15% of 50` is `207.5`: `15% of 50` is a number, added as one. With a value right after it, `%` is still the remainder: `7 % 3` is `1`.
+
 ## Number format
 
 Results use `.` as the decimal separator and `,` for thousands. They show up to 28 decimals, with trailing zeros removed and never an exponent. Arithmetic is exact decimal arithmetic, so `0.1+0.2` is `0.3` and `1/3` is `0.3333333333333333333333333333`. Functions such as `ln`, `log`, `exp`, `sin`, `cos`, `tan` and fractional powers have about 15 digits of precision.
@@ -109,7 +138,7 @@ Results use `.` as the decimal separator and `,` for thousands. They show up to 
 
 Write `<expression> <unit> to <unit>`. The conversion must be at the very end of the whole expression, with one unit before `to`. A unit can be a name, `name/name` (for example `km/h`) or `name^number` (for example `m^2`).
 
-Examples that work: `(2 + 30) min to s` gives `1,920 s`, and `5 * 2 km to m` gives `10,000 m`. A sum of values in different units, such as `2 h + 30 min to min`, does not work and reports `Expected 'to' after 'h' at position 3`.
+Examples that work: `(2 + 30) min to s` gives `1,920 s`, and `5 * 2 km to m` gives `10,000 m`. A sum of values in different units works only for lengths of time, written with no unit before `to`: `2 h + 30 min to min` gives `150 min` (see [Times and hours](#times-and-hours)). `2 km + 300 m to m` doesn't work.
 
 Conversion results are rounded to 10 significant digits and followed by the unit symbol.
 
@@ -189,7 +218,10 @@ For other places, use `UTC` or `GMT`, alone or with an offset (`UTC-5`, `UTC+5:3
 | `find("l", "hello")` | `3` |
 | `len("hello")` | `5` |
 | `1 mb to MB` | error: `Unit 'mb' could be Mb or MB at position 3` |
-| `1,000 + 1` | error: `Unexpected ',' at position 2` |
+| `1,000 + 1` | `1,001` |
+| `$3,332,000.00 / 12` | `277,666.66666666666666666666667` |
+| `200 + 16%` | `232` |
+| `17:30 - 9:15` | `8 h 15 min (8:15)` |
 
 ## Errors
 

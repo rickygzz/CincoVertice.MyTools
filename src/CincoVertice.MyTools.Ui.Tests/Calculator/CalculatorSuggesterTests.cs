@@ -135,7 +135,9 @@ public class CalculatorSuggesterTests
     [InlineData("today + 30 m", "mo (months)")]
     [InlineData("2026-12-25 - 3w", "wk (weeks)")]
     [InlineData("TODAY + 1 Y", "yr (years)")]
-    public void AfterANumberWithADate_TheLengthsOfTimeToMoveItBy(string expression, params string[] expected)
+    [InlineData("now + 90 ", "h (hours)", "min (minutes)", "s (seconds)", "d (days)")]
+    [InlineData("9:15 + 8 m", "min (minutes)")]
+    public void AfterANumberWithADateOrATime_TheLengthsOfTimeToMoveItBy(string expression, params string[] expected)
     {
         // Act
         CalculatorSuggestionsModel suggestions = Suggest(expression)!;

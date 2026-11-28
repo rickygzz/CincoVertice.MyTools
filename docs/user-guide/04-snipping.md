@@ -42,12 +42,13 @@ In the snip editor, **Options** > **Adjust the area before snipping** changes ho
 - **Drag a handle** to resize the selection, **drag inside it** to move it (it stops at the edges of the screen), or **drag outside it** to draw a new one. The pointer shows which: arrows on a handle, the move arrows inside, the cross-hair elsewhere. A click outside changes nothing.
 - **Enter**, or a click on the **green check mark**, takes the snip, and then whatever the hotkey does with it: **Ctrl+Alt+S** opens it in the editor, **Ctrl+Alt+T** reads its text, and so on.
 - **Esc**, a click on the **cross**, or a right click cancels.
+- When the editor is already open, a new snip **leaves its window where it is**, only fitting its size to the snip, rather than centering it on the screen again.
 
 The area of each snip is remembered, in `config\snipping.json`, whether this option is on or not, so turning it on starts at your last snip. The option itself is kept with the editor's settings, in `config\snipeditor.json`, and applies from the next snip.
 
 ## The Snip editor window
 
-The window is titled "Snip editor". It opens at the snip's size (at most 90% of the usable area of the screen your mouse is on), centered on that screen. The snip is shown at 100%; a larger snip gets scroll bars. There is no zoom. The minimum window size is 480 by 200 pixels.
+The window is titled "Snip editor". It opens at the snip's size (at most 90% of the usable area of the screen your mouse is on), centered on that screen; a snip taken while it's open centers it again, unless [Adjust the area before snipping](#adjusting-the-area-before-snipping) is on. The snip is shown at 100%; a larger snip gets scroll bars. There is no zoom. The minimum window size is 480 by 200 pixels.
 
 **Your clipboard is replaced.** The snip is placed on the clipboard as soon as the editor opens, and again after every change. Whatever the clipboard held before is gone. **Save** writes a file and does not change the clipboard.
 

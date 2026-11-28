@@ -177,7 +177,10 @@ public partial class SnipEditorForm : Form, ISnipEditorView
 
     public event EventHandler? SaveRequested;
 
-    /// <summary>Takes another snip to edit, and fits the window to it as a new window would be.</summary>
+    /// <summary>
+    ///     Takes another snip to edit, and fits the window to it as a new window would be; when the area is adjusted
+    ///     before snipping, the window stays where it is.
+    /// </summary>
     /// <param name="snip">The image; the form owns it and disposes it.</param>
     public void AddSnip(Bitmap snip)
     {
@@ -188,7 +191,18 @@ public partial class SnipEditorForm : Form, ISnipEditorView
         SnipAdded?.Invoke(this, EventArgs.Empty);
 
         // A maximized window is already as large as it gets
-        if (WindowState == FormWindowState.Normal)
+        if (WindowState != FormWindowState.Normal)
+        {
+            return;
+        }
+
+        // Snips of an adjusted area are mostly of the same place, one after another: moving the window each time
+        // would only make the user look for it
+        if (AdjustBeforeSnippingMenuItem.Checked)
+        {
+            FitToSnipFromUpperLeft();
+        }
+        else
         {
             FitToSnip();
             FormExtensions.CenterOnCursorScreen(this);

@@ -124,6 +124,24 @@ public sealed class SnipEditorFormTests : IDisposable
         Assert.Equal(["text typed", "snip"], happened);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AddSnip_KeepsTheWindowWhereItIs_OnlyWhenTheAreaIsAdjustedBeforeSnipping(bool isAdjusted)
+    {
+        // Arrange: away from where centering would put it
+        using var form = new SnipEditorForm(Solid(50, 40, Color.Red));
+        Point location = NearTheTopLeft();
+        form.ShowAdjustBeforeSnipping(isAdjusted);
+        form.Location = location;
+
+        // Act
+        form.AddSnip(Solid(60, 30, Color.Blue));
+
+        // Assert
+        Assert.Equal(isAdjusted, form.Location == location);
+    }
+
     [Fact]
     public void ShowSnip_ShowsThatOne_AndSavesThatOne()
     {
