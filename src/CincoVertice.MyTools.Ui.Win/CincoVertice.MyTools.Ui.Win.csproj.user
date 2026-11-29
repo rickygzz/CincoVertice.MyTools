@@ -47,6 +47,12 @@
     <Compile Update="JsonEditor\JsonTextControl.cs">
       <SubType>Component</SubType>
     </Compile>
+    <Compile Update="Keyboard\KeyboardControl.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Update="Keyboard\KeyboardForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Update="RegexTester\RegexTesterForm.cs">
       <SubType>Form</SubType>
     </Compile>

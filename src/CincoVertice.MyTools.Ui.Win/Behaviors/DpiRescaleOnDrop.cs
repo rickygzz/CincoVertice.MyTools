@@ -12,8 +12,8 @@ namespace CincoVertice.MyTools.Ui.Win.Behaviors;
 ///     for a large one: a drag would stutter at every crossing. While the form is moved, its controls keep their
 ///     scale (Windows still resizes the window, to the size <see cref="TryScaledSize"/> gives), and the DPI messages
 ///     Windows sends its child controls wait too; at the drop, the change is played again, as Windows sends it, as if
-///     the form had just crossed where it is. While moved or resized, the form is also painted in one go
-///     (<see cref="CompositedPainting"/>), so its controls don't flicker.
+///     the form had just crossed where it is. While resized, the form is also painted in one go
+///     (<see cref="CompositedPainting"/>), so its controls don't flicker, unless it has a rich text box.
 /// </summary>
 public sealed class DpiRescaleOnDrop : NativeWindow
 {
@@ -85,8 +85,11 @@ public sealed class DpiRescaleOnDrop : NativeWindow
                 _isMoving = true;
                 _scaledDpi = _form.DeviceDpi;
                 HoldChildren();
-                // Painted in one go while resized, so its controls don't flicker
-                CompositedPainting.Set(Handle, true);
+                break;
+
+            // Only a resize sends it, never a move
+            case (uint)WM.WM_SIZING:
+                PaintInOneGo();
                 break;
 
             case (uint)WM.WM_EXITSIZEMOVE:
@@ -112,12 +115,35 @@ public sealed class DpiRescaleOnDrop : NativeWindow
         if (_isMoving || _isReplaying)
         {
             e.Cancel = true;
+
+            // But Windows resizes the window itself at a crossing, which repaints it
+            if (_isMoving)
+            {
+                PaintInOneGo();
+            }
         }
         else
         {
             _scaledDpi = e.DeviceDpiNew;
         }
     }
+
+    /// <summary>
+    ///     Paints the form in one go until the drop, so its controls don't flicker while it's resized: not while it's
+    ///     only moved, which repaints nothing, and never with a rich text box in it, which repaints itself over and over
+    ///     in a window painted in one go (the help window's page and pages list blinked as it was dragged).
+    /// </summary>
+    private void PaintInOneGo()
+    {
+        if (!HasRichText(_form))
+        {
+            CompositedPainting.Set(Handle, true);
+        }
+    }
+
+    /// <summary>Whether a control or one inside it is a RichTextBox, as the code editors and the help page are.</summary>
+    public static bool HasRichText(Control control) =>
+        control is RichTextBox || control.Controls.Cast<Control>().Any(HasRichText);
 
     /// <summary>
     ///     The window's size at another DPI, for Windows: scaled by exactly as much as the scaling changes, so it looks

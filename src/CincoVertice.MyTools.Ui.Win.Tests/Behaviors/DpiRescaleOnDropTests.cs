@@ -32,23 +32,47 @@ public class DpiRescaleOnDropTests
     }
 
     [Fact]
-    public void WhileMovedOrResized_TheFormIsPaintedInOneGo_AndAfterAsBefore()
+    public void WhileResized_TheFormIsPaintedInOneGo_NotWhileOnlyMoved_AndAfterAsBefore()
     {
         // Arrange
         using Form form = ShowForm();
         bool before = CompositedPainting.IsOn(form.Handle);
 
-        // Act
+        // Act: a move, then a resize, which Windows tells with WM_SIZING
         User32.SendMessage(form.Handle, (uint)WM.WM_ENTERSIZEMOVE, 0, 0);
+        form.Location += new Size(20, 0);
+        bool moving = CompositedPainting.IsOn(form.Handle);
+        User32.SendMessage(form.Handle, (uint)WM.WM_SIZING, 0, 0);
         form.Size = new Size(500, 350);
         Application.DoEvents();
-        bool during = CompositedPainting.IsOn(form.Handle);
+        bool resizing = CompositedPainting.IsOn(form.Handle);
         User32.SendMessage(form.Handle, (uint)WM.WM_EXITSIZEMOVE, 0, 0);
 
         // Assert
         Assert.False(before);
-        Assert.True(during);
+        Assert.False(moving);
+        Assert.True(resizing);
         Assert.False(CompositedPainting.IsOn(form.Handle));
+    }
+
+    [Fact]
+    public void AFormWithRichText_IsNeverPaintedInOneGo_WhichMakesItRepaintOverAndOver()
+    {
+        // Arrange: as the help window's page, deep in a panel
+        using Form form = ShowForm();
+        var panel = new Panel();
+        panel.Controls.Add(new RichTextBox());
+        form.Controls.Add(panel);
+
+        // Act
+        User32.SendMessage(form.Handle, (uint)WM.WM_ENTERSIZEMOVE, 0, 0);
+        User32.SendMessage(form.Handle, (uint)WM.WM_SIZING, 0, 0);
+        bool resizing = CompositedPainting.IsOn(form.Handle);
+        User32.SendMessage(form.Handle, (uint)WM.WM_EXITSIZEMOVE, 0, 0);
+
+        // Assert
+        Assert.True(DpiRescaleOnDrop.HasRichText(form));
+        Assert.False(resizing);
     }
 
     [Fact]

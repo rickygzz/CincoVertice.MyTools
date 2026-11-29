@@ -46,3 +46,4 @@ picture, record a how-to, compare notes, draw a plan, arrange windows, calculate
 - [JSON Editor](18-json-editor.md)
 - [Hotstrings](19-hotstrings.md)
 - [Regex Tester](20-regex-tester.md)
+- [Keyboard](21-keyboard.md)

@@ -21,6 +21,7 @@ public static class ActionHelp
         ["CompareFiles"] = "Opens a new Compare files window",
         ["OpenJsonEditor"] = "Opens a JSON editor: sections that collapse, colors, JMESPath search and paths",
         ["OpenRegexTester"] = "Opens a regex tester: a pattern, a text with its matches colored, groups and replacing",
+        ["ShowKeyboard"] = "Shows a keyboard with your hotkeys on its keys, or what your keyboard layout types",
         ["CheckFolder"] = "Picks a folder and checks the C# standard",
         ["FixFolder"] = "Picks a folder and fixes it in place, with the fixers ticked in the tray menu",
         ["EditHotkeys"] = "Opens hotkeys.cfg in the config editor",

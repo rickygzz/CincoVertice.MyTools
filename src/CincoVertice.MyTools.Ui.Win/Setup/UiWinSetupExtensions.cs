@@ -16,6 +16,7 @@ using CincoVertice.MyTools.Ui.Diagramming.Interfaces;
 using CincoVertice.MyTools.Ui.Diagramming.Services;
 using CincoVertice.MyTools.Ui.Help.Interfaces;
 using CincoVertice.MyTools.Ui.Help.Services;
+using CincoVertice.MyTools.Ui.Keyboard.Interfaces;
 using CincoVertice.MyTools.Ui.SettingsBackup.Presenters;
 using CincoVertice.MyTools.Ui.SettingsBackup.Services;
 using CincoVertice.MyTools.Ui.Setup;
@@ -42,6 +43,8 @@ using CincoVertice.MyTools.Ui.Win.Help.Actions;
 using CincoVertice.MyTools.Ui.Win.Help.Services;
 using CincoVertice.MyTools.Ui.Win.Hotstrings.Services;
 using CincoVertice.MyTools.Ui.Win.JsonEditor.Actions;
+using CincoVertice.MyTools.Ui.Win.Keyboard.Actions;
+using CincoVertice.MyTools.Ui.Win.Keyboard.Services;
 using CincoVertice.MyTools.Ui.Win.RegexTester.Actions;
 using CincoVertice.MyTools.Ui.Win.Scripting.Actions;
 using CincoVertice.MyTools.Ui.Win.Scripting.Services;
@@ -224,6 +227,14 @@ public static class UiWinSetupExtensions
         services.AddSingleton<OpenJsonEditorAction>();
         services.AddSingleton<OpenRegexTesterAction>();
 
+        // The keyboard window: the hotkeys on a drawn keyboard, or what the layout types
+        // The actions when read, not at creation: the catalog holds ShowKeyboard, which needs this
+        services.AddSingleton<IKeyboardHotkeySource>(sp => new ConfiguredHotkeySource(
+            () => sp.GetRequiredService<AppActionCatalog>().GetActions().ToList(),
+            sp.GetRequiredService<HotkeyConfigService>()));
+        services.AddSingleton<KeyboardWindowService>();
+        services.AddSingleton<ShowKeyboardAction>();
+
         // Settings backup: the config folder to a zip and back; before a restore, the settings go to backups
         services.AddSingleton(_ => new SettingsBackupService(
             Path.Combine(AppContext.BaseDirectory, "config"),
@@ -282,6 +293,7 @@ public static class UiWinSetupExtensions
         services.AddSingleton<IAppAction>(sp => sp.GetRequiredService<CompareFilesAction>());
         services.AddSingleton<IAppAction>(sp => sp.GetRequiredService<OpenJsonEditorAction>());
         services.AddSingleton<IAppAction>(sp => sp.GetRequiredService<OpenRegexTesterAction>());
+        services.AddSingleton<IAppAction>(sp => sp.GetRequiredService<ShowKeyboardAction>());
         services.AddSingleton<IAppAction>(sp => sp.GetRequiredService<BackUpSettingsAction>());
         services.AddSingleton<IAppAction>(sp => sp.GetRequiredService<RestoreSettingsAction>());
         services.AddSingleton<IAppAction>(sp => sp.GetRequiredService<OpenDiagramEditorAction>());

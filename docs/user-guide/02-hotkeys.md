@@ -18,6 +18,7 @@
 | `DiagramEditor` | Ctrl+Alt+D | Opens a new diagram editor window |
 | `CheckFolder` | none | Pick a folder, check the C# standard |
 | `CompareFiles` | none | Opens a new Compare files window. See [Compare Files](15-compare-files.md). |
+| `ShowKeyboard` | none | Shows a drawn keyboard with your hotkeys on its keys, or what your keyboard layout types. See [Keyboard](21-keyboard.md). |
 | `FixFolder` | none | Pick a folder, fix it in place, with the fixers ticked in the tray menu |
 | `EditHotkeys` | none | Opens `hotkeys.cfg` in the config editor |
 | `EditActivitySettings` | none | Opens `activity.cfg` in the config editor |

@@ -12,7 +12,7 @@ Arrange your windows, convert a measurement, or turn a repeated task into a shor
 [**See every feature**](#see-it-in-action) ·
 [**Get help**](docs/user-guide/README.md)
 
-![MyTools snip editor showing a trip checklist with an arrow, a highlighted step, and a hidden sample booking code](docs/images/snip-editor.png)
+![MyTools snip editor showing a trip checklist with an arrow, a highlighted step, and a hidden sample booking code](docs/user-guide/images/snip-editor.png)
 
 *Make the useful part of a screenshot obvious. These screenshots show the real MyTools interface with sample data.*
 
@@ -27,6 +27,7 @@ You can also right-click the tray icon and choose a tool from **Actions**. If a 
 program, **Hotkey problems** in the tray menu tells you which one. [First-run help](docs/user-guide/01-getting-started.md).
 
 The release is self-contained: you do not need to install .NET. Settings stay in a `config` folder next to the program.
+The tray menu's **Back up or restore settings** saves that folder to a ZIP, and restores one after showing what changes.
 Windows may ask you to confirm an unsigned application; see [Troubleshooting](docs/user-guide/11-troubleshooting.md).
 
 ## What would you like to do?
@@ -88,7 +89,7 @@ Choose **Compare files...** from the tray. Open two files, paste text on either 
 removed lines have different colors; changed words have stronger highlights. Both sides are editable, with undo,
 synchronized scrolling, difference navigation, and options to ignore whitespace or case.
 
-![Side-by-side text comparison showing changes to a weekend trip plan](docs/images/compare-files.png)
+![Side-by-side text comparison showing changes to a weekend trip plan](docs/user-guide/images/compare-files.png)
 
 [Comparison tutorial](docs/user-guide/16-tutorials.md#4-find-what-changed-between-two-texts) · [Sample texts](docs/tutorials/README.md)
 
@@ -99,7 +100,7 @@ synchronized scrolling, difference navigation, and options to ignore whitespace 
 Press **Ctrl+Alt+C**. Type an expression such as `10 km to mi` or `100 F to C` and press **Enter**. Use history to
 reuse a result or change an earlier calculation. The calculator also supports dates, named values, and time-zone conversions.
 
-![Calculator history showing arithmetic, distance, temperature, and data-size conversions](docs/images/calculator.png)
+![Calculator history showing arithmetic, distance, temperature, and data-size conversions](docs/user-guide/images/calculator.png)
 
 [Calculator tutorial](docs/user-guide/16-tutorials.md#7-calculate-and-convert-without-breaking-your-flow) · [All expressions](docs/user-guide/03-calculator.md)
 
@@ -111,7 +112,7 @@ Press **Ctrl+Alt+D**. Draw shapes and connectors, add labels, and arrange your p
 you move them. Group objects, use layers, insert SVG images, and choose colors and styles. Save editable SVG, or
 export PNG and PDF to share.
 
-![A four-step trip-planning diagram in the diagram editor](docs/images/diagram-editor.png)
+![A four-step trip-planning diagram in the diagram editor](docs/user-guide/images/diagram-editor.png)
 
 [Diagram tutorial](docs/user-guide/16-tutorials.md#5-draw-a-plan-you-can-share) · [Open this sample SVG](docs/tutorials/samples/weekend-plan.svg)
 
@@ -122,7 +123,7 @@ export PNG and PDF to share.
 Design a layout in **Edit window zones...**. Start dragging a window and press **Shift** to show the numbered
 zones, then drop it where you want it. Use columns, rows, grids, or your own sizes. Each monitor can have its own layout.
 
-![Window-zone editor with one wide zone on the left and two stacked zones on the right](docs/images/window-zones.png)
+![Window-zone editor with one wide zone on the left and two stacked zones on the right](docs/user-guide/images/window-zones.png)
 
 [Workspace tutorial](docs/user-guide/16-tutorials.md#6-set-up-a-workspace-that-fits-your-task) · [Window-zone guide](docs/user-guide/13-window-zones.md)
 
@@ -133,7 +134,7 @@ zones, then drop it where you want it. Use columns, rows, grids, or your own siz
 Press **Ctrl+Alt+P**, point at a color, and pick it. Copy its HEX, RGB, HSL, or HSV value. The color window shows
 lighter and darker shades and colors that go well together.
 
-![Color window showing a picked blue color, numeric values, shades, and matching colors](docs/images/color-picker.png)
+![Color window showing a picked blue color, numeric values, shades, and matching colors](docs/user-guide/images/color-picker.png)
 
 [Color-picker guide](docs/user-guide/04-snipping.md#picking-a-color-from-the-screen)
 
@@ -145,7 +146,7 @@ Run the included scripts from the tray before assigning shortcuts. When you want
 your scripts and points out syntax problems. Scripts can work with the clipboard, ask questions, launch programs,
 and type into the active window.
 
-![Script editor displaying the included sample web-search script with syntax highlighting](docs/images/scripts.png)
+![Script editor displaying the included sample web-search script with syntax highlighting](docs/user-guide/images/scripts.png)
 
 [First shortcut tutorial](docs/user-guide/16-tutorials.md#8-make-a-shortcut-for-a-repeated-task) · [Script guide](docs/user-guide/08-scripts.md)
 

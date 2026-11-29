@@ -9,6 +9,7 @@ public sealed class DarkColorTable : ProfessionalColorTable
 
     private static readonly Color _hover = Color.FromArgb(62, 62, 64);
     private static readonly Color _pressed = Color.FromArgb(0, 84, 153);
+    private static readonly Color _checked = Color.FromArgb(30, 74, 114);
     private static readonly Color _line = Color.FromArgb(70, 70, 70);
 
     public override Color ToolStripGradientBegin => Background;
@@ -56,6 +57,21 @@ public sealed class DarkColorTable : ProfessionalColorTable
     public override Color ButtonPressedGradientMiddle => _pressed;
 
     public override Color ButtonPressedGradientEnd => _pressed;
+
+    // A button that stays down (CheckOnClick, a chosen view): the light theme's pale blue hid its light text
+    public override Color ButtonCheckedHighlight => _checked;
+
+    public override Color ButtonCheckedGradientBegin => _checked;
+
+    public override Color ButtonCheckedGradientMiddle => _checked;
+
+    public override Color ButtonCheckedGradientEnd => _checked;
+
+    public override Color CheckBackground => _checked;
+
+    public override Color CheckSelectedBackground => _pressed;
+
+    public override Color CheckPressedBackground => _pressed;
 
     public override Color SeparatorDark => _line;
 
