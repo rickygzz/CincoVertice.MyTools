@@ -43,7 +43,7 @@ The calculator never touches your clipboard. To copy a result, select it with th
 ## What you can type
 
 - **Numbers:** `123`, `1.5`, `.5`, with a decimal point. Numbers also work as you paste them:
-  - **Thousands** with commas: `1,000`, `3,332,000.00`. A comma groups thousands only when exactly 3 digits follow it and the number has 1 to 3 digits before its first comma. Otherwise it separates a function's values, so `max(1,000, 2)` is `1,000`, and `max(1, 234)` is `234`. Write a space after a comma between values: `max(1,234)` is the one number `1234`.
+  - **Thousands** with commas: `1,000`, `3,332,000.00`. A comma groups thousands only when exactly 3 digits follow it and the number has 1 to 3 digits before its first comma, not starting with 0 (so `min(0,100)` is `0`). Otherwise it separates a function's values, so `max(1,000, 2)` is `1,000`, and `max(1, 234)` is `234`. Write a space after a comma between values: `max(1,234)` is the one number `1234`.
   - **A `$`** before a number, with or without a space: `$3,332,000.00`, `$ 45.10`, `-$5`.
   - **An exponent:** `1e3` is `1,000`, `2.5E-2` is `0.025`.
   - **Hexadecimal and binary:** `0xFF` is `255`, `0b101` is `5`.
