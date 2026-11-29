@@ -19,6 +19,7 @@ public partial class SettingsRestoreForm : Form
     public SettingsRestoreForm(SettingsRestorePlanModel plan, Action<IWin32Window, SettingsFileModel> compare)
     {
         InitializeComponent();
+        VersionInTitle.Attach(this);
         _compare = compare;
         NoteLabel.Text = "Before restoring, your current settings are saved to the backups folder. Close My Tools'"
             + " other windows first, and exit and reopen My Tools after, so nothing writes old settings over the"

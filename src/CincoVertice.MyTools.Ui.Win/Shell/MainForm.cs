@@ -10,6 +10,7 @@ public partial class MainForm : Form
     public MainForm(CodeReviewWindowService codeReviewWindowService)
     {
         InitializeComponent();
+        VersionInTitle.Attach(this);
         DpiRescaleOnDrop.Attach(this);
 
         _codeReviewWindowService = codeReviewWindowService;

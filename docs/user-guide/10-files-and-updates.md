@@ -52,7 +52,7 @@ If the folder holding the exe is protected, the `config` folder cannot be writte
 
 ### Updating
 
-**Which version you have.** Choose **About My Tools...** from the tray menu. Windows also shows it in the exe's file properties, on the **Details** tab.
+**Which version you have.** Every My Tools window shows it at the end of its title, as in "Snip editor - v0.0.14". The tray menu's **About My Tools...** shows it too, and Windows shows it in the exe's file properties, on the **Details** tab.
 
 **Is there a newer one.** Choose **Check for updates...** from the tray menu. The app asks GitHub for the latest release and says one of:
 

@@ -2,6 +2,7 @@
 using CincoVertice.MyTools.Ui.Diff.Models;
 using CincoVertice.MyTools.Ui.JsonEditor.Models;
 using CincoVertice.MyTools.Ui.JsonEditor.Services;
+using CincoVertice.MyTools.Ui.Win.Behaviors;
 using CincoVertice.MyTools.Ui.Win.JsonEditor;
 using Xunit;
 
@@ -53,7 +54,7 @@ public class JsonEditorFormTests
             form.ClickTab(0);
             Assert.Equal(["[1]"], form.TextControl.Lines);
             Assert.NotSame(secondText, form.TextControl);
-            Assert.Equal("first.json - JSON editor", form.Text);
+            Assert.Equal("first.json - JSON editor", VersionInTitle.Without(form.Text));
 
             // Back to the second: its undo takes back its change
             form.ClickTab(1);

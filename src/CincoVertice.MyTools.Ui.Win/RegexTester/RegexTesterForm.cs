@@ -35,6 +35,7 @@ public partial class RegexTesterForm : Form, IRegexTesterView
     public RegexTesterForm()
     {
         InitializeComponent();
+        VersionInTitle.Attach(this);
         FillPieceMenu();
         FillExampleMenu();
         FillReference();

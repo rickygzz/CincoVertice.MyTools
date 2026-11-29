@@ -1,6 +1,7 @@
 ﻿using System.Drawing;
 using System.Reflection;
 using System.Windows.Forms;
+using CincoVertice.MyTools.Ui.Win.Behaviors;
 using CincoVertice.MyTools.Ui.Win.Shell.Services;
 using CincoVertice.MyTools.Ui.Win.Zones;
 using CincoVertice.MyTools.Ui.Win.Zones.Models;
@@ -105,7 +106,7 @@ public sealed class ZoneEditorTests : IDisposable
         Raise(form, "Canvas_MouseUp", new MouseEventArgs(MouseButtons.Left, 1, to.X, to.Y, 0));
 
         // Assert
-        Assert.Equal("Window zones *", form.Text);
+        Assert.Equal("Window zones *", VersionInTitle.Without(form.Text));
         Assert.NotNull(canvas);
 
         // And saving it writes the zones moved
@@ -113,7 +114,7 @@ public sealed class ZoneEditorTests : IDisposable
         IReadOnlyList<ZoneModel> saved =
             ZonesConfigReader.Read(File.ReadAllText(_zones.FilePath)).Layouts.DefaultLayout.Zones;
         Assert.InRange(saved[0].Width, 74, 76);
-        Assert.Equal("Window zones", form.Text);
+        Assert.Equal("Window zones", VersionInTitle.Without(form.Text));
     }
 
     // Where the form draws the monitor, in the canvas

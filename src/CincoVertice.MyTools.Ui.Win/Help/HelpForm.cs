@@ -54,6 +54,7 @@ public partial class HelpForm : Form, IHelpView
     {
         _isDark = isDark;
         InitializeComponent();
+        VersionInTitle.Attach(this);
         _boldFont = new Font(PagesListBox.Font, FontStyle.Bold);
         ActiveControl = PageTextBox;
         ApplyColors();

@@ -47,6 +47,7 @@ public partial class JsonEditorForm : Form, IJsonEditorView
     internal JsonEditorForm(bool isDark)
     {
         InitializeComponent();
+        VersionInTitle.Attach(this);
         _editors.Add(FirstEditor);
         _tabButtons.Add(TabButtonOf("Untitled"));
         _tabButtons[0].Checked = true;

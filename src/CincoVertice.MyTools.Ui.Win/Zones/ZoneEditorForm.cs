@@ -44,6 +44,7 @@ public partial class ZoneEditorForm : Form, IZoneEditorView
     public ZoneEditorForm()
     {
         InitializeComponent();
+        VersionInTitle.Attach(this);
         DpiRescaleOnDrop.Attach(this);
     }
 

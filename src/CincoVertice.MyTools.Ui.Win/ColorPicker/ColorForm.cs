@@ -28,6 +28,7 @@ public partial class ColorForm : Form, IColorView
     public ColorForm()
     {
         InitializeComponent();
+        VersionInTitle.Attach(this);
         DpiRescaleOnDrop.Attach(this);
     }
 

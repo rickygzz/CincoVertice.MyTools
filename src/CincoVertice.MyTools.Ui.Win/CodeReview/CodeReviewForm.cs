@@ -20,6 +20,7 @@ public partial class CodeReviewForm : Form, ICodeReviewView
     public CodeReviewForm()
     {
         InitializeComponent();
+        VersionInTitle.Attach(this);
 
         // RichEdit sizes the output's text for the monitor itself; but WinForms rescales the box's font too, which the
         // box takes as its text's: the theme's font again, and the text written again with it

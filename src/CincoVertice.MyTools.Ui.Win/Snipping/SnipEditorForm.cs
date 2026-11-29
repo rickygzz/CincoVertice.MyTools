@@ -80,6 +80,7 @@ public partial class SnipEditorForm : Form, ISnipEditorView
     public SnipEditorForm(Bitmap snip)
     {
         InitializeComponent();
+        VersionInTitle.Attach(this);
 
         _snips.Add(snip);
         SizeCanvas();

@@ -17,6 +17,7 @@ public partial class DiffForm : Form, IDiffView
     public DiffForm()
     {
         InitializeComponent();
+        VersionInTitle.Attach(this);
         DpiRescaleOnDrop.Attach(this);
 
         // The side titles line up with the sides, which stop before the change strip and the scroll bar

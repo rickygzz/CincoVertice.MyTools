@@ -30,6 +30,7 @@ public partial class ConfigEditorForm : Form, IConfigEditorView
     public ConfigEditorForm()
     {
         InitializeComponent();
+        VersionInTitle.Attach(this);
 
         // As high as its text on the monitor the window is on
         DpiFollower.Attach(

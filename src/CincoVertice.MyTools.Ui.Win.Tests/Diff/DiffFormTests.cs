@@ -1,5 +1,6 @@
 ﻿using CincoVertice.MyTools.Ui.Diff.Presenters;
 using CincoVertice.MyTools.Ui.Diff.Services;
+using CincoVertice.MyTools.Ui.Win.Behaviors;
 using CincoVertice.MyTools.Ui.Win.Diff;
 using Xunit;
 
@@ -44,7 +45,7 @@ public sealed class DiffFormTests : IDisposable
         await presenter.Comparison;
 
         // Assert
-        Assert.Equal("old.cs vs new.cs - Compare files", form.Text);
+        Assert.Equal("old.cs vs new.cs - Compare files" + VersionInTitle.Suffix, form.Text);
         Assert.Equal(4, presenter.Result!.Rows.Count);
         Assert.Single(presenter.Result.Hunks);
     }

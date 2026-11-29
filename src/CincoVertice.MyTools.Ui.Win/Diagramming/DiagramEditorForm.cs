@@ -98,6 +98,7 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
     public DiagramEditorForm()
     {
         InitializeComponent();
+        VersionInTitle.Attach(this);
 
         foreach (ToolStripDropDownButton button in ColorButtons())
         {
