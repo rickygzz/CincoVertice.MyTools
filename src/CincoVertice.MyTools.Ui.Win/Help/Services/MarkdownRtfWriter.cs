@@ -1,5 +1,7 @@
 ﻿using System.Drawing;
+using System.Drawing.Imaging;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text;
 using CincoVertice.MyTools.Ui.Help.Models;
 using CincoVertice.MyTools.Ui.Win.Help.Models;
@@ -7,7 +9,8 @@ using CincoVertice.MyTools.Ui.Win.Help.Models;
 namespace CincoVertice.MyTools.Ui.Win.Help.Services;
 
 /// <summary>
-///     A Markdown page as RTF, for a RichTextBox to show: headings, lists, code on a gray box, tables with lines.
+///     A Markdown page as RTF, for a RichTextBox to show: headings, lists, code on a gray box, tables with lines, and
+///     the images the page read (<see cref="MarkdownDocumentModel.Images"/>) as pictures.
 ///     A RichTextBox can't tell where a link or heading is in its text, so each starts with <see cref="Mark"/>: the
 ///     reader finds the marks, takes them out and keeps where they were.
 /// </summary>
@@ -23,6 +26,8 @@ public static class MarkdownRtfWriter
     // Lengths in twips, 1440 an inch
     private const int LevelIndent = 360;
     private const int MarkerWidth = 300;
+
+    private static readonly Dictionary<string, byte[]> _noImages = [];
 
     // In the color tables: 1 text, 2 links, 3 code's background, 4 quiet text, 5 lines, 6 a table header's background
     private const string LightColors =
@@ -44,7 +49,7 @@ public static class MarkdownRtfWriter
         rtf.Append(@"{\fonttbl{\f0\fswiss\fcharset0 Segoe UI;}{\f1\fmodern\fcharset0 Consolas;}}");
         rtf.Append(isDark ? DarkColors : LightColors);
         rtf.Append(CultureInfo.InvariantCulture, $@"\viewkind4\f0\fs{TextSize}\cf1 ");
-        List<HelpRtfMarkModel> marks = [];
+        var marks = new PageParts([], document.Images ?? _noImages);
 
         for (int i = 0; i < document.Blocks.Count; i++)
         {
@@ -53,12 +58,12 @@ public static class MarkdownRtfWriter
 
         rtf.Append('}');
 
-        return new HelpRtfModel(rtf.ToString(), marks);
+        return new HelpRtfModel(rtf.ToString(), marks.Marks);
     }
 
     private static void WriteBlock(
         StringBuilder rtf,
-        List<HelpRtfMarkModel> marks,
+        PageParts marks,
         MarkdownBlockModel block,
         bool isFirst,
         int width)
@@ -77,7 +82,7 @@ public static class MarkdownRtfWriter
                 int itemIndent = indent + LevelIndent;
                 Append(rtf, $@"\pard\li{itemIndent}\fi-{MarkerWidth}\tx{itemIndent}\sa60{color} ");
                 rtf.Append(Escape(block.Marker ?? "•")).Append(@"\tab ");
-                WriteInlines(rtf, marks, block.Inlines, TextSize);
+                WriteInlines(rtf, marks, block.Inlines, TextSize, width - itemIndent);
                 rtf.Append(@"\cf1\par").AppendLine();
                 break;
 
@@ -98,7 +103,7 @@ public static class MarkdownRtfWriter
 
             default:
                 Append(rtf, $@"\pard\li{indent}\sa120{color} ");
-                WriteInlines(rtf, marks, block.Inlines, TextSize);
+                WriteInlines(rtf, marks, block.Inlines, TextSize, width - indent);
                 rtf.Append(@"\cf1\par").AppendLine();
                 break;
         }
@@ -106,7 +111,7 @@ public static class MarkdownRtfWriter
 
     private static void WriteHeading(
         StringBuilder rtf,
-        List<HelpRtfMarkModel> marks,
+        PageParts marks,
         MarkdownBlockModel block,
         bool isFirst)
     {
@@ -119,9 +124,9 @@ public static class MarkdownRtfWriter
         };
 
         Append(rtf, $@"\pard\keepn\sb{(isFirst ? 0 : before)}\sa120\b\fs{size} ");
-        marks.Add(new HelpRtfMarkModel(null, block.Anchor));
+        marks.Marks.Add(new HelpRtfMarkModel(null, block.Anchor));
         rtf.Append(Escape(Mark.ToString()));
-        WriteInlines(rtf, marks, block.Inlines, size);
+        WriteInlines(rtf, marks, block.Inlines, size, int.MaxValue);
         Append(rtf, $@"\b0\fs{TextSize}\par").AppendLine();
     }
 
@@ -144,7 +149,7 @@ public static class MarkdownRtfWriter
 
     private static void WriteTable(
         StringBuilder rtf,
-        List<HelpRtfMarkModel> marks,
+        PageParts marks,
         MarkdownBlockModel block,
         int indent,
         int width)
@@ -180,7 +185,13 @@ public static class MarkdownRtfWriter
                 };
 
                 rtf.Append(@"\pard\intbl\sb40\sa40").Append(lineUp).Append(row == 0 ? @"\b " : " ");
-                WriteInlines(rtf, marks, column < rows[row].Count ? rows[row][column] : [], TextSize);
+                int left = column == 0 ? indent : rights[column - 1];
+                WriteInlines(
+                    rtf,
+                    marks,
+                    column < rows[row].Count ? rows[row][column] : [],
+                    TextSize,
+                    rights[column] - left - 160);
                 rtf.Append(row == 0 ? @"\b0\cell" : @"\cell");
             }
 
@@ -236,19 +247,27 @@ public static class MarkdownRtfWriter
 
     private static void WriteInlines(
         StringBuilder rtf,
-        List<HelpRtfMarkModel> marks,
+        PageParts marks,
         IReadOnlyList<MarkdownInlineModel> inlines,
-        int size)
+        int size,
+        int room)
     {
         for (int i = 0; i < inlines.Count; i++)
         {
             MarkdownInlineModel piece = inlines[i];
 
+            // An image that was read is a picture; one that wasn't, or can't be shown, its description
+            if (piece.Image is not null && marks.Images.TryGetValue(piece.Image, out byte[]? file)
+                && TryWritePicture(rtf, file, room))
+            {
+                continue;
+            }
+
             // A link starts with a mark, once for all its pieces, as long as all of them
             if (piece.Link is not null && (i == 0 || inlines[i - 1].Link != piece.Link))
             {
                 int length = inlines.Skip(i).TakeWhile(next => next.Link == piece.Link).Sum(next => next.Text.Length);
-                marks.Add(new HelpRtfMarkModel(piece.Link, null, length));
+                marks.Marks.Add(new HelpRtfMarkModel(piece.Link, null, length));
                 rtf.Append(Escape(Mark.ToString()));
             }
 
@@ -278,6 +297,69 @@ public static class MarkdownRtfWriter
             rtf.Append('{').Append(format).Append(format.Length > 0 ? " " : string.Empty);
             rtf.Append(Escape(piece.Text)).Append('}');
         }
+    }
+
+    /// <summary>
+    ///     An image as a PNG picture, at its size in pixels at 100% (RichEdit scales it with the text for its monitor),
+    ///     made smaller to fit the room it has.
+    /// </summary>
+    /// <param name="room">How wide it can be, in twips.</param>
+    /// <returns>False when the file isn't an image GDI+ reads.</returns>
+    private static bool TryWritePicture(StringBuilder rtf, byte[] file, int room)
+    {
+        byte[] png;
+        int width;
+        int height;
+
+        try
+        {
+            using var stream = new MemoryStream(file);
+            using var image = Image.FromStream(stream);
+            width = image.Width;
+            height = image.Height;
+
+            if (image.RawFormat.Equals(ImageFormat.Png))
+            {
+                png = file;
+            }
+            else
+            {
+                // RichEdit reads PNG and JPEG; a GIF or BMP is written again as PNG, the first frame of a GIF
+                using var converted = new MemoryStream();
+                image.Save(converted, ImageFormat.Png);
+                png = converted.ToArray();
+            }
+        }
+        catch (Exception ex) when (ex is ArgumentException or ExternalException or OutOfMemoryException)
+        {
+            return false;
+        }
+
+        // 15 twips a pixel at 96 pixels an inch
+        int goalWidth = width * 15;
+        int goalHeight = height * 15;
+        int fit = Math.Max(room, 300);
+
+        if (goalWidth > fit)
+        {
+            goalHeight = (int)((long)goalHeight * fit / goalWidth);
+            goalWidth = fit;
+        }
+
+        Append(rtf, $@"{{\pict\pngblip\picw{width}\pich{height}\picwgoal{goalWidth}\pichgoal{goalHeight}");
+        rtf.AppendLine();
+
+        string hex = Convert.ToHexStringLower(png);
+
+        // In lines, as RTF writers do: a reader may not like one of megabytes
+        for (int start = 0; start < hex.Length; start += 128)
+        {
+            rtf.Append(hex, start, Math.Min(128, hex.Length - start)).AppendLine();
+        }
+
+        rtf.Append('}');
+
+        return true;
     }
 
     /// <summary>Text as RTF: its special characters escaped, the others by their Unicode number.</summary>
@@ -317,4 +399,7 @@ public static class MarkdownRtfWriter
 
     private static StringBuilder Append(StringBuilder rtf, FormattableString text) =>
         rtf.Append(FormattableString.Invariant(text));
+
+    /// <summary>What a page's writing gathers and needs: the marks so far, and the images read for it.</summary>
+    private sealed record PageParts(List<HelpRtfMarkModel> Marks, IReadOnlyDictionary<string, byte[]> Images);
 }

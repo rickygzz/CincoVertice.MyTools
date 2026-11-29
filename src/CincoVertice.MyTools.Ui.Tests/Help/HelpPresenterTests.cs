@@ -57,6 +57,30 @@ public class HelpPresenterTests
     }
 
     [Fact]
+    public void APagesImages_AreReadWhenItsFirstShown_OnlyThose_AndOnce()
+    {
+        // Arrange
+        var store = new FakeHelpPageStore(new Dictionary<string, string>
+        {
+            ["01-tour.md"] = "# Tour\n\n![The calculator](images/calc.png)\n\n![Gone](images/gone.png)",
+            ["02-more.md"] = "# More\n\n![Other](images/other.png)",
+        });
+        store.Images["images/calc.png"] = [1, 2, 3];
+        new HelpPresenter(_view, store, _settings).Start("01-tour.md");
+        List<string> atStart = [.. store.ImagesRead];
+
+        // Act: away and back
+        _view.ChoosePage("02-more.md");
+        _view.ChoosePage("01-tour.md");
+
+        // Assert: one that can't be read isn't there, and shows its description
+        Assert.Equal(["images/calc.png", "images/gone.png"], atStart);
+        Assert.Equal(["images/calc.png", "images/gone.png", "images/other.png"], store.ImagesRead);
+        Assert.Equal(["images/calc.png"], _view.Document!.Images!.Keys);
+        Assert.Equal([1, 2, 3], _view.Document.Images["images/calc.png"]);
+    }
+
+    [Fact]
     public void ThemeButton_ShowsTheOther_AndTheNextWindowOpensWithIt()
     {
         // Arrange: dark, as Windows is

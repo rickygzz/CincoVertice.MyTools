@@ -2,6 +2,8 @@
 
 Press **Ctrl+Alt+C**. A small bar opens, centered on the screen where your mouse is, with the text box ready. The box shows the hint "Enter expression (e.g. 2+2*3)".
 
+![The calculator, with arithmetic, distance, temperature and data-size conversions in its history](images/calculator.png)
+
 ## Using it
 
 | Key or action | Effect |

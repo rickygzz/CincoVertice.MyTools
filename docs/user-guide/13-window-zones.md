@@ -2,6 +2,8 @@
 
 Window zones divide each monitor into areas (zones) that windows snap into. Press **Shift** while you drag a window, drop it on a zone, and the window fills that zone. You can also move the active window to a zone with a hotkey or from a script.
 
+![The window zones editor, with one wide zone on the left and two on the right](images/window-zones.png)
+
 ## Dragging a window into a zone
 
 1. Start dragging a window by its title bar, as usual.

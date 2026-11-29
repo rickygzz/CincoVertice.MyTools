@@ -2,6 +2,8 @@
 
 **Compare files** shows two text files side by side, line by line, with what differs between them colored, and lets you edit either side, seeing the differences change as you type. Use it to see what changed between two versions of a file, a config before and after, or two texts copied from anywhere, and to fix one to match the other.
 
+![Two versions of a weekend plan compared side by side](images/compare-files.png)
+
 Open it from the tray menu: **Compare files...**. Each time opens a new window, so several comparisons can be open at once. To open it with a hotkey, bind `CompareFiles` in `hotkeys.cfg` (see [Hotkeys](02-hotkeys.md)).
 
 ## Choosing what to compare

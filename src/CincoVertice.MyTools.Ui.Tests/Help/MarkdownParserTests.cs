@@ -353,6 +353,45 @@ public class MarkdownParserTests
         Assert.Empty(broken);
     }
 
+    [Fact]
+    public void AnImage_IsOnePieceOfItsOwn_ItsDescriptionAsItsText_WithItsFile()
+    {
+        // Act
+        MarkdownDocumentModel document = MarkdownParser.Parse(
+            "Before ![The **calculator**](images/calc.png) after.\n\n| a |\n|---|\n| ![x](images/x.png) |");
+
+        // Assert: found once, also in a table
+        Assert.Equal(
+            [
+                new MarkdownInlineModel("Before "),
+                new MarkdownInlineModel("The calculator", MarkdownInlineStyle.Italic, Image: "images/calc.png"),
+                new MarkdownInlineModel(" after."),
+            ],
+            document.Blocks[0].Inlines);
+        Assert.Equal(["images/calc.png", "images/x.png"], document.ImageLinks);
+        Assert.Null(document.Images);
+    }
+
+    [Fact]
+    public void EveryImageOfTheUserGuide_IsAFileInItsFolder()
+    {
+        // Arrange
+        string folder = UserGuideFolder();
+
+        // Act
+        List<string> missing =
+        [
+            .. Directory.GetFiles(folder, "*.md")
+                .SelectMany(path => MarkdownParser.Parse(File.ReadAllText(path)).ImageLinks
+                    .Select(link => (Page: Path.GetFileName(path), Link: link)))
+                .Where(image => !File.Exists(Path.Combine(folder, image.Link)))
+                .Select(image => $"{image.Page}: {image.Link}"),
+        ];
+
+        // Assert
+        Assert.Empty(missing);
+    }
+
     private static IEnumerable<string> LinksOf(MarkdownDocumentModel document) =>
         document.Blocks
             .SelectMany(block =>

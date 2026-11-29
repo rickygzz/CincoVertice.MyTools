@@ -2,6 +2,8 @@
 
 Press **Ctrl+Alt+D** or choose **Diagram editor** from the tray menu. Each time, a **new** window opens with an empty diagram. Windows are independent.
 
+![A four-step plan in the diagram editor](images/diagram-editor.png)
+
 A `hotkeys.cfg` made by a version without the diagram editor has no line for it, since the file is created only once. Add `DiagramEditor = Ctrl+Alt+D` to it to get the hotkey (see [How to change a hotkey](02-hotkeys.md#how-to-change-a-hotkey)).
 
 The window title is `<name> - Diagram editor`, with `*` after the name when there are unsaved changes. A new diagram is called "Untitled". The default size is 1280 by 760 pixels, and the editor remembers its last size.

@@ -12,7 +12,7 @@ They describe the current source. Check a release's actual contents before using
 | [Tutorial samples](../tutorials/README.md) | Two text files to compare, an editable SVG diagram, and a search script |
 | [Release overview](release-overview.md) | Reusable introduction for a release description |
 | [Demo storyboard](demo-storyboard.md) | A short screen-recording sequence and small feature-demo ideas |
-| [Screenshot files](../images) | PNGs to attach to GitHub releases or reuse in announcements |
+| [Screenshot files](../user-guide/images) | PNGs to attach to GitHub releases or reuse in announcements |
 
 ## The message
 
@@ -48,8 +48,8 @@ On Windows with the repository's .NET SDK and dependencies available, run from t
 ```
 
 The helper builds into `artifacts/marketing-capture`, opens the real application forms with sample data, and saves
-seven window-only PNGs in `docs/images`. It also regenerates `docs/tutorials/samples/weekend-plan.svg`, the editable
-diagram shown in the capture. It briefly shows each demo window while Windows paints it, then disposes it.
+seven window-only PNGs in `docs/user-guide/images`, which the guide's pages and the app's help window show. It also
+regenerates `docs/tutorials/samples/weekend-plan.svg`, the editable diagram shown in the capture. It briefly shows each demo window while Windows paints it, then disposes it.
 
 The capture does not start the tray application, register global shortcuts, capture desktop pixels, read the clipboard,
 run scripts, write user configuration, or install fonts. It captures each demo window using Windows' `PrintWindow`,

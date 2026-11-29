@@ -37,7 +37,7 @@ internal static class Program
     private static void Main(string[] args)
     {
         _root = Path.GetFullPath(args.Single());
-        _images = Path.Combine(_root, "docs", "images");
+        _images = Path.Combine(_root, "docs", "user-guide", "images");
         Directory.CreateDirectory(_images);
         Application.SetHighDpiMode(HighDpiMode.DpiUnaware);
         Application.EnableVisualStyles();

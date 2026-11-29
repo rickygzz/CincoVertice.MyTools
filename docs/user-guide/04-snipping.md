@@ -50,6 +50,8 @@ The area of each snip is remembered, in `config\snipping.json`, whether this opt
 
 The window is titled "Snip editor". It opens at the snip's size (at most 90% of the usable area of the screen your mouse is on), centered on that screen; a snip taken while it's open centers it again, unless [Adjust the area before snipping](#adjusting-the-area-before-snipping) is on. The snip is shown at 100%; a larger snip gets scroll bars. There is no zoom. The minimum window size is 480 by 200 pixels.
 
+![The snip editor, with a checklist marked with an arrow, a highlighted step and a blurred booking code](images/snip-editor.png)
+
 **Your clipboard is replaced.** The snip is placed on the clipboard as soon as the editor opens, and again after every change. Whatever the clipboard held before is gone. **Save** writes a file and does not change the clipboard.
 
 **Several snips in one window.** If the editor is already open, a new snip is added to the same window. Earlier snips stay until you close the window. Browse them with the `<` and `>` buttons (tooltips "Previous snip of this window (Alt+Left)" and "Next snip of this window (Alt+Right)"). An "n / m" label shows where you are; its tooltip reads "The snips stay here until this window closes". Each snip keeps its own drawings and its own undo history. A minimized editor is restored when a new snip arrives.
@@ -188,6 +190,8 @@ Your tool choices are saved in `config\snipeditor.json` after every change. If t
 ## Picking a color from the screen
 
 Press **Ctrl+Alt+P** (`PickColor`). The screen freezes, as for a snip, and a magnifier follows the pointer, showing the pixels around it larger, with the one in the middle framed. Under it are that pixel's color and its value, such as `#1E90FF` and `rgb(30, 144, 255)`.
+
+![The Color window, showing a picked blue color, its values, shades and matching colors](images/color-picker.png)
 
 | Key or mouse | Effect |
 |---|---|

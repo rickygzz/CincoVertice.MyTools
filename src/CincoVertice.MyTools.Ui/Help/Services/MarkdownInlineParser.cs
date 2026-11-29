@@ -171,7 +171,9 @@ public sealed partial class MarkdownInlineParser
 
         if (isImage)
         {
-            Read(new InlineLevel(label, level.Style | MarkdownInlineStyle.Italic, null));
+            // One piece, whose description is its text: shown when the image can't be, and found by a search
+            string description = string.Concat(Parse(label, _references).Select(piece => piece.Text));
+            _pieces.Add(new MarkdownInlineModel(description, level.Style | MarkdownInlineStyle.Italic, null, target));
         }
         else
         {
@@ -504,7 +506,9 @@ public sealed partial class MarkdownInlineParser
 
         foreach (MarkdownInlineModel piece in pieces)
         {
-            if (merged.Count > 0 && merged[^1].Style == piece.Style && merged[^1].Link == piece.Link)
+            // An image is a piece of its own
+            if (merged.Count > 0 && merged[^1].Style == piece.Style && merged[^1].Link == piece.Link
+                && merged[^1].Image is null && piece.Image is null)
             {
                 merged[^1] = merged[^1] with { Text = merged[^1].Text + piece.Text };
             }

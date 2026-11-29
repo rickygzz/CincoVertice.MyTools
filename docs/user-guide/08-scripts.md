@@ -4,6 +4,8 @@ A **script** is a small text file that My Tools runs when you press its hotkey. 
 
 Scripts are plain text files with the extension `.mts`, stored in `config\scripts` next to the exe.
 
+![The sample web-search script in the config editor, with its colors](images/scripts.png)
+
 ```mts
 query = dialog.ask("Search Google for:", clipboard.gettext())
 

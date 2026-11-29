@@ -26,7 +26,18 @@ public sealed class HelpFormTests
 
         foreach (string name in store.GetPageNames())
         {
-            MarkdownDocumentModel document = MarkdownParser.Parse(store.Read(name)!);
+            MarkdownDocumentModel parsed = MarkdownParser.Parse(store.Read(name)!);
+
+            // With its pictures, as the presenter shows it: each one a character of the text
+            MarkdownDocumentModel document = parsed with
+            {
+                Images = parsed.ImageLinks.ToDictionary(link => link, link => store.ReadImage(link)!),
+            };
+
+            if (document.Images.Values.Any(image => image is null))
+            {
+                wrong.Add($"{name}: an image can't be read");
+            }
 
             // Act
             form.ShowPage(new HelpPageModel(name, document.Title ?? name), document, null);
@@ -183,6 +194,47 @@ public sealed class HelpFormTests
         Assert.Contains(@"\ql\b {a}", rtf);
         Assert.Contains(@"\qc\b {b}", rtf);
         Assert.Contains(@"\qr {3}", rtf);
+    }
+
+    [Fact]
+    public void AnImageRead_IsAPicture_NoWiderThanThePage_AndOneNotRead_ItsDescription()
+    {
+        // Arrange: a screenshot of the guide, wider than the page is
+        byte[] screenshot = new HelpPageStore(UserGuideFolder()).ReadImage("images/calculator.png")!;
+        MarkdownDocumentModel document = MarkdownParser.Parse(
+            "# Tour\n\n![The calculator](images/calculator.png)\n\n![Missing one](images/none.png)") with
+        {
+            Images = new Dictionary<string, byte[]> { ["images/calculator.png"] = screenshot },
+        };
+        using HelpForm form = ShownForm(new Point(-3000, 700));
+
+        // Act
+        string rtf = MarkdownRtfWriter.Write(document, 3000).Rtf;
+        form.ShowPage(new HelpPageModel("tour.md", "Tour"), document, null);
+
+        // Assert: RichEdit kept the picture, which takes the description's place
+        Assert.Contains(@"{\pict\pngblip", rtf);
+        Assert.Contains(@"\picwgoal3000", rtf);
+        Assert.Contains(@"\pict", PageOf(form).Rtf);
+        Assert.DoesNotContain("The calculator", PageOf(form).Text);
+        Assert.Contains("Missing one", PageOf(form).Text);
+    }
+
+    [Fact]
+    public void AFileThatIsntAnImage_ShowsItsDescription()
+    {
+        // Arrange
+        MarkdownDocumentModel document = MarkdownParser.Parse("![Broken](images/broken.png)") with
+        {
+            Images = new Dictionary<string, byte[]> { ["images/broken.png"] = [1, 2, 3] },
+        };
+
+        // Act
+        string rtf = MarkdownRtfWriter.Write(document, 9000).Rtf;
+
+        // Assert
+        Assert.DoesNotContain(@"\pict", rtf);
+        Assert.Contains("Broken", rtf);
     }
 
     [Fact]

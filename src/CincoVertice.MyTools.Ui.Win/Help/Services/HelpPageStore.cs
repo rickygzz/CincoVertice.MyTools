@@ -2,9 +2,18 @@
 
 namespace CincoVertice.MyTools.Ui.Win.Help.Services;
 
-/// <summary>The user guide's pages: the Markdown files in docs\user-guide next to the exe, as in the zip.</summary>
+/// <summary>
+///     The user guide's pages: the Markdown files in docs\user-guide next to the exe, as in the zip, and the images in
+///     its folder.
+/// </summary>
 public sealed class HelpPageStore : IHelpPageStore
 {
+    /// <summary>Larger than any screenshot: a page shouldn't hold up the window reading more.</summary>
+    public const int MaxImageBytes = 10 * 1024 * 1024;
+
+    private static readonly HashSet<string> _imageExtensions =
+        new(StringComparer.OrdinalIgnoreCase) { ".png", ".jpg", ".jpeg", ".gif", ".bmp" };
+
     private readonly string _folder;
 
     public HelpPageStore(string folder)
@@ -25,6 +34,37 @@ public sealed class HelpPageStore : IHelpPageStore
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return [];
+        }
+    }
+
+    public byte[]? ReadImage(string link)
+    {
+        // A file in the guide's folder, or one in it: never one on the web, a whole path, or one outside it (..)
+        string file = link.Split('#', '?')[0].Replace('/', Path.DirectorySeparatorChar);
+
+        if (file.Length == 0 || file.Contains(':') || Path.IsPathRooted(file)
+            || !_imageExtensions.Contains(Path.GetExtension(file)))
+        {
+            return null;
+        }
+
+        try
+        {
+            string folder = Path.GetFullPath(_folder) + Path.DirectorySeparatorChar;
+            string path = Path.GetFullPath(Path.Combine(folder, Uri.UnescapeDataString(file)));
+
+            if (!path.StartsWith(folder, StringComparison.OrdinalIgnoreCase)
+                || !File.Exists(path) || new FileInfo(path).Length > MaxImageBytes)
+            {
+                return null;
+            }
+
+            return File.ReadAllBytes(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException
+            or NotSupportedException)
+        {
+            return null;
         }
     }
 

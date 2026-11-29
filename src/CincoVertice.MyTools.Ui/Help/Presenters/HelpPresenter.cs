@@ -145,6 +145,22 @@ public sealed class HelpPresenter
         ];
     }
 
+    // The images a page shows that could be read, by their link
+    private Dictionary<string, byte[]> ImagesOf(MarkdownDocumentModel document)
+    {
+        Dictionary<string, byte[]> images = new(StringComparer.Ordinal);
+
+        foreach (string link in document.ImageLinks)
+        {
+            if (_store.ReadImage(link) is byte[] image)
+            {
+                images[link] = image;
+            }
+        }
+
+        return images;
+    }
+
     // The page's name as the guide has it, whatever case the link wrote it in
     private string NameOf(string page) =>
         _pages.FirstOrDefault(known => string.Equals(known.Name, page, StringComparison.OrdinalIgnoreCase))?.Name
@@ -162,6 +178,13 @@ public sealed class HelpPresenter
                 _view.ShowProblem($"The user guide has no page {page}.");
 
                 return false;
+            }
+
+            // Its images the first time it's shown, not for every page at the start
+            if (document.Images is null)
+            {
+                document = document with { Images = ImagesOf(document) };
+                _documents[page] = document;
             }
 
             _view.ShowPage(new HelpPageModel(page, document.Title ?? page), document, place.Anchor);
