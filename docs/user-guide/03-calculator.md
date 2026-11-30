@@ -38,7 +38,7 @@ Clicking one writes it too. The list shows only while the caret is at the end of
 
 The calculator never touches your clipboard. To copy a result, select it with the mouse and press **Ctrl+C**.
 
-**History.** Kept until you exit the app, up to 200 entries; the oldest are dropped. It is shown as `operation = result` lines, and with "No operations yet" when empty. Only successful calculations are added.
+**History.** Kept from one run of the app to the next, in `config\calculator.json`, up to 200 entries; the oldest are dropped. A result longer than 10,000 characters, as of `base64()` of a long text, is shown until you exit the app but not kept. Names you gave values (`x = 5`) and `ans` start empty at each run. It is shown as `operation = result` lines, and with "No operations yet" when empty. Only successful calculations are added.
 
 **Bringing a line back.** **Up** puts the line you entered last back in the box, to change it or calculate it again; each Up goes one further back, through up to 200 lines. The lines are kept from one run to the next, in `config\calculator.json`, so after a restart Up still brings back what you calculated before. A line that gave an error comes back too, so you can fix it. A line of more than 10,000 characters, such as a pasted `base64topdf()`, comes back only until you exit the app. **Down** goes forward again, and past the newest line brings back what you were typing before you pressed Up. While the suggestion list is open, Up and Down go through it instead.
 

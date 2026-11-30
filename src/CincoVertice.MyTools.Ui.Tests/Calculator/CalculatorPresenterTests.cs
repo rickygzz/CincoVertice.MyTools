@@ -420,6 +420,46 @@ public class CalculatorPresenterTests
     }
 
     [Fact]
+    public void History_OfTheRunBefore_IsShown_AndNewOperationsAreKeptAfterIt()
+    {
+        // Arrange: what the run before calculated
+        var store = new MemoryRecallStore([]) { History = [new CalculatorHistoryEntryModel("1+1", "2")] };
+        var view = new FakeCalculatorView();
+        _ = new CalculatorPresenter(view, new ExpressionCalculator(), recallStore: store);
+
+        // Act
+        view.Expression = "2*3";
+        view.RequestEvaluate();
+        view.RequestToggleHistory();
+
+        // Assert
+        CalculatorHistoryEntryModel[] expected =
+            [new CalculatorHistoryEntryModel("1+1", "2"), new CalculatorHistoryEntryModel("2*3", "6")];
+        Assert.Equal(expected, view.History!);
+        Assert.Equal(expected, store.History);
+    }
+
+    [Fact]
+    public void History_AResultAsLongAsAPastedLine_IsShownThisRun_ButIsntKept()
+    {
+        // Arrange
+        var store = new MemoryRecallStore([]);
+        var view = new FakeCalculatorView();
+        _ = new CalculatorPresenter(view, new ExpressionCalculator(), recallStore: store);
+
+        // Act: base64 of a text as long as the longest line kept, a third longer than it
+        view.Expression = "1+1";
+        view.RequestEvaluate();
+        view.Expression = $"base64(\"{new string('a', CalculatorSuggester.MaxLength - 10)}\")";
+        view.RequestEvaluate();
+        view.RequestToggleHistory();
+
+        // Assert
+        Assert.Equal(2, view.History!.Count);
+        Assert.Equal([new CalculatorHistoryEntryModel("1+1", "2")], store.History);
+    }
+
+    [Fact]
     public void Recall_APastedLine_ComesBackThisRun_ButIsntKept()
     {
         // Arrange
@@ -554,6 +594,12 @@ public class CalculatorPresenterTests
         public IReadOnlyList<string> Load() => Lines;
 
         public void Save(IReadOnlyList<string> lines) => Lines = lines;
+
+        public IReadOnlyList<CalculatorHistoryEntryModel> History { get; set; } = [];
+
+        public IReadOnlyList<CalculatorHistoryEntryModel> LoadHistory() => History;
+
+        public void SaveHistory(IReadOnlyList<CalculatorHistoryEntryModel> history) => History = history;
     }
 
     private sealed class FakeCalculatorView : ICalculatorView

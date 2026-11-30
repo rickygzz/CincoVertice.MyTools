@@ -59,7 +59,8 @@ public class CalculatorPresenter
     /// <param name="calculator">Evaluates the expressions.</param>
     /// <param name="utcNow">The time now, for the UTC offsets the suggestions show; the clock's if null.</param>
     /// <param name="recallStore">
-    ///     Keeps the lines entered from one run to the next, for Up and Down; null keeps them until the app exits.
+    ///     Keeps the lines entered from one run to the next, for Up and Down, and the history; null keeps them until
+    ///     the app exits.
     /// </param>
     public CalculatorPresenter(
         ICalculatorView view,
@@ -76,6 +77,7 @@ public class CalculatorPresenter
         if (_recallStore is not null)
         {
             _entered.AddRange(_recallStore.Load().TakeLast(MaxRecalled));
+            _history.AddRange(_recallStore.LoadHistory().TakeLast(MaxHistory));
         }
 
         _view.EvaluateRequested += OnEvaluateRequested;
@@ -222,6 +224,9 @@ public class CalculatorPresenter
         }
 
         _history.Add(entry);
+
+        // Not a result as long as a pasted line's, such as base64()'s of one: only this run's, as for Up
+        _recallStore?.SaveHistory([.. _history.Where(kept => kept.Result.Length <= CalculatorSuggester.MaxLength)]);
     }
 
     private void ShowHistory()
