@@ -439,6 +439,56 @@ public class CalculatorPresenterTests
         Assert.Equal(expected, store.History);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Clear_EmptiesTheHistory_AlsoTheOneKept_AndKeepsTheLinesForUp(bool historyShown)
+    {
+        // Arrange: a run before's history, and one of this run
+        var store = new MemoryRecallStore(["1+1"]) { History = [new CalculatorHistoryEntryModel("1+1", "2")] };
+        var view = new FakeCalculatorView();
+        _ = new CalculatorPresenter(view, new ExpressionCalculator(), recallStore: store);
+        view.Expression = "2*3";
+        view.RequestEvaluate();
+
+        if (historyShown)
+        {
+            view.RequestToggleHistory();
+        }
+
+        // Act
+        view.Expression = "  Clear ";
+        view.RequestEvaluate();
+
+        // Assert
+        Assert.Empty(store.History);
+        Assert.Equal(["1+1", "2*3", "Clear"], store.Lines);
+
+        if (historyShown)
+        {
+            Assert.Empty(view.History!);
+        }
+        else
+        {
+            Assert.Equal(CalculatorPresenter.ClearedText, view.Result);
+            view.RequestToggleHistory();
+            Assert.Empty(view.History!);
+        }
+    }
+
+    [Fact]
+    public void Clear_AsAName_StillGetsAValue()
+    {
+        // Act
+        _view.Expression = "clear = 5";
+        _view.RequestEvaluate();
+        _view.Expression = "clear * 2";
+        _view.RequestEvaluate();
+
+        // Assert
+        Assert.Equal("10", _view.Result);
+    }
+
     [Fact]
     public void History_AResultAsLongAsAPastedLine_IsShownThisRun_ButIsntKept()
     {

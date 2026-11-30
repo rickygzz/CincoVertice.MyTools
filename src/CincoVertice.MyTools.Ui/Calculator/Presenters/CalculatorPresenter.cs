@@ -29,6 +29,9 @@ public class CalculatorPresenter
     /// <summary>What the history shows before the first operation.</summary>
     public const string NoHistoryText = "No operations yet";
 
+    /// <summary>What shows once the history is emptied.</summary>
+    public const string ClearedText = "History cleared";
+
     private readonly ICalculatorView _view;
     private readonly ExpressionCalculator _calculator;
     private readonly List<CalculatorHistoryEntryModel> _history = [];
@@ -109,6 +112,14 @@ public class CalculatorPresenter
         }
 
         Remember(expression.Trim());
+
+        // A command, not a name: "clear = 5" still gives a name a value
+        if (expression.Trim().Equals(CalculatorFunctionHelp.ClearCommand, StringComparison.OrdinalIgnoreCase))
+        {
+            ClearHistory();
+
+            return;
+        }
 
         try
         {
@@ -227,6 +238,24 @@ public class CalculatorPresenter
 
         // Not a result as long as a pasted line's, such as base64()'s of one: only this run's, as for Up
         _recallStore?.SaveHistory([.. _history.Where(kept => kept.Result.Length <= CalculatorSuggester.MaxLength)]);
+    }
+
+    // The lines for Up stay: they're what was typed, not the results
+    private void ClearHistory()
+    {
+        _history.Clear();
+        _recallStore?.SaveHistory([]);
+        _result = null;
+        _showCurrent = () => _view.ShowResult(ClearedText);
+
+        if (_historyShown)
+        {
+            ShowHistory();
+        }
+        else
+        {
+            _showCurrent();
+        }
     }
 
     private void ShowHistory()

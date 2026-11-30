@@ -240,6 +240,18 @@ public class CalculatorSuggesterTests
     }
 
     [Fact]
+    public void Clear_IsOffered_OnlyAsTheWholeLine()
+    {
+        // Act
+        List<string> alone = Texts("cle");
+        List<string> after = Texts("1 + cle");
+
+        // Assert: elsewhere it would be a name
+        Assert.Contains("clear: empties the history, also the one kept between runs", alone);
+        Assert.DoesNotContain(after, text => text.StartsWith("clear", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void EveryFunctionOfTheCalculator_IsOffered()
     {
         // Arrange

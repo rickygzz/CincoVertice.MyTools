@@ -43,6 +43,15 @@ public static class CalculatorFunctionHelp
             [BuiltIns.Workdays] = ("workdays(from, to)", "Mondays to Fridays between two dates, both counted"),
         };
 
+    /// <summary>Alone on the line, empties the history, the one kept between runs too.</summary>
+    public const string ClearCommand = "clear";
+
+    /// <summary>What the calculator does when it's typed alone on the line, instead of calculating.</summary>
+    public static readonly IReadOnlyList<(string Name, string Meaning)> Commands =
+    [
+        (ClearCommand, "empties the history, also the one kept between runs"),
+    ];
+
     /// <summary>The names that stand for a value: the constants, the last answer and today's date.</summary>
     public static readonly IReadOnlyList<(string Name, string Meaning)> Values =
     [

@@ -89,6 +89,12 @@ public static partial class CalculatorSuggester
         IEnumerable<(string Name, CalculatorSuggestionModel Item)> values = CalculatorFunctionHelp.Values
             .Where(value => StartsWith(value.Name, typed))
             .Select(value => (value.Name, ValueItem(value.Name, value.Meaning, names)));
+        // Only as the whole line: anywhere else it would be a name
+        IEnumerable<(string Name, CalculatorSuggestionModel Item)> commands = CalculatorFunctionHelp.Commands
+            .Where(command => expression.Trim() == typed && typed.Length > 0 && StartsWith(command.Name, typed))
+            .Select(command => (command.Name, new CalculatorSuggestionModel(
+                $"{command.Name}: {command.Meaning}",
+                command.Name)));
         IEnumerable<(string Name, CalculatorSuggestionModel Item)> given = names
             .Where(name => !name.Key.Equals(ExpressionCalculator.LastAnswerName, StringComparison.OrdinalIgnoreCase)
                            && StartsWith(name.Key, typed))
@@ -98,6 +104,7 @@ public static partial class CalculatorSuggester
             word.Groups["query"],
             functions
                 .Concat(values)
+                .Concat(commands)
                 .Concat(given)
                 .OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
                 .Select(item => item.Item));
