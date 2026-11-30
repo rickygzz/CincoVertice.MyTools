@@ -179,6 +179,9 @@ public static partial class MermaidParser
             trimmed = trimmed[1..^1];
         }
 
+        // Font Awesome icons, as fa:fa-car: the editor has no icon font to draw them with
+        trimmed = IconRegex().Replace(trimmed, string.Empty);
+
         return BreakRegex().Replace(trimmed, "\n")
             .Replace("#quot;", "\"", StringComparison.Ordinal)
             .Replace("#35;", "#", StringComparison.Ordinal)
@@ -193,6 +196,9 @@ public static partial class MermaidParser
 
     [GeneratedRegex(@"<br\s*/?>", RegexOptions.IgnoreCase)]
     private static partial Regex BreakRegex();
+
+    [GeneratedRegex(@"\b(fa|fab|fas|far|fal|fak):fa-[\w-]+\s*")]
+    private static partial Regex IconRegex();
 
     // A node's name: letters, digits and _
     [GeneratedRegex(@"\G[\p{L}\p{N}_]+")]

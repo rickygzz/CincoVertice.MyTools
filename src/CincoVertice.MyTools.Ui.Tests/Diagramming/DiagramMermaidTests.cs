@@ -59,7 +59,7 @@ public class DiagramMermaidTests
     }
 
     [Fact]
-    public void Content_InASmallerBox_IsSmallerToFit_AndInALargerOne_KeepsItsSizeInTheMiddle()
+    public void Content_InASmallerBox_IsSmallerToFit_AndInALargerOne_SpreadsToFillIt_KeepingItsSize()
     {
         // Arrange
         Size natural = DiagramMermaid.SizeFor(DiagramMermaid.Sample, _style);
@@ -78,7 +78,64 @@ public class DiagramMermaidTests
         Assert.Equal(same.Shapes.Select(s => s.Bounds.Size), larger.Shapes.Select(s => s.Bounds.Size));
         Assert.Equal(_style.FontSize, larger.Shapes[0].Style.FontSize);
         Rectangle all = larger.Shapes.Select(s => s.Bounds).Aggregate(Rectangle.Union);
-        Assert.InRange(all.Left + (all.Width / 2), large.Width / 2 - 2, large.Width / 2 + 2);
+        Rectangle room = Rectangle.Inflate(large, -DiagramMermaid.Padding, -DiagramMermaid.Padding);
+        Rectangle atItsSize = same.Shapes.Select(s => s.Bounds).Aggregate(Rectangle.Union);
+        Assert.True(room.Contains(all));
+        Assert.True(all.Width > atItsSize.Width * 1.5);
+        Assert.InRange(all.Height, room.Height - 4, room.Height);
+    }
+
+    [Fact]
+    public void Content_ALinkStraightDown_StaysStraight_InABoxOfAnySize()
+    {
+        // Arrange: boxes of different widths, one under the other
+        const string Text = "flowchart TD\n  A[Christmas] -->|Get money| B(Go shopping)";
+        Size natural = DiagramMermaid.SizeFor(Text, _style);
+
+        foreach (Size size in new[] { natural, new Size(natural.Width + 37, natural.Height * 3 + 11) })
+        {
+            // Act
+            var content = DiagramMermaid.ContentOf(Mermaid(Text, new Rectangle(new Point(3, 5), size)), id => id);
+            DiagramConnectorPathModel path = DiagramRouter.PathOf(
+                content.Connectors[0],
+                new DiagramModel(content.Shapes, content.Connectors))!;
+
+            // Assert
+            Assert.Equal(2, path.Points.Count);
+            Assert.Equal(path.Points[0].X, path.Points[1].X);
+        }
+    }
+
+    [Fact]
+    public void Content_LinksLeavingABoxTogether_HaveTheirLabelsAboveWhereTheyGo_ApartFromEachOther()
+    {
+        // Arrange
+        const string Text =
+            "flowchart TD\n  C{Think} -->|One| D[Laptop]\n  C -->|Two| E[iPhone]\n  C -->|Three| F[Car]";
+        DiagramShapeModel shape = Mermaid(Text, new Rectangle(Point.Empty, DiagramMermaid.SizeFor(Text, _style)));
+
+        // Act
+        var content = DiagramMermaid.ContentOf(shape, id => id);
+        var drawn = new DiagramModel(content.Shapes, content.Connectors);
+        List<RectangleF> labels =
+        [
+            .. content.Connectors.Select(c =>
+                DiagramTextLayout.OfLabel(c, DiagramRouter.PathOf(c, drawn)!.LabelCenter).Bounds),
+        ];
+
+        // Assert: each over its target, just above it, and none over another
+        for (int i = 0; i < labels.Count; i++)
+        {
+            Rectangle target = content.Shapes.Single(s => s.Id == content.Connectors[i].ToShapeId).Bounds;
+
+            Assert.InRange(labels[i].Left + (labels[i].Width / 2), target.Left, target.Right);
+            Assert.InRange(labels[i].Bottom, target.Top - 40, target.Top);
+
+            for (int j = i + 1; j < labels.Count; j++)
+            {
+                Assert.False(labels[i].IntersectsWith(labels[j]));
+            }
+        }
     }
 
     [Fact]

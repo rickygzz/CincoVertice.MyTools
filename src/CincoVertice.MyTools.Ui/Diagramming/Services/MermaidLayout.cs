@@ -156,7 +156,16 @@ public static class MermaidLayout
             _ => (width, height),
         };
 
-        return new Size((int)Math.Ceiling(Math.Max(width, 60)), (int)Math.Ceiling(Math.Max(height, 36)));
+        // Even, so a box's middle is on a whole pixel, as the next one's: a link between them is then straight
+        return new Size(Even(Math.Max(width, 60)), Even(Math.Max(height, 36)));
+    }
+
+    /// <summary>The even number of pixels at least as large.</summary>
+    public static int Even(float pixels)
+    {
+        int whole = (int)Math.Ceiling(pixels);
+
+        return whole + (whole % 2);
     }
 
     // The links that close a loop, found walking the links from each node in turn: they're laid out turned around

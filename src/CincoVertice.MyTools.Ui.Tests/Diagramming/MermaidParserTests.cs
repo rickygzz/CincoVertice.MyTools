@@ -36,6 +36,8 @@ public class MermaidParserTests
     [InlineData("A[Two<br>lines]", DiagramShapeKind.Rectangle, "Two\nlines")]
     [InlineData("A[\"Say #quot;hi#quot;\"]", DiagramShapeKind.Rectangle, "Say \"hi\"")]
     [InlineData("A", DiagramShapeKind.Rectangle, "A")]
+    [InlineData("A[fa:fa-car Car]", DiagramShapeKind.Rectangle, "Car")]
+    [InlineData("A(fab:fa-twitter Tweet fa:fa-heart)", DiagramShapeKind.RoundedRectangle, "Tweet")]
     public void ANode_HasTheShapeOfItsBrackets_AndTheirText(string node, DiagramShapeKind kind, string text)
     {
         // Act

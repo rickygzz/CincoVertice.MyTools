@@ -119,8 +119,9 @@ public static partial class DiagramMermaid
             : new Size(320, 120);
 
     /// <summary>
-    ///     The shapes and connectors an object holds, where they're drawn in its box, smaller when it's smaller than
-    ///     its layout, their fonts and lines too. Ids come from <paramref name="idOf"/>, given each one's in the layout.
+    ///     The shapes and connectors an object holds, where they're drawn in its box. In a smaller box, all is smaller
+    ///     to fit, fonts and lines too; in a larger one, the boxes keep their size and move apart to fill it, so the
+    ///     links between them grow. Ids come from <paramref name="idOf"/>, given each one's in the layout.
     /// </summary>
     public static (IReadOnlyList<DiagramShapeModel> Shapes, IReadOnlyList<DiagramConnectorModel> Connectors) ContentOf(
         DiagramShapeModel shape,
@@ -132,23 +133,30 @@ public static partial class DiagramMermaid
         }
 
         Rectangle box = shape.Bounds;
-        float scale = Math.Min(
-            1f,
-            Math.Min(
-                (box.Width - (2f * Padding)) / layout.Size.Width,
-                (box.Height - (2f * Padding)) / Math.Max(1, layout.Size.Height)));
+        float roomX = box.Width - (2f * Padding);
+        float roomY = box.Height - (2f * Padding);
+        float scale = Math.Min(1f, Math.Min(roomX / layout.Size.Width, roomY / Math.Max(1, layout.Size.Height)));
 
         if (scale <= 0.02f)
         {
             return ([], []);
         }
 
-        float left = box.Left + ((box.Width - (layout.Size.Width * scale)) / 2);
-        float top = box.Top + ((box.Height - (layout.Size.Height * scale)) / 2);
+        List<DiagramShapeModel> nodes = [.. layout.Shapes.Where(s => s.Kind != DiagramShapeKind.Container)];
+        Func<float, float> alongX = Spread(
+            nodes.Select(s => (s.Bounds.Left + (s.Bounds.Width / 2f)) * scale),
+            layout.Size.Width * scale,
+            roomX,
+            box.Left + Padding);
+        Func<float, float> alongY = Spread(
+            nodes.Select(s => (s.Bounds.Top + (s.Bounds.Height / 2f)) * scale),
+            layout.Size.Height * scale,
+            roomY,
+            box.Top + Padding);
 
-        Point At(Point point) => new(
-            (int)Math.Round(left + (point.X * scale)),
-            (int)Math.Round(top + (point.Y * scale)));
+        Point At(PointF point) => new(
+            (int)Math.Round(alongX(point.X * scale)),
+            (int)Math.Round(alongY(point.Y * scale)));
 
         DiagramStyleModel Scaled(DiagramStyleModel style) => style with
         {
@@ -156,19 +164,33 @@ public static partial class DiagramMermaid
             LineWidth = style.LineWidth == 0 ? 0 : Math.Max(1, (int)Math.Round(style.LineWidth * scale)),
         };
 
+        // A box keeps its size around where its middle goes; a subgraph's edges go where they're spread to, so it
+        // stays around its boxes
+        Rectangle Placed(DiagramShapeModel inside)
+        {
+            Rectangle bounds = inside.Bounds;
+
+            if (inside.Kind == DiagramShapeKind.Container)
+            {
+                Point topLeft = At(bounds.Location);
+                Point bottomRight = At(new PointF(bounds.Right, bounds.Bottom));
+
+                return Rectangle.FromLTRB(topLeft.X, topLeft.Y, bottomRight.X, bottomRight.Y);
+            }
+
+            Point center = At(new PointF(bounds.Left + (bounds.Width / 2f), bounds.Top + (bounds.Height / 2f)));
+            var size = new Size(MermaidLayout.Even(bounds.Width * scale), MermaidLayout.Even(bounds.Height * scale));
+
+            return new Rectangle(center.X - (size.Width / 2), center.Y - (size.Height / 2), size.Width, size.Height);
+        }
+
         List<DiagramShapeModel> shapes =
         [
-            .. layout.Shapes.Select(inside =>
+            .. layout.Shapes.Select(inside => inside with
             {
-                Point topLeft = At(inside.Bounds.Location);
-                Point bottomRight = At(new Point(inside.Bounds.Right, inside.Bounds.Bottom));
-
-                return inside with
-                {
-                    Id = idOf(inside.Id),
-                    Bounds = Rectangle.FromLTRB(topLeft.X, topLeft.Y, bottomRight.X, bottomRight.Y),
-                    Style = Scaled(inside.Style),
-                };
+                Id = idOf(inside.Id),
+                Bounds = Placed(inside),
+                Style = Scaled(inside.Style),
             }),
         ];
         List<DiagramConnectorModel> connectors =
@@ -178,12 +200,64 @@ public static partial class DiagramMermaid
                 Id = idOf(connector.Id),
                 FromShapeId = connector.FromShapeId is int from ? idOf(from) : null,
                 ToShapeId = connector.ToShapeId is int to ? idOf(to) : null,
-                Bends = connector.Bends?.Select(At).ToList(),
+                Bends = connector.Bends?.Select(point => At(point)).ToList(),
                 Style = Scaled(connector.Style),
             }),
         ];
 
-        return (shapes, connectors);
+        return (shapes, WithLabelsNearTheirEnd(shapes, connectors));
+    }
+
+    /// <summary>
+    ///     Where a point of the layout, already scaled, goes in the room there is along one side: from the first box's
+    ///     middle to the last one's, spread out to take the room that's more than the layout's, its margins kept; in
+    ///     the middle when it has room to spare and nothing to spread, as a single box.
+    /// </summary>
+    private static Func<float, float> Spread(IEnumerable<float> middles, float size, float room, float start)
+    {
+        List<float> all = [.. middles];
+        float first = all.Count > 0 ? all.Min() : 0;
+        float last = all.Count > 0 ? all.Max() : 0;
+        float extra = Math.Max(0, room - size);
+
+        if (last - first < 1)
+        {
+            return value => start + (extra / 2) + value;
+        }
+
+        float stretch = (last - first + extra) / (last - first);
+
+        return value => start + first + ((value - first) * stretch);
+    }
+
+    /// <summary>
+    ///     Each label on the last part of its link, near the box it goes to: links leaving a box together share their
+    ///     first parts, where their labels would be on top of each other.
+    /// </summary>
+    private static List<DiagramConnectorModel> WithLabelsNearTheirEnd(
+        List<DiagramShapeModel> shapes,
+        List<DiagramConnectorModel> connectors)
+    {
+        var drawn = new DiagramModel(shapes, connectors);
+
+        return
+        [
+            .. connectors.Select(connector =>
+            {
+                if (connector.Label.Length == 0
+                    || DiagramRouter.PathOf(connector, drawn) is not { Points.Count: >= 2 } path)
+                {
+                    return connector;
+                }
+
+                // Nearer its start than its arrowhead
+                PointF from = path.Points[^2];
+                PointF to = path.Points[^1];
+                var spot = new PointF(from.X + ((to.X - from.X) * 0.4f), from.Y + ((to.Y - from.Y) * 0.4f));
+
+                return connector with { LabelPosition = DiagramRouter.PartAlong(path.Points, spot) };
+            }),
+        ];
     }
 
     /// <summary>
