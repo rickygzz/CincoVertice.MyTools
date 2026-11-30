@@ -35,6 +35,7 @@ partial class ConfigEditorForm
         SaveButton = new ToolStripButton();
         RefreshButton = new ToolStripButton();
         ZoomButton = new ToolStripButton();
+        ThemeButton = new ToolStripButton();
         MainSplit = new SplitContainer();
         FilesList = new ListBox();
         CodeEditor = new CincoVertice.Common.Ui.Win.Controls.Rtf.CodeTextControl();
@@ -51,7 +52,8 @@ partial class ConfigEditorForm
         // ToolStrip
         //
         ToolStrip.GripStyle = ToolStripGripStyle.Hidden;
-        ToolStrip.Items.AddRange(new ToolStripItem[] { NewScriptButton, SaveButton, RefreshButton, ZoomButton });
+        ToolStrip.Items.AddRange(
+            new ToolStripItem[] { NewScriptButton, SaveButton, RefreshButton, ZoomButton, ThemeButton });
         ToolStrip.Location = new Point(0, 0);
         ToolStrip.Name = "ToolStrip";
         ToolStrip.Size = new Size(884, 25);
@@ -92,6 +94,16 @@ partial class ConfigEditorForm
         ZoomButton.Text = "100%";
         ZoomButton.ToolTipText = "Ctrl+wheel to zoom. Click, or Ctrl+0, for 100%";
         ZoomButton.Click += ZoomButton_Click;
+        //
+        // ThemeButton
+        //
+        ThemeButton.Alignment = ToolStripItemAlignment.Right;
+        ThemeButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
+        ThemeButton.Name = "ThemeButton";
+        ThemeButton.Overflow = ToolStripItemOverflow.Never;
+        ThemeButton.Text = "&Dark";
+        ThemeButton.ToolTipText = "Show the editor in dark colors";
+        ThemeButton.Click += ThemeButton_Click;
         //
         // MainSplit
         //
@@ -196,6 +208,7 @@ partial class ConfigEditorForm
     private ToolStripButton SaveButton;
     private ToolStripButton RefreshButton;
     private ToolStripButton ZoomButton;
+    private ToolStripButton ThemeButton;
     private SplitContainer MainSplit;
     private ListBox FilesList;
     private CincoVertice.Common.Ui.Win.Controls.Rtf.CodeTextControl CodeEditor;

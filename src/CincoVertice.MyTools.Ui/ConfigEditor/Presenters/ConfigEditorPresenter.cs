@@ -18,6 +18,7 @@ public sealed class ConfigEditorPresenter
     private readonly IEditableFileCatalog _catalog;
     private readonly IEditableFileStore _store;
     private readonly IEditableFileLanguage _language;
+    private readonly IConfigEditorSettingsStore? _settings;
 
     private IReadOnlyList<EditableFileModel> _files = [];
     private EditableFileModel? _file;
@@ -31,12 +32,20 @@ public sealed class ConfigEditorPresenter
         IConfigEditorView view,
         IEditableFileCatalog catalog,
         IEditableFileStore store,
-        IEditableFileLanguage language)
+        IEditableFileLanguage language,
+        IConfigEditorSettingsStore? settings = null)
     {
         _view = view;
         _catalog = catalog;
         _store = store;
         _language = language;
+        _settings = settings;
+
+        // Windows' mode until the user chose with the button
+        if (_settings?.Load()?.IsDark is bool isDark)
+        {
+            _view.ShowTheme(isDark);
+        }
 
         _view.FileSelected += View_FileSelected;
         _view.TextEdited += View_TextEdited;
@@ -49,6 +58,7 @@ public sealed class ConfigEditorPresenter
         _view.SuggestionsRequested += View_SuggestionsRequested;
         _view.SuggestionChosen += View_SuggestionChosen;
         _view.HoverRequested += View_HoverRequested;
+        _view.ThemeToggled += View_ThemeToggled;
     }
 
     /// <summary>The file shown; null before one is.</summary>
@@ -256,6 +266,15 @@ public sealed class ConfigEditorPresenter
         {
             hover.Text = _language.Describe(_file.Kind, _view.CodeText, hover.Position);
         }
+    }
+
+    // Kept for the next window, and for the editor opened next time
+    private void View_ThemeToggled(object? sender, EventArgs e)
+    {
+        bool isDark = !_view.IsDark;
+
+        _view.ShowTheme(isDark);
+        _settings?.Save(new ConfigEditorSettingsModel(isDark));
     }
 
     private string TypedOf(CodeSuggestionsModel suggestions)

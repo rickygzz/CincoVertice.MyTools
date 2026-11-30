@@ -1,6 +1,7 @@
 ﻿using System.ComponentModel;
 using CincoVertice.Common.Ui.Win.Controls.Rtf;
 using CincoVertice.Common.Utils.Highlighting;
+using CincoVertice.Common.WinApi.Helpers;
 using CincoVertice.MyTools.Ui.ConfigEditor.Models;
 using CincoVertice.MyTools.Ui.ConfigEditor.Presenters;
 using CincoVertice.MyTools.Ui.ConfigEditor.Views;
@@ -26,11 +27,22 @@ public partial class ConfigEditorForm : Form, IConfigEditorView
     private SuggestionTrigger? _pendingTrigger;
     private IReadOnlyList<CodeSuggestionModel> _suggestions = [];
     private int _suggestionNameWidth;
+    private bool _isDark;
+    private Color _textColor = SystemColors.WindowText;
+    private Color _detailColor = SystemColors.GrayText;
 
     public ConfigEditorForm()
+        : this(DarkMode.IsOn())
+    {
+    }
+
+    /// <param name="isDark">Dark, whatever Windows' mode is; for the tests.</param>
+    internal ConfigEditorForm(bool isDark)
     {
         InitializeComponent();
         VersionInTitle.Attach(this);
+        _isDark = isDark;
+        ApplyColors();
 
         // As high as its text on the monitor the window is on
         DpiFollower.Attach(
@@ -68,6 +80,12 @@ public partial class ConfigEditorForm : Form, IConfigEditorView
     public event EventHandler<int>? SuggestionChosen;
 
     public event EventHandler<CodeHoverModel>? HoverRequested;
+
+    public event EventHandler? ThemeToggled;
+
+    [Browsable(false)]
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public bool IsDark => _isDark;
 
     public string CodeText => CodeEditor.Text;
 
@@ -132,6 +150,24 @@ public partial class ConfigEditorForm : Form, IConfigEditorView
     public void ShowTitle(string title)
     {
         Text = title;
+    }
+
+    public void ShowTheme(bool isDark)
+    {
+        if (isDark == _isDark)
+        {
+            return;
+        }
+
+        _isDark = isDark;
+        ApplyColors();
+
+        if (IsHandleCreated)
+        {
+            ApplyWindowTheme();
+        }
+
+        Invalidate(invalidateChildren: true);
     }
 
     public void ShowCanSave(bool canSave)
@@ -252,6 +288,61 @@ public partial class ConfigEditorForm : Form, IConfigEditorView
         }
 
         return base.ProcessCmdKey(ref msg, keyData);
+    }
+
+    /// <summary>Windows draws the title bar and the scroll bars; dark, it's told so once they're there.</summary>
+    protected override void OnLoad(EventArgs e)
+    {
+        base.OnLoad(e);
+
+        if (_isDark)
+        {
+            ApplyWindowTheme();
+        }
+    }
+
+    private void ApplyWindowTheme()
+    {
+        DarkMode.UseDarkTitleBar(Handle, _isDark);
+
+        foreach (Control control in new Control[] { CodeEditor, FilesList, ProblemsList, SuggestionsList })
+        {
+            DarkMode.UseDarkScrollBars(control.Handle, _isDark);
+        }
+    }
+
+    // The toolbar, the lists and the code; the title bar and scroll bars once there's a window
+    private void ApplyColors()
+    {
+        Color back = _isDark ? DarkColorTable.Background : SystemColors.Control;
+        Color box = _isDark ? Color.FromArgb(30, 30, 30) : SystemColors.Window;
+        _textColor = _isDark ? DarkColorTable.Text : SystemColors.WindowText;
+        _detailColor = _isDark ? Color.FromArgb(150, 150, 150) : SystemColors.GrayText;
+
+        BackColor = back;
+        MainSplit.BackColor = back;
+
+        if (_isDark)
+        {
+            ToolStrip.Renderer = new DarkToolStripRenderer();
+        }
+        else
+        {
+            ToolStrip.RenderMode = ToolStripRenderMode.ManagerRenderMode;
+        }
+
+        ToolStrip.BackColor = back;
+        ToolStrip.ForeColor = _isDark ? DarkColorTable.Text : SystemColors.ControlText;
+        ThemeButton.Text = _isDark ? "&Light" : "&Dark";
+        ThemeButton.ToolTipText = _isDark ? "Show the editor in light colors" : "Show the editor in dark colors";
+
+        foreach (ListBox list in new[] { FilesList, ProblemsList, SuggestionsList })
+        {
+            list.BackColor = box;
+            list.ForeColor = _textColor;
+        }
+
+        CodeEditor.IsDark = _isDark;
     }
 
     // While the suggestions show, the keys that choose among them go to them, not to the text
@@ -431,8 +522,8 @@ public partial class ConfigEditorForm : Form, IConfigEditorView
 
         CodeSuggestionModel item = _suggestions[e.Index];
         bool isSelected = (e.State & DrawItemState.Selected) != 0;
-        Color text = isSelected ? SystemColors.HighlightText : SystemColors.WindowText;
-        Color detail = isSelected ? SystemColors.HighlightText : SystemColors.GrayText;
+        Color text = isSelected ? SystemColors.HighlightText : _textColor;
+        Color detail = isSelected ? SystemColors.HighlightText : _detailColor;
         const TextFormatFlags flags = TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis
             | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
         int padding = LogicalToDeviceUnits(4);
@@ -462,6 +553,8 @@ public partial class ConfigEditorForm : Form, IConfigEditorView
     }
 
     private void SaveButton_Click(object? sender, EventArgs e) => SaveRequested?.Invoke(this, EventArgs.Empty);
+
+    private void ThemeButton_Click(object? sender, EventArgs e) => ThemeToggled?.Invoke(this, EventArgs.Empty);
 
     private void RefreshButton_Click(object? sender, EventArgs e) =>
         RefreshFilesRequested?.Invoke(this, EventArgs.Empty);

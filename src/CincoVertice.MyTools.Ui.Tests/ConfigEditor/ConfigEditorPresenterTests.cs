@@ -504,6 +504,65 @@ public class ConfigEditorPresenterTests
         Assert.Equal("edited", _view.CodeText);
     }
 
+    [Fact]
+    public void Theme_FollowsWindowsUntilChosen_ThenTheChoiceIsKeptForTheNextWindow()
+    {
+        // Arrange: Windows is light, nothing chosen yet
+        var settings = new FakeSettings();
+        var view = new FakeView();
+        var presenter = new ConfigEditorPresenter(view, _catalog, _store, _language, settings);
+
+        // Act
+        bool before = view.IsDark;
+        view.ToggleTheme();
+        var next = new FakeView();
+        _ = new ConfigEditorPresenter(next, _catalog, _store, _language, settings);
+
+        // Assert
+        Assert.NotNull(presenter);
+        Assert.False(before);
+        Assert.True(view.IsDark);
+        Assert.Equal(new ConfigEditorSettingsModel(true), settings.Saved);
+        Assert.True(next.IsDark);
+    }
+
+    [Fact]
+    public void Theme_IsKeptInAFile_AndABrokenFileIsNoChoice()
+    {
+        // Arrange
+        string folder = Path.Combine(Path.GetTempPath(), "ConfigEditorSettings_" + Guid.NewGuid());
+        string path = Path.Combine(folder, "config", "configeditor.json");
+        var store = new CincoVertice.MyTools.Ui.ConfigEditor.Services.JsonFileConfigEditorSettingsStore(path);
+
+        try
+        {
+            // Act
+            ConfigEditorSettingsModel? none = store.Load();
+            store.Save(new ConfigEditorSettingsModel(false));
+            ConfigEditorSettingsModel? saved = store.Load();
+            File.WriteAllText(path, "{ broken");
+            ConfigEditorSettingsModel? broken = store.Load();
+
+            // Assert
+            Assert.Null(none);
+            Assert.Equal(new ConfigEditorSettingsModel(false), saved);
+            Assert.Null(broken);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private sealed class FakeSettings : IConfigEditorSettingsStore
+    {
+        public ConfigEditorSettingsModel? Saved { get; private set; }
+
+        public ConfigEditorSettingsModel? Load() => Saved;
+
+        public void Save(ConfigEditorSettingsModel settings) => Saved = settings;
+    }
+
     private sealed class FakeView : IConfigEditorView
     {
         public event EventHandler<EditableFileModel>? FileSelected;
@@ -527,6 +586,8 @@ public class ConfigEditorPresenterTests
         public event EventHandler<int>? SuggestionChosen;
 
         public event EventHandler<CodeHoverModel>? HoverRequested;
+
+        public event EventHandler? ThemeToggled;
 
         public string? Hover(int position)
         {
@@ -581,6 +642,12 @@ public class ConfigEditorPresenterTests
         public void ShowProblems(IReadOnlyList<EditableFileProblemModel> problems) => Problems = problems;
 
         public void ShowTitle(string title) => Title = title;
+
+        public bool IsDark { get; set; }
+
+        public void ShowTheme(bool isDark) => IsDark = isDark;
+
+        public void ToggleTheme() => ThemeToggled?.Invoke(this, EventArgs.Empty);
 
         public void ShowCanSave(bool canSave) => CanSave = canSave;
 

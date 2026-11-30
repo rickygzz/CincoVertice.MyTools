@@ -1,6 +1,7 @@
 ﻿using System.Drawing;
 using System.Windows.Forms;
 using CincoVertice.Common.Ui.Win.Controls.Rtf;
+using CincoVertice.Common.Utils.Highlighting;
 using Xunit;
 
 namespace CincoVertice.MyTools.Ui.Win.Tests.Controls;
@@ -306,6 +307,62 @@ public class CodeTextControlTests
         Assert.Equal("xyz", textBefore);
         Assert.Equal(control.BackColor.ToArgb(), firstAfter.ToArgb());
         Assert.Equal("x", control.Text);
+    }
+
+    [Fact]
+    public void ColorsAndBackgrounds_StayWhenTheFontChanges_AsWhenTheWindowGoesToAMonitorWithOtherScaling()
+    {
+        // Arrange: "class" a keyword, "A" with a background
+        using TestControl control = Create();
+        control.SetCode("class A");
+        control.SetHighlights([new CodeSpan(0, 5, CodeSpanKind.Keyword)]);
+        control.SetBackgrounds([new CodeBackground(6, 1, Color.Yellow)]);
+        Color keyword = ColorAt(control, 0);
+
+        // Act: what WinForms does to the text box's font at the new scaling
+        control.Font = new Font("Consolas", 12.5f);
+
+        // Assert
+        Assert.NotEqual(control.ForeColor.ToArgb(), keyword.ToArgb());
+        Assert.Equal(keyword.ToArgb(), ColorAt(control, 0).ToArgb());
+        Assert.Equal(control.ForeColor.ToArgb(), ColorAt(control, 6).ToArgb());
+        Assert.Equal(Color.Yellow.ToArgb(), BackColorAt(control, 6).ToArgb());
+    }
+
+    [Fact]
+    public void Dark_ColorsTheTextTheGutterAndTheBackground_AndLightPutsThemBack()
+    {
+        // Arrange
+        using TestControl control = Create();
+        control.SetCode("class A");
+        control.SetHighlights([new CodeSpan(0, 5, CodeSpanKind.Keyword)]);
+        (int Back, int Fore, int Keyword, int Gutter) light = Colors(control);
+
+        // Act
+        control.IsDark = true;
+        (int Back, int Fore, int Keyword, int Gutter) dark = Colors(control);
+        control.IsDark = false;
+
+        // Assert: dark is darker behind and lighter in front, everywhere
+        Assert.True(Color.FromArgb(dark.Back).GetBrightness() < 0.2f);
+        Assert.True(Color.FromArgb(dark.Fore).GetBrightness() > 0.6f);
+        Assert.True(Color.FromArgb(dark.Gutter).GetBrightness() < 0.25f);
+        Assert.NotEqual(light.Keyword, dark.Keyword);
+        Assert.NotEqual(dark.Fore, dark.Keyword);
+        Assert.Equal(light, Colors(control));
+
+        static (int, int, int, int) Colors(TestControl control) => (
+            control.BackColor.ToArgb(),
+            ColorAt(control, 6).ToArgb(),
+            ColorAt(control, 0).ToArgb(),
+            control.GutterBackColor.ToArgb());
+    }
+
+    private static Color ColorAt(CodeTextControl control, int index)
+    {
+        control.Select(index, 1);
+
+        return control.SelectionColor;
     }
 
     private static Color BackColorAt(CodeTextControl control, int index)

@@ -299,6 +299,48 @@ public sealed class ConfigEditorTests : IDisposable
     }
 
     [Fact]
+    public void Form_TheThemeButton_ShowsItDark_AndTheNextWindowOpensDark()
+    {
+        // Arrange: Windows light, nothing chosen yet
+        Directory.CreateDirectory(_folder);
+        string path = Path.Combine(_folder, "hotkeys.cfg");
+        File.WriteAllText(path, "# top\nKnown = Ctrl+Alt+1\n");
+        var settings = new JsonFileConfigEditorSettingsStore(Path.Combine(_folder, "configeditor.json"));
+        using var form = new ConfigEditorForm(isDark: false)
+        {
+            StartPosition = FormStartPosition.Manual,
+            Location = new Point(-5000, 100),
+        };
+        var presenter = new ConfigEditorPresenter(
+            form,
+            CreateCatalog(),
+            new EditableFileStore(),
+            CreateLanguage(),
+            settings);
+        presenter.Open(path);
+        form.Show();
+        CodeTextControl editor = form.Controls.Find("CodeEditor", searchAllChildren: true)
+            .OfType<CodeTextControl>()
+            .Single();
+        ToolStripItem button = form.Controls.OfType<ToolStrip>().Single().Items["ThemeButton"]!;
+        string lightButton = button.Text!;
+
+        // Act
+        button.PerformClick();
+        using var next = new ConfigEditorForm(isDark: false);
+        _ = new ConfigEditorPresenter(next, CreateCatalog(), new EditableFileStore(), CreateLanguage(), settings);
+
+        // Assert
+        Assert.Equal("&Dark", lightButton);
+        Assert.True(form.IsDark);
+        Assert.True(editor.IsDark);
+        Assert.True(editor.BackColor.GetBrightness() < 0.2f);
+        Assert.Equal("&Light", button.Text);
+        Assert.Equal(new ConfigEditorSettingsModel(true), settings.Load());
+        Assert.True(next.IsDark);
+    }
+
+    [Fact]
     public void Form_SavingKeepsTheFilesNewLines()
     {
         // Arrange

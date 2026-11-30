@@ -1,5 +1,6 @@
 ﻿using CincoVertice.MyTools.Ui.ConfigEditor.Interfaces;
 using CincoVertice.MyTools.Ui.ConfigEditor.Presenters;
+using CincoVertice.MyTools.Ui.ConfigEditor.Services;
 using CincoVertice.MyTools.Ui.Help.Services;
 using CincoVertice.MyTools.Ui.Win.Help.Services;
 using CincoVertice.MyTools.Ui.Win.Shell.Services;
@@ -17,6 +18,8 @@ public sealed class ConfigEditorWindowService
     private readonly IEditableFileLanguage _language;
     private readonly AppIconService _appIcon;
     private readonly HelpWindowService _help;
+    private readonly JsonFileConfigEditorSettingsStore _settings =
+        new(Path.Combine(AppContext.BaseDirectory, "config", "configeditor.json"));
 
     private ConfigEditorForm? _form;
     private ConfigEditorPresenter? _presenter;
@@ -41,7 +44,7 @@ public sealed class ConfigEditorWindowService
         if (_form is null || _presenter is null)
         {
             _form = new ConfigEditorForm { Icon = _appIcon.Current };
-            _presenter = new ConfigEditorPresenter(_form, _catalog, _store, _language);
+            _presenter = new ConfigEditorPresenter(_form, _catalog, _store, _language, _settings);
             _form.FormClosed += Form_FormClosed;
 
             // The page about the file open then: hotkeys.cfg's, a script's...

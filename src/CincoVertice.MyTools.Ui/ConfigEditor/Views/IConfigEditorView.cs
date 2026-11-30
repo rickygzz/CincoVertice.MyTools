@@ -39,6 +39,12 @@ public interface IConfigEditorView
     /// <summary>Raised when the pointer rests on a character, for what to show about the name there.</summary>
     event EventHandler<CodeHoverModel>? HoverRequested;
 
+    /// <summary>Raised when the user asks for the other colors, dark or light.</summary>
+    event EventHandler? ThemeToggled;
+
+    /// <summary>Whether it's shown dark: as Windows' mode when it opened, until <see cref="ShowTheme"/>.</summary>
+    bool IsDark { get; }
+
     /// <summary>The text being edited, with \n for every new line.</summary>
     string CodeText { get; }
 
@@ -54,6 +60,9 @@ public interface IConfigEditorView
     void ShowProblems(IReadOnlyList<EditableFileProblemModel> problems);
 
     void ShowTitle(string title);
+
+    /// <summary>Light text on dark, or dark on light: the window, its lists and the code's colors.</summary>
+    void ShowTheme(bool isDark);
 
     /// <summary>Whether the text can be saved: there's no file open when one couldn't be read.</summary>
     void ShowCanSave(bool canSave);
