@@ -1,5 +1,6 @@
 ﻿using CincoVertice.Common.WinApi.Hotkey;
 using CincoVertice.Common.WinApi.Libs.Enums;
+using CincoVertice.MyTools.Ui.HotkeyEditor.Interfaces;
 using CincoVertice.MyTools.Ui.Shell.Interfaces;
 using CincoVertice.MyTools.Ui.Shell.Models;
 using CincoVertice.MyTools.Ui.Win.Scripting.Actions;
@@ -13,7 +14,7 @@ namespace CincoVertice.MyTools.Ui.Win.Shell.Services;
 ///     tells when hotkeys.cfg or the scripts change. Must be used on the UI thread, since the hotkey window receives
 ///     its messages there.
 /// </summary>
-public sealed class GlobalHotkeyService : IHotkeyRegistrar, IDisposable
+public sealed class GlobalHotkeyService : IHotkeyRegistrar, IHotkeyPause, IDisposable
 {
     private readonly AppActionCatalog _actionCatalog;
     private readonly HotkeyConfigService _hotkeyConfig;
@@ -112,6 +113,20 @@ public sealed class GlobalHotkeyService : IHotkeyRegistrar, IDisposable
         ];
 
         return new HotkeyRegistrationModel(problems, scripts, others);
+    }
+
+    /// <summary>
+    ///     Turns every hotkey off, so the hotkeys window gets a shortcut pressed instead of Windows running its action.
+    /// </summary>
+    public void Pause()
+    {
+        _hotkeys.UnregisterAll();
+    }
+
+    /// <summary>Registers the hotkeys of hotkeys.cfg again, as they were before <see cref="Pause"/>.</summary>
+    public void Resume()
+    {
+        _ = Register();
     }
 
     private void FilesWatcher_Changed(object? sender, EventArgs e)

@@ -18,6 +18,7 @@
 | `DiagramEditor` | Ctrl+Alt+D | Opens a new diagram editor window |
 | `CheckFolder` | none | Pick a folder, check the C# standard |
 | `CompareFiles` | none | Opens a new Compare files window. See [Compare Files](15-compare-files.md). |
+| `OpenHotkeyEditor` | none | Opens the hotkeys window: every action with its shortcut, to assign one by pressing it or remove it. See [The hotkeys window](#the-hotkeys-window). |
 | `ShowKeyboard` | none | Shows a drawn keyboard with your hotkeys on its keys, or what your keyboard layout types. See [Keyboard](21-keyboard.md). |
 | `FixFolder` | none | Pick a folder, fix it in place, with the fixers ticked in the tray menu |
 | `EditHotkeys` | none | Opens `hotkeys.cfg` in the config editor |
@@ -86,7 +87,23 @@ TransformText = Ctrl+Alt+X
 
 The file is created only if it does not exist.
 
+## The hotkeys window
+
+Right-click the tray icon and choose **Hotkeys...** to see every action and script in a list, with its shortcut, or **none**, what it does, and its default shortcut. A script with a value after its shortcut (see [Script hotkeys with a value](#script-hotkeys-with-a-value)) has a row for each value. Asking for the window while it's open brings it to the front.
+
+- **Assign shortcut...** (or **Enter**, or a double-click on the row): a blue bar says "Press the shortcut for ...". Press the keys together, as you will to use it, for example **Ctrl+Alt+G**. While the window waits, your hotkeys are off, so pressing one that's taken doesn't run its action. **Esc**, or clicking another window, cancels.
+  - A shortcut needs Ctrl, Alt, Shift or Win, except F1 to F24 alone. The window says so, and waits for another.
+  - A shortcut another action has: the window asks whether to take it from that action, which then has none.
+- **Remove shortcut** (or **Delete**): the action has no hotkey from now on. Its line in `hotkeys.cfg` stays, with a `#` before it, so assigning a shortcut again later takes the `#` away.
+- **Edit as text...**: opens `hotkeys.cfg` in the config editor, as **Edit hotkeys...** does.
+
+Every change is saved in `hotkeys.cfg` at once, and applies at once, as when you save the file yourself. The window changes only the action's own line: your comments, the order of the lines and the other lines stay as they were. An action that has no line yet gets one at the end. The window reads the file again whenever it comes to the front, so a change you made in the config editor shows there too.
+
+A shortcut that can't be used, written by hand in the file, is red; point at it to see why.
+
 ## How to change a hotkey
+
+The [hotkeys window](#the-hotkeys-window) does it for you. To change the file itself:
 
 1. Right-click the tray icon and choose **Edit hotkeys...**.
 2. Change a line, or remove the `#` from a commented line and finish the shortcut, for example `GoogleSearch = Ctrl+Alt+G`.

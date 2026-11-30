@@ -13,6 +13,7 @@ using CincoVertice.MyTools.Ui.Win.Diagramming.Actions;
 using CincoVertice.MyTools.Ui.Win.Diff.Actions;
 using CincoVertice.MyTools.Ui.Win.Help.Actions;
 using CincoVertice.MyTools.Ui.Win.JsonEditor.Actions;
+using CincoVertice.MyTools.Ui.Win.HotkeyEditor.Actions;
 using CincoVertice.MyTools.Ui.Win.Keyboard.Actions;
 using CincoVertice.MyTools.Ui.Win.RegexTester.Actions;
 using CincoVertice.MyTools.Ui.Win.Scripting.Actions;
@@ -66,6 +67,7 @@ public sealed class TrayApplicationContext : ApplicationContext, ITrayView, IUpd
         CheckFolderAction checkFolderAction,
         FixFolderAction fixFolderAction,
         EditHotkeysAction editHotkeysAction,
+        OpenHotkeyEditorAction openHotkeyEditorAction,
         ToggleActivityAction toggleActivityAction,
         ToggleKeepAwakeAction toggleKeepAwakeAction,
         EditActivitySettingsAction editActivitySettingsAction,
@@ -108,6 +110,7 @@ public sealed class TrayApplicationContext : ApplicationContext, ITrayView, IUpd
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(_actionsMenu);
         menu.Items.Add(_scriptsMenu);
+        AddAction(menu.Items, "Hotke&ys...", openHotkeyEditorAction);
         _editHotkeysItem = AddAction(menu.Items, "Edit &hotkeys...", editHotkeysAction);
 
         // For when the file watcher misses a change, e.g. on a network drive

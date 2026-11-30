@@ -41,6 +41,9 @@
     <Compile Update="Help\HelpForm.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Update="HotkeyEditor\HotkeyEditorForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Update="JsonEditor\JsonEditorForm.cs">
       <SubType>Form</SubType>
     </Compile>

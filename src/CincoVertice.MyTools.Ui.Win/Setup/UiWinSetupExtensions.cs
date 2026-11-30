@@ -16,6 +16,7 @@ using CincoVertice.MyTools.Ui.Diagramming.Interfaces;
 using CincoVertice.MyTools.Ui.Diagramming.Services;
 using CincoVertice.MyTools.Ui.Help.Interfaces;
 using CincoVertice.MyTools.Ui.Help.Services;
+using CincoVertice.MyTools.Ui.HotkeyEditor.Interfaces;
 using CincoVertice.MyTools.Ui.Keyboard.Interfaces;
 using CincoVertice.MyTools.Ui.SettingsBackup.Presenters;
 using CincoVertice.MyTools.Ui.SettingsBackup.Services;
@@ -41,6 +42,8 @@ using CincoVertice.MyTools.Ui.Win.Diagramming.Services;
 using CincoVertice.MyTools.Ui.Win.Diff.Actions;
 using CincoVertice.MyTools.Ui.Win.Help.Actions;
 using CincoVertice.MyTools.Ui.Win.Help.Services;
+using CincoVertice.MyTools.Ui.Win.HotkeyEditor.Actions;
+using CincoVertice.MyTools.Ui.Win.HotkeyEditor.Services;
 using CincoVertice.MyTools.Ui.Win.Hotstrings.Services;
 using CincoVertice.MyTools.Ui.Win.JsonEditor.Actions;
 using CincoVertice.MyTools.Ui.Win.Keyboard.Actions;
@@ -110,6 +113,7 @@ public static class UiWinSetupExtensions
 
         services.AddSingleton<GlobalHotkeyService>();
         services.AddSingleton<IHotkeyRegistrar>(sp => sp.GetRequiredService<GlobalHotkeyService>());
+        services.AddSingleton<IHotkeyPause>(sp => sp.GetRequiredService<GlobalHotkeyService>());
         services.AddSingleton<IStartWithWindows>(_ => StartWithWindowsService.ForCurrentUser());
 
         // Releases are on GitHub, in the csproj's <RepositoryUrl>; looking at start is a setting, off until turned on
@@ -142,6 +146,16 @@ public static class UiWinSetupExtensions
         services.AddSingleton<ToggleActivityAction>();
         services.AddSingleton<ToggleKeepAwakeAction>();
         services.AddSingleton<EditHotkeysAction>();
+
+        // The hotkeys window; the actions and the hotkeys asked when it opens, as both read the catalog that holds it
+        services.AddSingleton(sp => new HotkeyEditorWindowService(
+            () => sp.GetRequiredService<AppActionCatalog>().GetActions().ToList(),
+            sp.GetRequiredService<HotkeyConfigService>(),
+            () => sp.GetRequiredService<IHotkeyPause>(),
+            sp.GetRequiredService<ConfigEditorWindowService>(),
+            sp.GetRequiredService<AppIconService>(),
+            sp.GetRequiredService<HelpWindowService>()));
+        services.AddSingleton<OpenHotkeyEditorAction>();
         services.AddSingleton<EditActivitySettingsAction>();
         services.AddSingleton<OpenScriptsFolderAction>();
         services.AddSingleton<EditScriptsAction>();
@@ -274,6 +288,7 @@ public static class UiWinSetupExtensions
         services.AddSingleton<IAppAction>(sp => sp.GetRequiredService<CheckFolderAction>());
         services.AddSingleton<IAppAction>(sp => sp.GetRequiredService<FixFolderAction>());
         services.AddSingleton<IAppAction>(sp => sp.GetRequiredService<EditHotkeysAction>());
+        services.AddSingleton<IAppAction>(sp => sp.GetRequiredService<OpenHotkeyEditorAction>());
         services.AddSingleton<IAppAction>(sp => sp.GetRequiredService<EditActivitySettingsAction>());
         services.AddSingleton<IAppAction>(sp => sp.GetRequiredService<OpenScriptsFolderAction>());
         services.AddSingleton<IAppAction>(sp => sp.GetRequiredService<EditScriptsAction>());
