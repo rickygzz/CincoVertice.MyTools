@@ -91,6 +91,8 @@ The file is created only if it does not exist.
 
 Right-click the tray icon and choose **Hotkeys...** to see every action and script in a list, with its shortcut, or **none**, what it does, and its default shortcut. A script with a value after its shortcut (see [Script hotkeys with a value](#script-hotkeys-with-a-value)) has a row for each value. Asking for the window while it's open brings it to the front.
 
+![The hotkeys window with its Actions, Configuration and Scripts lists, each action with its shortcut or none, what it does and its default](images/hotkeys-window.png)
+
 The rows are in three lists, each under a bold title on a colored band that says how many it has and how many of them have a shortcut. Click a title, or select it and press **Enter**, **Space** or **Left**, to collapse its list; again, or **Right**, opens it:
 
 - **Actions**: the tools, such as snipping, the calculator and the window zones.

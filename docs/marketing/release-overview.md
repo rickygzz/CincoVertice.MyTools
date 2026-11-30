@@ -12,11 +12,12 @@ Try these first:
 - **Ctrl+Alt+T:** capture words on screen and paste them as text.
 - **Ctrl+Alt+R:** record a selected area, then save MP4 or GIF.
 - **Ctrl+Alt+C:** calculate or convert; try `10 km to mi`.
-- **Ctrl+Alt+D:** draw a diagram and save editable SVG, PNG, or PDF.
+- **Ctrl+Alt+D:** draw a diagram, or write a Mermaid flowchart that lays itself out; save editable SVG, PNG, or PDF.
 - **Tray > Compare files...:** see changed lines and words, then edit either side.
+- **Tray > Hotkeys...:** see every shortcut, and press a new one to assign it.
 
-There is more in the tray: custom window layouts, a color picker, a mouse spotlight, Keep Awake, customizable
-shortcuts, and scripts for repeated tasks.
+There is more in the tray: custom window layouts, a color picker, a mouse spotlight, Keep Awake, text transforms
+(**Ctrl+Alt+X**), hotstrings, a JSON editor (**Ctrl+Alt+J**), a regex tester, and scripts for repeated tasks.
 
 [Screenshots and first steps](https://github.com/rickygzz/CincoVertice.MyTools#see-it-in-action) ·
 [Download the latest release](https://github.com/rickygzz/CincoVertice.MyTools/releases/latest) ·

@@ -2,6 +2,8 @@
 
 An editor for JSON files: colors, line numbers, sections that collapse, a tree of the values, the path of any value, and a search that takes text or JMESPath expressions, with suggestions as you type. It also checks a JSON Schema, sorts keys, repairs almost-JSON, compares, and converts to YAML and CSV.
 
+![The JSON editor with a sample weekend-trip document in colors, line numbers and collapsible sections, and its tree of values on the left](images/json-editor.png)
+
 Open it from the tray menu's **JSON editor**, or with **Ctrl+Alt+J**. Each time opens another window. Open a file with **Open...** (Ctrl+O), by dropping it on the window, or paste JSON into a new one.
 
 ## Tabs

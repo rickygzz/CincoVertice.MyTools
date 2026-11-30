@@ -11,6 +11,12 @@ using CincoVertice.MyTools.Ui.Diagramming.Services;
 using CincoVertice.MyTools.Ui.Diff.Models;
 using CincoVertice.MyTools.Ui.Diff.Presenters;
 using CincoVertice.MyTools.Ui.Diff.Services;
+using CincoVertice.MyTools.Ui.HotkeyEditor.Models;
+using CincoVertice.MyTools.Ui.JsonEditor.Interfaces;
+using CincoVertice.MyTools.Ui.JsonEditor.Models;
+using CincoVertice.MyTools.Ui.JsonEditor.Presenters;
+using CincoVertice.MyTools.Ui.Win.HotkeyEditor;
+using CincoVertice.MyTools.Ui.Win.JsonEditor;
 using CincoVertice.MyTools.Ui.Snipping.Models;
 using CincoVertice.MyTools.Ui.Zones.Models;
 using CincoVertice.MyTools.Ui.Win.Calculator;
@@ -49,6 +55,9 @@ internal static class Program
         Colors();
         Zones();
         Scripts();
+        Mermaid();
+        Hotkeys();
+        Json();
     }
 
     private static void Capture(Form form, string name, Size? size = null)
@@ -208,6 +217,9 @@ internal static class Program
             throw new InvalidOperationException($"The sample script has an error: {error.Description}");
         }
         var form = new ConfigEditorForm();
+
+        // Light, whatever Windows' mode is, as the other screenshots
+        form.ShowTheme(false);
         var file = new EditableFileModel("SearchTheWeb.mts", "SearchTheWeb.mts", EditableFileKind.Script);
         form.ShowFiles([new("hotkeys.cfg", "hotkeys.cfg", EditableFileKind.Hotkeys), file], file);
         form.ShowCode(script.ReplaceLineEndings("\n"));
@@ -216,5 +228,115 @@ internal static class Program
         form.ShowCanSave(true);
         form.ShowProblems([]);
         Capture(form, "scripts", new Size(1020, 570));
+    }
+
+    // A Mermaid flowchart in the diagram editor, laid out by itself, in the editor's usual style
+    private static void Mermaid()
+    {
+        DiagramStyleModel style = new(Color.FromArgb(224, 239, 255), Color.FromArgb(39, 102, 171), 2,
+            false, Color.FromArgb(25, 53, 85), 16);
+        const string text = """
+            flowchart TD
+                A([Friday evening]) --> B{Rain forecast?}
+                B -->|Yes| C[Museum and cafe]
+                B -->|No| D[Hike to the lake]
+                C --> E[(Trip photos)]
+                D --> E
+            """;
+        Size size = DiagramMermaid.SizeFor(text, style);
+        var shape = new DiagramShapeModel(1, DiagramShapeKind.Mermaid,
+            new Rectangle(new Point(60, 40), new Size(size.Width + 120, size.Height + 40)), text, style);
+        var diagram = new DiagramModel([shape], []);
+        var form = new DiagramEditorForm();
+        form.ShowSizes([1, 2, 3, 4, 6], [12, 14, 16, 18, 20, 24, 28], [0, 1, 2, 3]);
+        form.ShowStyle(style, DiagramRouting.Straight, DiagramArrowHeads.End);
+        form.ShowTool(DiagramTool.Mermaid);
+        form.ShowDocument("weekend-choices.svg", false);
+        form.ShowPropertiesPanel(false);
+        form.ShowImagesPanel(false);
+        form.ShowLayersPanel(false);
+        form.ShowZoom(100);
+        form.ShowScene(new(diagram, new HashSet<int>(), new HashSet<int>(), new(1, Point.Empty), null, [], null, null, null));
+        Capture(form, "diagram-mermaid", new Size(900, 640));
+    }
+
+    // Actions with the shortcuts a first run gives them, and the two example scripts: one given the shortcut its
+    // comment suggests, one with none yet
+    private static void Hotkeys()
+    {
+        (string Name, string? Shortcut, HotkeyCategory Category)[] actions =
+        [
+            ("CompareFiles", null, HotkeyCategory.Actions),
+            ("DiagramEditor", "Ctrl+Alt+D", HotkeyCategory.Actions),
+            ("OpenJsonEditor", "Ctrl+Alt+J", HotkeyCategory.Actions),
+            ("PickColor", "Ctrl+Alt+P", HotkeyCategory.Actions),
+            ("RecordScreen", "Ctrl+Alt+R", HotkeyCategory.Actions),
+            ("ShowCalculator", "Ctrl+Alt+C", HotkeyCategory.Actions),
+            ("SnipAndEdit", "Ctrl+Alt+S", HotkeyCategory.Actions),
+            ("SnipText", "Ctrl+Alt+T", HotkeyCategory.Actions),
+            ("TransformText", "Ctrl+Alt+X", HotkeyCategory.Actions),
+            ("BackUpSettings", null, HotkeyCategory.Configuration),
+            ("EditHotkeys", null, HotkeyCategory.Configuration),
+            ("ShowHelp", null, HotkeyCategory.Configuration),
+            ("ShowKeyboard", null, HotkeyCategory.Configuration),
+            ("GoogleSearch", null, HotkeyCategory.Scripts),
+            ("PasteAsText", "Ctrl+Alt+V", HotkeyCategory.Scripts),
+        ];
+        List<HotkeyRowModel> rows =
+        [
+            .. actions.Select(action => new HotkeyRowModel(
+                action.Name,
+                null,
+                action.Shortcut,
+                ActionHelp.DescriptionOf(action.Name) ?? $"Runs the script config\\scripts\\{action.Name}.mts",
+                action.Category == HotkeyCategory.Scripts ? null : action.Shortcut,
+                Category: action.Category)),
+        ];
+        var form = new HotkeyEditorForm();
+        form.ShowTheme(false);
+        form.ShowRows(rows, rows.First(row => row.ActionName == "SnipAndEdit"));
+        form.ShowStatus("Choose an action, then Assign and press its shortcut; or Remove to turn its hotkey off.");
+        Capture(form, "hotkeys-window", new Size(1000, 600));
+    }
+
+    // A weekend plan in the JSON editor, with its tree; settings in memory, never config\jsoneditor.json
+    private static void Json()
+    {
+        const string json = """
+            {
+              "trip": "Weekend by the lake",
+              "dates": { "from": "2026-06-12", "to": "2026-06-14" },
+              "travelers": 3,
+              "budget": 450.0,
+              "packing": ["rain jacket", "hiking boots", "camera"],
+              "stops": [
+                { "name": "Train station", "time": "08:15" },
+                { "name": "Lake trail", "time": "11:00", "km": 9.5 },
+                { "name": "Cafe by the pier", "time": "15:30" }
+              ],
+              "booked": true
+            }
+            """;
+        var form = new JsonEditorForm();
+        form.ShowTheme(false);
+        var presenter = new JsonEditorPresenter(
+            form, new DiskDiffFileReader(), new DiskDiffFileWriter(), new SampleJsonSettings());
+        presenter.Start(null);
+        form.ReplaceText(json.ReplaceLineEndings("\n"));
+        for (int i = 0; i < 10; i++)
+        {
+            Application.DoEvents();
+            Thread.Sleep(20);
+        }
+        Capture(form, "json-editor", new Size(1060, 600));
+    }
+
+    private sealed class SampleJsonSettings : IJsonEditorSettingsStore
+    {
+        public JsonEditorSettingsModel? Load() => new(IsDark: false, IsTreeShown: true);
+
+        public void Save(JsonEditorSettingsModel settings)
+        {
+        }
     }
 }

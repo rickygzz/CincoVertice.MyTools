@@ -138,18 +138,17 @@ The suggestions help you choose units and places. [Everything the calculator acc
 New installations include a script called `PasteAsText`. If your older installation does not have it, follow the
 [plain-text paste example](08c-script-examples.md#paste-without-formatting) to create it first.
 
-1. Right-click the tray icon and choose **Edit hotkeys...**.
-2. Find the commented example for `PasteAsText`, or add this line. Keep only one active line with this shortcut:
-
-   ```
-   PasteAsText = Ctrl+Alt+V
-   ```
-
-3. Press **Ctrl+S**. Hotkeys reload after you save. If **Hotkey problems** appears, choose another unused shortcut.
+1. Right-click the tray icon and choose **Hotkeys...**.
+2. In the **Scripts** list, select `PasteAsText` and click **Assign shortcut...** (or press **Enter**).
+3. Press **Ctrl+Alt+V**. The window saves it at once, and the hotkey works right away. If another action already has
+   that shortcut, the window asks whether to move it; choose **No** and try another one.
 4. Copy some formatted text from a document or web page.
 5. Click into the document where you want the plain text, then press **Ctrl+Alt+V**.
 
 **You should see:** the text pasted without its original formatting.
+
+Prefer text? **Edit hotkeys...** opens the same settings as the `hotkeys.cfg` file, where the line is
+`PasteAsText = Ctrl+Alt+V`.
 
 **Try next:** use **Scripts > Edit scripts...** and **New script...** to create a script from the included examples.
 The [sample search script](https://github.com/rickygzz/CincoVertice.MyTools/tree/HEAD/docs/tutorials/samples)

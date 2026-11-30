@@ -39,12 +39,17 @@ Windows may ask you to confirm an unsigned application; see [Troubleshooting](do
 | Show someone what to click | Record an area as MP4 or GIF, with optional click and shortcut overlays | **Ctrl+Alt+R** · [Tutorial](docs/user-guide/16-tutorials.md#3-record-a-short-how-to) |
 | Find what changed | Compare and edit two text files or pasted texts side by side | Tray → **Compare files...** · [Tutorial](docs/user-guide/16-tutorials.md#4-find-what-changed-between-two-texts) |
 | Work out a number or conversion | Calculate expressions; convert units, temperatures, time zones, and dates | **Ctrl+Alt+C** · [Tutorial](docs/user-guide/16-tutorials.md#7-calculate-and-convert-without-breaking-your-flow) |
-| Put a plan into a picture | Draw shapes and connectors; save editable SVG and export PNG or PDF | **Ctrl+Alt+D** · [Tutorial](docs/user-guide/16-tutorials.md#5-draw-a-plan-you-can-share) |
+| Put a plan into a picture | Draw shapes and connectors, or write a Mermaid flowchart that lays itself out; save editable SVG and export PNG or PDF | **Ctrl+Alt+D** · [Tutorial](docs/user-guide/16-tutorials.md#5-draw-a-plan-you-can-share) |
+| Fix the text you selected | Change its case, sort or trim lines, encode or decode it, format JSON, in any program | **Ctrl+Alt+X** · [Guide](docs/user-guide/17-text-transforms.md) |
+| Stop typing the same phrase | Type a short name, such as `btw`, and get the full text | Tray → **Edit hotkeys...**, then `hotstrings.cfg` · [Guide](docs/user-guide/19-hotstrings.md) |
 | Keep your workspace organized | Design window zones and drop windows into them | **Shift while dragging a window** · [Tutorial](docs/user-guide/16-tutorials.md#6-set-up-a-workspace-that-fits-your-task) |
 | Reuse a color you see | Pick a screen color, copy its values, and explore matching shades | **Ctrl+Alt+P** · [Guide](docs/user-guide/04-snipping.md#picking-a-color-from-the-screen) |
 | Find your pointer during a presentation | Dim the screen around a spotlight that follows the pointer | **Tap Left Ctrl twice** · [Guide](docs/user-guide/14-mouse-spotlight.md) |
 | Keep the computer awake temporarily | Toggle Keep Awake, or use the separate configurable mouse mover | **Ctrl+Alt+K** / **Ctrl+Alt+M** · [Guide](docs/user-guide/06-mouse-mover.md) |
-| Save time on repeated steps | Run scripts from the tray or a shortcut; customize hotkeys in the config editor | [First shortcut tutorial](docs/user-guide/16-tutorials.md#8-make-a-shortcut-for-a-repeated-task) |
+| Choose your own shortcuts | See every action with its shortcut; press a new one to assign it | Tray → **Hotkeys...** · [Guide](docs/user-guide/02-hotkeys.md#the-hotkeys-window) |
+| Save time on repeated steps | Run scripts from the tray or a shortcut | [First shortcut tutorial](docs/user-guide/16-tutorials.md#8-make-a-shortcut-for-a-repeated-task) |
+| Read, search, or fix JSON | Colors, a tree of values, JMESPath search, schema checks, repair, and conversions | **Ctrl+Alt+J** · [Guide](docs/user-guide/18-json-editor.md) |
+| Try a regular expression | See its matches and groups colored in your own sample text | Tray → **Regex tester** · [Guide](docs/user-guide/20-regex-tester.md) |
 | Tidy source-code formatting | Check C# and JavaScript files and choose which formatting fixes to apply | [Code review guide](docs/user-guide/09-code-review.md) |
 
 ## See it in action
@@ -98,7 +103,8 @@ synchronized scrolling, difference navigation, and options to ignore whitespace 
 **Useful for:** a quick total, a measurement in another unit, or planning across time zones.
 
 Press **Ctrl+Alt+C**. Type an expression such as `10 km to mi` or `100 F to C` and press **Enter**. Use history to
-reuse a result or change an earlier calculation. The calculator also supports dates, named values, and time-zone conversions.
+reuse a result or change an earlier calculation; it's still there the next time you start MyTools, until you type
+`clear`. The calculator also supports dates, named values, and time-zone conversions.
 
 ![Calculator history showing arithmetic, distance, temperature, and data-size conversions](docs/user-guide/images/calculator.png)
 
@@ -114,7 +120,13 @@ export PNG and PDF to share.
 
 ![A four-step trip-planning diagram in the diagram editor](docs/user-guide/images/diagram-editor.png)
 
-[Diagram tutorial](docs/user-guide/16-tutorials.md#5-draw-a-plan-you-can-share) · [Open this sample SVG](docs/tutorials/samples/weekend-plan.svg)
+Prefer to type it? The **Mermaid** tool takes a flowchart written as text, such as `A[Start] --> B{Rain?}`, and lays
+it out by itself. Double-click it to change the text, resize it to spread it out, or turn it into ordinary shapes.
+Import and export `.mmd` files, or paste a flowchart copied from a README.
+
+![A Mermaid flowchart of weekend choices, laid out by the diagram editor, with Yes and No branches](docs/user-guide/images/diagram-mermaid.png)
+
+[Diagram tutorial](docs/user-guide/16-tutorials.md#5-draw-a-plan-you-can-share) · [Open this sample SVG](docs/tutorials/samples/weekend-plan.svg) · [Mermaid flowcharts](docs/user-guide/05-diagram-editor.md#mermaid-flowcharts)
 
 ### Give your windows a place
 
@@ -138,6 +150,18 @@ lighter and darker shades and colors that go well together.
 
 [Color-picker guide](docs/user-guide/04-snipping.md#picking-a-color-from-the-screen)
 
+### Choose your own shortcuts
+
+**Useful for:** a shortcut that clashes with another program, or giving one to a tool or script you use often.
+
+Choose **Hotkeys...** from the tray. Every action and script is listed with its shortcut, in three lists: Actions,
+Configuration, and Scripts. Select one, click **Assign shortcut...**, and press the keys you want; it works at once.
+**Remove shortcut** turns one off. Prefer the light or dark look? The **Dark** button switches.
+
+![The hotkeys window listing actions and scripts with their shortcuts, in Actions, Configuration, and Scripts lists](docs/user-guide/images/hotkeys-window.png)
+
+[Hotkeys window](docs/user-guide/02-hotkeys.md#the-hotkeys-window) · [All default shortcuts](docs/user-guide/12-quick-reference.md)
+
 ### Make repeated steps a shortcut
 
 **Useful for:** pasting without formatting, opening a web search, filling a repeated message, or starting a workflow.
@@ -150,20 +174,36 @@ and type into the active window.
 
 [First shortcut tutorial](docs/user-guide/16-tutorials.md#8-make-a-shortcut-for-a-repeated-task) · [Script guide](docs/user-guide/08-scripts.md)
 
+### Read and fix JSON
+
+**Useful for:** an API response, a settings file, or a log line you need to understand.
+
+Press **Ctrl+Alt+J** and open or paste JSON. Colors, line numbers, and collapsible sections make it readable; the
+tree shows its values. Search with text or a JMESPath expression, copy a value's path, format or minify, sort keys,
+repair almost-JSON, check a schema, and convert to YAML or CSV.
+
+![The JSON editor showing a sample weekend-trip document with colors and its tree of values](docs/user-guide/images/json-editor.png)
+
+[JSON editor guide](docs/user-guide/18-json-editor.md)
+
 ### Small tools for everyday interruptions
 
 | Need | Tool | How to start |
 |---|---|---|
 | Find your mouse during a presentation | A spotlight follows the pointer and dims the surrounding screen | Tap **Left Ctrl twice** · [Guide](docs/user-guide/14-mouse-spotlight.md) |
+| See which window you're typing in | The screen dims around the active window, framed | Tap **Right Ctrl twice** · [Guide](docs/user-guide/14-mouse-spotlight.md#app-spotlight) |
+| Keep a video or notes in view | Keep the active window on top of the others, or let it go | **Ctrl+Alt+Win+T** · [Guide](docs/user-guide/13-window-zones.md#keeping-a-window-on-top) |
+| See your shortcuts on a keyboard | A drawn keyboard with your hotkeys on their keys, or what each key types | Tray → **Keyboard** · [Guide](docs/user-guide/21-keyboard.md) |
 | Keep the computer awake while you need it | Keep Awake, with a visible tray-menu state | **Ctrl+Alt+K** · [Guide](docs/user-guide/06-mouse-mover.md) |
 | Move the pointer periodically | A separate, configurable mouse mover | **Ctrl+Alt+M** · [Guide](docs/user-guide/06-mouse-mover.md) |
-| Change shortcuts and settings | A config editor with colors and problem hints | Tray → **Edit hotkeys...** · [Guide](docs/user-guide/07-config-editor.md) |
+| Edit settings as text | A config editor with colors, suggestions, problem hints, and a dark look | Tray → **Edit hotkeys...** · [Guide](docs/user-guide/07-config-editor.md) |
 | Tidy C# and JavaScript formatting | A folder checker and configurable fixer | Tray → **Check folder for standard...** · [Guide](docs/user-guide/09-code-review.md) |
 | Learn a tool while using it | The built-in user guide, with search | **F1** in supported windows · [Contents](docs/user-guide/README.md) |
 
 ## Make it your own
 
-Choose your own shortcuts in **Edit hotkeys...**. Use the included `PasteAsText` script to paste without formatting,
+Choose your own shortcuts in **Hotkeys...**, by pressing them, or as text in **Edit hotkeys...**. Use the included
+`PasteAsText` script to paste without formatting,
 or make a script that asks a question, opens a program, or types a reusable message. You can run tools and scripts
 from the tray before assigning any hotkeys.
 

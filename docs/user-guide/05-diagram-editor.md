@@ -103,6 +103,8 @@ New text uses [Roboto](https://fonts.google.com/specimen/Roboto), which comes wi
 
 A Mermaid object is a flowchart written as text in [Mermaid](https://mermaid.js.org/syntax/flowchart.html)'s language, which the editor lays out by itself: you write which boxes there are and what links them, not where they go.
 
+![A Mermaid flowchart of weekend choices in the diagram editor: a rounded start, a rain-forecast decision with Yes and No branches, and a cylinder they both lead to, inside the dashed box of the Mermaid object](images/diagram-mermaid.png)
+
 ```
 flowchart TD
     A[Start] --> B{Is it working?}

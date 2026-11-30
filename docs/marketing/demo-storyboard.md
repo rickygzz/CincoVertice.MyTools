@@ -32,6 +32,10 @@ captioning makes the demo understandable without audio.
 | A useful first shortcut | Add PasteAsText binding → save → copy formatted text → paste it plain | [Tutorial 8](../user-guide/16-tutorials.md#8-make-a-shortcut-for-a-repeated-task) |
 | A color you can reuse | Pick a sample color → copy HEX → show its shades | [Color guide](../user-guide/04-snipping.md#picking-a-color-from-the-screen) |
 | Find the pointer | Tap Left Ctrl twice → move → click to dismiss | [Spotlight guide](../user-guide/14-mouse-spotlight.md) |
+| A shortcut by pressing it | Tray → Hotkeys... → select PasteAsText → Assign shortcut... → press Ctrl+Alt+V → paste plain text | [Hotkeys window](../user-guide/02-hotkeys.md#the-hotkeys-window) |
+| A flowchart from text | Mermaid tool → click → type a Yes/No branch → OK → drag the box larger → Mermaid to shapes | [Mermaid flowcharts](../user-guide/05-diagram-editor.md#mermaid-flowcharts) |
+| JSON made readable | Ctrl+Alt+J → paste a sample one-line JSON → Format → open the tree → search `stops[].name` | [JSON editor](../user-guide/18-json-editor.md) |
+| Text fixed in place | Select sample lines in Notepad → Ctrl+Alt+X → Sort lines | [Text transforms](../user-guide/17-text-transforms.md) |
 
 ## Before sharing a recording
 
