@@ -17,6 +17,10 @@ partial class HotkeyEditorForm
         {
             components.Dispose();
         }
+        if (disposing)
+        {
+            _titleFont?.Dispose();
+        }
         base.Dispose(disposing);
     }
 
@@ -33,6 +37,7 @@ partial class HotkeyEditorForm
         RemoveButton = new ToolStripButton();
         ToolsSeparator = new ToolStripSeparator();
         EditAsTextButton = new ToolStripButton();
+        ThemeButton = new ToolStripButton();
         CaptureLabel = new Label();
         ActionsList = new Diagramming.BufferedListView();
         ActionColumn = new ColumnHeader();
@@ -49,7 +54,8 @@ partial class HotkeyEditorForm
         // Tools
         //
         Tools.GripStyle = ToolStripGripStyle.Hidden;
-        Tools.Items.AddRange(new ToolStripItem[] { AssignButton, RemoveButton, ToolsSeparator, EditAsTextButton });
+        Tools.Items.AddRange(
+            new ToolStripItem[] { AssignButton, RemoveButton, ToolsSeparator, EditAsTextButton, ThemeButton });
         Tools.Location = new Point(0, 0);
         Tools.Name = "Tools";
         Tools.Size = new Size(1000, 25);
@@ -83,6 +89,16 @@ partial class HotkeyEditorForm
         EditAsTextButton.ToolTipText = "Open hotkeys.cfg in the config editor, for comments or a script's values";
         EditAsTextButton.Click += EditAsTextButton_Click;
         //
+        // ThemeButton
+        //
+        ThemeButton.Alignment = ToolStripItemAlignment.Right;
+        ThemeButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
+        ThemeButton.Name = "ThemeButton";
+        ThemeButton.Overflow = ToolStripItemOverflow.Never;
+        ThemeButton.Text = "&Dark";
+        ThemeButton.ToolTipText = "Show the window in dark colors";
+        ThemeButton.Click += ThemeButton_Click;
+        //
         // CaptureLabel
         //
         CaptureLabel.BackColor = Color.FromArgb(0, 120, 212);
@@ -110,10 +126,17 @@ partial class HotkeyEditorForm
         ActionsList.Size = new Size(1000, 459);
         ActionsList.TabIndex = 2;
         ActionsList.UseCompatibleStateImageBehavior = false;
+        ActionsList.OwnerDraw = true;
         ActionsList.View = View.Details;
+        ActionsList.ClientSizeChanged += ActionsList_ClientSizeChanged;
+        ActionsList.ColumnWidthChanged += ActionsList_ColumnWidthChanged;
+        ActionsList.DrawColumnHeader += ActionsList_DrawColumnHeader;
+        ActionsList.DrawItem += ActionsList_DrawItem;
+        ActionsList.DrawSubItem += ActionsList_DrawSubItem;
         ActionsList.SelectedIndexChanged += ActionsList_SelectedIndexChanged;
         ActionsList.DoubleClick += ActionsList_DoubleClick;
         ActionsList.KeyDown += ActionsList_KeyDown;
+        ActionsList.MouseDown += ActionsList_MouseDown;
         //
         // ActionColumn
         //
@@ -186,6 +209,7 @@ partial class HotkeyEditorForm
     private ToolStripButton RemoveButton;
     private ToolStripSeparator ToolsSeparator;
     private ToolStripButton EditAsTextButton;
+    private ToolStripButton ThemeButton;
     private Label CaptureLabel;
     private Diagramming.BufferedListView ActionsList;
     private ColumnHeader ActionColumn;

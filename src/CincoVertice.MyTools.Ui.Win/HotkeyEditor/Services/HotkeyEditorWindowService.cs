@@ -25,6 +25,8 @@ public sealed class HotkeyEditorWindowService
     private readonly ConfigEditorWindowService _configEditor;
     private readonly AppIconService _appIcon;
     private readonly HelpWindowService _help;
+    private readonly JsonFileHotkeyEditorSettingsStore _settings =
+        new(Path.Combine(AppContext.BaseDirectory, "config", "hotkeyeditor.json"));
 
     private HotkeyEditorForm? _form;
 
@@ -63,7 +65,8 @@ public sealed class HotkeyEditorWindowService
                 new HotkeyShortcutChecker(),
                 _pause(),
                 Actions,
-                () => _configEditor.Open(_config.FilePath)).Start();
+                () => _configEditor.Open(_config.FilePath),
+                _settings).Start();
             _form.CenterOnCursorScreen();
             _form.ActivateWhenShown();
             _form.Show();

@@ -19,6 +19,7 @@ public sealed class HotkeyEditorPresenter
     private readonly IHotkeyPause _pause;
     private readonly Func<IReadOnlyList<HotkeyActionModel>> _actions;
     private readonly Action _editAsText;
+    private readonly IHotkeyEditorSettingsStore? _settings;
 
     private string _text = string.Empty;
     private IReadOnlyList<HotkeyRowModel> _rows = [];
@@ -32,7 +33,8 @@ public sealed class HotkeyEditorPresenter
         IShortcutChecker checker,
         IHotkeyPause pause,
         Func<IReadOnlyList<HotkeyActionModel>> actions,
-        Action editAsText)
+        Action editAsText,
+        IHotkeyEditorSettingsStore? settings = null)
     {
         _view = view;
         _store = store;
@@ -40,10 +42,18 @@ public sealed class HotkeyEditorPresenter
         _pause = pause;
         _actions = actions;
         _editAsText = editAsText;
+        _settings = settings;
     }
 
     public void Start()
     {
+        // Windows' mode until the user chose with the button
+        if (_settings?.Load()?.IsDark is bool isDark)
+        {
+            _view.ShowTheme(isDark);
+        }
+
+        _view.ThemeToggled += View_ThemeToggled;
         _view.AssignRequested += View_AssignRequested;
         _view.RemoveRequested += View_RemoveRequested;
         _view.ShortcutPressed += View_ShortcutPressed;
@@ -243,6 +253,15 @@ public sealed class HotkeyEditorPresenter
     }
 
     private void View_EditAsTextRequested(object? sender, EventArgs e) => _editAsText();
+
+    // Kept for the next time the window opens
+    private void View_ThemeToggled(object? sender, EventArgs e)
+    {
+        bool isDark = !_view.IsDark;
+
+        _view.ShowTheme(isDark);
+        _settings?.Save(new HotkeyEditorSettingsModel(isDark));
+    }
 
     private void View_RefreshNeeded(object? sender, EventArgs e)
     {

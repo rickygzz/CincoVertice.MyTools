@@ -205,6 +205,63 @@ public class HotkeyEditorPresenterTests
         Assert.Equal(1, _editedAsText);
     }
 
+    [Fact]
+    public void Theme_FollowsWindowsUntilChosen_ThenTheChoiceIsKeptForTheNextTime()
+    {
+        // Arrange: Windows light, nothing chosen yet
+        var settings = new FakeSettings();
+        new HotkeyEditorPresenter(_view, _store, new FakeChecker(), _pause, () => _actions, () => { }, settings)
+            .Start();
+        bool before = _view.IsDark;
+
+        // Act
+        _view.ToggleTheme();
+        var next = new FakeView();
+        new HotkeyEditorPresenter(next, _store, new FakeChecker(), _pause, () => _actions, () => { }, settings)
+            .Start();
+
+        // Assert
+        Assert.False(before);
+        Assert.True(_view.IsDark);
+        Assert.Equal(new HotkeyEditorSettingsModel(true), settings.Saved);
+        Assert.True(next.IsDark);
+    }
+
+    [Fact]
+    public void Theme_IsKeptInAFile_AndABrokenFileIsNoChoice()
+    {
+        // Arrange
+        string folder = Path.Combine(Path.GetTempPath(), "HotkeyEditorSettings_" + Guid.NewGuid());
+        var store = new JsonFileHotkeyEditorSettingsStore(Path.Combine(folder, "config", "hotkeyeditor.json"));
+
+        try
+        {
+            // Act
+            HotkeyEditorSettingsModel? none = store.Load();
+            store.Save(new HotkeyEditorSettingsModel(true));
+            HotkeyEditorSettingsModel? saved = store.Load();
+            File.WriteAllText(store.FilePath, "{ broken");
+
+            // Assert
+            Assert.Null(none);
+            Assert.Equal(new HotkeyEditorSettingsModel(true), saved);
+            Assert.Null(store.Load());
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private sealed class FakeSettings : IHotkeyEditorSettingsStore
+    {
+        public HotkeyEditorSettingsModel? Saved { get; private set; }
+
+        public HotkeyEditorSettingsModel? Load() => Saved;
+
+        public void Save(HotkeyEditorSettingsModel settings) => Saved = settings;
+    }
+
     private sealed class FakeStore(string text) : IHotkeyFileStore
     {
         public string Text { get; set; } = text;
@@ -259,6 +316,14 @@ public class HotkeyEditorPresenterTests
         public event EventHandler? EditAsTextRequested;
 
         public event EventHandler? RefreshNeeded;
+
+        public event EventHandler? ThemeToggled;
+
+        public bool IsDark { get; private set; }
+
+        public void ShowTheme(bool isDark) => IsDark = isDark;
+
+        public void ToggleTheme() => ThemeToggled?.Invoke(this, EventArgs.Empty);
 
         public IReadOnlyList<HotkeyRowModel> Rows { get; private set; } = [];
 

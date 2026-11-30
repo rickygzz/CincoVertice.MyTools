@@ -107,7 +107,7 @@ public sealed class HotkeyEditorFormTests : IDisposable
         Assert.Equal(["EditZones none", "SnipAndEdit Ctrl+Alt+S"], Rows(form));
 
         // Act: Enter on EditZones waits; a modifier alone isn't a shortcut yet
-        form.List.Items[0].Selected = true;
+        ItemOf(form, "EditZones").Selected = true;
         form.PressInList(Keys.Enter);
         string? waiting = form.CaptureText;
         bool tookControl = form.Press(Keys.Control | Keys.ControlKey);
@@ -125,7 +125,7 @@ public sealed class HotkeyEditorFormTests : IDisposable
         Assert.Equal("EditZones is now Ctrl+Alt+Z.", form.StatusText);
 
         // Act: Delete removes SnipAndEdit's
-        form.List.Items[1].Selected = true;
+        ItemOf(form, "SnipAndEdit").Selected = true;
         form.PressInList(Keys.Delete);
 
         // Assert
@@ -140,7 +140,7 @@ public sealed class HotkeyEditorFormTests : IDisposable
     {
         // Arrange
         File.WriteAllText(FilePath, "SnipAndEdit = Ctrl+Alt+S\n");
-        using var form = new HotkeyEditorForm
+        using var form = new HotkeyEditorForm(isDark: false)
         {
             StartPosition = FormStartPosition.Manual,
             Location = new Point(-3000, 100),
@@ -158,24 +158,67 @@ public sealed class HotkeyEditorFormTests : IDisposable
                 new("CompareFiles", "Compares files"),
             ],
             () => { }).Start();
-
-        // Act
         form.Show();
+
+        // Assert: a title row, then its rows
+        Assert.Equal(
+            [
+                "# Actions   2, 1 with a shortcut", "CompareFiles", "SnipAndEdit",
+                "# Configuration   1, 0 with a shortcut", "EditZones",
+                "# Scripts   1, 0 with a shortcut", "MyScript",
+            ],
+            Shown(form));
+
+        // Act: a title collapses its list, with the selection on it; again opens it
+        ItemOf(form, "EditZones").Selected = true;
+        form.ToggleList(HotkeyCategory.Configuration);
+        List<string> collapsed = Shown(form);
+        string? selected = form.List.SelectedItems.Cast<ListViewItem>().SingleOrDefault()?.Text;
+        form.PressInList(Keys.Enter);
 
         // Assert
         Assert.Equal(
-            ["Actions (2, 1 with a shortcut)", "Configuration (1, 0 with a shortcut)",
-                "Scripts (1, 0 with a shortcut)"],
-            form.List.Groups.Cast<ListViewGroup>().Select(group => group.Header));
-        Assert.Equal(
-            ["Actions: CompareFiles SnipAndEdit", "Configuration: EditZones", "Scripts: MyScript"],
-            form.List.Groups.Cast<ListViewGroup>().Select(group =>
-                $"{group.Header![..group.Header!.IndexOf(' ')]}: "
-                + string.Join(' ', group.Items.Cast<ListViewItem>().Select(item => item.Text))));
+            [
+                "# Actions   2, 1 with a shortcut", "CompareFiles", "SnipAndEdit",
+                "# Configuration   1, 0 with a shortcut",
+                "# Scripts   1, 0 with a shortcut", "MyScript",
+            ],
+            collapsed);
+        Assert.Equal("Configuration   1, 0 with a shortcut", selected);
+        Assert.Contains("EditZones", Shown(form));
     }
 
+    [Fact]
+    public void Dark_ColorsTheBarsAndTheList_AndTheButtonOffersLight()
+    {
+        // Arrange
+        using var form = new HotkeyEditorForm(isDark: false);
+
+        // Act
+        form.ShowTheme(isDark: true);
+
+        // Assert
+        Assert.True(form.IsDark);
+        Assert.True(form.List.BackColor.GetBrightness() < 0.2f);
+        Assert.True(form.List.ForeColor.GetBrightness() > 0.6f);
+        Assert.Equal("&Light", form.Controls.OfType<ToolStrip>().First().Items["ThemeButton"]!.Text);
+    }
+
+    private static List<string> Shown(HotkeyEditorForm form) =>
+    [
+        .. form.List.Items.Cast<ListViewItem>()
+            .Select(item => HotkeyEditorForm.IsTitle(item) ? "# " + item.Text : item.Text),
+    ];
+
+    private static ListViewItem ItemOf(HotkeyEditorForm form, string action) =>
+        form.List.Items.Cast<ListViewItem>().Single(item => !HotkeyEditorForm.IsTitle(item) && item.Text == action);
+
     private static List<string> Rows(HotkeyEditorForm form) =>
-        [.. form.List.Items.Cast<ListViewItem>().Select(item => $"{item.Text} {item.SubItems[1].Text}")];
+    [
+        .. form.List.Items.Cast<ListViewItem>()
+            .Where(item => !HotkeyEditorForm.IsTitle(item))
+            .Select(item => $"{item.Text} {item.SubItems[1].Text}"),
+    ];
 
     private sealed class CountingPause : IHotkeyPause
     {

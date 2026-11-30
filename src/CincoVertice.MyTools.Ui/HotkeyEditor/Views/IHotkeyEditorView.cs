@@ -25,6 +25,14 @@ public interface IHotkeyEditorView
     /// <summary>The window came to the front: hotkeys.cfg may have changed meanwhile.</summary>
     event EventHandler? RefreshNeeded;
 
+    /// <summary>The user asks for the other colors, dark or light.</summary>
+    event EventHandler? ThemeToggled;
+
+    /// <summary>Whether it's shown dark: as Windows' mode when it opened, until <see cref="ShowTheme"/>.</summary>
+    bool IsDark { get; }
+
+    void ShowTheme(bool isDark);
+
     /// <param name="selected">The row to select; null to keep the one selected, as far as it's still there.</param>
     void ShowRows(IReadOnlyList<HotkeyRowModel> rows, HotkeyRowModel? selected = null);
 
