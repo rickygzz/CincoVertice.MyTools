@@ -1,4 +1,5 @@
 ﻿using CincoVertice.MyTools.Ui.HotkeyEditor.Models;
+using CincoVertice.MyTools.Ui.HotkeyEditor.Services;
 using CincoVertice.MyTools.Ui.HotkeyEditor.Views;
 using CincoVertice.MyTools.Ui.Win.Behaviors;
 using CincoVertice.MyTools.Ui.Win.HotkeyEditor.Services;
@@ -11,6 +12,7 @@ namespace CincoVertice.MyTools.Ui.Win.HotkeyEditor;
 /// </summary>
 public partial class HotkeyEditorForm : Form, IHotkeyEditorView
 {
+    private readonly Dictionary<HotkeyCategory, ListViewGroup> _groups = [];
     private HotkeyRowModel? _capturing;
 
     public HotkeyEditorForm()
@@ -18,6 +20,19 @@ public partial class HotkeyEditorForm : Form, IHotkeyEditorView
         InitializeComponent();
         VersionInTitle.Attach(this);
         DpiFollower.Attach(this, _ => { });
+
+        // A list per category, each with its title, that can be collapsed; made once, so it stays as the user left it
+        foreach (HotkeyCategory category in Enum.GetValues<HotkeyCategory>())
+        {
+            var group = new ListViewGroup(HotkeyCategories.TitleOf(category))
+            {
+                CollapsedState = ListViewGroupCollapsedState.Expanded,
+            };
+
+            _groups[category] = group;
+            ActionsList.Groups.Add(group);
+        }
+
         EnableButtons();
     }
 
@@ -66,7 +81,12 @@ public partial class HotkeyEditorForm : Form, IHotkeyEditorView
 
         foreach (HotkeyRowModel row in rows)
         {
-            var item = new ListViewItem(row.ActionName) { Tag = row, UseItemStyleForSubItems = false };
+            var item = new ListViewItem(row.ActionName)
+            {
+                Tag = row,
+                UseItemStyleForSubItems = false,
+                Group = _groups[row.Category],
+            };
             ListViewItem.ListViewSubItem shortcut = item.SubItems.Add(row.Shortcut ?? "none");
             item.SubItems.Add(row.Argument ?? string.Empty);
             item.SubItems.Add(row.Description);
@@ -83,6 +103,15 @@ public partial class HotkeyEditorForm : Form, IHotkeyEditorView
             }
 
             ActionsList.Items.Add(item);
+        }
+
+        // Its title, with how many it has and how many of them have a shortcut
+        foreach ((HotkeyCategory category, ListViewGroup group) in _groups)
+        {
+            List<HotkeyRowModel> inIt = [.. rows.Where(row => row.Category == category)];
+            int assigned = inIt.Count(row => row.Shortcut is not null);
+
+            group.Header = $"{HotkeyCategories.TitleOf(category)} ({inIt.Count}, {assigned} with a shortcut)";
         }
 
         ListViewItem? chosen = ActionsList.Items.Cast<ListViewItem>().FirstOrDefault(item =>

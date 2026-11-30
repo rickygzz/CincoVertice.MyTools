@@ -19,6 +19,7 @@ public sealed class ConfigEditorPresenter
     private readonly IEditableFileStore _store;
     private readonly IEditableFileLanguage _language;
     private readonly IConfigEditorSettingsStore? _settings;
+    private readonly Action? _openHotkeysWindow;
 
     private IReadOnlyList<EditableFileModel> _files = [];
     private EditableFileModel? _file;
@@ -33,13 +34,15 @@ public sealed class ConfigEditorPresenter
         IEditableFileCatalog catalog,
         IEditableFileStore store,
         IEditableFileLanguage language,
-        IConfigEditorSettingsStore? settings = null)
+        IConfigEditorSettingsStore? settings = null,
+        Action? openHotkeysWindow = null)
     {
         _view = view;
         _catalog = catalog;
         _store = store;
         _language = language;
         _settings = settings;
+        _openHotkeysWindow = openHotkeysWindow;
 
         // Windows' mode until the user chose with the button
         if (_settings?.Load()?.IsDark is bool isDark)
@@ -59,6 +62,7 @@ public sealed class ConfigEditorPresenter
         _view.SuggestionChosen += View_SuggestionChosen;
         _view.HoverRequested += View_HoverRequested;
         _view.ThemeToggled += View_ThemeToggled;
+        _view.HotkeysWindowRequested += View_HotkeysWindowRequested;
     }
 
     /// <summary>The file shown; null before one is.</summary>
@@ -115,6 +119,7 @@ public sealed class ConfigEditorPresenter
         _view.ShowFiles(_files, file);
         _view.ShowCode(_saved?.Text ?? string.Empty);
         _view.ShowCanSave(_saved is not null);
+        _view.ShowCanOpenHotkeysWindow(_openHotkeysWindow is not null && file?.Kind == EditableFileKind.Hotkeys);
         Analyze();
     }
 
@@ -266,6 +271,37 @@ public sealed class ConfigEditorPresenter
         {
             hover.Text = _language.Describe(_file.Kind, _view.CodeText, hover.Position);
         }
+    }
+
+    // The hotkeys window reads and writes hotkeys.cfg itself: changes here are saved or dropped first, so the text
+    // shown is the file's, and read again when this window comes back (ViewActivated) after the hotkeys changed
+    private void View_HotkeysWindowRequested(object? sender, EventArgs e)
+    {
+        if (_openHotkeysWindow is null || _file?.Kind != EditableFileKind.Hotkeys)
+        {
+            return;
+        }
+
+        if (IsModified)
+        {
+            switch (_view.AskSaveChanges(_file.Name))
+            {
+                case ConfigEditorSaveChoice.Save:
+                    if (!Save())
+                    {
+                        return;
+                    }
+
+                    break;
+                case ConfigEditorSaveChoice.Discard:
+                    Load(_file);
+                    break;
+                default:
+                    return;
+            }
+        }
+
+        _openHotkeysWindow();
     }
 
     // Kept for the next window, and for the editor opened next time

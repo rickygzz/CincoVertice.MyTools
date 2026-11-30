@@ -342,6 +342,40 @@ public sealed class ConfigEditorTests : IDisposable
     }
 
     [Fact]
+    public void Form_HotkeysCfg_HasAButtonToTheHotkeysWindow()
+    {
+        // Arrange
+        Directory.CreateDirectory(_folder);
+        string path = Path.Combine(_folder, "hotkeys.cfg");
+        File.WriteAllText(path, "Known = Ctrl+Alt+1\n");
+        int opened = 0;
+        using var form = new ConfigEditorForm(isDark: false)
+        {
+            StartPosition = FormStartPosition.Manual,
+            Location = new Point(-5000, 100),
+        };
+        var presenter = new ConfigEditorPresenter(
+            form,
+            CreateCatalog(),
+            new EditableFileStore(),
+            CreateLanguage(),
+            openHotkeysWindow: () => opened++);
+        form.Show();
+        ToolStripItem button = form.Controls.OfType<ToolStrip>().Single().Items["HotkeysWindowButton"]!;
+        bool shownBefore = button.Visible;
+
+        // Act
+        presenter.Open(path);
+        bool shown = button.Visible;
+        button.PerformClick();
+
+        // Assert
+        Assert.False(shownBefore);
+        Assert.True(shown);
+        Assert.Equal(1, opened);
+    }
+
+    [Fact]
     public void Form_SavingKeepsTheFilesNewLines()
     {
         // Arrange

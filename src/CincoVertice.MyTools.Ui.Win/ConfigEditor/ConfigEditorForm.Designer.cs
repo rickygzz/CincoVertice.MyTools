@@ -34,6 +34,7 @@ partial class ConfigEditorForm
         NewScriptButton = new ToolStripButton();
         SaveButton = new ToolStripButton();
         RefreshButton = new ToolStripButton();
+        HotkeysWindowButton = new ToolStripButton();
         ZoomButton = new ToolStripButton();
         ThemeButton = new ToolStripButton();
         MainSplit = new SplitContainer();
@@ -53,7 +54,10 @@ partial class ConfigEditorForm
         //
         ToolStrip.GripStyle = ToolStripGripStyle.Hidden;
         ToolStrip.Items.AddRange(
-            new ToolStripItem[] { NewScriptButton, SaveButton, RefreshButton, ZoomButton, ThemeButton });
+            new ToolStripItem[]
+            {
+                NewScriptButton, SaveButton, RefreshButton, HotkeysWindowButton, ZoomButton, ThemeButton,
+            });
         ToolStrip.Location = new Point(0, 0);
         ToolStrip.Name = "ToolStrip";
         ToolStrip.Size = new Size(884, 25);
@@ -84,6 +88,15 @@ partial class ConfigEditorForm
         RefreshButton.Text = "Refresh";
         RefreshButton.ToolTipText = "Read the list of files again, as after adding a script elsewhere (F5)";
         RefreshButton.Click += RefreshButton_Click;
+        //
+        // HotkeysWindowButton
+        //
+        HotkeysWindowButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
+        HotkeysWindowButton.Name = "HotkeysWindowButton";
+        HotkeysWindowButton.Text = "Hotkeys window...";
+        HotkeysWindowButton.ToolTipText = "Assign shortcuts by pressing them, in the hotkeys window";
+        HotkeysWindowButton.Visible = false;
+        HotkeysWindowButton.Click += HotkeysWindowButton_Click;
         //
         // ZoomButton
         //
@@ -207,6 +220,7 @@ partial class ConfigEditorForm
     private ToolStripButton NewScriptButton;
     private ToolStripButton SaveButton;
     private ToolStripButton RefreshButton;
+    private ToolStripButton HotkeysWindowButton;
     private ToolStripButton ZoomButton;
     private ToolStripButton ThemeButton;
     private SplitContainer MainSplit;

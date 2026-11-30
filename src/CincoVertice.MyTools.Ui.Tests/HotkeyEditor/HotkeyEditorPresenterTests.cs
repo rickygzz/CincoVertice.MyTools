@@ -1,6 +1,7 @@
 ﻿using CincoVertice.MyTools.Ui.HotkeyEditor.Interfaces;
 using CincoVertice.MyTools.Ui.HotkeyEditor.Models;
 using CincoVertice.MyTools.Ui.HotkeyEditor.Presenters;
+using CincoVertice.MyTools.Ui.HotkeyEditor.Services;
 using CincoVertice.MyTools.Ui.HotkeyEditor.Views;
 using Xunit;
 
@@ -25,6 +26,43 @@ public class HotkeyEditorPresenterTests
             .Start();
 
     private HotkeyRowModel Row(string action) => _view.Rows.Single(row => row.ActionName == action);
+
+    [Fact]
+    public void Rows_AreActionsThenConfigurationThenScripts_EachByName()
+    {
+        // Arrange
+        HotkeyActionModel[] actions =
+        [
+            new("Zeta", "A script", Category: HotkeyCategory.Scripts),
+            new("EditZones", "Opens the zones editor", Category: HotkeyCategory.Configuration),
+            new("SnipAndEdit", "Takes a snip"),
+            new("Alpha", "A script", Category: HotkeyCategory.Scripts),
+            new("BackUpSettings", "Backs up", Category: HotkeyCategory.Configuration),
+            new("CompareFiles", "Compares"),
+        ];
+
+        // Act
+        IReadOnlyList<HotkeyRowModel> rows = HotkeyEditorPresenter.RowsOf(string.Empty, actions, new FakeChecker());
+
+        // Assert
+        Assert.Equal(
+            ["Actions CompareFiles", "Actions SnipAndEdit", "Configuration BackUpSettings",
+                "Configuration EditZones", "Scripts Alpha", "Scripts Zeta"],
+            rows.Select(row => $"{row.Category} {row.ActionName}"));
+    }
+
+    [Theory]
+    [InlineData("EditZones", false, HotkeyCategory.Configuration)]
+    [InlineData("showhelp", false, HotkeyCategory.Configuration)]
+    [InlineData("SnipAndEdit", false, HotkeyCategory.Actions)]
+    [InlineData("EditZones", true, HotkeyCategory.Scripts)]
+    public void Category_IsScripts_ForAScript_ElseConfiguration_ForTheSettingsActions(
+        string name,
+        bool isScript,
+        HotkeyCategory expected)
+    {
+        Assert.Equal(expected, HotkeyCategories.Of(name, isScript));
+    }
 
     [Fact]
     public void EveryAction_IsShown_WithItsShortcut_OrNone()

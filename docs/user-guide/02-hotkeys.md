@@ -91,11 +91,17 @@ The file is created only if it does not exist.
 
 Right-click the tray icon and choose **Hotkeys...** to see every action and script in a list, with its shortcut, or **none**, what it does, and its default shortcut. A script with a value after its shortcut (see [Script hotkeys with a value](#script-hotkeys-with-a-value)) has a row for each value. Asking for the window while it's open brings it to the front.
 
+The rows are in three lists, each titled with how many it has and how many of them have a shortcut. Click a list's arrow, at its right, to collapse it:
+
+- **Actions**: the tools, such as snipping, the calculator and the window zones.
+- **Configuration**: what changes or shows My Tools' own settings: backing up and restoring settings, editing the activity settings, hotkeys, scripts and zones, the hotkeys window itself, the scripts folder, the help and the keyboard window.
+- **Scripts**: your scripts from `config\scripts`.
+
 - **Assign shortcut...** (or **Enter**, or a double-click on the row): a blue bar says "Press the shortcut for ...". Press the keys together, as you will to use it, for example **Ctrl+Alt+G**. While the window waits, your hotkeys are off, so pressing one that's taken doesn't run its action. **Esc**, or clicking another window, cancels.
   - A shortcut needs Ctrl, Alt, Shift or Win, except F1 to F24 alone. The window says so, and waits for another.
   - A shortcut another action has: the window asks whether to take it from that action, which then has none.
 - **Remove shortcut** (or **Delete**): the action has no hotkey from now on. Its line in `hotkeys.cfg` stays, with a `#` before it, so assigning a shortcut again later takes the `#` away.
-- **Edit as text...**: opens `hotkeys.cfg` in the config editor, as **Edit hotkeys...** does.
+- **Edit as text...**: opens `hotkeys.cfg` in the config editor, as **Edit hotkeys...** does. The other way, the config editor shows a **Hotkeys window...** button while `hotkeys.cfg` is open.
 
 Every change is saved in `hotkeys.cfg` at once, and applies at once, as when you save the file yourself. The window changes only the action's own line: your comments, the order of the lines and the other lines stay as they were. An action that has no line yet gets one at the end. The window reads the file again whenever it comes to the front, so a change you made in the config editor shows there too.
 

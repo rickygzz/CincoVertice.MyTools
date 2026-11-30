@@ -554,6 +554,64 @@ public class ConfigEditorPresenterTests
         }
     }
 
+    [Fact]
+    public void HotkeysWindow_IsOfferedOnlyForHotkeysCfg_AndOpensWithNothingUnsaved()
+    {
+        // Arrange
+        var view = new FakeView();
+        int opened = 0;
+        var presenter = new ConfigEditorPresenter(view, _catalog, _store, _language, openHotkeysWindow: () => opened++);
+
+        // Act
+        presenter.Open(_script.Path);
+        bool offeredForScript = view.CanOpenHotkeysWindow;
+        presenter.Open(_hotkeys.Path);
+        bool offeredForHotkeys = view.CanOpenHotkeysWindow;
+        view.RequestHotkeysWindow();
+
+        // Assert
+        Assert.False(offeredForScript);
+        Assert.True(offeredForHotkeys);
+        Assert.Equal(1, opened);
+        Assert.Equal(0, view.SaveQuestions);
+    }
+
+    [Theory]
+    [InlineData(ConfigEditorSaveChoice.Save, "A = 2", "A = 2", 1)]
+    [InlineData(ConfigEditorSaveChoice.Discard, "A = 1", "A = 1", 1)]
+    [InlineData(ConfigEditorSaveChoice.Cancel, "A = 1", "A = 2", 0)]
+    public void HotkeysWindow_WithChangesHere_AsksFirst_SoItReadsTheFileAsShown(
+        ConfigEditorSaveChoice choice,
+        string file,
+        string shown,
+        int expectedOpened)
+    {
+        // Arrange: hotkeys.cfg is "A = 1", edited here
+        var view = new FakeView();
+        int opened = 0;
+        var presenter = new ConfigEditorPresenter(view, _catalog, _store, _language, openHotkeysWindow: () => opened++);
+        presenter.Open(_hotkeys.Path);
+        view.CodeText = "A = 2";
+        view.SaveAnswer = choice;
+
+        // Act
+        view.RequestHotkeysWindow();
+
+        // Assert
+        Assert.Equal(1, view.SaveQuestions);
+        Assert.Equal(file, _store.Files[_hotkeys.Path]);
+        Assert.Equal(shown, view.CodeText);
+        Assert.Equal(expectedOpened, opened);
+    }
+
+    [Fact]
+    public void HotkeysWindow_IsNotOffered_WithoutAWayToOpenIt()
+    {
+        _presenter.Open(_hotkeys.Path);
+
+        Assert.False(_view.CanOpenHotkeysWindow);
+    }
+
     private sealed class FakeSettings : IConfigEditorSettingsStore
     {
         public ConfigEditorSettingsModel? Saved { get; private set; }
@@ -588,6 +646,14 @@ public class ConfigEditorPresenterTests
         public event EventHandler<CodeHoverModel>? HoverRequested;
 
         public event EventHandler? ThemeToggled;
+
+        public event EventHandler? HotkeysWindowRequested;
+
+        public bool CanOpenHotkeysWindow { get; private set; }
+
+        public void ShowCanOpenHotkeysWindow(bool canOpen) => CanOpenHotkeysWindow = canOpen;
+
+        public void RequestHotkeysWindow() => HotkeysWindowRequested?.Invoke(this, EventArgs.Empty);
 
         public string? Hover(int position)
         {

@@ -1,4 +1,5 @@
-﻿using CincoVertice.MyTools.Ui.Keyboard.Interfaces;
+﻿using CincoVertice.MyTools.Ui.HotkeyEditor.Services;
+using CincoVertice.MyTools.Ui.Keyboard.Interfaces;
 using CincoVertice.MyTools.Ui.Win.Setup;
 using CincoVertice.MyTools.Ui.Win.Shell.Actions;
 using CincoVertice.MyTools.Ui.Win.Shell.Services;
@@ -35,5 +36,8 @@ public class ActionsSetupTests
         Assert.True(thread.Join(TimeSpan.FromSeconds(20)), "Making the actions waits forever: a service needs itself");
         Assert.Contains("ShowKeyboard", names);
         Assert.Equal(names.Count, names.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+
+        // The hotkeys window's Configuration list names actions there are: a renamed one would go to Actions
+        Assert.Empty(HotkeyCategories.ConfigurationActions.Except(names, StringComparer.OrdinalIgnoreCase));
     }
 }

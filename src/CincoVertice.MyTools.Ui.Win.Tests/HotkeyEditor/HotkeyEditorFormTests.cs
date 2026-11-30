@@ -135,6 +135,45 @@ public sealed class HotkeyEditorFormTests : IDisposable
         Assert.Equal("SnipAndEdit none", Rows(form)[1]);
     }
 
+    [Fact]
+    public void TheWindow_ShowsThreeLists_ActionsConfigurationAndScripts_EachWithItsCount()
+    {
+        // Arrange
+        File.WriteAllText(FilePath, "SnipAndEdit = Ctrl+Alt+S\n");
+        using var form = new HotkeyEditorForm
+        {
+            StartPosition = FormStartPosition.Manual,
+            Location = new Point(-3000, 100),
+        };
+        new HotkeyEditorPresenter(
+            form,
+            new HotkeyFileStore(new HotkeyConfigService(FilePath), () => []),
+            new HotkeyShortcutChecker(),
+            new CountingPause(),
+            () =>
+            [
+                new HotkeyActionModel("MyScript", "Runs it", Category: HotkeyCategory.Scripts),
+                new("EditZones", "Opens the zones editor", Category: HotkeyCategory.Configuration),
+                new("SnipAndEdit", "Takes a snip"),
+                new("CompareFiles", "Compares files"),
+            ],
+            () => { }).Start();
+
+        // Act
+        form.Show();
+
+        // Assert
+        Assert.Equal(
+            ["Actions (2, 1 with a shortcut)", "Configuration (1, 0 with a shortcut)",
+                "Scripts (1, 0 with a shortcut)"],
+            form.List.Groups.Cast<ListViewGroup>().Select(group => group.Header));
+        Assert.Equal(
+            ["Actions: CompareFiles SnipAndEdit", "Configuration: EditZones", "Scripts: MyScript"],
+            form.List.Groups.Cast<ListViewGroup>().Select(group =>
+                $"{group.Header![..group.Header!.IndexOf(' ')]}: "
+                + string.Join(' ', group.Items.Cast<ListViewItem>().Select(item => item.Text))));
+    }
+
     private static List<string> Rows(HotkeyEditorForm form) =>
         [.. form.List.Items.Cast<ListViewItem>().Select(item => $"{item.Text} {item.SubItems[1].Text}")];
 

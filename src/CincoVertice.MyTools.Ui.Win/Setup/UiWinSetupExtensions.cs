@@ -182,7 +182,14 @@ public static class UiWinSetupExtensions
                     .OfType<string>(),
             ],
             () => [.. sp.GetRequiredService<IZoneDesktop>().GetMonitors().Select(monitor => monitor.Bounds)]));
-        services.AddSingleton<ConfigEditorWindowService>();
+        // The hotkeys window asked for when its button is clicked: it takes this service, for its Edit as text
+        services.AddSingleton(sp => new ConfigEditorWindowService(
+            sp.GetRequiredService<IEditableFileCatalog>(),
+            sp.GetRequiredService<IEditableFileStore>(),
+            sp.GetRequiredService<IEditableFileLanguage>(),
+            sp.GetRequiredService<AppIconService>(),
+            sp.GetRequiredService<HelpWindowService>(),
+            () => sp.GetRequiredService<HotkeyEditorWindowService>().Open()));
         services.AddSingleton<ScreenSnipper>();
         services.AddSingleton<ITextRecognizer, WindowsTextRecognizer>();
         services.AddSingleton<ISnipEditorSettingsStore>(_ =>

@@ -83,6 +83,8 @@ public partial class ConfigEditorForm : Form, IConfigEditorView
 
     public event EventHandler? ThemeToggled;
 
+    public event EventHandler? HotkeysWindowRequested;
+
     [Browsable(false)]
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public bool IsDark => _isDark;
@@ -175,6 +177,8 @@ public partial class ConfigEditorForm : Form, IConfigEditorView
         SaveButton.Enabled = canSave;
         CodeEditor.ReadOnly = !canSave;
     }
+
+    public void ShowCanOpenHotkeysWindow(bool canOpen) => HotkeysWindowButton.Visible = canOpen;
 
     public void ShowError(string message)
     {
@@ -555,6 +559,9 @@ public partial class ConfigEditorForm : Form, IConfigEditorView
     private void SaveButton_Click(object? sender, EventArgs e) => SaveRequested?.Invoke(this, EventArgs.Empty);
 
     private void ThemeButton_Click(object? sender, EventArgs e) => ThemeToggled?.Invoke(this, EventArgs.Empty);
+
+    private void HotkeysWindowButton_Click(object? sender, EventArgs e) =>
+        HotkeysWindowRequested?.Invoke(this, EventArgs.Empty);
 
     private void RefreshButton_Click(object? sender, EventArgs e) =>
         RefreshFilesRequested?.Invoke(this, EventArgs.Empty);

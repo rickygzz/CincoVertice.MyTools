@@ -42,6 +42,9 @@ public interface IConfigEditorView
     /// <summary>Raised when the user asks for the other colors, dark or light.</summary>
     event EventHandler? ThemeToggled;
 
+    /// <summary>Raised when the user asks for the hotkeys window, to assign shortcuts by pressing them.</summary>
+    event EventHandler? HotkeysWindowRequested;
+
     /// <summary>Whether it's shown dark: as Windows' mode when it opened, until <see cref="ShowTheme"/>.</summary>
     bool IsDark { get; }
 
@@ -66,6 +69,9 @@ public interface IConfigEditorView
 
     /// <summary>Whether the text can be saved: there's no file open when one couldn't be read.</summary>
     void ShowCanSave(bool canSave);
+
+    /// <summary>Whether to offer the hotkeys window: only while hotkeys.cfg is shown.</summary>
+    void ShowCanOpenHotkeysWindow(bool canOpen);
 
     void ShowError(string message);
 

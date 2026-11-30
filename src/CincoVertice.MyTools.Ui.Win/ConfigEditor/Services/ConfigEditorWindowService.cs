@@ -18,24 +18,31 @@ public sealed class ConfigEditorWindowService
     private readonly IEditableFileLanguage _language;
     private readonly AppIconService _appIcon;
     private readonly HelpWindowService _help;
+    private readonly Action? _openHotkeysWindow;
     private readonly JsonFileConfigEditorSettingsStore _settings =
         new(Path.Combine(AppContext.BaseDirectory, "config", "configeditor.json"));
 
     private ConfigEditorForm? _form;
     private ConfigEditorPresenter? _presenter;
 
+    /// <param name="openHotkeysWindow">
+    ///     Opens the hotkeys window, offered while hotkeys.cfg is shown; called only then, as that window opens this
+    ///     one.
+    /// </param>
     public ConfigEditorWindowService(
         IEditableFileCatalog catalog,
         IEditableFileStore store,
         IEditableFileLanguage language,
         AppIconService appIcon,
-        HelpWindowService help)
+        HelpWindowService help,
+        Action? openHotkeysWindow = null)
     {
         _catalog = catalog;
         _store = store;
         _language = language;
         _appIcon = appIcon;
         _help = help;
+        _openHotkeysWindow = openHotkeysWindow;
     }
 
     /// <param name="path">The file to show, or null for the one open, or the first.</param>
@@ -44,7 +51,13 @@ public sealed class ConfigEditorWindowService
         if (_form is null || _presenter is null)
         {
             _form = new ConfigEditorForm { Icon = _appIcon.Current };
-            _presenter = new ConfigEditorPresenter(_form, _catalog, _store, _language, _settings);
+            _presenter = new ConfigEditorPresenter(
+                _form,
+                _catalog,
+                _store,
+                _language,
+                _settings,
+                _openHotkeysWindow);
             _form.FormClosed += Form_FormClosed;
 
             // The page about the file open then: hotkeys.cfg's, a script's...

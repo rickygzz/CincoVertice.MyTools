@@ -64,7 +64,11 @@ public sealed class HotkeyEditorPresenter
         IReadOnlyList<HotkeyLineModel> lines = HotkeysText.LinesOf(text, actions.Select(action => action.Name));
         List<HotkeyRowModel> rows = [];
 
-        foreach (HotkeyActionModel action in actions.OrderBy(action => action.Name, StringComparer.OrdinalIgnoreCase))
+        IEnumerable<HotkeyActionModel> ordered = actions
+            .OrderBy(action => action.Category)
+            .ThenBy(action => action.Name, StringComparer.OrdinalIgnoreCase);
+
+        foreach (HotkeyActionModel action in ordered)
         {
             List<HotkeyLineModel> on =
             [
@@ -74,7 +78,13 @@ public sealed class HotkeyEditorPresenter
 
             if (on.Count == 0)
             {
-                rows.Add(new HotkeyRowModel(action.Name, null, null, action.Description, action.DefaultShortcut));
+                rows.Add(new HotkeyRowModel(
+                    action.Name,
+                    null,
+                    null,
+                    action.Description,
+                    action.DefaultShortcut,
+                    Category: action.Category));
             }
 
             rows.AddRange(on.Select(line => new HotkeyRowModel(
@@ -83,7 +93,8 @@ public sealed class HotkeyEditorPresenter
                 line.Shortcut,
                 action.Description,
                 action.DefaultShortcut,
-                checker.ProblemOf(line.Shortcut))));
+                checker.ProblemOf(line.Shortcut),
+                action.Category)));
         }
 
         return rows;

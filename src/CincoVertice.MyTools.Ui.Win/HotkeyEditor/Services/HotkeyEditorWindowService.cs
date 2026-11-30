@@ -2,6 +2,7 @@
 using CincoVertice.MyTools.Ui.HotkeyEditor.Interfaces;
 using CincoVertice.MyTools.Ui.HotkeyEditor.Models;
 using CincoVertice.MyTools.Ui.HotkeyEditor.Presenters;
+using CincoVertice.MyTools.Ui.HotkeyEditor.Services;
 using CincoVertice.MyTools.Ui.Win.Behaviors;
 using CincoVertice.MyTools.Ui.Win.ConfigEditor.Services;
 using CincoVertice.MyTools.Ui.Win.Help.Services;
@@ -82,7 +83,8 @@ public sealed class HotkeyEditorWindowService
             action.Name,
             ActionHelp.DescriptionOf(action.Name)
                 ?? (action is ScriptAction ? $"Runs the script config\\scripts\\{action.Name}.mts" : string.Empty),
-            action.DefaultShortcut)),
+            action.DefaultShortcut,
+            HotkeyCategories.Of(action.Name, action is ScriptAction))),
     ];
 
     private void Form_FormClosed(object? sender, FormClosedEventArgs e)

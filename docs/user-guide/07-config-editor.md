@@ -6,6 +6,7 @@ The config editor opens when you choose **Edit hotkeys...**, **Edit activity set
 - The title is `<file> - Config editor`, with `*` after the file name when there are unsaved changes.
 - The left side lists your files: `hotkeys.cfg`, `activity.cfg`, `startup.cfg`, `zones.cfg`, `recording.cfg`, `hotstrings.cfg`, then each script. The right side is a text editor with syntax colors. Below it, a list of problems appears only when there are problems. Click a problem to jump to its line.
 - The toolbar has **New script...**, **Save** (tooltip "Save (Ctrl+S)"), **Refresh** (F5), which reads the list of files again, as after you add, rename or delete a script in Explorer, and a zoom button showing a percentage such as "100%" (tooltip "Ctrl+wheel to zoom. Click, or Ctrl+0, for 100%").
+- While `hotkeys.cfg` is open, the toolbar also has **Hotkeys window...**, which opens the [hotkeys window](02-hotkeys.md#the-hotkeys-window), where you assign a shortcut by pressing it. If you have changes not saved, it first asks whether to save them; the editor shows what the hotkeys window changed when you come back to it.
 - Keys: **Ctrl+S** saves, **F5** refreshes the file list, **Ctrl+0** resets zoom and **Ctrl+Space** shows [suggestions](#suggestions).
 - **Dark or light:** the editor opens in Windows' mode for apps. The **Dark** or **Light** button at the right of the toolbar switches to the other one, colors of the code included. Your choice is kept in `config\configeditor.json`, so the editor uses it the next time it opens.
 
