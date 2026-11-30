@@ -23,6 +23,7 @@ Everything below is in the `config` folder next to the exe unless noted.
 | `calculator.json` | Each time you enter a line in the calculator | The last 200 lines entered, which **Up** brings back after a restart too. Delete it to forget them |
 | `jsoneditor.json` | When you click **Dark**, **Light** or **Tree** in the JSON editor | Whether the JSON editor is dark or light, and shows its tree (see [Dark or light](18-json-editor.md#dark-or-light)) |
 | `configeditor.json` | When you click **Dark** or **Light** in the config editor | Whether the config editor is dark or light (see [Config editor](07-config-editor.md)) |
+| `hotkeyeditor.json` | When you click **Dark** or **Light** in the hotkeys window | Whether the hotkeys window is dark or light (see [The hotkeys window](02-hotkeys.md#the-hotkeys-window)) |
 | `regextester.json` | When you change anything in the regex tester | The pattern, options, text and replacement the next regex tester starts with (see [Regex Tester](20-regex-tester.md)) |
 | `help.json` | When the help window closes | Where the help window was, the page it showed last, and dark or light if you chose one with its button |
 | `fixers.json` | When you change a choice under **Fix folder for standard** | The fixers that **Fix a folder...** doesn't run, and the line ending and encoding it gives the files |

@@ -91,11 +91,13 @@ The file is created only if it does not exist.
 
 Right-click the tray icon and choose **Hotkeys...** to see every action and script in a list, with its shortcut, or **none**, what it does, and its default shortcut. A script with a value after its shortcut (see [Script hotkeys with a value](#script-hotkeys-with-a-value)) has a row for each value. Asking for the window while it's open brings it to the front.
 
-The rows are in three lists, each titled with how many it has and how many of them have a shortcut. Click a list's arrow, at its right, to collapse it:
+The rows are in three lists, each under a bold title on a colored band that says how many it has and how many of them have a shortcut. Click a title, or select it and press **Enter**, **Space** or **Left**, to collapse its list; again, or **Right**, opens it:
 
 - **Actions**: the tools, such as snipping, the calculator and the window zones.
 - **Configuration**: what changes or shows My Tools' own settings: backing up and restoring settings, editing the activity settings, hotkeys, scripts and zones, the hotkeys window itself, the scripts folder, the help and the keyboard window.
 - **Scripts**: your scripts from `config\scripts`.
+
+The window opens in Windows' mode for apps, dark or light. The **Dark** or **Light** button at the right of its toolbar switches to the other one; your choice is kept in `config\hotkeyeditor.json`.
 
 - **Assign shortcut...** (or **Enter**, or a double-click on the row): a blue bar says "Press the shortcut for ...". Press the keys together, as you will to use it, for example **Ctrl+Alt+G**. While the window waits, your hotkeys are off, so pressing one that's taken doesn't run its action. **Esc**, or clicking another window, cancels.
   - A shortcut needs Ctrl, Alt, Shift or Win, except F1 to F24 alone. The window says so, and waits for another.
