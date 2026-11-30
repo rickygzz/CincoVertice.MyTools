@@ -12,6 +12,7 @@ using CincoVertice.MyTools.Ui.Diff.Models;
 using CincoVertice.MyTools.Ui.Diff.Presenters;
 using CincoVertice.MyTools.Ui.Diff.Services;
 using CincoVertice.Common.Utils.Config;
+using CincoVertice.MyTools.Ui.Calculator.Presenters;
 using CincoVertice.MyTools.Ui.Calculator.Services;
 using CincoVertice.MyTools.Ui.Help.Interfaces;
 using CincoVertice.MyTools.Ui.Help.Models;
@@ -75,6 +76,7 @@ internal static class Program
         Json();
         Json(isDark: true);
         CalculatorSuggestions();
+        CalculatorSections();
         Keyboard();
         Regex();
         Help();
@@ -368,6 +370,67 @@ internal static class Program
         form.SetExpression(typed + "l", typed.Length + 1);
         form.ShowSuggestions([.. (suggestions?.Items ?? []).Take(8).Select(item => item.Text)]);
         Capture(form, "calculator-suggestions");
+    }
+
+    // A picture for each section of the calculator's page: what it describes, typed and calculated by the calculator
+    // itself, so names and ans work as in the app. Nothing that depends on today's date or the computer's time zone
+    private static void CalculatorSections()
+    {
+        CalculatorLines("calculator-values",
+            ["1,000 + $45.10", "0xFF + 0b101", "x = 5", "x * 2", "ans + 1", "trip = 3 * 45", "trip / 3"]);
+        CalculatorLines("calculator-dates",
+            ["2026-06-12 + 30 d", "2026-12-25 - 2026-06-12", "2026-01-31 + 1 month", "2 wk + 3 d",
+                "workdays(2026-06-01, 2026-06-30)"]);
+        CalculatorLines("calculator-times",
+            ["17:30 - 9:15", "1:30 + 2:45", "22:00 + 3 h", "2 h + 30 min to min", "(17:30 - 9:15) to min"]);
+        CalculatorLines("calculator-percentages",
+            ["200 + 16%", "200 - 15%", "15% of 200", "200 * 16%", "30 is what % of 120"]);
+        CalculatorLines("calculator-numbers",
+            ["0.1 + 0.2", "1/3", "1234567.891 * 1000", "2^64", "1e3 + 2.5E-2"]);
+        CalculatorLines("calculator-examples",
+            ["sqrt(2)", "round(3.14159, 2)", "max(1, 5, 3)", "5 km/h to mph", "1 MB to KiB", "len(\"hello\")"]);
+        CalculatorLines("calculator-error", ["2 + 2", "10 km to mb"], showHistory: false);
+        CalculatorTyping("calculator-functions", "s");
+        CalculatorTyping("calculator-units", "10 k");
+    }
+
+    // Each line typed and calculated in turn, then the history shown; or the last result, or error, alone
+    private static void CalculatorLines(string name, string[] lines, bool showHistory = true)
+    {
+        var form = new CalculatorForm();
+        DateTime winter = new(2026, 1, 15, 12, 0, 0, DateTimeKind.Utc);
+        var presenter = new CalculatorPresenter(form, new ExpressionCalculator(), () => winter);
+
+        foreach (string line in lines)
+        {
+            form.SetExpression(line, line.Length);
+            presenter.Evaluate();
+        }
+
+        if (showHistory)
+        {
+            presenter.ToggleHistory();
+        }
+
+        form.HideSuggestions();
+        Capture(form, name);
+    }
+
+    // What the list offers while a line is typed, over a short history
+    private static void CalculatorTyping(string name, string typed)
+    {
+        var calculator = new ExpressionCalculator();
+        string[] expressions = ["3 * 45", "10 km to mi", "100 F to C", "2 GB to MiB", "120 / 3", "15% of 200"];
+        var form = new CalculatorForm();
+        form.ShowHistory(
+            [.. expressions.Select(expression => new CalculatorHistoryEntryModel(expression,
+                calculator.EvaluateToText(expression, groupThousands: true)))],
+            "");
+        DateTime winter = new(2026, 1, 15, 12, 0, 0, DateTimeKind.Utc);
+        form.SetExpression(typed, typed.Length);
+        form.ShowSuggestions([.. (CalculatorSuggester.Suggest(typed, typed.Length, winter)?.Items ?? [])
+            .Take(8).Select(item => item.Text)]);
+        Capture(form, name);
     }
 
     // The default hotkeys on a US keyboard, the same on any computer: its keys are written here, not read

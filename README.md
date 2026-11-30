@@ -108,6 +108,8 @@ reuse a result or change an earlier calculation; it's still there the next time 
 
 ![Calculator history showing arithmetic, distance, temperature, and data-size conversions](docs/user-guide/images/calculator.png)
 
+![Calculator history with dates: 30 days after a date, the days between two dates, and the workdays in June](docs/user-guide/images/calculator-dates.png)
+
 [Calculator tutorial](docs/user-guide/16-tutorials.md#7-calculate-and-convert-without-breaking-your-flow) · [All expressions](docs/user-guide/03-calculator.md)
 
 ### Put a plan into a picture

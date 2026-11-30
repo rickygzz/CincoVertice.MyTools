@@ -20,6 +20,8 @@ The calculator also hides when it loses focus. The calculator has no title-bar b
 
 **Suggestions.** While you type, a list under the box offers the functions and what can come next in a conversion:
 
+![The calculator offering functions while s is typed, each with what it gives](images/calculator-functions.png)
+
 - Where a value starts (at the start of the line, or after an operator, `(`, `,` or `=`), the letters you type offer the functions and constants whose name starts with them, each with what it gives: `sq` offers `sqrt(x): square root`, and `s` the hashes `sha1` and `sha256` too. Choosing a function writes its name and `(`, so you go on with its values; `ipconfig()` comes whole. `pi`, `e`, `ans` and `today` are offered too, and the names you gave values (`rate = 1500`), each with its value: `rate: 1,500`, `ans: the last answer, 42`.
 
 - After a time and a space (`10:30 `, `3 pm `, `now `), the places, each with its UTC offset today: `Mexico City (UTC-6)`. Type the start of a place to narrow them; any of its names works, in any case and without accents (`sao`, `cdmx`). After a 12-hour time, `a` or `p` also offers `am` or `pm`.
@@ -45,6 +47,8 @@ The calculator never touches your clipboard. To copy a result, select it with th
 **Bringing a line back.** **Up** puts the line you entered last back in the box, to change it or calculate it again; each Up goes one further back, through up to 200 lines. The lines are kept from one run to the next, in `config\calculator.json`, so after a restart Up still brings back what you calculated before. A line that gave an error comes back too, so you can fix it. A line of more than 10,000 characters, such as a pasted `base64topdf()`, comes back only until you exit the app. **Down** goes forward again, and past the newest line brings back what you were typing before you pressed Up. While the suggestion list is open, Up and Down go through it instead.
 
 ## What you can type
+
+![The calculator history with pasted numbers, hexadecimal and binary, a name given a value, the last answer and a name used again](images/calculator-values.png)
 
 - **Numbers:** `123`, `1.5`, `.5`, with a decimal point. Numbers also work as you paste them:
   - **Thousands** with commas: `1,000`, `3,332,000.00`. A comma groups thousands only when exactly 3 digits follow it and the number has 1 to 3 digits before its first comma, not starting with 0 (so `min(0,100)` is `0`). Otherwise it separates a function's values, so `max(1,000, 2)` is `1,000`, and `max(1, 234)` is `234`. Write a space after a comma between values: `max(1,234)` is the one number `1234`.
@@ -104,6 +108,8 @@ Text goes in double quotes (`""` inside means a quote) and is allowed only as a 
 
 ## Dates
 
+![The calculator history with a date moved by 30 days, the days between two dates, a month added to January 31, lengths of time added and the workdays in June](images/calculator-dates.png)
+
 - **A date** is year-month-day: `2026-12-25` (`2026-1-5` works too). `today` is today's date. A result that is a date shows its day of the week: `2026-12-25 (Friday)`.
 - **Moving a date:** add or subtract a number of days, or a length of time: `today + 30`, `today + 30 d`, `today - 2 wk`, `2026-01-31 + 1 month` (`2026-02-28 (Saturday)`: the month's last day when the day doesn't exist), `today + 1 yr`. The units are `d` (`day`, `days`), `wk` (`w`, `week`, `weeks`), `mo` (`month`, `months`) and `yr` (`y`, `year`, `years`). A date moves by whole days and months only.
 - **Between two dates:** subtract them: `2026-12-25 - today` gives the days between, such as `42 days`; negative when the first is earlier.
@@ -111,6 +117,8 @@ Text goes in double quotes (`""` inside means a quote) and is allowed only as a 
 - **Conversions are as before:** before `to`, a unit of time is converted: `1 yr to d` is `365.25 d`. And `2026 - 12 - 25`, with spaces, is still a subtraction.
 
 ## Times and hours
+
+![The calculator history with the hours between two times, two lengths added, a time moved past midnight and hours converted to minutes](images/calculator-times.png)
 
 - **A time** is `17:30` or `5 pm`, and `now` is the time now, to the minute. Followed by a place or `to`, a time converts between places as before (see [Time zones](#time-zones)); otherwise it's a time to calculate with.
 - **Between two times:** subtract them: `17:30 - 9:15` is `8 h 15 min (8:15)`, and `5 pm - 9 am` is `8 h (8:00)`. Negative when the first is earlier, so a shift past midnight (`2:00 - 22:00`) is `-20 h`: write `2:00 + 24 h - 22:00`, or add the hours instead.
@@ -123,6 +131,8 @@ Text goes in double quotes (`""` inside means a quote) and is allowed only as a 
 ## Percentages
 
 A `%` with nothing after it, or an operator, makes a percentage:
+
+![The calculator history with a tax added, a discount, a percentage of a number, a percentage alone and what part one number is of another](images/calculator-percentages.png)
 
 | You type | You get | |
 |---|---|---|
@@ -138,9 +148,13 @@ A `%` with nothing after it, or an operator, makes a percentage:
 
 Results use `.` as the decimal separator and `,` for thousands. They show up to 28 decimals, with trailing zeros removed and never an exponent. Arithmetic is exact decimal arithmetic, so `0.1+0.2` is `0.3` and `1/3` is `0.3333333333333333333333333333`. Functions such as `ln`, `log`, `exp`, `sin`, `cos`, `tan` and fractional powers have about 15 digits of precision.
 
+![The calculator history: 0.1 + 0.2 is 0.3, one third with many decimals, large results with thousands separators, and a number with an exponent](images/calculator-numbers.png)
+
 ## Unit conversion
 
 Write `<expression> <unit> to <unit>`. The conversion must be at the very end of the whole expression, with one unit before `to`. A unit can be a name, `name/name` (for example `km/h`) or `name^number` (for example `m^2`).
+
+![The calculator offering units after 10 k: kilometer, kilogram, kelvin, square kilometer, kilometers per hour and knot, each with its kind](images/calculator-units.png)
 
 Examples that work: `(2 + 30) min to s` gives `1,920 s`, and `5 * 2 km to m` gives `10,000 m`. A sum of values in different units works only for lengths of time, written with no unit before `to`: `2 h + 30 min to min` gives `150 min` (see [Times and hours](#times-and-hours)). `2 km + 300 m to m` doesn't work.
 
@@ -188,6 +202,8 @@ For other places, use `UTC` or `GMT`, alone or with an offset (`UTC-5`, `UTC+5:3
 
 ## Verified examples
 
+![The calculator history with examples from the table: a square root, a rounding, a maximum, a speed and a data-size conversion, and the length of a text](images/calculator-examples.png)
+
 | You type | You get |
 |---|---|
 | `2+2*3` | `8` |
@@ -232,6 +248,8 @@ For other places, use `UTC` or `GMT`, alone or with an offset (`UTC-5`, `UTC+5:3
 ## Errors
 
 When an expression is wrong, the message appears in a highlighted line and the offending character is selected in the input box. Every message ends with `at position N`, counting from 1. Empty input is ignored.
+
+![The calculator showing the error "Unit 'mb' could be Mb or MB at position 10", with the unit selected in the box](images/calculator-error.png)
 
 Messages you may see (each is followed by ` at position N`):
 
