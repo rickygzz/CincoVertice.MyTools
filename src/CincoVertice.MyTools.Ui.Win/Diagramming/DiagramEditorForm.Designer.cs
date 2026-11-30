@@ -85,6 +85,7 @@ partial class DiagramEditorForm
         DocumentButton = new ToolStripButton();
         ContainerButton = new ToolStripButton();
         TextButton = new ToolStripButton();
+        MermaidButton = new ToolStripButton();
         StyleStrip = new ToolStrip();
         FileDropDownButton = new ToolStripDropDownButton();
         NewMenuItem = new ToolStripMenuItem();
@@ -94,6 +95,9 @@ partial class DiagramEditorForm
         SaveAsMenuItem = new ToolStripMenuItem();
         ExportPdfMenuItem = new ToolStripMenuItem();
         ExportPngMenuItem = new ToolStripMenuItem();
+        MermaidFileSeparator = new ToolStripSeparator();
+        ImportMermaidMenuItem = new ToolStripMenuItem();
+        ExportMermaidMenuItem = new ToolStripMenuItem();
         ExitSeparator = new ToolStripSeparator();
         ExitMenuItem = new ToolStripMenuItem();
         FileSeparator = new ToolStripSeparator();
@@ -220,6 +224,12 @@ partial class DiagramEditorForm
         ProportionsCheckBox = new CheckBox();
         ResetSizeButton = new Button();
         ResetSizeMenuItem = new ToolStripMenuItem();
+        MermaidEditSeparator = new ToolStripSeparator();
+        EditMermaidMenuItem = new ToolStripMenuItem();
+        ConvertMermaidMenuItem = new ToolStripMenuItem();
+        MermaidContextSeparator = new ToolStripSeparator();
+        EditMermaidContextMenuItem = new ToolStripMenuItem();
+        ConvertMermaidContextMenuItem = new ToolStripMenuItem();
         CopyPictureMenuItem = new ToolStripMenuItem();
         BoldMenuItem = new ToolStripMenuItem();
         ItalicMenuItem = new ToolStripMenuItem();
@@ -260,7 +270,7 @@ partial class DiagramEditorForm
         //
         ToolsStrip.Dock = DockStyle.Left;
         ToolsStrip.GripStyle = ToolStripGripStyle.Hidden;
-        ToolsStrip.Items.AddRange(new ToolStripItem[] { SelectButton, ConnectorButton, LineButton, ToolsSeparator, RectangleButton, RoundedRectangleButton, EllipseButton, DiamondButton, ParallelogramButton, HexagonButton, CylinderButton, DocumentButton, ContainerButton, TextButton });
+        ToolsStrip.Items.AddRange(new ToolStripItem[] { SelectButton, ConnectorButton, LineButton, ToolsSeparator, RectangleButton, RoundedRectangleButton, EllipseButton, DiamondButton, ParallelogramButton, HexagonButton, CylinderButton, DocumentButton, ContainerButton, TextButton, MermaidButton });
         ToolsStrip.LayoutStyle = ToolStripLayoutStyle.VerticalStackWithOverflow;
         ToolsStrip.Name = "ToolsStrip";
         ToolsStrip.TabIndex = 2;
@@ -386,6 +396,15 @@ partial class DiagramEditorForm
         TextButton.ToolTipText = "Text (T): click where it goes, Enter to end, Shift+Enter for a new line";
         TextButton.Click += ToolButton_Click;
         //
+        // MermaidButton
+        //
+        MermaidButton.DisplayStyle = ToolStripItemDisplayStyle.Image;
+        MermaidButton.Name = "MermaidButton";
+        MermaidButton.Tag = "Mermaid";
+        MermaidButton.Text = "Mermaid";
+        MermaidButton.ToolTipText = "Mermaid (G): a flowchart written as text, laid out by itself; double-click it";
+        MermaidButton.Click += ToolButton_Click;
+        //
         // StyleStrip
         //
         StyleStrip.GripStyle = ToolStripGripStyle.Hidden;
@@ -397,7 +416,7 @@ partial class DiagramEditorForm
         // EditDropDownButton
         //
         EditDropDownButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
-        EditDropDownButton.DropDownItems.AddRange(new ToolStripItem[] { UndoMenuItem, RedoMenuItem, HistorySeparator, CopyPictureMenuItem, DuplicateMenuItem, CopyStyleMenuItem, PasteStyleMenuItem, TextFormatSeparator, BoldMenuItem, ItalicMenuItem, GroupSeparator, GroupMenuItem, UngroupMenuItem, ImageSeparator, InsertImageMenuItem, ResetSizeMenuItem });
+        EditDropDownButton.DropDownItems.AddRange(new ToolStripItem[] { UndoMenuItem, RedoMenuItem, HistorySeparator, CopyPictureMenuItem, DuplicateMenuItem, CopyStyleMenuItem, PasteStyleMenuItem, TextFormatSeparator, BoldMenuItem, ItalicMenuItem, GroupSeparator, GroupMenuItem, UngroupMenuItem, ImageSeparator, InsertImageMenuItem, ResetSizeMenuItem, MermaidEditSeparator, EditMermaidMenuItem, ConvertMermaidMenuItem });
         EditDropDownButton.Name = "EditDropDownButton";
         EditDropDownButton.Text = "Edit";
         EditDropDownButton.ToolTipText = "Undo, redo, copy and paste a style, group";
@@ -554,7 +573,7 @@ partial class DiagramEditorForm
         //
         // SelectionMenu
         //
-        SelectionMenu.Items.AddRange(new ToolStripItem[] { CenterContextMenuItem, CenterContextSeparator, CopyPictureContextMenuItem, DuplicateContextMenuItem, CopyPictureContextSeparator, CopyStyleContextMenuItem, PasteStyleContextMenuItem, GroupContextSeparator, GroupContextMenuItem, UngroupContextMenuItem, AlignContextSeparator, AlignContextMenuItem });
+        SelectionMenu.Items.AddRange(new ToolStripItem[] { CenterContextMenuItem, CenterContextSeparator, CopyPictureContextMenuItem, DuplicateContextMenuItem, CopyPictureContextSeparator, CopyStyleContextMenuItem, PasteStyleContextMenuItem, GroupContextSeparator, GroupContextMenuItem, UngroupContextMenuItem, AlignContextSeparator, AlignContextMenuItem, MermaidContextSeparator, EditMermaidContextMenuItem, ConvertMermaidContextMenuItem });
         SelectionMenu.Name = "SelectionMenu";
         //
         // DuplicateContextMenuItem
@@ -604,7 +623,7 @@ partial class DiagramEditorForm
         // FileDropDownButton
         //
         FileDropDownButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
-        FileDropDownButton.DropDownItems.AddRange(new ToolStripItem[] { NewMenuItem, OpenMenuItem, RecentMenuItem, SaveMenuItem, SaveAsMenuItem, ExportPdfMenuItem, ExportPngMenuItem, ExitSeparator, ExitMenuItem });
+        FileDropDownButton.DropDownItems.AddRange(new ToolStripItem[] { NewMenuItem, OpenMenuItem, RecentMenuItem, SaveMenuItem, SaveAsMenuItem, ExportPdfMenuItem, ExportPngMenuItem, MermaidFileSeparator, ImportMermaidMenuItem, ExportMermaidMenuItem, ExitSeparator, ExitMenuItem });
         FileDropDownButton.Name = "FileDropDownButton";
         FileDropDownButton.Text = "File";
         FileDropDownButton.ToolTipText = "New, open, save, export and close";
@@ -668,6 +687,26 @@ partial class DiagramEditorForm
         ExportPngMenuItem.Text = "Export as PNG...";
         ExportPngMenuItem.ToolTipText = "Save a copy as a PNG picture, for chats and emails";
         ExportPngMenuItem.Click += CommandButton_Click;
+        //
+        // MermaidFileSeparator
+        //
+        MermaidFileSeparator.Name = "MermaidFileSeparator";
+        //
+        // ImportMermaidMenuItem
+        //
+        ImportMermaidMenuItem.Name = "ImportMermaidMenuItem";
+        ImportMermaidMenuItem.Tag = "ImportMermaid";
+        ImportMermaidMenuItem.Text = "Import Mermaid...";
+        ImportMermaidMenuItem.ToolTipText = "Add a Mermaid flowchart from a .mmd file, or a Markdown file's";
+        ImportMermaidMenuItem.Click += CommandButton_Click;
+        //
+        // ExportMermaidMenuItem
+        //
+        ExportMermaidMenuItem.Name = "ExportMermaidMenuItem";
+        ExportMermaidMenuItem.Tag = "ExportMermaid";
+        ExportMermaidMenuItem.Text = "Export as Mermaid...";
+        ExportMermaidMenuItem.ToolTipText = "Save what's selected, or the whole diagram, as a Mermaid flowchart (.mmd)";
+        ExportMermaidMenuItem.Click += CommandButton_Click;
         //
         // ExitSeparator
         //
@@ -1063,6 +1102,44 @@ partial class DiagramEditorForm
         ResetSizeMenuItem.Text = "Reset image size";
         ResetSizeMenuItem.ToolTipText = "Give the selected images the size they were inserted at";
         ResetSizeMenuItem.Click += CommandButton_Click;
+        //
+        // MermaidEditSeparator
+        //
+        MermaidEditSeparator.Name = "MermaidEditSeparator";
+        //
+        // EditMermaidMenuItem
+        //
+        EditMermaidMenuItem.Name = "EditMermaidMenuItem";
+        EditMermaidMenuItem.Tag = "EditMermaid";
+        EditMermaidMenuItem.Text = "Edit Mermaid...";
+        EditMermaidMenuItem.ToolTipText = "Change the text of the selected Mermaid object (or double-click it)";
+        EditMermaidMenuItem.Click += CommandButton_Click;
+        //
+        // ConvertMermaidMenuItem
+        //
+        ConvertMermaidMenuItem.Name = "ConvertMermaidMenuItem";
+        ConvertMermaidMenuItem.Tag = "ConvertMermaid";
+        ConvertMermaidMenuItem.Text = "Mermaid to shapes";
+        ConvertMermaidMenuItem.ToolTipText = "Make the selected Mermaid objects the shapes and connectors they show";
+        ConvertMermaidMenuItem.Click += CommandButton_Click;
+        //
+        // MermaidContextSeparator
+        //
+        MermaidContextSeparator.Name = "MermaidContextSeparator";
+        //
+        // EditMermaidContextMenuItem
+        //
+        EditMermaidContextMenuItem.Name = "EditMermaidContextMenuItem";
+        EditMermaidContextMenuItem.Tag = "EditMermaid";
+        EditMermaidContextMenuItem.Text = "Edit Mermaid...";
+        EditMermaidContextMenuItem.Click += CommandButton_Click;
+        //
+        // ConvertMermaidContextMenuItem
+        //
+        ConvertMermaidContextMenuItem.Name = "ConvertMermaidContextMenuItem";
+        ConvertMermaidContextMenuItem.Tag = "ConvertMermaid";
+        ConvertMermaidContextMenuItem.Text = "Mermaid to shapes";
+        ConvertMermaidContextMenuItem.Click += CommandButton_Click;
         //
         // FrontButton
         //
@@ -1929,6 +2006,7 @@ partial class DiagramEditorForm
     private ToolStripButton DocumentButton;
     private ToolStripButton ContainerButton;
     private ToolStripButton TextButton;
+    private ToolStripButton MermaidButton;
     private ToolStrip StyleStrip;
     private ToolStripDropDownButton FileDropDownButton;
     private ToolStripMenuItem NewMenuItem;
@@ -1938,6 +2016,9 @@ partial class DiagramEditorForm
     private ToolStripMenuItem SaveAsMenuItem;
     private ToolStripMenuItem ExportPdfMenuItem;
     private ToolStripMenuItem ExportPngMenuItem;
+    private ToolStripSeparator MermaidFileSeparator;
+    private ToolStripMenuItem ImportMermaidMenuItem;
+    private ToolStripMenuItem ExportMermaidMenuItem;
     private ToolStripSeparator ExitSeparator;
     private ToolStripMenuItem ExitMenuItem;
     private ToolStripSeparator FileSeparator;
@@ -2056,6 +2137,12 @@ partial class DiagramEditorForm
     private CheckBox ProportionsCheckBox;
     private Button ResetSizeButton;
     private ToolStripMenuItem ResetSizeMenuItem;
+    private ToolStripSeparator MermaidEditSeparator;
+    private ToolStripMenuItem EditMermaidMenuItem;
+    private ToolStripMenuItem ConvertMermaidMenuItem;
+    private ToolStripSeparator MermaidContextSeparator;
+    private ToolStripMenuItem EditMermaidContextMenuItem;
+    private ToolStripMenuItem ConvertMermaidContextMenuItem;
     private Panel LayersPanel;
     private TabControl SidePanelTabs;
     private TabPage ImagesTab;

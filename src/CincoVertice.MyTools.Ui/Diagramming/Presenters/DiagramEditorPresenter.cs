@@ -1746,18 +1746,26 @@ public sealed class DiagramEditorPresenter
     private void ReleaseCreate(CreateDrag create, DiagramModel? preview)
     {
         Rectangle bounds = preview?.Shapes[^1].Bounds ?? Rectangle.Empty;
+        bool isMermaid = create.Kind == DiagramShapeKind.Mermaid;
 
-        // A click, or a drag too small to see, makes the usual size around that point
+        // A click, or a drag too small to see, makes the usual size around that point; a Mermaid object, its sample's
         if (bounds.Width < MinShapeSize || bounds.Height < MinShapeSize)
         {
+            Size size = isMermaid ? DiagramMermaid.SizeFor(DiagramMermaid.Sample, _style) : _defaultShapeSize;
+
             bounds = new Rectangle(
-                create.Start.X - _defaultShapeSize.Width / 2,
-                create.Start.Y - _defaultShapeSize.Height / 2,
-                _defaultShapeSize.Width,
-                _defaultShapeSize.Height);
+                create.Start.X - (size.Width / 2),
+                create.Start.Y - (size.Height / 2),
+                size.Width,
+                size.Height);
         }
 
-        var shape = new DiagramShapeModel(_diagram.NextId, create.Kind, bounds, string.Empty, _style);
+        var shape = new DiagramShapeModel(
+            _diagram.NextId,
+            create.Kind,
+            bounds,
+            isMermaid ? DiagramMermaid.Sample : string.Empty,
+            _style);
 
         // A container goes under the first shape it's drawn around, so it doesn't hide what's in it
         int under = create.Kind == DiagramShapeKind.Container
@@ -1774,6 +1782,13 @@ public sealed class DiagramEditorPresenter
         _selectedShapes.Add(shape.Id);
         SelectTool(DiagramTool.Select);
         SelectionChanged();
+
+        // Its sample to change into the flowchart wanted at once
+        if (isMermaid)
+        {
+            Refresh();
+            EditMermaid(shape, keepSize: true);
+        }
     }
 
     /// <summary>Adds the line drawn, and selects it to change it at once, as a new shape is.</summary>
@@ -1845,7 +1860,8 @@ public sealed class DiagramEditorPresenter
                 CanGroup(),
                 CanUngroup(),
                 SelectedUnits().Count >= 2,
-                SelectedUnits().Count >= 3));
+                SelectedUnits().Count >= 3,
+                SelectedMermaid().Count > 0));
     }
 
     private void OnPointerDoubleClicked(object? sender, DiagramPointerModel pointer)
@@ -1860,7 +1876,11 @@ public sealed class DiagramEditorPresenter
 
         Point point = _viewport.ToDiagram(pointer.Location);
 
-        if (DiagramHitTester.ShapeAt(_diagram, point) is { } shape)
+        if (DiagramHitTester.ShapeAt(_diagram, point) is { Kind: DiagramShapeKind.Mermaid } mermaid)
+        {
+            EditMermaid(mermaid);
+        }
+        else if (DiagramHitTester.ShapeAt(_diagram, point) is { } shape)
         {
             BeginShapeText(shape);
         }
@@ -2092,6 +2112,22 @@ public sealed class DiagramEditorPresenter
                 break;
             case DiagramCommand.ExportPng:
                 ExportPng();
+                break;
+            case DiagramCommand.ImportMermaid:
+                ImportMermaid();
+                break;
+            case DiagramCommand.ExportMermaid:
+                ExportMermaid();
+                break;
+            case DiagramCommand.ConvertMermaid:
+                ConvertMermaid();
+                break;
+            case DiagramCommand.EditMermaid:
+                if (SelectedMermaid().FirstOrDefault() is { } mermaid)
+                {
+                    EditMermaid(mermaid);
+                }
+
                 break;
             case DiagramCommand.Undo:
                 Undo();
@@ -2464,8 +2500,188 @@ public sealed class DiagramEditorPresenter
         }
         catch (InvalidDataException)
         {
+            // A Mermaid flowchart, copied from a README or a chat, goes in as a Mermaid object where the mouse was
+            if (DiagramMermaid.IsFlowchart(text))
+            {
+                string flowchart = text.Replace("\r\n", "\n", StringComparison.Ordinal).Trim();
+
+                InsertMermaid(flowchart, _viewport.ToDiagram(_lastPointer));
+
+                return;
+            }
+
             PasteImage(text);
         }
+    }
+
+    private List<DiagramShapeModel> SelectedMermaid() =>
+    [
+        .. _diagram.Shapes.Where(shape => shape.Kind == DiagramShapeKind.Mermaid && _selectedShapes.Contains(shape.Id)),
+    ];
+
+    /// <summary>
+    ///     Asks for a Mermaid object's text; once changed, the box is as large as the flowchart needs, unless it was
+    ///     just drawn with its size, or the text can't be drawn.
+    /// </summary>
+    private void EditMermaid(DiagramShapeModel shape, bool keepSize = false)
+    {
+        if (_view.AskMermaid(shape.Text, DiagramMermaid.ProblemOf) is not string text || text == shape.Text)
+        {
+            return;
+        }
+
+        text = text.Replace("\r\n", "\n", StringComparison.Ordinal);
+
+        Rectangle bounds = keepSize || DiagramMermaid.ProblemOf(text) is not null
+            ? shape.Bounds
+            : new Rectangle(shape.Bounds.Location, DiagramMermaid.SizeFor(text, shape.Style));
+
+        Commit(_diagram with
+        {
+            Shapes =
+            [
+                .. _diagram.Shapes.Select(s => s.Id == shape.Id
+                    ? s with { Text = text, Bounds = Locked(s.Bounds, bounds, s.Locks & DiagramLock.Bounds) }
+                    : s),
+            ],
+        });
+    }
+
+    /// <summary>A Mermaid object at a point, on the grid, as large as its flowchart; selected.</summary>
+    private void InsertMermaid(string text, Point at)
+    {
+        int x = (int)Math.Round(at.X / (double)DiagramSnapper.GridSize) * DiagramSnapper.GridSize;
+        int y = (int)Math.Round(at.Y / (double)DiagramSnapper.GridSize) * DiagramSnapper.GridSize;
+        var shape = new DiagramShapeModel(
+            _diagram.NextId,
+            DiagramShapeKind.Mermaid,
+            new Rectangle(new Point(x, y), DiagramMermaid.SizeFor(text, _style)),
+            text,
+            _style);
+
+        Commit(_diagram with { Shapes = [.. _diagram.Shapes, shape] });
+        ClearSelection();
+        _selectedShapes.Add(shape.Id);
+        SelectTool(DiagramTool.Select);
+        SelectionChanged();
+        Refresh();
+    }
+
+    private void ImportMermaid()
+    {
+        if (_view.AskMermaidOpenPath() is not string path)
+        {
+            return;
+        }
+
+        string text;
+
+        try
+        {
+            text = DiagramMermaid.TextOfFile(_fileStore.ReadText(path));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            _view.ShowError($"Could not open {Path.GetFileName(path)}: {ex.Message}");
+
+            return;
+        }
+
+        // One that can't be drawn goes in all the same, saying why, to fix with a double-click
+        InsertMermaid(text, _viewport.ToDiagram(_lastPointer));
+    }
+
+    /// <summary>
+    ///     What's selected, or the whole diagram, as a Mermaid flowchart; a Mermaid object selected alone, its own
+    ///     text, as it was written.
+    /// </summary>
+    private void ExportMermaid()
+    {
+        List<DiagramShapeModel> selected = [.. _diagram.Shapes.Where(shape => _selectedShapes.Contains(shape.Id))];
+        string text = selected is [{ Kind: DiagramShapeKind.Mermaid } alone]
+            ? alone.Text.TrimEnd() + "\n"
+            : MermaidWriter.Write(_diagram, selected.Count > 0 ? _selectedShapes : null);
+
+        if (!text.Contains('\n') || text.TrimEnd().Split('\n').Length < 2)
+        {
+            _view.ShowError(
+                "There's nothing to export: a Mermaid flowchart is made of shapes and the connectors between them.");
+
+            return;
+        }
+
+        string suggested = Path.ChangeExtension(_path is null ? "Diagram" : Path.GetFileName(_path), ".mmd");
+
+        if (_view.AskMermaidSavePath(suggested) is not string path)
+        {
+            return;
+        }
+
+        try
+        {
+            _fileStore.WriteText(path, text);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _view.ShowError($"Could not export {Path.GetFileName(path)}: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    ///     Each selected Mermaid object becomes the shapes and connectors it shows, where it shows them, in a group of
+    ///     their own, selected. Connectors that were attached to the object go, having nothing to attach to.
+    /// </summary>
+    private void ConvertMermaid()
+    {
+        List<DiagramShapeModel> objects = SelectedMermaid();
+
+        if (objects.Count == 0)
+        {
+            return;
+        }
+
+        int next = _diagram.NextId;
+        int group = _diagram.NextGroupId;
+        List<DiagramShapeModel> shapes = [];
+        List<DiagramConnectorModel> added = [];
+        HashSet<int> made = [];
+        HashSet<int> converted = [.. objects.Select(shape => shape.Id)];
+
+        foreach (DiagramShapeModel shape in _diagram.Shapes)
+        {
+            if (!converted.Contains(shape.Id))
+            {
+                shapes.Add(shape);
+
+                continue;
+            }
+
+            int first = next;
+            (IReadOnlyList<DiagramShapeModel> inside, IReadOnlyList<DiagramConnectorModel> links) =
+                DiagramMermaid.ContentOf(shape, local => first + local - 1);
+            int? groupId = inside.Count > 1 ? group++ : null;
+
+            shapes.AddRange(inside.Select(s => s with { GroupId = groupId }));
+            added.AddRange(links);
+            made.UnionWith(inside.Select(s => s.Id));
+            next = first + inside.Count + links.Count;
+        }
+
+        Commit(_diagram with
+        {
+            Shapes = shapes,
+            Connectors =
+            [
+                .. _diagram.Connectors.Where(connector =>
+                    !(connector.FromShapeId is int from && converted.Contains(from))
+                    && !(connector.ToShapeId is int to && converted.Contains(to))),
+                .. added,
+            ],
+        });
+        ClearSelection();
+        _selectedShapes.UnionWith(made);
+        SelectionChanged();
+        Refresh();
     }
 
     /// <summary>SVG markup, copied from a web page or an editor, goes in as an image where the mouse was.</summary>

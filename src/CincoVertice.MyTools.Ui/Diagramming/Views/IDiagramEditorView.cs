@@ -269,6 +269,19 @@ public interface IDiagramEditorView
     /// <returns>The SVG images to insert; none when the user cancels.</returns>
     IReadOnlyList<string> AskImagePaths();
 
+    /// <returns>The Mermaid file (.mmd, .mermaid or Markdown) to import; null when the user cancels.</returns>
+    string? AskMermaidOpenPath();
+
+    /// <returns>The .mmd file to export to; null when the user cancels.</returns>
+    string? AskMermaidSavePath(string suggestedFileName);
+
+    /// <summary>
+    ///     Shows a Mermaid object's text to change, saying while it's typed why it can't be drawn, if it can't.
+    /// </summary>
+    /// <param name="problemOf">Why a text can't be drawn; null when it can.</param>
+    /// <returns>The text when the user chose OK; null when they cancel.</returns>
+    string? AskMermaid(string text, Func<string, string?> problemOf);
+
     /// <summary>Asks what to do with the unsaved changes.</summary>
     /// <param name="name">The name of the diagram.</param>
     DiagramSaveChoice AskSaveChanges(string name);

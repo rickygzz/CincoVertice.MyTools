@@ -41,6 +41,9 @@ public static class DiagramToolIcons
             case DiagramTool.Text:
                 DrawText(graphics);
                 break;
+            case DiagramTool.Mermaid:
+                DrawMermaid(graphics, pen);
+                break;
             default:
                 DrawShape(graphics, pen, Enum.Parse<DiagramShapeKind>(tool.ToString()));
                 break;
@@ -72,6 +75,16 @@ public static class DiagramToolIcons
 
         pen.CustomEndCap = head;
         graphics.DrawLines(pen, [new PointF(2, 13), new PointF(8, 13), new PointF(8, 4), new PointF(13, 4)]);
+    }
+
+    /// <summary>A flowchart laid out by itself: a box linked to the two boxes under it.</summary>
+    private static void DrawMermaid(Graphics graphics, Pen pen)
+    {
+        graphics.DrawRectangle(pen, 5, 1.5f, 6, 4);
+        graphics.DrawRectangle(pen, 1.5f, 10.5f, 5, 4);
+        graphics.DrawRectangle(pen, 9.5f, 10.5f, 5, 4);
+        graphics.DrawLines(pen, [new PointF(8, 5.5f), new PointF(8, 8), new PointF(4, 8), new PointF(4, 10.5f)]);
+        graphics.DrawLines(pen, [new PointF(8, 8), new PointF(12, 8), new PointF(12, 10.5f)]);
     }
 
     /// <summary>A diagonal with a head, unlike the connector's elbow.</summary>

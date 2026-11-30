@@ -715,6 +715,9 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
         AlignContextMenuItem.Enabled = menu.CanAlign;
         DistributeHorizontallyContextMenuItem.Enabled = menu.CanDistribute;
         DistributeVerticallyContextMenuItem.Enabled = menu.CanDistribute;
+        MermaidContextSeparator.Visible = menu.HasMermaid;
+        EditMermaidContextMenuItem.Visible = menu.HasMermaid;
+        ConvertMermaidContextMenuItem.Visible = menu.HasMermaid;
         SelectionMenu.Show(Canvas, location);
     }
 
@@ -826,6 +829,9 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
         }
     }
 
+    /// <summary>The menu over the selection, as last shown; for the tests.</summary>
+    internal ContextMenuStrip SelectionMenuShown => SelectionMenu;
+
     /// <summary>What's typed, with the parts of it in bold or italic, read a character at a time.</summary>
     internal DiagramRichTextModel TypedText()
     {
@@ -928,6 +934,37 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
         };
 
         return dialog.ShowDialog(this) == DialogResult.OK ? dialog.FileName : null;
+    }
+
+    public string? AskMermaidOpenPath()
+    {
+        using var dialog = new OpenFileDialog
+        {
+            Filter = "Mermaid or Markdown (*.mmd;*.mermaid;*.md)|*.mmd;*.mermaid;*.md|All files (*.*)|*.*",
+            Title = "Import Mermaid",
+        };
+
+        return dialog.ShowDialog(this) == DialogResult.OK ? dialog.FileName : null;
+    }
+
+    public string? AskMermaidSavePath(string suggestedFileName)
+    {
+        using var dialog = new SaveFileDialog
+        {
+            DefaultExt = "mmd",
+            FileName = suggestedFileName,
+            Filter = "Mermaid (*.mmd)|*.mmd",
+            Title = "Export as Mermaid",
+        };
+
+        return dialog.ShowDialog(this) == DialogResult.OK ? dialog.FileName : null;
+    }
+
+    public string? AskMermaid(string text, Func<string, string?> problemOf)
+    {
+        using var dialog = new MermaidTextForm(text, problemOf);
+
+        return dialog.ShowDialog(this) == DialogResult.OK ? dialog.MermaidText : null;
     }
 
     public string? AskOpenPath()
@@ -1104,6 +1141,7 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
         DocumentButton,
         ContainerButton,
         TextButton,
+        MermaidButton,
     ];
 
     private ToolStripDropDownButton[] ColorButtons() =>
@@ -2385,6 +2423,7 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
             (Keys.None, Keys.M) => DiagramTool.Document,
             (Keys.None, Keys.B) => DiagramTool.Container,
             (Keys.None, Keys.T) => DiagramTool.Text,
+            (Keys.None, Keys.G) => DiagramTool.Mermaid,
             _ => null,
         };
 

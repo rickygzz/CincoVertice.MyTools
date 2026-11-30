@@ -27,6 +27,18 @@ public sealed class SvgDiagramFileStore : IDiagramFileStore
         return File.ReadAllText(path);
     }
 
+    public string ReadText(string path)
+    {
+        if (new FileInfo(path).Length > MaxImageBytes)
+        {
+            throw new InvalidDataException("It's too large to be a text to import.");
+        }
+
+        return File.ReadAllText(path);
+    }
+
+    public void WriteText(string path, string text) => AtomicFile.WriteAllText(path, text);
+
     public string? VersionOf(string path)
     {
         try

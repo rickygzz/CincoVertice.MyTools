@@ -349,6 +349,7 @@ public class DiagramEditorFormTests
     [InlineData(DiagramTool.Cylinder)]
     [InlineData(DiagramTool.Document)]
     [InlineData(DiagramTool.Text)]
+    [InlineData(DiagramTool.Mermaid)]
     public void ToolIcon_HasSomethingOnIt(DiagramTool tool)
     {
         // Act
@@ -1252,6 +1253,12 @@ public class DiagramEditorFormTests
         public string? VersionOf(string path) => null;
 
         public string ReadImage(string path) => string.Empty;
+
+        public string ReadText(string path) => string.Empty;
+
+        public void WriteText(string path, string text)
+        {
+        }
     }
 
     private sealed class NoCatalog : IDiagramImageCatalog

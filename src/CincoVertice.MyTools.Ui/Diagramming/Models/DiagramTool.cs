@@ -20,4 +20,7 @@ public enum DiagramTool
     Document,
     Container,
     Text,
+
+    /// <summary>Places a box for a Mermaid flowchart, then asks for its text.</summary>
+    Mermaid,
 }

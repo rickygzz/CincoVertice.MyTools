@@ -5695,6 +5695,172 @@ public class DiagramEditorPresenterTests
         public void Save(DiagramEditorSettingsModel settings) => Saved.Add(settings);
     }
 
+    [Fact]
+    public void MermaidTool_AClick_PlacesTheSample_AsLargeAsItsFlowchart_AndAsksForItsText()
+    {
+        // Arrange: the user writes another flowchart
+        _view.MermaidAnswer = _ => "flowchart LR\r\n  X --> Y";
+
+        // Act
+        _view.Tool(DiagramTool.Mermaid);
+        _view.Click(300, 300);
+
+        // Assert: asked with the sample, which can be drawn; the box drawn keeps its size
+        DiagramShapeModel shape = Assert.Single(Diagram.Shapes);
+        Size sample = DiagramMermaid.SizeFor(DiagramMermaid.Sample, shape.Style);
+
+        Assert.Equal([(DiagramMermaid.Sample, (string?)null)], _view.MermaidAsked);
+        Assert.Equal((DiagramShapeKind.Mermaid, "flowchart LR\n  X --> Y"), (shape.Kind, shape.Text));
+        Assert.Equal(sample, shape.Bounds.Size);
+        Assert.Equal(
+            new Point(300, 300),
+            new Point(shape.Bounds.X + (sample.Width / 2), shape.Bounds.Y + (sample.Height / 2)));
+        Assert.Equal(DiagramTool.Select, _view.ShownTool);
+    }
+
+    [Fact]
+    public void MermaidObject_ADoubleClick_EditsItsText_TheBoxGrowingToHoldIt_AndCancelChangesNothing()
+    {
+        // Arrange
+        _view.Tool(DiagramTool.Mermaid);
+        _view.Drag(100, 100, 300, 200);
+        DiagramShapeModel placed = Diagram.Shapes[0];
+        const string Longer = "flowchart TD\n  A --> B --> C --> D --> E";
+
+        // Act: cancelled, then a longer flowchart
+        _view.DoubleClick(150, 150);
+        DiagramModel afterCancel = Diagram;
+        _view.MermaidAnswer = _ => Longer;
+        _view.DoubleClick(150, 150);
+
+        // Assert: placed with the size drawn; edited, from where it is, as large as the new flowchart
+        Assert.Equal(new Rectangle(100, 100, 200, 100), placed.Bounds);
+        Assert.Equal(DiagramMermaid.Sample, afterCancel.Shapes[0].Text);
+        Assert.Equal(3, _view.MermaidAsked.Count);
+        Assert.Equal(Longer, Diagram.Shapes[0].Text);
+        Assert.Equal(
+            new Rectangle(new Point(100, 100), DiagramMermaid.SizeFor(Longer, placed.Style)),
+            Diagram.Shapes[0].Bounds);
+        Assert.Null(_view.TextStarted);
+    }
+
+    [Fact]
+    public void MermaidObject_ToShapes_IsWhatItShows_Grouped_AndConnectorsToItGo()
+    {
+        // Arrange: an object with a shape connected to it
+        _view.MermaidAnswer = text => text;
+        _view.Tool(DiagramTool.Mermaid);
+        _view.Click(400, 400);
+        DiagramShapeModel mermaid = Diagram.Shapes[0];
+        DiagramShapeModel other = AddShape(1000, 1000);
+        Connect(other, mermaid);
+        _view.Click(mermaid.Bounds.X + 5, mermaid.Bounds.Y + 5);
+
+        // Act
+        _view.RightClick(mermaid.Bounds.X + 5, mermaid.Bounds.Y + 5);
+        bool offered = _view.ContextMenu!.Value.Menu.HasMermaid;
+        _view.Command(DiagramCommand.ConvertMermaid);
+
+        // Assert: the sample's four nodes and four links, where they were drawn, one group, selected
+        List<DiagramShapeModel> made = [.. Diagram.Shapes.Where(shape => shape.Id != other.Id)];
+        var drawn = DiagramMermaid.ContentOf(mermaid, local => local);
+
+        Assert.True(offered);
+        Assert.Equal(
+            drawn.Shapes.Select(s => (s.Kind, s.Text, s.Bounds)),
+            made.Select(s => (s.Kind, s.Text, s.Bounds)));
+        Assert.Single(made.Select(shape => shape.GroupId).Distinct());
+        Assert.NotNull(made[0].GroupId);
+        Assert.Equal(4, Diagram.Connectors.Count);
+        Assert.All(Diagram.Connectors, c => Assert.Contains(made, s => s.Id == c.FromShapeId));
+        Assert.Equal(made.Select(s => s.Id).Order(), _presenter.SelectedShapeIds.Order());
+
+        // Act: undone, the object is back
+        _view.Command(DiagramCommand.Undo);
+
+        // Assert
+        Assert.Contains(Diagram.Shapes, shape => shape.Kind == DiagramShapeKind.Mermaid);
+    }
+
+    [Fact]
+    public void ImportMermaid_AddsTheFlowchartOfTheFile_AndABrokenOne_SayingWhy()
+    {
+        // Arrange
+        _store.Texts["chart.md"] = "# Notes\n```mermaid\ngraph LR\n  A --> B\n```";
+        _store.Texts["broken.mmd"] = "flowchart TD\n  A -->";
+
+        // Act
+        _view.MermaidToOpen = "chart.md";
+        _view.Command(DiagramCommand.ImportMermaid);
+        _view.MermaidToOpen = "broken.mmd";
+        _view.Command(DiagramCommand.ImportMermaid);
+        _view.MermaidToOpen = "missing.mmd";
+        _view.Command(DiagramCommand.ImportMermaid);
+
+        // Assert
+        Assert.Equal(["graph LR\n  A --> B", "flowchart TD\n  A -->"], Diagram.Shapes.Select(shape => shape.Text));
+        Assert.All(Diagram.Shapes, shape => Assert.Equal(DiagramShapeKind.Mermaid, shape.Kind));
+        Assert.StartsWith("Could not open missing.mmd", _view.Error);
+    }
+
+    [Fact]
+    public void ExportMermaid_AnObjectAlone_IsItsText_ElseTheShapesAreWritten()
+    {
+        // Arrange
+        _view.MermaidAnswer = text => text;
+        _view.Tool(DiagramTool.Mermaid);
+        _view.Click(1000, 1000);
+        DiagramShapeModel a = AddShape(100, 100);
+        DiagramShapeModel b = AddShape(100, 300);
+        Connect(a, b);
+        _view.MermaidToExport = "out.mmd";
+
+        // Act: the object alone, then the two shapes
+        _view.Click(1005, 1005);
+        _view.Command(DiagramCommand.ExportMermaid);
+        string alone = _store.Texts["out.mmd"];
+        _view.Click(a.Bounds.X + 5, a.Bounds.Y + 5);
+        _view.Click(b.Bounds.X + 5, b.Bounds.Y + 5, shift: true);
+        _view.Command(DiagramCommand.ExportMermaid);
+
+        // Assert
+        Assert.Equal(DiagramMermaid.Sample + "\n", alone);
+        Assert.Equal("Diagram.mmd", _view.SuggestedMermaidName);
+        MermaidGraphModel written = MermaidParser.Parse(_store.Texts["out.mmd"]);
+        Assert.Equal(2, written.Nodes.Count);
+        Assert.Single(written.Edges);
+    }
+
+    [Fact]
+    public void ExportMermaid_OfNothingAFlowchartCanHold_SaysSo()
+    {
+        // Arrange
+        _view.MermaidToExport = "out.mmd";
+
+        // Act
+        _view.Command(DiagramCommand.ExportMermaid);
+
+        // Assert
+        Assert.StartsWith("There's nothing to export", _view.Error);
+        Assert.Empty(_store.Texts);
+    }
+
+    [Fact]
+    public void Paste_AMermaidFlowchart_IsAMermaidObject_WhereTheMouseIs()
+    {
+        // Arrange
+        _view.Clipboard = "flowchart TD\r\n  A --> B";
+        _view.Hover(200, 200);
+
+        // Act
+        _view.Command(DiagramCommand.Paste);
+
+        // Assert
+        DiagramShapeModel shape = Assert.Single(Diagram.Shapes);
+        Assert.Equal((DiagramShapeKind.Mermaid, "flowchart TD\n  A --> B"), (shape.Kind, shape.Text));
+        Assert.Equal(new Point(200, 200), shape.Bounds.Location);
+    }
+
     private sealed class FakeStore : IDiagramFileStore
     {
         public string? SavedPath { get; private set; }
@@ -5728,6 +5894,14 @@ public class DiagramEditorPresenterTests
 
         public string ReadImage(string path) =>
             Images.TryGetValue(path, out string? image) ? image : throw new FileNotFoundException("It isn't there.");
+
+        /// <summary>The text files there are, and those written.</summary>
+        public Dictionary<string, string> Texts { get; } = [];
+
+        public string ReadText(string path) =>
+            Texts.TryGetValue(path, out string? text) ? text : throw new FileNotFoundException("It isn't there.");
+
+        public void WriteText(string path, string text) => Texts[path] = text;
     }
 
     /// <summary>A catalog in memory: what's added goes in at its top, as used last.</summary>
@@ -6319,6 +6493,33 @@ public class DiagramEditorPresenterTests
         public IReadOnlyList<string> ImagesToInsert { get; set; } = [];
 
         public IReadOnlyList<string> AskImagePaths() => ImagesToInsert;
+
+        public string? MermaidToOpen { get; set; }
+
+        public string? AskMermaidOpenPath() => MermaidToOpen;
+
+        public string? MermaidToExport { get; set; }
+
+        public string? SuggestedMermaidName { get; private set; }
+
+        public string? AskMermaidSavePath(string suggestedFileName)
+        {
+            SuggestedMermaidName = suggestedFileName;
+
+            return MermaidToExport;
+        }
+
+        /// <summary>What the Mermaid dialog answers: null for Cancel. Each question's text is kept.</summary>
+        public Func<string, string?> MermaidAnswer { get; set; } = _ => null;
+
+        public List<(string Text, string? Problem)> MermaidAsked { get; } = [];
+
+        public string? AskMermaid(string text, Func<string, string?> problemOf)
+        {
+            MermaidAsked.Add((text, problemOf(text)));
+
+            return MermaidAnswer(text);
+        }
 
         public void Drop(int x, int y, params string[] paths) =>
             FilesDropped?.Invoke(this, new DiagramFilesDropModel(paths, new Point(x, y)));

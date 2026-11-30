@@ -26,4 +26,15 @@ public interface IDiagramFileStore
     /// <exception cref="UnauthorizedAccessException">The file can't be read.</exception>
     /// <exception cref="InvalidDataException">The file is too large to be an image to insert.</exception>
     string ReadImage(string path);
+
+    /// <summary>Reads a text file, such as a Mermaid flowchart to import.</summary>
+    /// <exception cref="IOException">The file can't be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">The file can't be read.</exception>
+    /// <exception cref="InvalidDataException">The file is too large to be a text to import.</exception>
+    string ReadText(string path);
+
+    /// <summary>Writes a text file, such as a Mermaid flowchart exported; a failed write leaves the old file.</summary>
+    /// <exception cref="IOException">The file can't be written.</exception>
+    /// <exception cref="UnauthorizedAccessException">The file can't be written.</exception>
+    void WriteText(string path, string text);
 }

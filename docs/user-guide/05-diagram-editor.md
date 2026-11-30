@@ -27,6 +27,7 @@ New text uses [Roboto](https://fonts.google.com/specimen/Roboto), which comes wi
 | Document | M | "Document (M)" |
 | Container | B | "Container (B): a box with a title; what's inside goes along when it's moved" |
 | Text | T | "Text (T): click where it goes, Enter to end, Shift+Enter for a new line" |
+| Mermaid | G | "Mermaid (G): a flowchart written as text, laid out by itself; double-click it" (see [Mermaid flowcharts](#mermaid-flowcharts)) |
 
 ## Working with shapes
 
@@ -97,6 +98,29 @@ New text uses [Roboto](https://fonts.google.com/specimen/Roboto), which comes wi
 - **Bring the diagram into view:** press **Home**, or choose **View > Go to the top left** at the top right, to put the top left corner of what's selected, or of the whole diagram, at the window's top left, with a margin. **Shift+Home**, **View > Center**, or **Center in view** in the right-click menu of a selected object, puts it in the middle of the window instead. The zoom stays as it is; **View > Zoom to 100%** (Ctrl+0) resets it. Only the view moves: there's nothing to undo, and the diagram has no changes to save.
 - **Find:** press **Ctrl+F**, or click the **Find** box at the bottom right, and type. The first shape whose text has what you type, or connector whose label has it, in any case, is selected; they go top to bottom, then left to right. **Enter** or **F3** goes to the next one, and **Shift+Enter** or **Shift+F3** to the one before; after the last, it starts again from the first. Beside the box, "2 of 5" says which one it is, or "Not found". One out of view is brought to the middle of the canvas. **Esc** goes back to the canvas.
 - **The status bar**, under the canvas, shows where the mouse is on the diagram, as `x, y` in diagram pixels, and what's selected, such as `2 shapes, 1 line: 240 × 120 at 40, 80`: its width and height, then its left and top. It follows a drag as it goes, so you can move or resize something to an exact size.
+
+## Mermaid flowcharts
+
+A Mermaid object is a flowchart written as text in [Mermaid](https://mermaid.js.org/syntax/flowchart.html)'s language, which the editor lays out by itself: you write which boxes there are and what links them, not where they go.
+
+```
+flowchart TD
+    A[Start] --> B{Is it working?}
+    B -->|Yes| C[Great]
+    B -->|No| D[Fix it]
+    D --> B
+```
+
+- **Placing one:** choose the **Mermaid** tool (G) and click, or drag out a box. It starts with the flowchart above, and the window for its text opens at once.
+- **Editing it:** double-click it, or choose **Edit > Edit Mermaid...**, or **Edit Mermaid...** in its right-click menu. The line under the text says, as you type, whether it can be drawn, or why not: "Line 2: a link needs a node after it." **OK** (or **Ctrl+Enter**) keeps the text; **Tab** writes four spaces. The box then grows or shrinks to hold the flowchart, from its top left corner.
+- **The layout:** each box goes a rank after the boxes linking to it: under them for `flowchart TD` (or `TB`), above for `BT`, to their right for `LR`, to their left for `RL`. Each rank is ordered so links cross as little as they can. A link over several ranks bends around the boxes between, and one that goes back up, closing a loop, goes around the side.
+- **Its look** is its own style: select it and change the fill, line, width, text color, font size or font, and every box and link in it follows. Dotted links (`-.->`) are dashed, thick ones (`==>`) twice as wide, and subgraphs are containers with a slightly darker fill.
+- **Its size:** in a box smaller than its flowchart, everything is drawn smaller to fit, text included; in a larger one, it keeps its size, in the middle. On the canvas the box is a dashed gray line, which files leave out.
+- **It's one object:** select it, move it, scale it, connect other shapes to it, copy it and undo as with any shape. The diagram file keeps its text.
+- **Make it shapes:** **Mermaid to shapes**, in the **Edit** menu or its right-click menu, puts the boxes and links it shows in its place, as shapes and connectors of their own, where they were, in a group (**Ctrl+Shift+G** ungroups). Connectors you had attached to the object go, having nothing to attach to. Undo brings the object back.
+- **Import:** **File > Import Mermaid...** adds the flowchart of a `.mmd` or `.mermaid` file, or the first `` ```mermaid `` block of a Markdown file, where the mouse was. Pasting a flowchart's text (Ctrl+V), as copied from a README or a chat, does the same. A flowchart that can't be drawn goes in all the same, saying why in its box, to fix with a double-click.
+- **Export:** **File > Export as Mermaid...** writes what's selected, or the whole diagram when nothing is, as a `.mmd` file: each shape a box with its text and the brackets of its kind (`[ ]` rectangle, `( )` rounded, `{ }` diamond, `(( ))` ellipse, `[( )]` cylinder, `{{ }}` hexagon, `[/ /]` parallelogram), each connector between two of them a link with its label (dashed `-.->`, no heads `---`, both `<-->`), and each container a subgraph around the shapes inside it. Mermaid objects are written as the boxes they show; a Mermaid object selected alone is written as its own text. Texts, images and lines on their own have no Mermaid box, so they're left out. It goes left to right (`LR`) when the links mostly do, else top down (`TD`).
+- **What can be written:** flowcharts only (`flowchart` or `graph`), not Mermaid's sequence, class or other diagrams. Boxes `A[text]` with the brackets above, and `A>text]`; quotes for text with brackets, `<br>` for a new line; links `-->`, `---`, `-.->`, `-.-`, `==>`, `===`, `<-->`, with labels `-->|text|` or `-- text -->`; chains `A --> B --> C`; several at once `A & B --> C`; subgraphs `subgraph id [Title]` ... `end`; comments `%%`. Styling lines (`classDef`, `style`, `linkStyle`, `click`) are read and skipped. A box linked to itself has no room in a rank, so that link isn't drawn.
 
 ## The side panel
 

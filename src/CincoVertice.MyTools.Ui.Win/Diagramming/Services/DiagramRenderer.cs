@@ -32,7 +32,7 @@ public static class DiagramRenderer
 
         graphics.TranslateTransform(viewport.Pan.X, viewport.Pan.Y);
         graphics.ScaleTransform(viewport.Zoom, viewport.Zoom);
-        DrawDiagram(graphics, scene.Diagram, scene.SelectedConnectorIds, viewport.Zoom);
+        DrawDiagram(graphics, scene.Diagram, scene.SelectedConnectorIds, viewport.Zoom, isCanvas: true);
         DrawOverlay(graphics, scene);
     }
 
@@ -43,13 +43,15 @@ public static class DiagramRenderer
     /// <param name="diagram">What to draw.</param>
     /// <param name="selectedConnectorIds">The connectors drawn as selected; none for a file.</param>
     /// <param name="zoom">Canvas pixels per diagram pixel, which keeps a selected connector's halo as large.</param>
+    /// <param name="isCanvas">On the canvas, Mermaid objects show their box, which a file leaves out.</param>
     public static void DrawDiagram(
         Graphics graphics,
         DiagramModel diagram,
         IReadOnlySet<int> selectedConnectorIds,
-        float zoom)
+        float zoom,
+        bool isCanvas = false)
     {
-        diagram = diagram.Visible();
+        diagram = DiagramMermaid.Drawn(diagram.Visible(), withFrames: isCanvas);
 
         foreach (DiagramShapeModel shape in diagram.Shapes)
         {

@@ -23,4 +23,10 @@ public enum DiagramShapeKind
     ///     group or a network around their icons.
     /// </summary>
     Container,
+
+    /// <summary>
+    ///     A Mermaid flowchart, whose text is the shape's <see cref="DiagramShapeModel.Text"/>: drawn laid out inside
+    ///     its box (<see cref="Services.DiagramMermaid"/>), as nodes and links that can be made shapes of their own.
+    /// </summary>
+    Mermaid,
 }

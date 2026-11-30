@@ -15,6 +15,20 @@ public enum DiagramCommand
 
     /// <summary>Asks where, and how large, then writes the diagram as a PNG picture.</summary>
     ExportPng,
+
+    /// <summary>Asks for a Mermaid file (.mmd, or Markdown with a mermaid block), and adds it as an object.</summary>
+    ImportMermaid,
+
+    /// <summary>
+    ///     Writes what's selected, or the whole diagram, as a Mermaid flowchart file; a Mermaid object alone, its text.
+    /// </summary>
+    ExportMermaid,
+
+    /// <summary>Makes each selected Mermaid object the shapes and connectors it shows, grouped.</summary>
+    ConvertMermaid,
+
+    /// <summary>Opens the text of the selected Mermaid object, as a double-click on it does.</summary>
+    EditMermaid,
     Undo,
     Redo,
     Cut,
