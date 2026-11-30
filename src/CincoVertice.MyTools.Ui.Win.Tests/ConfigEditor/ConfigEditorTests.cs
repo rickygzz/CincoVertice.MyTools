@@ -4,6 +4,7 @@ using System.Windows.Forms;
 using CincoVertice.Common.Ui.Win.Controls.Rtf;
 using CincoVertice.Common.Ui.Win.Controls.Rtf.Core;
 using CincoVertice.Common.Utils.Highlighting;
+using CincoVertice.Common.WinApi.Libs;
 using CincoVertice.MyTools.Ui.ConfigEditor.Interfaces;
 using CincoVertice.MyTools.Ui.ConfigEditor.Models;
 using CincoVertice.MyTools.Ui.ConfigEditor.Presenters;
@@ -361,18 +362,19 @@ public sealed class ConfigEditorTests : IDisposable
         Assert.Equal(text, File.ReadAllText(path));
     }
 
-    private const int WM_MOUSEWHEEL = 0x020A;
+    private const uint WM_MOUSEWHEEL = 0x020A;
     private const int MK_CONTROL = 0x0008;
-
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    private static extern nint SendMessage(nint hWnd, int msg, nint wParam, nint lParam);
 
     /// <summary>Ctrl+wheel, one step toward the user's screen, as Windows sends it.</summary>
     private static void CtrlWheel(Control control)
     {
         Point center = control.PointToScreen(new Point(control.Width / 2, control.Height / 2));
 
-        _ = SendMessage(control.Handle, WM_MOUSEWHEEL, (120 << 16) | MK_CONTROL, (center.Y << 16) | (center.X & 0xFFFF));
+        _ = User32.SendMessage(
+            control.Handle,
+            WM_MOUSEWHEEL,
+            (120 << 16) | MK_CONTROL,
+            (center.Y << 16) | (center.X & 0xFFFF));
     }
 
     private static Form ShowControl(CodeTextControl control)

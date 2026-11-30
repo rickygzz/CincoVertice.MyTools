@@ -2,6 +2,7 @@
 using System.Windows.Forms;
 using CincoVertice.Common.Ui.Win.Controls.Rtf;
 using CincoVertice.Common.Utils.Highlighting;
+using CincoVertice.Common.WinApi.Libs;
 using Xunit;
 
 namespace CincoVertice.MyTools.Ui.Win.Tests.Controls;
@@ -229,14 +230,11 @@ public class CodeTextControlTests
         Control gutter = GutterOf(control);
 
         // Act
-        SendMessage(gutter.Handle, message, message == 0x020A ? -120 << 16 : 0, (5 << 16) | 5);
+        _ = User32.SendMessage(gutter.Handle, (uint)message, message == 0x020A ? -120 << 16 : 0, (5 << 16) | 5);
 
         // Assert
         Assert.Contains(message, control.Received);
     }
-
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    private static extern nint SendMessage(nint hWnd, int msg, nint wParam, nint lParam);
 
     [Fact]
     public void Marks_ADrawnSquiggle_HasItsColorUnderTheLine()
@@ -272,7 +270,7 @@ public class CodeTextControlTests
         control.Select(0, 0);
         control.SelectedText = "x";
         control.Select(0, 3);
-        SendMessage(control.Handle, 0x0115, 1, 0);
+        _ = User32.SendMessage(control.Handle, 0x0115, 1, 0);
         Application.DoEvents();
 
         // Assert: never all of it, and each time the squiggle's strip
@@ -327,6 +325,26 @@ public class CodeTextControlTests
         Assert.Equal(keyword.ToArgb(), ColorAt(control, 0).ToArgb());
         Assert.Equal(control.ForeColor.ToArgb(), ColorAt(control, 6).ToArgb());
         Assert.Equal(Color.Yellow.ToArgb(), BackColorAt(control, 6).ToArgb());
+    }
+
+    [Fact]
+    public void Coloring_AHiddenTextBox_KeepsItsWindowHidden_AndItShowsWithItsGutterWhenShown()
+    {
+        // Arrange: hidden, as it is when WinForms changes its font for a monitor at 125% before showing it
+        using TestControl control = Create("class A");
+        Control gutter = control.Host!.Controls.Cast<Control>().Single(child => child != control);
+        control.Visible = false;
+
+        // Act
+        control.SetHighlights([new CodeSpan(0, 5, CodeSpanKind.Keyword)]);
+        control.SetBackgrounds([new CodeBackground(6, 1, Color.Yellow)]);
+        control.Font = new Font("Consolas", 12.5f);
+        bool windowShown = (User32.GetWindowLongPtr(control.Handle, User32.GWL_STYLE) & User32.WS_VISIBLE) != 0;
+        control.Visible = true;
+
+        // Assert: shown behind WinForms' back, it never raised VisibleChanged, which the gutter follows
+        Assert.False(windowShown);
+        Assert.True(gutter.Visible);
     }
 
     [Fact]

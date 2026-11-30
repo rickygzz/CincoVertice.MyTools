@@ -1,6 +1,4 @@
 ﻿using System.Drawing;
-using System.Runtime.InteropServices;
-using System.Text;
 using System.Windows.Forms;
 using CincoVertice.Common.WinApi.Helpers;
 using CincoVertice.Common.WinApi.Libs;
@@ -98,10 +96,17 @@ public class KeyboardTypingTests
         foreach (KeyCode key in Enumerable.Range((int)KeyCode.D0, 10).Concat(Enumerable.Range((int)KeyCode.A, 26))
             .Select(code => (KeyCode)code))
         {
-            var text = new StringBuilder(8);
+            var text = new char[8];
 
-            // Flag 4: leaves the layout as it was, so a dead key doesn't change what's typed next
-            int length = ToUnicode((uint)key, MapVirtualKey((uint)key, MAPVK_VK_TO_VSC), state, text, text.Capacity, 4);
+            // Keeping the state, so a dead key doesn't change what's typed next
+            int length = User32.ToUnicodeEx(
+                (uint)key,
+                User32.MapVirtualKey((uint)key, MAPVK_VK_TO_VSC),
+                state,
+                text,
+                text.Length,
+                User32.TOUNICODE_KEEP_STATE,
+                InputLanguage.CurrentInputLanguage.Handle);
 
             if (length != 1 || char.IsControl(text[0]))
             {
@@ -115,7 +120,7 @@ public class KeyboardTypingTests
                 continue;
             }
 
-            return (key, text.ToString(0, 1));
+            return (key, text[0].ToString());
         }
 
         Assert.Skip(isAnyTaken
@@ -175,16 +180,4 @@ public class KeyboardTypingTests
             Application.DoEvents();
         }
     }
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern int ToUnicode(
-        uint virtualKey,
-        uint scanCode,
-        byte[] keyState,
-        StringBuilder text,
-        int capacity,
-        uint flags);
-
-    [DllImport("user32.dll")]
-    private static extern uint MapVirtualKey(uint code, uint mapType);
 }

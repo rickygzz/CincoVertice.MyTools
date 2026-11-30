@@ -1,8 +1,9 @@
 ﻿using System.Drawing;
 using System.Reflection;
-using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using CincoVertice.Common.WinApi.Helpers;
+using CincoVertice.Common.WinApi.Libs;
+using CincoVertice.Common.WinApi.Libs.Enums;
 using CincoVertice.MyTools.Ui.Snipping.Models;
 using CincoVertice.MyTools.Ui.Win.Snipping;
 using Xunit;
@@ -284,12 +285,6 @@ public sealed class SnipEditorFormTests : IDisposable
         Assert.Equal(new Size(1000, 600), form.ClientSize);
     }
 
-    [DllImport("user32.dll")]
-    private static extern nint GetFocus();
-
-    [DllImport("user32.dll")]
-    private static extern bool PostMessage(nint hwnd, int msg, nint wParam, nint lParam);
-
     private static void Pump()
     {
         for (int i = 0; i < 30; i++)
@@ -301,13 +296,10 @@ public sealed class SnipEditorFormTests : IDisposable
     /// <summary>Sends a key where the keyboard would: to whatever has the focus.</summary>
     private static void PressKey(Keys key)
     {
-        const int WM_KEYDOWN = 0x0100;
-        const int WM_KEYUP = 0x0101;
+        nint focused = User32.GetFocus();
 
-        nint focused = GetFocus();
-
-        PostMessage(focused, WM_KEYDOWN, (nint)key, 1);
-        PostMessage(focused, WM_KEYUP, (nint)key, unchecked((nint)0xC0000001));
+        User32.PostMessage(focused, WM.WM_KEYDOWN, (nint)key, 1);
+        User32.PostMessage(focused, WM.WM_KEYUP, (nint)key, unchecked((nint)0xC0000001));
         Pump();
     }
 
@@ -414,7 +406,7 @@ public sealed class SnipEditorFormTests : IDisposable
         WindowHelper.ForceForeground(form.Handle);
         form.Activate();
         Pump();
-        Assert.SkipWhen(GetFocus() == 0, "This window can't get the keyboard focus.");
+        Assert.SkipWhen(User32.GetFocus() == 0, "This window can't get the keyboard focus.");
         SkipWhileAModifierIsHeld();
         form.ShowSelection(new SnipSelectionModel(new Rectangle(20, 20, 50, 50), []));
         List<Size> nudges = [];
