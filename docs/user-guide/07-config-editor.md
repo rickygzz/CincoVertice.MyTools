@@ -2,6 +2,8 @@
 
 The config editor opens when you choose **Edit hotkeys...**, **Edit activity settings...** or **Edit scripts...** from the tray menu.
 
+![The config editor with hotkeys.cfg open: its lines in colors, a problem underlined and listed below, and the names it offers while one is typed](images/config-editor.png)
+
 - **Only one config editor window exists.** Asking for another file shows it in the same window.
 - The title is `<file> - Config editor`, with `*` after the file name when there are unsaved changes.
 - The left side lists your files: `hotkeys.cfg`, `activity.cfg`, `startup.cfg`, `zones.cfg`, `recording.cfg`, `hotstrings.cfg`, then each script. The right side is a text editor with syntax colors. Below it, a list of problems appears only when there are problems. Click a problem to jump to its line.

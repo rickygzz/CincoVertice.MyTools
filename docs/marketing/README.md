@@ -7,7 +7,7 @@ They describe the current source. Check a release's actual contents before using
 
 | Asset | Purpose |
 |---|---|
-| [Root README](../../README.md) | Download link, first two minutes, complete feature overview, and a screenshot tour with ten real app-window captures |
+| [Root README](../../README.md) | Download link, first two minutes, complete feature overview, a screenshot tour with one real app window per task, and a gallery of the other windows |
 | [Eight tutorials](../user-guide/16-tutorials.md) | Beginner walkthroughs; automatically included in the app's bundled user guide |
 | [Tutorial samples](../tutorials/README.md) | Two text files to compare, an editable SVG diagram, and a search script |
 | [Release overview](release-overview.md) | Reusable introduction for a release description |
@@ -48,7 +48,7 @@ On Windows with the repository's .NET SDK and dependencies available, run from t
 ```
 
 The helper builds into `artifacts/marketing-capture`, opens the real application forms with sample data, and saves
-ten window-only PNGs in `docs/user-guide/images`, which the guide's pages and the app's help window show. It also
+seventeen window-only PNGs in `docs/user-guide/images`, which the guide's pages and the app's help window show. It also
 regenerates `docs/tutorials/samples/weekend-plan.svg`, the editable diagram shown in the capture. It briefly shows each demo window while Windows paints it, then disposes it.
 
 The capture does not start the tray application, register global shortcuts, capture desktop pixels, read the clipboard,
@@ -62,6 +62,35 @@ can affect the captures. The fixture uses 100% logical scaling for consistent di
 The sample-data capture is separate from demonstrating real interactions. Use the storyboard for recording actual
 hotkeys, dragging, OCR, and the recording bar.
 
+## How many pictures
+
+Images speak more than words: a reader decides in seconds whether a tool is for them. Aim for:
+
+- **Each guide page about a window:** a screenshot under its first paragraph, and one for each part a reader would
+  look for, such as a panel, a list that opens while typing, a menu of choices, or the dark look.
+- **Each tutorial:** a picture of what "You should see" describes, under that line.
+- **The README:** a picture in each tour section, at most two, and a gallery (an HTML table, two to a row, each
+  image linking its guide page) for the windows that have no tour section.
+- **What a screenshot can't show:** overlays on the whole screen (spotlights, window zones while dragging, the color
+  picker's magnifier), the tray menu, and what happens in other programs (text transforms, hotstrings typed, OCR,
+  recordings). These go in the [storyboard](demo-storyboard.md) as recordings to make.
+
+To see where pictures are missing, count them per page from the repository root:
+
+```bash
+for f in docs/user-guide/[0-9]*.md; do printf "%s %s\n" "$(grep -c '!\[' "$f")" "$f"; done | sort -n
+```
+
+## How a capture stays on sample data
+
+- Fill a form through its presenter where it has one, so it looks as the app makes it. Give the presenter stores
+  that keep settings in memory (a small class in `Program.cs`), never the app's own, which write to `config`.
+- Choose light colors for windows that follow Windows' dark mode (`ShowTheme(false)`, or the settings store's
+  `IsDark`), so the pictures match on any computer. Show dark colors only in a picture meant to show them.
+- Write anything that depends on the computer into the fixture, such as the keyboard layout (a US layout) or the
+  date for time-zone offsets, so the pictures come out the same everywhere.
+- Use the weekend-trip theme of the other samples. No real names, paths, email addresses, or accounts.
+
 ## Keep the assets current
 
 - When shortcuts change, update the README, tutorial, reference table, and demo captions together.
@@ -69,3 +98,6 @@ hotkeys, dragging, OCR, and the recording bar.
 - Keep examples free of real filenames, email addresses, private documents, and account details.
 - Link feature claims to a user-guide chapter. Do not present planned features as available.
 - Keep the README's opening focused, followed by its visual feature tour. Put detailed reference material in the guide.
+- Review the README as a whole whenever the material is updated, as a first-time visitor reads it: the opening and its
+  picture, the first two minutes, the task table, the tour, the gallery, and the links. Cut what repeats; keep each
+  tour section to what a person can do, its shortcut, a picture, and its links.

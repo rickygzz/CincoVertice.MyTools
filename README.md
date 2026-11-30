@@ -200,6 +200,26 @@ repair almost-JSON, check a schema, and convert to YAML or CSV.
 | Tidy C# and JavaScript formatting | A folder checker and configurable fixer | Tray → **Check folder for standard...** · [Guide](docs/user-guide/09-code-review.md) |
 | Learn a tool while using it | The built-in user guide, with search | **F1** in supported windows · [Contents](docs/user-guide/README.md) |
 
+### More to see
+
+<table>
+  <tr>
+    <td width="50%"><a href="docs/user-guide/03-calculator.md#time-zones"><img src="docs/user-guide/images/calculator-suggestions.png" alt="The calculator offering places, each with its UTC offset, while a time is converted"></a><br><b>Calculator suggestions</b>: places, units, and functions as you type.</td>
+    <td width="50%"><a href="docs/user-guide/21-keyboard.md"><img src="docs/user-guide/images/keyboard.png" alt="The Keyboard window showing the default hotkeys on a drawn keyboard"></a><br><b>Keyboard</b>: your hotkeys on their keys, or what each key types.</td>
+  </tr>
+  <tr>
+    <td><a href="docs/user-guide/20-regex-tester.md"><img src="docs/user-guide/images/regex-tester.png" alt="The regex tester coloring the times in a sample plan, with their groups listed"></a><br><b>Regex tester</b>: matches and groups colored as you type.</td>
+    <td><a href="docs/user-guide/07-config-editor.md"><img src="docs/user-guide/images/config-editor.png" alt="hotkeys.cfg in the config editor with a problem underlined and names offered"></a><br><b>Config editor</b>: colors, suggestions, and problems shown as you type.</td>
+  </tr>
+  <tr>
+    <td><a href="docs/user-guide/19-hotstrings.md"><img src="docs/user-guide/images/hotstrings.png" alt="Sample hotstrings such as btw and omw in hotstrings.cfg"></a><br><b>Hotstrings</b>: type <code>btw</code>, get "by the way".</td>
+    <td><a href="docs/user-guide/18-json-editor.md#dark-or-light"><img src="docs/user-guide/images/json-editor-dark.png" alt="The JSON editor in dark colors"></a><br><b>Dark or light</b>: the JSON editor, config editor, hotkeys, and help windows switch.</td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><a href="docs/user-guide/01-getting-started.md#the-tray-icon-and-menu"><img src="docs/user-guide/images/help-window.png" width="70%" alt="The help window showing a page of the guide with its picture"></a><br><b>Help, built in</b>: <b>F1</b> opens the guide at the page you need, with pictures and search.</td>
+  </tr>
+</table>
+
 ## Make it your own
 
 Choose your own shortcuts in **Hotkeys...**, by pressing them, or as text in **Edit hotkeys...**. Use the included

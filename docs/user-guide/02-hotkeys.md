@@ -115,6 +115,8 @@ A shortcut that can't be used, written by hand in the file, is red; point at it 
 
 The [hotkeys window](#the-hotkeys-window) does it for you. To change the file itself:
 
+![hotkeys.cfg in the config editor: its lines in colors, a shortcut with no key underlined and listed below it, and the action names offered while one is typed](images/config-editor.png)
+
 1. Right-click the tray icon and choose **Edit hotkeys...**.
 2. Change a line, or remove the `#` from a commented line and finish the shortcut, for example `GoogleSearch = Ctrl+Alt+G`.
 3. Save with **Ctrl+S**.

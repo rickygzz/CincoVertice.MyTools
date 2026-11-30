@@ -2,6 +2,8 @@
 
 A window to write a regular expression and see at once what it matches in a text of yours: each match colored, its groups in their own colors, a list of the matches and groups, and the text with a replacement. Open it from the tray menu, **Regex tester**; each time opens another window. It has no hotkey at first: to give it one, add a line to `hotkeys.cfg`, as `OpenRegexTester = Ctrl+Alt+Shift+X` (see [Hotkeys](02-hotkeys.md)).
 
+![The regex tester matching the times in a sample plan: each match and its hour and minute groups colored, listed on the right, and replaced below](images/regex-tester.png)
+
 ## The window
 
 - **Pattern**, at the top: the regular expression, as .NET writes them, the same as scripts' `text.match` and `text.regexreplace` take, but with each backslash written once: `\d+`, not `"\\d+"`.

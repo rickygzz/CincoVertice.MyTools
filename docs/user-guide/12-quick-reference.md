@@ -1,5 +1,9 @@
 # Quick Reference: Default Shortcuts
 
+The **Keyboard** window (tray → **Keyboard**) shows your hotkeys on a drawn keyboard; see [Keyboard](21-keyboard.md).
+
+![The Keyboard window with Ctrl and Alt held, showing the default hotkeys on their keys](images/keyboard.png)
+
 ## Global hotkeys (work anywhere)
 
 | Shortcut | Action |

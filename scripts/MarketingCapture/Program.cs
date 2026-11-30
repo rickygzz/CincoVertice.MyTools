@@ -11,6 +11,21 @@ using CincoVertice.MyTools.Ui.Diagramming.Services;
 using CincoVertice.MyTools.Ui.Diff.Models;
 using CincoVertice.MyTools.Ui.Diff.Presenters;
 using CincoVertice.MyTools.Ui.Diff.Services;
+using CincoVertice.Common.Utils.Config;
+using CincoVertice.MyTools.Ui.Calculator.Services;
+using CincoVertice.MyTools.Ui.Help.Interfaces;
+using CincoVertice.MyTools.Ui.Help.Models;
+using CincoVertice.MyTools.Ui.Help.Presenters;
+using CincoVertice.MyTools.Ui.Keyboard.Interfaces;
+using CincoVertice.MyTools.Ui.Keyboard.Models;
+using CincoVertice.MyTools.Ui.Keyboard.Presenters;
+using CincoVertice.MyTools.Ui.RegexTester.Interfaces;
+using CincoVertice.MyTools.Ui.RegexTester.Models;
+using CincoVertice.MyTools.Ui.RegexTester.Presenters;
+using CincoVertice.MyTools.Ui.Win.Help;
+using CincoVertice.MyTools.Ui.Win.Help.Services;
+using CincoVertice.MyTools.Ui.Win.Keyboard;
+using CincoVertice.MyTools.Ui.Win.RegexTester;
 using CincoVertice.MyTools.Ui.HotkeyEditor.Models;
 using CincoVertice.MyTools.Ui.JsonEditor.Interfaces;
 using CincoVertice.MyTools.Ui.JsonEditor.Models;
@@ -58,6 +73,13 @@ internal static class Program
         Mermaid();
         Hotkeys();
         Json();
+        Json(isDark: true);
+        CalculatorSuggestions();
+        Keyboard();
+        Regex();
+        Help();
+        HotkeysFile();
+        Hotstrings();
     }
 
     private static void Capture(Form form, string name, Size? size = null)
@@ -300,7 +322,7 @@ internal static class Program
     }
 
     // A weekend plan in the JSON editor, with its tree; settings in memory, never config\jsoneditor.json
-    private static void Json()
+    private static void Json(bool isDark = false)
     {
         const string json = """
             {
@@ -320,7 +342,7 @@ internal static class Program
         var form = new JsonEditorForm();
         form.ShowTheme(false);
         var presenter = new JsonEditorPresenter(
-            form, new DiskDiffFileReader(), new DiskDiffFileWriter(), new SampleJsonSettings());
+            form, new DiskDiffFileReader(), new DiskDiffFileWriter(), new SampleJsonSettings(isDark));
         presenter.Start(null);
         form.ReplaceText(json.ReplaceLineEndings("\n"));
         for (int i = 0; i < 10; i++)
@@ -328,12 +350,198 @@ internal static class Program
             Application.DoEvents();
             Thread.Sleep(20);
         }
-        Capture(form, "json-editor", new Size(1060, 600));
+        Capture(form, isDark ? "json-editor-dark" : "json-editor", new Size(1060, 600));
     }
 
-    private sealed class SampleJsonSettings : IJsonEditorSettingsStore
+    // The places the calculator offers while a time is converted, over the history, as a list drops down
+    private static void CalculatorSuggestions()
     {
-        public JsonEditorSettingsModel? Load() => new(IsDark: false, IsTreeShown: true);
+        var calculator = new ExpressionCalculator();
+        string[] expressions = ["120 / 3", "15% of 200", "2 h + 30 min to min", "10 km to mi", "100 F to C", "3 * 45"];
+        var history = expressions.Select(expression => new CalculatorHistoryEntryModel(expression,
+            calculator.EvaluateToText(expression, groupThousands: true))).ToArray();
+        const string typed = "10:30 Mexico City to ";
+        var form = new CalculatorForm();
+        form.ShowHistory(history, "");
+        DateTime winter = new(2026, 1, 15, 12, 0, 0, DateTimeKind.Utc);
+        CalculatorSuggestionsModel? suggestions = CalculatorSuggester.Suggest(typed + "l", typed.Length + 1, winter);
+        form.SetExpression(typed + "l", typed.Length + 1);
+        form.ShowSuggestions([.. (suggestions?.Items ?? []).Take(8).Select(item => item.Text)]);
+        Capture(form, "calculator-suggestions");
+    }
+
+    // The default hotkeys on a US keyboard, the same on any computer: its keys are written here, not read
+    private static void Keyboard()
+    {
+        (string Action, string Shortcut, int Key)[] defaults =
+        [
+            ("ShowCalculator", "Ctrl+Alt+C", 'C'), ("SnipAndEdit", "Ctrl+Alt+S", 'S'), ("SnipText", "Ctrl+Alt+T", 'T'),
+            ("RecordScreen", "Ctrl+Alt+R", 'R'), ("PickColor", "Ctrl+Alt+P", 'P'), ("DiagramEditor", "Ctrl+Alt+D", 'D'),
+            ("ToggleActivity", "Ctrl+Alt+M", 'M'), ("ToggleKeepAwake", "Ctrl+Alt+K", 'K'),
+            ("TransformText", "Ctrl+Alt+X", 'X'), ("OpenJsonEditor", "Ctrl+Alt+J", 'J'),
+        ];
+        var form = new KeyboardForm();
+        var presenter = new KeyboardPresenter(
+            form,
+            new UsLayout(),
+            new SampleHotkeys([.. defaults.Select(d =>
+                new KeyboardHotkeyModel(d.Action, d.Shortcut, KeyboardModifiers.Ctrl | KeyboardModifiers.Alt, d.Key))]));
+        presenter.Start();
+        Capture(form, "keyboard", new Size(1100, 470));
+    }
+
+    // Times in a sample plan, each with its hour and minutes as groups
+    private static void Regex()
+    {
+        var form = new RegexTesterForm();
+        new RegexTesterPresenter(form, new SampleRegexSettings(new RegexInputModel(
+            @"(\d{1,2}):(\d{2})",
+            "Meet at the station: 09:00\nTrain departure: 09:45\nLunch by the park: 13:30\nBack home: 19:15",
+            "$1h$2"))).Start();
+        Capture(form, "regex-tester", new Size(1000, 620));
+    }
+
+    // The guide in the help window, at the page of the diagram editor, with its picture; never config\help.json
+    private static void Help()
+    {
+        var form = new HelpForm();
+        var presenter = new HelpPresenter(
+            form,
+            new HelpPageStore(Path.Combine(_root, "docs", "user-guide")),
+            new SampleHelpSettings());
+
+        // Light, as its settings say, the way the app opens it
+        presenter.RestoreWindow();
+        presenter.Start("15-compare-files.md");
+        for (int i = 0; i < 10; i++)
+        {
+            Application.DoEvents();
+            Thread.Sleep(20);
+        }
+        Capture(form, "help-window", new Size(1080, 700));
+    }
+
+    // hotkeys.cfg in the config editor: its colors, a problem marked, and the names offered while one is typed
+    private static void HotkeysFile()
+    {
+        string text = """
+            # My Tools hotkeys: Action = Shortcut. Save to apply.
+            ShowCalculator = Ctrl+Alt+C
+            SnipAndEdit = Ctrl+Alt+S
+            DiagramEditor = Ctrl+Alt+D
+            PasteAsText = Ctrl+Alt+V
+            OpenJsonEditor = Ctrl+Alt+
+            Show
+            """.ReplaceLineEndings("\n");
+        var form = new ConfigEditorForm();
+        form.ShowTheme(false);
+        var file = new EditableFileModel("hotkeys.cfg", "hotkeys.cfg", EditableFileKind.Hotkeys);
+        form.ShowFiles([file, new("activity.cfg", "activity.cfg", EditableFileKind.ActivitySettings),
+            new("hotstrings.cfg", "hotstrings.cfg", EditableFileKind.Hotstrings),
+            new("PasteAsText.mts", "PasteAsText.mts", EditableFileKind.Script)], file);
+        form.ShowCode(text);
+        form.ShowHighlights(new ConfigHighlighter().Find(text));
+        form.ShowTitle("hotkeys.cfg - Config editor");
+        form.ShowCanSave(true);
+        form.ShowCanOpenHotkeysWindow(true);
+        form.ShowProblems([new EditableFileProblemModel(6, "The shortcut has no key after Ctrl+Alt+.", 26)]);
+        form.Show();
+        form.ReplaceText(text.Length, 0, string.Empty);
+        form.ShowSuggestions(
+        [
+            .. new[] { "ShowCalculator", "ShowHelp", "ShowKeyboard", "ShowMouseSpotlight", "ShowAppSpotlight" }
+                .Select(name => new CodeSuggestionModel(name, ActionHelp.DescriptionOf(name) ?? string.Empty)),
+        ], selectFirst: true);
+        Capture(form, "config-editor", new Size(1020, 520));
+    }
+
+    // A few hotstrings, as a user would write them in hotstrings.cfg
+    private static void Hotstrings()
+    {
+        string text = """
+            # Type a name and Space, Enter or Tab: it becomes its text.
+            btw = by the way
+            omw = On my way, see you at the station!
+            addr = 12 Sample Street, Lakeside
+            trip = ["Weekend trip checklist:", "- train tickets", "- rain jacket", "- camera"]
+            """.ReplaceLineEndings("\n");
+        var form = new ConfigEditorForm();
+        form.ShowTheme(false);
+        var file = new EditableFileModel("hotstrings.cfg", "hotstrings.cfg", EditableFileKind.Hotstrings);
+        form.ShowFiles([new("hotkeys.cfg", "hotkeys.cfg", EditableFileKind.Hotkeys), file], file);
+        form.ShowCode(text);
+        form.ShowHighlights(new ConfigHighlighter().Find(text));
+        form.ShowTitle("hotstrings.cfg - Config editor");
+        form.ShowCanSave(true);
+        form.ShowProblems([]);
+        Capture(form, "hotstrings", new Size(1020, 400));
+    }
+
+    private sealed class UsLayout : IKeyboardLayoutReader
+    {
+        // Scan code: virtual key, then what the key types alone and with Shift
+        private static readonly Dictionary<int, (int Key, string Alone, string Shift)> _keys = Build();
+
+        public KeyboardLayoutModel Read(IReadOnlyList<KeyboardKeyModel> keys) => new(
+            "US",
+            keys.Where(key => _keys.ContainsKey(key.ScanCode)).ToDictionary(
+                key => key.ScanCode,
+                key => new KeyboardLayoutKeyModel(
+                    _keys[key.ScanCode].Key,
+                    new KeyboardTypedModel(_keys[key.ScanCode].Alone),
+                    new KeyboardTypedModel(_keys[key.ScanCode].Shift))));
+
+        private static Dictionary<int, (int, string, string)> Build()
+        {
+            Dictionary<int, (int, string, string)> keys = [];
+
+            void Row(int firstScanCode, string alone, string shift, int[] virtualKeys)
+            {
+                for (int i = 0; i < alone.Length; i++)
+                {
+                    keys[firstScanCode + i] = (virtualKeys[i], alone[i].ToString(), shift[i].ToString());
+                }
+            }
+
+            int[] Letters(string row) => [.. row.Select(c => char.IsLetter(c) ? char.ToUpperInvariant(c) : 0)];
+
+            Row(0x02, "1234567890-=", "!@#$%^&*()_+", [.. "1234567890".Select(c => (int)c), 0xBD, 0xBB]);
+            Row(0x10, "qwertyuiop[]", "QWERTYUIOP{}", [.. Letters("qwertyuiop"), 0xDB, 0xDD]);
+            Row(0x1E, "asdfghjkl;'", "ASDFGHJKL:\"", [.. Letters("asdfghjkl"), 0xBA, 0xDE]);
+            Row(0x2C, "zxcvbnm,./", "ZXCVBNM<>?", [.. Letters("zxcvbnm"), 0xBC, 0xBE, 0xBF]);
+            keys[0x29] = (0xC0, "`", "~");
+            keys[0x2B] = (0xDC, "\\", "|");
+
+            return keys;
+        }
+    }
+
+    private sealed class SampleHotkeys(IReadOnlyList<KeyboardHotkeyModel> hotkeys) : IKeyboardHotkeySource
+    {
+        public IReadOnlyList<KeyboardHotkeyModel> GetHotkeys() => hotkeys;
+    }
+
+    private sealed class SampleRegexSettings(RegexInputModel input) : IRegexTesterSettingsStore
+    {
+        public RegexInputModel? Load() => input;
+
+        public void Save(RegexInputModel input)
+        {
+        }
+    }
+
+    private sealed class SampleHelpSettings : IHelpSettingsStore
+    {
+        public HelpSettingsModel? Load() => new(null, null, false, IsDark: false);
+
+        public void Save(HelpSettingsModel settings)
+        {
+        }
+    }
+
+    private sealed class SampleJsonSettings(bool isDark) : IJsonEditorSettingsStore
+    {
+        public JsonEditorSettingsModel? Load() => new(IsDark: isDark, IsTreeShown: true);
 
         public void Save(JsonEditorSettingsModel settings)
         {

@@ -2,6 +2,8 @@
 
 A window with a drawn keyboard, to see two things at a glance: which keys your My Tools hotkeys use, and what your keyboard layout types on each key. Open it from the tray menu, **Keyboard**; asking again while it's open brings it to the front. It has no hotkey at first: to give it one, add a line to `hotkeys.cfg`, as `ShowKeyboard = Ctrl+Alt+Shift+K` (see [Hotkeys](02-hotkeys.md)).
 
+![The Keyboard window with Ctrl and Alt held: the keys of the default hotkeys in green, each with its action](images/keyboard.png)
+
 The keyboard is drawn as yours is: with the key between left Shift and Z, and a tall Enter, when your layout has that key (ISO keyboards, as in Europe and Latin America), or with a wide left Shift and Enter (ANSI, as in the US). The layout's name is on the right of the toolbar. The window reads your layout and `hotkeys.cfg` again each time it comes to the front, and when you switch layouts (Win+Space), so it's never out of date.
 
 Press **F1** in the window to open this page.

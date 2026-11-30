@@ -20,6 +20,8 @@ in the [online screenshot tour](https://github.com/rickygzz/CincoVertice.MyTools
 
 **You should see:** an image with your arrow, labels, and other annotations. Undo a misplaced mark with **Ctrl+Z**.
 
+![A snip of a trip checklist with a box around a step, an arrow, a label, a numbered step and a blurred booking code](images/snip-editor.png)
+
 **Try next:** take another snip while the editor is open. Use **Alt+Left** and **Alt+Right** to move between snips.
 Use Crop to keep only the useful part. [All snip editor tools](04-snipping.md).
 
@@ -75,6 +77,8 @@ Open a sample on GitHub and use **Download raw file** to save it.
 
 **You should see:** added lines in green, removed lines in red, and stronger highlights on changed words.
 
+![Two versions of a weekend plan side by side: removed lines in red, added ones in green, changed words highlighted](images/compare-files.png)
+
 **Try next:** compare copied text with **Paste left** and **Paste right**. Turn on **Ignore case** or **Ignore
 whitespace** when those differences are distracting. [Comparison and safe saving](15-compare-files.md).
 
@@ -92,6 +96,8 @@ whitespace** when those differences are distracting. [Comparison and safe saving
 8. To share a picture, use **Ctrl+Shift+E** to export PNG, or **Ctrl+E** for PDF.
 
 **You should see:** a connected plan that stays connected as you arrange it.
+
+![A trip plan in the diagram editor: four rounded boxes joined by arrows, one with the label Ready to go](images/diagram-editor.png)
 
 **Try next:** download `weekend-plan.svg` from the
 [online sample folder](https://github.com/rickygzz/CincoVertice.MyTools/tree/HEAD/docs/tutorials/samples)
@@ -112,6 +118,8 @@ and open it with **Ctrl+O** in the diagram editor. Explore colors, groups, layer
 **You should see:** two windows arranged in the sizes you chose. Shift toggles the zones while you drag; you do not
 have to keep it held. **Esc** cancels the drag.
 
+![The window-zones editor with one wide zone on the left and two stacked zones on the right](images/window-zones.png)
+
 **Try next:** split one zone into two, or give a second monitor its own layout using **Edit layout of**.
 [Window-zone guide](13-window-zones.md).
 
@@ -126,7 +134,9 @@ have to keep it held. **Esc** cancels the drag.
 5. Press **Ctrl+H** to see your successful calculations together.
 6. Press **Up** to bring back an earlier expression and change it. Press **Esc** to hide the calculator when finished.
 
-**You should see:** each expression and conversion result, with a history you can refer to during the session.
+**You should see:** each expression and conversion result, with a history that is still there the next time you start MyTools.
+
+![The calculator with a history of sums and conversions, each with its result](images/calculator.png)
 
 **Try next:** enter `10:30 Mexico to India` to convert a time between places, or `today + 30 d` to calculate a date.
 The suggestions help you choose units and places. [Everything the calculator accepts](03-calculator.md).
@@ -146,6 +156,8 @@ New installations include a script called `PasteAsText`. If your older installat
 5. Click into the document where you want the plain text, then press **Ctrl+Alt+V**.
 
 **You should see:** the text pasted without its original formatting.
+
+![The hotkeys window with PasteAsText selected in its Scripts list, given Ctrl+Alt+V](images/hotkeys-window.png)
 
 Prefer text? **Edit hotkeys...** opens the same settings as the `hotkeys.cfg` file, where the line is
 `PasteAsText = Ctrl+Alt+V`.

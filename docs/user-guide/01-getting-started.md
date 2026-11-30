@@ -81,6 +81,8 @@ Only one copy runs at a time. If you start the exe while it is already running, 
 | **About My Tools...** | Shows which version you have, and the address of the releases page |
 | **Exit** | Hides the icon and ends the app |
 
+![The help window at the Compare Files page: the list of pages on the left, the page with its picture on the right](images/help-window.png)
+
 **Main window.** Its title is "My Tools" and it has only a **File > Code review** menu. That item opens an empty Code Review window and starts nothing. Use the tray items **Check folder for standard...** and **Fix folder for standard > Fix a folder...** instead. Minimizing or closing the main window hides it in the tray.
 
 **Notifications.** The app shows balloons from the tray icon. Informational ones stay about 5 seconds, warnings about 10 seconds. Examples:

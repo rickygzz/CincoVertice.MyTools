@@ -124,6 +124,8 @@ The schema is checked only while the JSON is valid. These keywords are understoo
 
 The editor opens in Windows' mode for apps, dark or light. The **Dark** or **Light** button at the right of the toolbar switches to the other one. Your choice is kept in `config\jsoneditor.json`, so windows opened later use it too.
 
+![The JSON editor in dark colors, with a sample document and its tree](images/json-editor-dark.png)
+
 ## Keys
 
 | Key | Does |

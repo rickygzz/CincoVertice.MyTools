@@ -167,6 +167,8 @@ Long names and plurals such as `meters`, `pounds`, `fahrenheit` and `miles` are 
 
 Write `<time> <place> to <place>`, for example `10:30 Mexico to India` or `3 pm Miami to Sao Paulo`. The result is the time there, the place and its UTC offset: `22:00 India (UTC+5:30)`. When the day changes, the result ends with `, next day` or `, previous day`.
 
+![The calculator offering Los Angeles, Lima and London as places to convert 10:30 Mexico City time to, each with its UTC offset](images/calculator-suggestions.png)
+
 - **The time:** 24-hour (`9:00`, `21:30`), or 12-hour with `am` or `pm` (`9 pm`, `9:30 pm`). With am or pm, the answer uses am or pm too. Minutes always have two digits. `now` is the time now.
 - **Without a first place**, the time is your computer's time: `10:00 to China`, `now to India`. `local` also means your computer's time zone: `9:00 Miami to local`.
 - **Today's date** is used, because daylight saving time changes the difference. In winter `10:00 Mexico to Miami` gives `11:00 Miami (UTC-5)`, and in summer `12:00 Miami (UTC-4)`. A time that is skipped when the clocks move forward is refused. A time that happens twice, when the clocks move back, is taken as the first one, in standard time.

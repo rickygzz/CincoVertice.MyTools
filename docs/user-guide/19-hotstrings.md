@@ -2,6 +2,8 @@
 
 A hotstring is a short name you type, in any program, that My Tools replaces with a longer text as soon as you end the word: type `btw` and Space, and it becomes `by the way `. Use it for phrases, addresses, signatures, or anything you type often.
 
+![Sample hotstrings in hotstrings.cfg in the config editor: btw, omw, addr, and trip, which types several lines](images/hotstrings.png)
+
 ## Setting them up
 
 Hotstrings are in `config\hotstrings.cfg`. Open it from the tray menu, **Edit hotkeys...**, and choose `hotstrings.cfg` on the left. Write one per line, the name, `=`, and the text:
