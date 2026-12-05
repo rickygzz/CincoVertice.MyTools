@@ -589,9 +589,13 @@ public sealed class DiffTextControl : Control
         int sideWidth = SideWidth;
         var left = new Rectangle(0, 0, sideWidth, area.Height);
         var right = new Rectangle(sideWidth + DividerWidth, 0, area.Width - sideWidth - DividerWidth, area.Height);
-        int last = Math.Min(_rows.Count, TopRow + VisibleRows + 1);
+        // Only the rows in the part being drawn again, as for a blink of the caret
+        int first = TopRow + Math.Max(0, e.ClipRectangle.Top) / _rowHeight;
+        int last = Math.Min(
+            _rows.Count,
+            Math.Min(TopRow + VisibleRows + 1, TopRow + (e.ClipRectangle.Bottom + _rowHeight - 1) / _rowHeight));
 
-        for (int row = TopRow; row < last; row++)
+        for (int row = first; row < last; row++)
         {
             int y = (row - TopRow) * _rowHeight;
             PaintLine(graphics, left, y, row, DiffSide.Left);
@@ -921,10 +925,19 @@ public sealed class DiffTextControl : Control
         Invalidate();
     }
 
+    /// <summary>
+    ///     Draws the caret's row again, only it: a blink changes nothing else, and drawing every line twice a second
+    ///     kept a slower computer busy while the window sat open.
+    /// </summary>
     private void Blink()
     {
         _isCaretOn = !_isCaretOn;
-        Invalidate();
+        int row = RowOfLine(_side, Buffer.Caret.Line) - TopRow;
+
+        if (row >= 0 && row <= VisibleRows)
+        {
+            Invalidate(new Rectangle(0, row * _rowHeight, ClientSize.Width, _rowHeight));
+        }
     }
 
     private void ScrollToOverview(int y)

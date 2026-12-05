@@ -771,6 +771,12 @@ public sealed class SnipEditorPresenter
             return;
         }
 
+        // The same snip pixel draws the same: zoomed out, many moves of the mouse land on one
+        if (_points[^1] == point && _drawing is not null)
+        {
+            return;
+        }
+
         if (_points[^1] != point)
         {
             _points.Add(point);

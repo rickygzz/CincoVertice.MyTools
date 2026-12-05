@@ -287,6 +287,21 @@ public class SnipEditorPresenterTests
     }
 
     [Fact]
+    public void Drawing_AMoveToTheSamePoint_DoesntDrawAgain()
+    {
+        // Arrange: zoomed out, several moves of the mouse land on one snip pixel
+        _view.Press(1, 1);
+        _view.Move(5, 5);
+        int shown = _view.AnnotationsShowCount;
+
+        // Act
+        _view.Move(5, 5);
+
+        // Assert
+        Assert.Equal(shown, _view.AnnotationsShowCount);
+    }
+
+    [Fact]
     public void PenClick_LeavesADot()
     {
         // Act
@@ -4441,7 +4456,13 @@ public class SnipEditorPresenterTests
         public void ShowTextOutline(IReadOnlyList<int> widths, SnipTextOutlineModel? outline) =>
             (TextOutlineWidths, TextOutline) = (widths, outline);
 
-        public void ShowAnnotations(IReadOnlyList<AnnotationModel> annotations) => Annotations = annotations;
+        public int AnnotationsShowCount { get; private set; }
+
+        public void ShowAnnotations(IReadOnlyList<AnnotationModel> annotations)
+        {
+            Annotations = annotations;
+            AnnotationsShowCount++;
+        }
 
         public void ShowUndoRedo(bool canUndo, bool canRedo) => (CanUndo, CanRedo) = (canUndo, canRedo);
 

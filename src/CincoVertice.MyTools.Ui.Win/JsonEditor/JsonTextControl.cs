@@ -822,9 +822,13 @@ public sealed class JsonTextControl : Control
             graphics.FillRectangle(gutter, 0, 0, GutterWidth, area.Height);
         }
 
-        int last = Math.Min(_rows.Count, TopRow + VisibleRows + 1);
+        // Only the rows in the part being drawn again, as for a blink of the caret
+        int first = TopRow + Math.Max(0, e.ClipRectangle.Top) / _rowHeight;
+        int last = Math.Min(
+            _rows.Count,
+            Math.Min(TopRow + VisibleRows + 1, TopRow + (e.ClipRectangle.Bottom + _rowHeight - 1) / _rowHeight));
 
-        for (int row = TopRow; row < last; row++)
+        for (int row = first; row < last; row++)
         {
             PaintLine(graphics, (row - TopRow) * _rowHeight, _rows[row]);
         }
@@ -1203,10 +1207,19 @@ public sealed class JsonTextControl : Control
         Invalidate();
     }
 
+    /// <summary>
+    ///     Draws the caret's row again, only it: a blink changes nothing else, and drawing every line twice a second
+    ///     kept a slower computer busy while the window sat open.
+    /// </summary>
     private void Blink()
     {
         _isCaretOn = !_isCaretOn;
-        Invalidate();
+        int row = RowOf(_buffer.Caret.Line) - TopRow;
+
+        if (row >= 0 && row <= VisibleRows)
+        {
+            Invalidate(new Rectangle(0, row * _rowHeight, ClientSize.Width, _rowHeight));
+        }
     }
 
     private void PaintLine(Graphics graphics, int y, int line)
