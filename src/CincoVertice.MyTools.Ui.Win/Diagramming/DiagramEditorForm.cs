@@ -960,9 +960,9 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
         return dialog.ShowDialog(this) == DialogResult.OK ? dialog.FileName : null;
     }
 
-    public string? AskMermaid(string text, Func<string, string?> problemOf)
+    public string? AskMermaid(string text, Func<string, string?> problemOf, Action<string> preview)
     {
-        using var dialog = new MermaidTextForm(text, problemOf);
+        using var dialog = new MermaidTextForm(text, problemOf, preview);
 
         return dialog.ShowDialog(this) == DialogResult.OK ? dialog.MermaidText : null;
     }

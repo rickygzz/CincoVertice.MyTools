@@ -41,6 +41,35 @@ public sealed class MermaidWindowTests
     }
 
     [Fact]
+    public void Apply_HandsTheTextOver_AndTheWindowStaysOpen()
+    {
+        // Arrange
+        var applied = new List<string>();
+        using var dialog = new MermaidTextForm("flowchart TD\n  A --> B", DiagramMermaid.ProblemOf, applied.Add);
+        dialog.Show();
+        dialog.Box.Text = "flowchart LR\r\n  A --> C";
+
+        // Act
+        dialog.Apply.PerformClick();
+
+        // Assert: \n lines, as the diagram keeps them
+        Assert.Equal(["flowchart LR\n  A --> C"], applied);
+        Assert.True(dialog.Visible);
+        Assert.Equal(DialogResult.None, dialog.DialogResult);
+    }
+
+    [Fact]
+    public void Apply_WithNothingToPreviewIn_IsHidden()
+    {
+        // Arrange & Act
+        using var dialog = new MermaidTextForm("flowchart TD\n  A --> B", DiagramMermaid.ProblemOf);
+        dialog.Show();
+
+        // Assert
+        Assert.False(dialog.Apply.Visible);
+    }
+
+    [Fact]
     public void TheDialog_Empty_SuggestsTheTemplates_AndOneChosenFillsIt()
     {
         // Arrange: a new Mermaid object

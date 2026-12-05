@@ -2521,22 +2521,44 @@ public sealed class DiagramEditorPresenter
 
     /// <summary>
     ///     Asks for a Mermaid object's text; once changed, the box is as large as the flowchart needs, unless it was
-    ///     just drawn with its size, or the text can't be drawn.
+    ///     just drawn with its size, or the text can't be drawn. Apply draws a text on the canvas while the question
+    ///     is open, as a preview: OK keeps the text, as one step to undo, and Cancel puts back what was there.
     /// </summary>
     private void EditMermaid(DiagramShapeModel shape, bool keepSize = false)
     {
-        if (_view.AskMermaid(shape.Text, DiagramMermaid.ProblemOf) is not string text || text == shape.Text)
+        string? text = _view.AskMermaid(
+            shape.Text,
+            DiagramMermaid.ProblemOf,
+            preview =>
+            {
+                _preview = WithMermaidText(shape, preview, keepSize);
+                Refresh();
+            });
+
+        if (_preview is not null)
+        {
+            _preview = null;
+            Refresh();
+        }
+
+        if (text is null || text == shape.Text)
         {
             return;
         }
 
+        Commit(WithMermaidText(shape, text, keepSize));
+    }
+
+    /// <summary>The diagram with a Mermaid object's text changed, and its box sized for it as it's edited.</summary>
+    private DiagramModel WithMermaidText(DiagramShapeModel shape, string text, bool keepSize)
+    {
         text = text.Replace("\r\n", "\n", StringComparison.Ordinal);
 
         Rectangle bounds = keepSize || DiagramMermaid.ProblemOf(text) is not null
             ? shape.Bounds
             : new Rectangle(shape.Bounds.Location, DiagramMermaid.SizeFor(text, shape.Style));
 
-        Commit(_diagram with
+        return _diagram with
         {
             Shapes =
             [
@@ -2544,7 +2566,7 @@ public sealed class DiagramEditorPresenter
                     ? s with { Text = text, Bounds = Locked(s.Bounds, bounds, s.Locks & DiagramLock.Bounds) }
                     : s),
             ],
-        });
+        };
     }
 
     /// <summary>A Mermaid object at a point, on the grid, as large as its flowchart; selected.</summary>

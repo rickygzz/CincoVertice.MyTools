@@ -9,6 +9,7 @@ namespace CincoVertice.MyTools.Ui.Win.Diagramming;
 ///     The text of a Mermaid object, to change: says under it, as it's typed, whether it can be drawn, and why not.
 ///     OK keeps one that can't, which then says why in its box. Ctrl+Enter is OK, Esc cancels, Tab writes four spaces.
 ///     Templates offers flowcharts to start from (<see cref="MermaidTemplates"/>); empty, the line under the text says so.
+///     Apply hands the text to the diagram, which draws it while the window stays open (Alt+A).
 /// </summary>
 public partial class MermaidTextForm : Form
 {
@@ -18,14 +19,18 @@ public partial class MermaidTextForm : Form
     private static readonly Color _problemColor = Color.Firebrick;
 
     private readonly Func<string, string?> _problemOf;
+    private readonly Action<string>? _apply;
 
     /// <param name="problemOf">Why a text can't be drawn; null when it can.</param>
-    public MermaidTextForm(string text, Func<string, string?> problemOf)
+    /// <param name="apply">Draws the text in the diagram, as a preview; null hides Apply.</param>
+    public MermaidTextForm(string text, Func<string, string?> problemOf, Action<string>? apply = null)
     {
         InitializeComponent();
         VersionInTitle.Attach(this);
         DpiFollower.Attach(this, _ => { });
         _problemOf = problemOf;
+        _apply = apply;
+        ApplyButton.Visible = apply is not null;
         AskReplace = AskReplaceWithMessageBox;
         FillTemplates();
         CodeBox.Text = ToBoxText(text);
@@ -54,6 +59,9 @@ public partial class MermaidTextForm : Form
 
     /// <summary>The Templates menu; for the tests.</summary>
     internal ContextMenuStrip Templates => TemplatesMenu;
+
+    /// <summary>The Apply button; for the tests.</summary>
+    internal Button Apply => ApplyButton;
 
     /// <summary>A key pressed, as the window gets it; for the tests.</summary>
     internal bool Press(Keys keyData)
@@ -143,6 +151,12 @@ public partial class MermaidTextForm : Form
     }
 
     private void CodeBox_TextChanged(object? sender, EventArgs e) => ShowProblem();
+
+    private void ApplyButton_Click(object? sender, EventArgs e)
+    {
+        _apply?.Invoke(MermaidText);
+        CodeBox.Focus();
+    }
 
     private void TemplatesButton_Click(object? sender, EventArgs e)
     {

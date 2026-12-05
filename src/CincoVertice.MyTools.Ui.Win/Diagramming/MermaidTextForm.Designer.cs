@@ -37,6 +37,7 @@ partial class MermaidTextForm
         CancelDialogButton = new Button();
         TemplatesButton = new Button();
         TemplatesMenu = new ContextMenuStrip(components);
+        ApplyButton = new Button();
         BottomPanel.SuspendLayout();
         SuspendLayout();
         //
@@ -71,6 +72,7 @@ partial class MermaidTextForm
         BottomPanel.Controls.Add(ProblemLabel);
         BottomPanel.Controls.Add(OkButton);
         BottomPanel.Controls.Add(CancelDialogButton);
+        BottomPanel.Controls.Add(ApplyButton);
         BottomPanel.Controls.Add(TemplatesButton);
         BottomPanel.Dock = DockStyle.Bottom;
         BottomPanel.Location = new Point(0, 387);
@@ -111,6 +113,17 @@ partial class MermaidTextForm
         CancelDialogButton.Text = "Cancel";
         CancelDialogButton.UseVisualStyleBackColor = true;
         //
+        // ApplyButton
+        //
+        ApplyButton.Dock = DockStyle.Right;
+        ApplyButton.Location = new Point(678, 6);
+        ApplyButton.Name = "ApplyButton";
+        ApplyButton.Size = new Size(90, 32);
+        ApplyButton.TabIndex = 4;
+        ApplyButton.Text = "&Apply";
+        ApplyButton.UseVisualStyleBackColor = true;
+        ApplyButton.Click += ApplyButton_Click;
+        //
         // TemplatesButton
         //
         TemplatesButton.Dock = DockStyle.Left;
@@ -133,12 +146,12 @@ partial class MermaidTextForm
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
         CancelButton = CancelDialogButton;
-        ClientSize = new Size(684, 431);
+        ClientSize = new Size(780, 431);
         Controls.Add(CodeBox);
         Controls.Add(BottomPanel);
         Controls.Add(HintLabel);
         MinimizeBox = false;
-        MinimumSize = new Size(420, 260);
+        MinimumSize = new Size(560, 260);
         Name = "MermaidTextForm";
         ShowIcon = false;
         ShowInTaskbar = false;
@@ -159,4 +172,5 @@ partial class MermaidTextForm
     private Button CancelDialogButton;
     private Button TemplatesButton;
     private ContextMenuStrip TemplatesMenu;
+    private Button ApplyButton;
 }

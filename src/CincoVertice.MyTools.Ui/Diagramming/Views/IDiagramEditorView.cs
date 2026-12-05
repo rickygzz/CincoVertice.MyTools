@@ -279,8 +279,11 @@ public interface IDiagramEditorView
     ///     Shows a Mermaid object's text to change, saying while it's typed why it can't be drawn, if it can't.
     /// </summary>
     /// <param name="problemOf">Why a text can't be drawn; null when it can.</param>
+    /// <param name="preview">
+    ///     Called with the text when the user chooses Apply, while the question stays open, to draw it on the canvas.
+    /// </param>
     /// <returns>The text when the user chose OK; null when they cancel.</returns>
-    string? AskMermaid(string text, Func<string, string?> problemOf);
+    string? AskMermaid(string text, Func<string, string?> problemOf, Action<string> preview);
 
     /// <summary>Asks what to do with the unsaved changes.</summary>
     /// <param name="name">The name of the diagram.</param>

@@ -5744,6 +5744,52 @@ public class DiagramEditorPresenterTests
         Assert.Null(_view.TextStarted);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void MermaidObject_Apply_DrawsTheTextWhileAsked_OkKeepsIt_AsOneStep_CancelPutsItBack(bool isOk)
+    {
+        // Arrange: a placed object, its first question answered as it was
+        _view.MermaidAnswer = text => text;
+        _view.Tool(DiagramTool.Mermaid);
+        _view.Click(400, 400);
+        DiagramShapeModel placed = Diagram.Shapes[0];
+        const string First = "flowchart LR\n  A --> B";
+        const string Second = "flowchart TD\n  A --> B --> C";
+        var shownWhileAsked = new List<(string Text, Size Size, string Kept)>();
+        _view.WhileMermaidAsked = apply =>
+        {
+            foreach (string text in new[] { First, Second })
+            {
+                apply(text);
+                DiagramShapeModel shown = _view.Scene!.Diagram.Shapes[0];
+                shownWhileAsked.Add((shown.Text, shown.Bounds.Size, Diagram.Shapes[0].Text));
+            }
+        };
+        _view.MermaidAnswer = _ => isOk ? Second : null;
+
+        // Act
+        _view.DoubleClick(placed.Bounds.X + 5, placed.Bounds.Y + 5);
+
+        // Assert: each Apply drawn, sized for it, with nothing kept yet
+        Assert.Equal(
+            [
+                (First, DiagramMermaid.SizeFor(First, placed.Style), DiagramMermaid.Sample),
+                (Second, DiagramMermaid.SizeFor(Second, placed.Style), DiagramMermaid.Sample),
+            ],
+            shownWhileAsked);
+        string expected = isOk ? Second : DiagramMermaid.Sample;
+        Assert.Equal(expected, Diagram.Shapes[0].Text);
+        Assert.Equal(expected, _view.Scene!.Diagram.Shapes[0].Text);
+
+        // And OK is one step: undone, the sample is back
+        if (isOk)
+        {
+            _view.Command(DiagramCommand.Undo);
+            Assert.Equal(DiagramMermaid.Sample, Diagram.Shapes[0].Text);
+        }
+    }
+
     [Fact]
     public void MermaidObject_ToShapes_IsWhatItShows_Grouped_AndConnectorsToItGo()
     {
@@ -6514,9 +6560,13 @@ public class DiagramEditorPresenterTests
 
         public List<(string Text, string? Problem)> MermaidAsked { get; } = [];
 
-        public string? AskMermaid(string text, Func<string, string?> problemOf)
+        /// <summary>What the user does while the Mermaid dialog is open, given its Apply; nothing by default.</summary>
+        public Action<Action<string>> WhileMermaidAsked { get; set; } = _ => { };
+
+        public string? AskMermaid(string text, Func<string, string?> problemOf, Action<string> preview)
         {
             MermaidAsked.Add((text, problemOf(text)));
+            WhileMermaidAsked(preview);
 
             return MermaidAnswer(text);
         }
