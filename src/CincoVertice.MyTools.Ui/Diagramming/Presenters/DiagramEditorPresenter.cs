@@ -225,6 +225,7 @@ public sealed class DiagramEditorPresenter
         _view.RecentChosen += OnRecentChosen;
         _view.LineWidthSelected += OnLineWidthSelected;
         _view.DashedSelected += OnDashedSelected;
+        _view.TableHeaderSelected += OnTableHeaderSelected;
         _view.FontSizeSelected += OnFontSizeSelected;
         _view.FontFamilySelected += OnFontFamilySelected;
         _view.TextOutlineWidthSelected += OnTextOutlineWidthSelected;
@@ -434,8 +435,12 @@ public sealed class DiagramEditorPresenter
             _ => shape.Kind.ToString(),
         };
 
-        return shape.Name ?? WithExcerpt(kind, shape.Text);
+        return shape.Name ?? WithExcerpt(kind, TextOf(shape));
     }
+
+    /// <summary>A shape's text, or a table's cells, as Find and the layers panel read it.</summary>
+    private static string TextOf(DiagramShapeModel shape) =>
+        shape.Table is { } table ? DiagramTable.TextOf(table) : shape.Text;
 
     /// <summary>Its name, or else "Line" or "Connector" and its label, or the shapes it joins.</summary>
     private static string LayerText(DiagramConnectorModel connector, DiagramModel diagram)
@@ -1039,6 +1044,14 @@ public sealed class DiagramEditorPresenter
             return;
         }
 
+        // A border inside the table selected alone sizes its columns or rows; anywhere else in it moves it
+        if (!isAdding && TableBorderAt(point) is ({ } table, { } border))
+        {
+            _drag = new TableBorderDrag(table.Id, border, point);
+
+            return;
+        }
+
         // Lines are drawn over the shapes, so the one under the mouse is on top
         if (DiagramHitTester.LineAt(_diagram, point, GrabDistance / _viewport.Zoom) is { } line)
         {
@@ -1195,6 +1208,9 @@ public sealed class DiagramEditorPresenter
                 break;
             case BandDrag band:
                 _band = FromCorners(band.Start, point);
+                break;
+            case TableBorderDrag border:
+                DragTableBorder(border, point);
                 break;
         }
 
@@ -1702,7 +1718,7 @@ public sealed class DiagramEditorPresenter
                 && !preview.Connectors.SequenceEqual(_diagram.Connectors):
                 Commit(preview);
                 break;
-            case LabelDrag when preview is not null:
+            case LabelDrag or TableBorderDrag when preview is not null:
                 Commit(preview, onlyIfChanged: true);
                 break;
             case SegmentDrag segment when preview is not null && RouteChanged(segment, preview):
@@ -1747,11 +1763,16 @@ public sealed class DiagramEditorPresenter
     {
         Rectangle bounds = preview?.Shapes[^1].Bounds ?? Rectangle.Empty;
         bool isMermaid = create.Kind == DiagramShapeKind.Mermaid;
+        bool isTable = create.Kind == DiagramShapeKind.Table;
+        DiagramStyleModel style = isTable ? TableStyle() : _style;
 
-        // A click, or a drag too small to see, makes the usual size around that point; a Mermaid object, its sample's
+        // A click, or a drag too small to see, makes the usual size around that point; a Mermaid object, its sample's,
+        // and a table, the new table's
         if (bounds.Width < MinShapeSize || bounds.Height < MinShapeSize)
         {
-            Size size = isMermaid ? DiagramMermaid.SizeFor(DiagramMermaid.Sample, _style) : _defaultShapeSize;
+            Size size = isMermaid ? DiagramMermaid.SizeFor(DiagramMermaid.Sample, _style)
+                : isTable ? DiagramTable.NaturalSize(DiagramTable.Default, style)
+                : _defaultShapeSize;
 
             bounds = new Rectangle(
                 create.Start.X - (size.Width / 2),
@@ -1765,7 +1786,8 @@ public sealed class DiagramEditorPresenter
             create.Kind,
             bounds,
             isMermaid ? DiagramMermaid.Sample : string.Empty,
-            _style);
+            style,
+            Table: isTable ? DiagramTable.Default : null);
 
         // A container goes under the first shape it's drawn around, so it doesn't hide what's in it
         int under = create.Kind == DiagramShapeKind.Container
@@ -1783,12 +1805,96 @@ public sealed class DiagramEditorPresenter
         SelectTool(DiagramTool.Select);
         SelectionChanged();
 
-        // Its sample to change into the flowchart wanted at once
+        // Its sample to change into the flowchart wanted at once, and a table's cells to fill in
         if (isMermaid)
         {
             Refresh();
             EditMermaid(shape, keepSize: true);
         }
+        else if (isTable)
+        {
+            Refresh();
+            EditTable(shape);
+        }
+    }
+
+    /// <summary>
+    ///     A new table's style: the style of new shapes, its text at the left, as data reads, and its header's fill
+    ///     shown as the color it is, so the properties panel shows that color.
+    /// </summary>
+    private DiagramStyleModel TableStyle() => _style with
+    {
+        TextAlignment = DiagramTextAlignment.Left,
+        TitleFill = _style.TitleFill.IsEmpty ? DiagramTable.HeaderFill(_style) : _style.TitleFill,
+    };
+
+    /// <summary>
+    ///     Asks for a table's cells, starting at the one given. Apply draws the table on the canvas while the question
+    ///     is open, as a preview: OK keeps it, as one step to undo, and Cancel puts back what was there.
+    /// </summary>
+    private void EditTable(DiagramShapeModel shape, (int Row, int Column)? cell = null)
+    {
+        DiagramTableModel table = DiagramTable.Normalized(shape.Table ?? DiagramTable.Default);
+        DiagramTableModel? edited = _view.AskTable(
+            table,
+            cell,
+            preview =>
+            {
+                _preview = WithTable(shape, preview);
+                Refresh();
+            });
+
+        if (_preview is not null)
+        {
+            _preview = null;
+            Refresh();
+        }
+
+        if (edited is null || DiagramTable.Normalized(edited) == table)
+        {
+            return;
+        }
+
+        Commit(WithTable(shape, edited));
+    }
+
+    /// <summary>The diagram with a table changed, its box as large as the new table at the scale it had.</summary>
+    private DiagramModel WithTable(DiagramShapeModel shape, DiagramTableModel table)
+    {
+        table = DiagramTable.Normalized(table);
+        Rectangle bounds = DiagramTable.Rescaled(shape, table);
+
+        return _diagram with
+        {
+            Shapes =
+            [
+                .. _diagram.Shapes.Select(s => s.Id == shape.Id
+                    ? s with { Table = table, Bounds = Locked(s.Bounds, bounds, s.Locks & DiagramLock.Bounds) }
+                    : s),
+            ],
+        };
+    }
+
+    /// <summary>A table pasted, at a point on the grid, at its own size; selected.</summary>
+    private void InsertTable(DiagramTableModel table, Point at)
+    {
+        int x = (int)Math.Round(at.X / (double)DiagramSnapper.GridSize) * DiagramSnapper.GridSize;
+        int y = (int)Math.Round(at.Y / (double)DiagramSnapper.GridSize) * DiagramSnapper.GridSize;
+        DiagramStyleModel style = TableStyle();
+        var shape = new DiagramShapeModel(
+            _diagram.NextId,
+            DiagramShapeKind.Table,
+            new Rectangle(new Point(x, y), DiagramTable.NaturalSize(table, style)),
+            string.Empty,
+            style,
+            Table: table);
+
+        Commit(_diagram with { Shapes = [.. _diagram.Shapes, shape] });
+        ClearSelection();
+        _selectedShapes.Add(shape.Id);
+        SelectTool(DiagramTool.Select);
+        SelectionChanged();
+        Refresh();
     }
 
     /// <summary>Adds the line drawn, and selects it to change it at once, as a new shape is.</summary>
@@ -1879,6 +1985,10 @@ public sealed class DiagramEditorPresenter
         if (DiagramHitTester.ShapeAt(_diagram, point) is { Kind: DiagramShapeKind.Mermaid } mermaid)
         {
             EditMermaid(mermaid);
+        }
+        else if (DiagramHitTester.ShapeAt(_diagram, point) is { Kind: DiagramShapeKind.Table } table)
+        {
+            EditTable(table, DiagramTable.CellAt(table, point));
         }
         else if (DiagramHitTester.ShapeAt(_diagram, point) is { } shape)
         {
@@ -2506,6 +2616,14 @@ public sealed class DiagramEditorPresenter
                 string flowchart = text.Replace("\r\n", "\n", StringComparison.Ordinal).Trim();
 
                 InsertMermaid(flowchart, _viewport.ToDiagram(_lastPointer));
+
+                return;
+            }
+
+            // Cells copied from a spreadsheet, or a Markdown table, go in as a table
+            if (DiagramTable.FromText(text) is { } table)
+            {
+                InsertTable(table, _viewport.ToDiagram(_lastPointer));
 
                 return;
             }
@@ -3353,6 +3471,34 @@ public sealed class DiagramEditorPresenter
         ChangeStyle(style => style with { Dashed = isDashed });
     }
 
+    /// <summary>The selected tables' first row a header, or not, as one step.</summary>
+    private void OnTableHeaderSelected(object? sender, bool hasHeader)
+    {
+        HashSet<int> tables =
+        [
+            .. _diagram.Shapes
+                .Where(shape => shape is { Kind: DiagramShapeKind.Table, Table: { } table }
+                    && table.HasHeader != hasHeader
+                    && _selectedShapes.Contains(shape.Id))
+                .Select(shape => shape.Id),
+        ];
+
+        if (tables.Count == 0)
+        {
+            return;
+        }
+
+        Commit(_diagram with
+        {
+            Shapes =
+            [
+                .. _diagram.Shapes.Select(shape => tables.Contains(shape.Id)
+                    ? shape with { Table = shape.Table! with { HasHeader = hasHeader } }
+                    : shape),
+            ],
+        });
+    }
+
     private void OnFontSizeSelected(object? sender, int size)
     {
         ChangeStyle(style => style with { FontSize = Math.Clamp(size, MinFontSize, MaxFontSize) });
@@ -3841,6 +3987,48 @@ public sealed class DiagramEditorPresenter
     ///     Slides the label to where on its line is nearest the mouse; a press that hasn't moved yet is still a click,
     ///     which leaves it where it was.
     /// </summary>
+    /// <returns>
+    ///     The border inside the table selected alone, near a point; none when the selection is something else, or
+    ///     the table is locked, or its height is: a border dragged keeps the table's width, but not its height.
+    /// </returns>
+    private (DiagramShapeModel? Table, DiagramTableBorderModel? Border) TableBorderAt(Point point)
+    {
+        if (_tool != DiagramTool.Select
+            || _selectedShapes.Count != 1
+            || _selectedConnectors.Count > 0
+            || _diagram.Shapes.FirstOrDefault(shape => shape.Id == _selectedShapes.First()) is not
+                { Kind: DiagramShapeKind.Table, IsLocked: false } table
+            || table.Locks.HasFlag(DiagramLock.Height))
+        {
+            return (null, null);
+        }
+
+        return DiagramTable.BorderAt(table, point, GrabDistance / _viewport.Zoom) is { } border
+            ? (table, border)
+            : (null, null);
+    }
+
+    private void DragTableBorder(TableBorderDrag drag, Point point)
+    {
+        if (IsStillAClick(drag.Start, point))
+        {
+            _preview = null;
+
+            return;
+        }
+
+        float delta = drag.Border.IsColumn ? point.X - drag.Start.X : point.Y - drag.Start.Y;
+
+        _preview = _diagram with
+        {
+            Shapes =
+            [
+                .. _diagram.Shapes.Select(shape =>
+                    shape.Id == drag.ShapeId ? DiagramTable.Resized(shape, drag.Border, delta) : shape),
+            ],
+        };
+    }
+
     private void DragLabel(LabelDrag drag, Point point)
     {
         if (IsStillAClick(drag.Start, point)
@@ -3888,6 +4076,11 @@ public sealed class DiagramEditorPresenter
             && DiagramHitTester.HandleAt(SelectedBox(), point, GrabDistance / _viewport.Zoom) is DiagramHandle handle)
         {
             return CursorOf(handle);
+        }
+
+        if (TableBorderAt(point) is (_, { } border))
+        {
+            return border.IsColumn ? DiagramCursor.SizeHorizontal : DiagramCursor.SizeVertical;
         }
 
         bool canMove = DiagramHitTester.LineAt(_diagram, point, GrabDistance / _viewport.Zoom) is not null
@@ -4066,7 +4259,7 @@ public sealed class DiagramEditorPresenter
         }
 
         IEnumerable<(DiagramShapeModel?, DiagramConnectorModel?, Rectangle)> shapes = _diagram.Shapes
-            .Where(shape => shape.Text.Contains(text, StringComparison.OrdinalIgnoreCase)
+            .Where(shape => TextOf(shape).Contains(text, StringComparison.OrdinalIgnoreCase)
                 || shape.Name?.Contains(text, StringComparison.OrdinalIgnoreCase) == true)
             .Select(shape => ((DiagramShapeModel?)shape, (DiagramConnectorModel?)null, shape.Bounds));
         IEnumerable<(DiagramShapeModel?, DiagramConnectorModel?, Rectangle)> connectors = _diagram.Connectors
@@ -4181,7 +4374,10 @@ public sealed class DiagramEditorPresenter
 
         if (shapes.Count + connectors.Count == 1)
         {
-            text = shapes.Count == 1 ? shapes[0].Text : connectors[0].Label;
+            // A table's text is in its cells, edited in its own grid
+            text = shapes.Count == 1
+                ? (shapes[0].Kind == DiagramShapeKind.Table ? null : shapes[0].Text)
+                : connectors[0].Label;
             name = (shapes.Count == 1 ? shapes[0].Name : connectors[0].Name) ?? string.Empty;
         }
 
@@ -4207,9 +4403,11 @@ public sealed class DiagramEditorPresenter
             connectors.FirstOrDefault(connector => connector.IsLine)?.Direction,
             shapes.Any(shape => shape.Kind == DiagramShapeKind.Image),
             style.TextAlignment,
-            shapes.FirstOrDefault(shape => shape.Kind == DiagramShapeKind.Container)?.Style.TitleFill,
+            shapes.FirstOrDefault(shape => shape.Kind is DiagramShapeKind.Container or DiagramShapeKind.Table)
+                ?.Style.TitleFill,
             bottomCorner,
-            name);
+            name,
+            shapes.FirstOrDefault(shape => shape.Kind == DiagramShapeKind.Table)?.Table?.HasHeader);
     }
 
     private static string TitleOf(List<DiagramShapeModel> shapes, List<DiagramConnectorModel> connectors)
@@ -4312,4 +4510,7 @@ public sealed class DiagramEditorPresenter
     private sealed record SegmentDrag(Point Start, int ConnectorId, IReadOnlyList<PointF> Route, int Segment) : Drag;
 
     private sealed record BandDrag(Point Start) : Drag;
+
+    /// <summary>A border inside a table, between columns or rows, being dragged.</summary>
+    private sealed record TableBorderDrag(int ShapeId, DiagramTableBorderModel Border, Point Start) : Drag;
 }

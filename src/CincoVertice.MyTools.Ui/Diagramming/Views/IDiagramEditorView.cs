@@ -55,6 +55,9 @@ public interface IDiagramEditorView
 
     event EventHandler<bool>? DashedSelected;
 
+    /// <summary>Raised with true when the user wants the selected tables' first row drawn as a header.</summary>
+    event EventHandler<bool>? TableHeaderSelected;
+
     event EventHandler<int>? FontSizeSelected;
 
     /// <summary>Raised with the name of the font the text should have.</summary>
@@ -284,6 +287,14 @@ public interface IDiagramEditorView
     /// </param>
     /// <returns>The text when the user chose OK; null when they cancel.</returns>
     string? AskMermaid(string text, Func<string, string?> problemOf, Action<string> preview);
+
+    /// <summary>Shows a table's cells to change, in a grid, with the cell given chosen.</summary>
+    /// <param name="cell">The cell to start in, as double-clicked; null for the first.</param>
+    /// <param name="preview">
+    ///     Called with the table when the user chooses Apply, while the question stays open, to draw it on the canvas.
+    /// </param>
+    /// <returns>The table when the user chose OK; null when they cancel.</returns>
+    DiagramTableModel? AskTable(DiagramTableModel table, (int Row, int Column)? cell, Action<DiagramTableModel> preview);
 
     /// <summary>Asks what to do with the unsaved changes.</summary>
     /// <param name="name">The name of the diagram.</param>

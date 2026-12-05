@@ -86,6 +86,7 @@ partial class DiagramEditorForm
         ContainerButton = new ToolStripButton();
         TextButton = new ToolStripButton();
         MermaidButton = new ToolStripButton();
+        TableButton = new ToolStripButton();
         StyleStrip = new ToolStrip();
         FileDropDownButton = new ToolStripDropDownButton();
         NewMenuItem = new ToolStripMenuItem();
@@ -203,6 +204,7 @@ partial class DiagramEditorForm
         LineWidthLabel = new Label();
         LineWidthBox = new NumericUpDown();
         DashedCheckBox = new CheckBox();
+        HeaderCheckBox = new CheckBox();
         TextColorLabel = new Label();
         TextColorButton = new Button();
         FontFamilyLabel = new Label();
@@ -270,7 +272,7 @@ partial class DiagramEditorForm
         //
         ToolsStrip.Dock = DockStyle.Left;
         ToolsStrip.GripStyle = ToolStripGripStyle.Hidden;
-        ToolsStrip.Items.AddRange(new ToolStripItem[] { SelectButton, ConnectorButton, LineButton, ToolsSeparator, RectangleButton, RoundedRectangleButton, EllipseButton, DiamondButton, ParallelogramButton, HexagonButton, CylinderButton, DocumentButton, ContainerButton, TextButton, MermaidButton });
+        ToolsStrip.Items.AddRange(new ToolStripItem[] { SelectButton, ConnectorButton, LineButton, ToolsSeparator, RectangleButton, RoundedRectangleButton, EllipseButton, DiamondButton, ParallelogramButton, HexagonButton, CylinderButton, DocumentButton, ContainerButton, TextButton, MermaidButton, TableButton });
         ToolsStrip.LayoutStyle = ToolStripLayoutStyle.VerticalStackWithOverflow;
         ToolsStrip.Name = "ToolsStrip";
         ToolsStrip.TabIndex = 2;
@@ -404,6 +406,15 @@ partial class DiagramEditorForm
         MermaidButton.Text = "Mermaid";
         MermaidButton.ToolTipText = "Mermaid (G): a flowchart written as text, laid out by itself; double-click it";
         MermaidButton.Click += ToolButton_Click;
+        //
+        // TableButton
+        //
+        TableButton.DisplayStyle = ToolStripItemDisplayStyle.Image;
+        TableButton.Name = "TableButton";
+        TableButton.Tag = "Table";
+        TableButton.Text = "Table";
+        TableButton.ToolTipText = "Table (A): rows and columns of text; double-click it to edit its cells";
+        TableButton.Click += ToolButton_Click;
         //
         // StyleStrip
         //
@@ -1409,10 +1420,12 @@ partial class DiagramEditorForm
         PropertiesTable.Controls.Add(DirectionLabel, 0, 24);
         PropertiesTable.Controls.Add(DirectionPropertyBox, 1, 24);
         PropertiesTable.SetColumnSpan(DirectionPropertyBox, 2);
+        PropertiesTable.Controls.Add(HeaderCheckBox, 1, 25);
+        PropertiesTable.SetColumnSpan(HeaderCheckBox, 2);
         PropertiesTable.Dock = DockStyle.Top;
         PropertiesTable.Name = "PropertiesTable";
         PropertiesTable.Padding = new Padding(6);
-        PropertiesTable.RowCount = 25;
+        PropertiesTable.RowCount = 26;
         PropertiesTable.TabIndex = 0;
         //
         // PropertiesTitleLabel
@@ -1691,6 +1704,15 @@ partial class DiagramEditorForm
         DashedCheckBox.TabIndex = 9;
         DashedCheckBox.Text = "Dashed";
         DashedCheckBox.CheckedChanged += DashedCheckBox_CheckedChanged;
+        //
+        // HeaderCheckBox
+        //
+        HeaderCheckBox.AutoSize = true;
+        HeaderCheckBox.Name = "HeaderCheckBox";
+        HeaderCheckBox.TabIndex = 31;
+        HeaderCheckBox.Text = "Header row";
+        PropertiesToolTip.SetToolTip(HeaderCheckBox, "The table's first row in bold, on the header fill");
+        HeaderCheckBox.CheckedChanged += HeaderCheckBox_CheckedChanged;
         //
         // TextColorLabel
         //
@@ -2007,6 +2029,7 @@ partial class DiagramEditorForm
     private ToolStripButton ContainerButton;
     private ToolStripButton TextButton;
     private ToolStripButton MermaidButton;
+    private ToolStripButton TableButton;
     private ToolStrip StyleStrip;
     private ToolStripDropDownButton FileDropDownButton;
     private ToolStripMenuItem NewMenuItem;
@@ -2106,6 +2129,7 @@ partial class DiagramEditorForm
     private Label LineWidthLabel;
     private NumericUpDown LineWidthBox;
     private CheckBox DashedCheckBox;
+    private CheckBox HeaderCheckBox;
     private Label TextColorLabel;
     private Button TextColorButton;
     private Label FontFamilyLabel;

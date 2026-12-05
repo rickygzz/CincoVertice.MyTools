@@ -28,6 +28,7 @@ New text uses [Roboto](https://fonts.google.com/specimen/Roboto), which comes wi
 | Container | B | "Container (B): a box with a title; what's inside goes along when it's moved" |
 | Text | T | "Text (T): click where it goes, Enter to end, Shift+Enter for a new line" |
 | Mermaid | G | "Mermaid (G): a flowchart written as text, laid out by itself; double-click it" (see [Mermaid flowcharts](#mermaid-flowcharts)) |
+| Table | A | "Table (A): rows and columns of text; double-click it to edit its cells" (see [Tables](#tables)) |
 
 ## Working with shapes
 
@@ -125,6 +126,18 @@ flowchart TD
 - **Import:** **File > Import Mermaid...** adds the flowchart of a `.mmd` or `.mermaid` file, or the first `` ```mermaid `` block of a Markdown file, where the mouse was. Pasting a flowchart's text (Ctrl+V), as copied from a README or a chat, does the same. A flowchart that can't be drawn goes in all the same, saying why in its box, to fix with a double-click.
 - **Export:** **File > Export as Mermaid...** writes what's selected, or the whole diagram when nothing is, as a `.mmd` file: each shape a box with its text and the brackets of its kind (`[ ]` rectangle, `( )` rounded, `{ }` diamond, `(( ))` ellipse, `[( )]` cylinder, `{{ }}` hexagon, `[/ /]` parallelogram), each connector between two of them a link with its label (dashed `-.->`, no heads `---`, both `<-->`), and each container a subgraph around the shapes inside it. Mermaid objects are written as the boxes they show; a Mermaid object selected alone is written as its own text. Texts, images and lines on their own have no Mermaid box, so they're left out. It goes left to right (`LR`) when the links mostly do, else top down (`TD`).
 - **What can be written:** flowcharts only (`flowchart` or `graph`), not Mermaid's sequence, class or other diagrams. Boxes `A[text]` with the brackets above, and `A>text]`; quotes for text with brackets, `<br>` for a new line; links `-->`, `---`, `-.->`, `-.-`, `==>`, `===`, `<-->`, with labels `-->|text|` or `-- text -->`; chains `A --> B --> C`; several at once `A & B --> C`; subgraphs `subgraph id [Title]` ... `end`; comments `%%`. Styling lines (`classDef`, `style`, `linkStyle`, `click`) are read and skipped, and so are Font Awesome icons in a text (`fa:fa-car Car` shows "Car"), as the editor has no icon font. A box linked to itself has no room in a rank, so that link isn't drawn.
+
+## Tables
+
+A table is rows and columns of text in one shape: a data model's fields and types, a comparison, a list of servers and their addresses. It moves, scales, connects and is styled as any shape, and goes into the SVG, PDF and PNG files as you see it.
+
+- **Placing one:** choose the **Table** tool (A) and click, or drag out a box. It starts with a header row ("Column 1", "Column 2", "Column 3") and two empty rows, and the window for its cells opens at once.
+- **From a spreadsheet:** copy cells in Excel or Google Sheets, or a Markdown table (`| a | b |` lines with a `| --- | --- |` line under the first), and press **Ctrl+V** on the canvas: it goes in as a table where the mouse was, its first row the header. A cell with a line break comes along with it.
+- **Editing the cells:** double-click the table (the window starts at the cell you double-clicked). It shows the cells in a grid, columns named A, B, C as in a spreadsheet. Type in a cell, or press **F2** to change what's in it; **Tab** goes to the next cell, and from the last one adds a row; **Shift+Enter** writes a new line in the cell. The buttons above the grid insert a row above or below, or a column left or right, of the cell chosen, and delete its row or column (the last row and column stay). **Apply** (**Alt+A**) draws the table on the canvas with the window still open; **OK** (or **Ctrl+Enter**) keeps it, as one step to undo, and **Cancel** puts back what was there. The box grows or shrinks to hold the table, keeping the size you gave it in proportion.
+- **The header:** the first row is a header at first: bold, on the **Header fill**. Turn it off or on with **Header row** above the grid, or in the Properties panel, where **Header fill** (the Title fill of a container) changes its color.
+- **Column widths and row heights:** columns are as wide as their widest line, and rows as high as their text. To change them, select the table alone and drag a border inside it (the pointer shows a double arrow): a border between columns takes from the column on its other side, so the table keeps its width, and the text wraps to fit; a border between rows makes the row above it higher or lower, but never lower than its text. Its outer edges scale it as any shape. A table whose height is locked keeps its rows.
+- **Its look:** fill, border, border width, dashes, text color, font, size and alignment are the table's, for every cell; new tables have their text at the left. In a box smaller than the table, the text is drawn smaller to fit; in a larger one, the cells grow and the text keeps its size.
+- **Finding it:** **Ctrl+F** finds a table by the text in its cells, and the Layers panel shows the start of it. Export as Mermaid leaves tables out, as Mermaid's flowcharts have none.
 
 ## The side panel
 

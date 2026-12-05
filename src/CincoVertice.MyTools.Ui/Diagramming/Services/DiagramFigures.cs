@@ -42,7 +42,7 @@ public static class DiagramFigures
         DiagramShapeKind.Rectangle or DiagramShapeKind.RoundedRectangle when
             (cornerRadius ?? DefaultCornerRadius(kind)) > 0 =>
             [RoundedRectangle(bounds, cornerRadius ?? DefaultCornerRadius(kind))],
-        DiagramShapeKind.Rectangle or DiagramShapeKind.RoundedRectangle =>
+        DiagramShapeKind.Rectangle or DiagramShapeKind.RoundedRectangle or DiagramShapeKind.Table =>
             [Polygon(PolygonOf(DiagramShapeKind.Rectangle, bounds)!)],
         DiagramShapeKind.Diamond or DiagramShapeKind.Parallelogram or DiagramShapeKind.Hexagon =>
             [Polygon(PolygonOf(kind, bounds)!)],

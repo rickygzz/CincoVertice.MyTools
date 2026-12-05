@@ -29,6 +29,9 @@
     <Compile Update="Diagramming\DiagramEditorForm.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Update="Diagramming\DiagramTableForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Update="Diagramming\MermaidTextForm.cs">
       <SubType>Form</SubType>
     </Compile>

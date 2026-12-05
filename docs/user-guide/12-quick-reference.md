@@ -63,7 +63,7 @@ All other actions have no default hotkey. Add them in `hotkeys.cfg`.
 
 | Key | Effect |
 |---|---|
-| V, C, L, R, U, O, D, P, H, Y, M, B, T | Select, Connector, Line, Rectangle, Rounded rectangle, Ellipse, Diamond, Parallelogram, Hexagon, Cylinder, Document, Container, Text |
+| V, C, L, R, U, O, D, P, H, Y, M, B, T, G, A | Select, Connector, Line, Rectangle, Rounded rectangle, Ellipse, Diamond, Parallelogram, Hexagon, Cylinder, Document, Container, Text, Mermaid, Table |
 | Ctrl+N / Ctrl+O / Ctrl+S / Ctrl+Shift+S | New / open / save / save as |
 | Ctrl+E | Export as PDF |
 | Ctrl+Shift+E | Export as PNG |

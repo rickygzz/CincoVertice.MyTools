@@ -109,7 +109,7 @@ public static partial class MermaidWriter
 
     private static bool IsNode(DiagramShapeModel shape) =>
         shape.Kind is not (DiagramShapeKind.Text or DiagramShapeKind.Image or DiagramShapeKind.Container
-            or DiagramShapeKind.Mermaid);
+            or DiagramShapeKind.Mermaid or DiagramShapeKind.Table);
 
     // A shape's name in the layers panel when it can be a node's, else n1, n2...; s1, s2... for containers
     private static Dictionary<int, string> NamesOf(List<DiagramShapeModel> nodes, List<DiagramShapeModel> containers)

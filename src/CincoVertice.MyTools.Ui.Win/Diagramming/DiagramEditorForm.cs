@@ -178,6 +178,8 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
 
     public event EventHandler<bool>? DashedSelected;
 
+    public event EventHandler<bool>? TableHeaderSelected;
+
     public event EventHandler<int>? FontSizeSelected;
 
     public event EventHandler<string>? FontFamilySelected;
@@ -663,6 +665,11 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
         DashedCheckBox.Visible = properties.Dashed is not null;
         DashedCheckBox.Checked = properties.Dashed ?? false;
 
+        // A table's title fill is its header's
+        TitleFillLabel.Text = properties.HasHeader is null ? "Title fill" : "Header fill";
+        HeaderCheckBox.Visible = properties.HasHeader is not null;
+        HeaderCheckBox.Checked = properties.HasHeader ?? false;
+
         NameLabel.Visible = properties.Name is not null;
         NamePropertyBox.Visible = properties.Name is not null;
 
@@ -967,6 +974,16 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
         return dialog.ShowDialog(this) == DialogResult.OK ? dialog.MermaidText : null;
     }
 
+    public DiagramTableModel? AskTable(
+        DiagramTableModel table,
+        (int Row, int Column)? cell,
+        Action<DiagramTableModel> preview)
+    {
+        using var dialog = new DiagramTableForm(table, cell, preview);
+
+        return dialog.ShowDialog(this) == DialogResult.OK ? dialog.Table : null;
+    }
+
     public string? AskOpenPath()
     {
         using var dialog = new OpenFileDialog
@@ -1142,6 +1159,7 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
         ContainerButton,
         TextButton,
         MermaidButton,
+        TableButton,
     ];
 
     private ToolStripDropDownButton[] ColorButtons() =>
@@ -1810,6 +1828,14 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
         }
     }
 
+    private void HeaderCheckBox_CheckedChanged(object? sender, EventArgs e)
+    {
+        if (!_isShowingChoices)
+        {
+            TableHeaderSelected?.Invoke(this, HeaderCheckBox.Checked);
+        }
+    }
+
     private void RoutingPropertyBox_SelectedIndexChanged(object? sender, EventArgs e)
     {
         if (!_isShowingChoices && RoutingPropertyBox.SelectedIndex >= 0)
@@ -2424,6 +2450,7 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
             (Keys.None, Keys.B) => DiagramTool.Container,
             (Keys.None, Keys.T) => DiagramTool.Text,
             (Keys.None, Keys.G) => DiagramTool.Mermaid,
+            (Keys.None, Keys.A) => DiagramTool.Table,
             _ => null,
         };
 

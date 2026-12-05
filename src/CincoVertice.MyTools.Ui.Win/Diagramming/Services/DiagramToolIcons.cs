@@ -44,6 +44,9 @@ public static class DiagramToolIcons
             case DiagramTool.Mermaid:
                 DrawMermaid(graphics, pen);
                 break;
+            case DiagramTool.Table:
+                DrawTable(graphics, pen);
+                break;
             default:
                 DrawShape(graphics, pen, Enum.Parse<DiagramShapeKind>(tool.ToString()));
                 break;
@@ -85,6 +88,19 @@ public static class DiagramToolIcons
         graphics.DrawRectangle(pen, 9.5f, 10.5f, 5, 4);
         graphics.DrawLines(pen, [new PointF(8, 5.5f), new PointF(8, 8), new PointF(4, 8), new PointF(4, 10.5f)]);
         graphics.DrawLines(pen, [new PointF(8, 8), new PointF(12, 8), new PointF(12, 10.5f)]);
+    }
+
+    /// <summary>A grid of three columns and three rows, its header row filled.</summary>
+    private static void DrawTable(Graphics graphics, Pen pen)
+    {
+        using var header = new SolidBrush(Color.FromArgb(150, _ink));
+
+        graphics.FillRectangle(header, 1.5f, 2.5f, 13, 3.5f);
+        graphics.DrawRectangle(pen, 1.5f, 2.5f, 13, 11);
+        graphics.DrawLine(pen, 1.5f, 6, 14.5f, 6);
+        graphics.DrawLine(pen, 1.5f, 10, 14.5f, 10);
+        graphics.DrawLine(pen, 6, 2.5f, 6, 13.5f);
+        graphics.DrawLine(pen, 10, 2.5f, 10, 13.5f);
     }
 
     /// <summary>A diagonal with a head, unlike the connector's elbow.</summary>

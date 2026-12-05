@@ -22,7 +22,7 @@ public static class DiagramSvg
     public static string Write(DiagramModel diagram)
     {
         // The file keeps the whole diagram, and shows only what's visible
-        DiagramModel visible = DiagramMermaid.Drawn(diagram.Visible(), withFrames: false);
+        DiagramModel visible = DiagramTable.Drawn(DiagramMermaid.Drawn(diagram.Visible(), withFrames: false));
         Rectangle area = DiagramArea.Of(visible);
         var root = new XElement(
             _svg + "svg",

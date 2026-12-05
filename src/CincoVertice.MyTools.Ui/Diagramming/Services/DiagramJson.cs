@@ -53,7 +53,8 @@ public static class DiagramJson
                 SpanFile.From(shape.TextSpans),
                 NameOrNull(shape.Name),
                 shape.IsHidden ? true : null,
-                shape.IsLocked ? true : null))],
+                shape.IsLocked ? true : null,
+                TableFile.From(shape.Table)))],
             [.. diagram.Connectors.Select(connector => new ConnectorFile(
                 connector.Id,
                 connector.FromShapeId,
@@ -213,7 +214,10 @@ public static class DiagramJson
         SpanFile.ToSpans(shape.TextSpans, shape.Text ?? string.Empty),
         NameOrNull(shape.Name),
         shape.Hidden == true,
-        shape.Locked == true);
+        shape.Locked == true,
+
+        // A table always has one: a file written by hand without it gets the new table's
+        shape.Kind == DiagramShapeKind.Table ? DiagramTable.Normalized(shape.Table?.ToTable() ?? DiagramTable.Default) : null);
 
     /// <summary>A style read from a file, with values out of range brought into range.</summary>
     internal static DiagramStyleModel ToStyle(StyleFile? style) => new(
@@ -281,7 +285,30 @@ public static class DiagramJson
         List<SpanFile>? TextSpans = null,
         string? Name = null,
         bool? Hidden = null,
-        bool? Locked = null);
+        bool? Locked = null,
+        TableFile? Table = null);
+
+    /// <summary>A table's cells, row by row; its header written only when it has none, its sizes once dragged.</summary>
+    private sealed record TableFile(
+        List<List<string?>?>? Rows,
+        bool? Header = null,
+        List<int>? ColumnWidths = null,
+        List<int>? RowHeights = null)
+    {
+        public static TableFile? From(DiagramTableModel? table) => table is null
+            ? null
+            : new TableFile(
+                [.. table.Rows.Select(row => (List<string?>?)[.. row])],
+                table.HasHeader ? null : false,
+                table.ColumnWidths is { } widths ? [.. widths] : null,
+                table.RowHeights is { } heights ? [.. heights] : null);
+
+        public DiagramTableModel ToTable() => new(
+            [.. (Rows ?? []).Select(row => (IReadOnlyList<string>)[.. (row ?? []).Select(cell => cell ?? string.Empty)])],
+            Header ?? true,
+            ColumnWidths,
+            RowHeights);
+    }
 
     private sealed record ConnectorFile(
         int Id,

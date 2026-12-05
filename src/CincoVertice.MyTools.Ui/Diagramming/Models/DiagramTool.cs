@@ -23,4 +23,7 @@ public enum DiagramTool
 
     /// <summary>Places a box for a Mermaid flowchart, then asks for its text.</summary>
     Mermaid,
+
+    /// <summary>Places a table, then asks for its cells.</summary>
+    Table,
 }

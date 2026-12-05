@@ -51,7 +51,7 @@ public static class DiagramRenderer
         float zoom,
         bool isCanvas = false)
     {
-        diagram = DiagramMermaid.Drawn(diagram.Visible(), withFrames: isCanvas);
+        diagram = DiagramTable.Drawn(DiagramMermaid.Drawn(diagram.Visible(), withFrames: isCanvas));
 
         foreach (DiagramShapeModel shape in diagram.Shapes)
         {

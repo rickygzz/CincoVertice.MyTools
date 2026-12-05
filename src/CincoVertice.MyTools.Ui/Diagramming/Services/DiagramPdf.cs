@@ -32,7 +32,7 @@ public static class DiagramPdf
         IDiagramTextOutliner textOutliner,
         IDiagramImageRasterizer? imageRasterizer = null)
     {
-        diagram = DiagramMermaid.Drawn(diagram.Visible(), withFrames: false);
+        diagram = DiagramTable.Drawn(DiagramMermaid.Drawn(diagram.Visible(), withFrames: false));
         List<DiagramRasterModel> images = [];
         Rectangle area = DiagramArea.Of(diagram);
         var content = new StringBuilder();

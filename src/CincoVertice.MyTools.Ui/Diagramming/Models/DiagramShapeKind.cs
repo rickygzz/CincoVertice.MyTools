@@ -29,4 +29,10 @@ public enum DiagramShapeKind
     ///     its box (<see cref="Services.DiagramMermaid"/>), as nodes and links that can be made shapes of their own.
     /// </summary>
     Mermaid,
+
+    /// <summary>
+    ///     Rows and columns of text, in the shape's <see cref="DiagramShapeModel.Table"/>: drawn as a box of cells
+    ///     (<see cref="Services.DiagramTable"/>), edited in a grid of its own.
+    /// </summary>
+    Table,
 }

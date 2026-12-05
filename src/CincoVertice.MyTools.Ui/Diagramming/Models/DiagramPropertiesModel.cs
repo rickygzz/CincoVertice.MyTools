@@ -24,7 +24,10 @@ namespace CincoVertice.MyTools.Ui.Diagramming.Models;
 /// <param name="Locks">The locks every selected shape has, so a locked field can't be typed in.</param>
 /// <param name="LineDirection">Which way the selected lines on their own may point.</param>
 /// <param name="BottomCornerRadius">How round the bottom corners are; the top ones' is the corner radius.</param>
-/// <param name="TitleFill">A selected container's title band; <see cref="Color.Empty"/> for none.</param>
+/// <param name="TitleFill">
+///     A selected container's title band, or a table's header; <see cref="Color.Empty"/> for none.
+/// </param>
+/// <param name="HasHeader">Whether a selected table's first row is a header; null when no table is selected.</param>
 /// <param name="TextAlignment">Where the lines of the text go.</param>
 /// <param name="HasImages">True when images are selected, whose size can be reset.</param>
 /// <param name="Name">
@@ -52,4 +55,5 @@ public sealed record DiagramPropertiesModel(
     DiagramTextAlignment? TextAlignment = null,
     Color? TitleFill = null,
     int? BottomCornerRadius = null,
-    string? Name = null);
+    string? Name = null,
+    bool? HasHeader = null);

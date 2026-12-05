@@ -34,6 +34,7 @@ namespace CincoVertice.MyTools.Ui.Diagramming.Models;
 ///     True when clicks on the canvas go through it, so it can't be picked or moved there; unlike
 ///     <paramref name="Locks"/>, which keep its place and size as it's moved.
 /// </param>
+/// <param name="Table">A table's rows and columns; null for other kinds.</param>
 public sealed record DiagramShapeModel(
     int Id,
     DiagramShapeKind Kind,
@@ -49,4 +50,5 @@ public sealed record DiagramShapeModel(
     IReadOnlyList<DiagramTextSpanModel>? TextSpans = null,
     string? Name = null,
     bool IsHidden = false,
-    bool IsLocked = false);
+    bool IsLocked = false,
+    DiagramTableModel? Table = null);

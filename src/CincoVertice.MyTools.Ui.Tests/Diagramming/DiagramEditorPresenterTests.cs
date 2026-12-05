@@ -5790,6 +5790,171 @@ public class DiagramEditorPresenterTests
         }
     }
 
+    /// <summary>Places a table with the tool, its cells answered as given, which leaves it selected.</summary>
+    private DiagramShapeModel AddTable(Func<DiagramTableModel, DiagramTableModel?>? answer = null)
+    {
+        _view.TableAnswer = answer ?? (_ => null);
+        _view.Tool(DiagramTool.Table);
+        _view.Click(300, 300);
+        _view.TableAnswer = _ => null;
+
+        return Diagram.Shapes[^1];
+    }
+
+    [Fact]
+    public void TableTool_AClick_PlacesTheNewTable_AtItsSize_AndAsksForItsCells()
+    {
+        // Act: the user fills in a cell
+        DiagramShapeModel shape = AddTable(table => DiagramTable.WithCell(table, 1, 0, "id"));
+
+        // Assert: asked with the new table, from its first cell; at the left, as data reads
+        Assert.Equal([(DiagramTable.Default, ((int, int)?)null)], _view.TablesAsked);
+        Assert.Equal(DiagramShapeKind.Table, shape.Kind);
+        Assert.Equal("id", shape.Table!.Rows[1][0]);
+        Assert.Equal(DiagramTextAlignment.Left, shape.Style.TextAlignment);
+        Assert.Equal(DiagramTool.Select, _view.ShownTool);
+        Assert.Equal([shape.Id], _presenter.SelectedShapeIds);
+    }
+
+    [Fact]
+    public void Table_ADoubleClickOnACell_AsksStartingThere_AndCancelChangesNothing()
+    {
+        // Arrange
+        DiagramShapeModel shape = AddTable();
+        Rectangle cell = DiagramTable.CellBounds(shape, 1, 2);
+        DiagramModel before = Diagram;
+
+        // Act
+        _view.DoubleClick(cell.X + (cell.Width / 2), cell.Y + (cell.Height / 2));
+
+        // Assert
+        Assert.Equal((1, 2), _view.TablesAsked[^1].Cell);
+        Assert.Same(before, Diagram);
+        Assert.Null(_view.TextStarted);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Table_Apply_DrawsItWhileAsked_OkKeepsIt_AsOneStep_CancelPutsItBack(bool isOk)
+    {
+        // Arrange
+        DiagramShapeModel shape = AddTable();
+        DiagramTableModel more = DiagramTable.InsertRow(DiagramTable.Default, 3);
+        int? rowsShown = null;
+        _view.WhileTableAsked = apply =>
+        {
+            apply(more);
+            rowsShown = DiagramTable.Drawn(_view.Scene!.Diagram).Shapes.Count(s => s.Id < 0) / 3;
+        };
+        _view.TableAnswer = _ => isOk ? more : null;
+
+        // Act
+        _view.DoubleClick(shape.Bounds.X + 5, shape.Bounds.Y + 5);
+
+        // Assert: drawn with its row while asked, and higher for it once kept
+        Assert.Equal(4, rowsShown);
+        Assert.Equal(isOk ? more : DiagramTable.Default, Diagram.Shapes[0].Table);
+        Assert.Equal(isOk, Diagram.Shapes[0].Bounds.Height > shape.Bounds.Height);
+
+        if (isOk)
+        {
+            _view.Command(DiagramCommand.Undo);
+            Assert.Equal(DiagramTable.Default, Diagram.Shapes[0].Table);
+        }
+    }
+
+    [Fact]
+    public void Paste_CellsCopiedFromASpreadsheet_AreATable_Selected()
+    {
+        // Arrange
+        _view.SetClipboardText("Name\tType\r\nid\tint\r\n");
+
+        // Act
+        _view.Command(DiagramCommand.Paste);
+
+        // Assert
+        DiagramShapeModel shape = Assert.Single(Diagram.Shapes);
+        Assert.Equal(DiagramShapeKind.Table, shape.Kind);
+        Assert.Equal(["Name", "Type", "id", "int"], shape.Table!.Rows.SelectMany(row => row));
+        Assert.Equal(DiagramTable.NaturalSize(shape.Table, shape.Style), shape.Bounds.Size);
+        Assert.Equal([shape.Id], _presenter.SelectedShapeIds);
+    }
+
+    [Fact]
+    public void TableBorder_DraggedOnTheTableSelected_SizesItsColumns_AsOneStep()
+    {
+        // Arrange
+        DiagramShapeModel shape = AddTable();
+        (IReadOnlyList<float> xs, IReadOnlyList<float> ys) = DiagramTable.GridOf(shape);
+        int x = (int)Math.Round(xs[1]);
+        int y = (int)Math.Round((ys[1] + ys[2]) / 2);
+
+        // Act
+        _view.Drag(x, y, x + 30, y);
+
+        // Assert: the first column wider, the second narrower, the table where it was
+        IReadOnlyList<int> widths = Diagram.Shapes[0].Table!.ColumnWidths!;
+        IReadOnlyList<float> before = DiagramTable.ColumnWidthsOf(shape.Table!, shape.Style.FontSize);
+        Assert.InRange(widths[0], before[0] + 28, before[0] + 32);
+        Assert.InRange(widths[1], before[1] - 32, before[1] - 28);
+        Assert.Equal(shape.Bounds.Location, Diagram.Shapes[0].Bounds.Location);
+        _view.Command(DiagramCommand.Undo);
+        Assert.Null(Diagram.Shapes[0].Table!.ColumnWidths);
+    }
+
+    [Fact]
+    public void TableBorder_OfATableNotSelected_IsPartOfIt_ADragMovesIt()
+    {
+        // Arrange
+        DiagramShapeModel shape = AddTable();
+        (IReadOnlyList<float> xs, IReadOnlyList<float> ys) = DiagramTable.GridOf(shape);
+        int x = (int)Math.Round(xs[1]);
+        int y = (int)Math.Round((ys[1] + ys[2]) / 2);
+        ClickEmpty();
+
+        // Act
+        _view.Drag(x, y, x + 40, y);
+
+        // Assert
+        Assert.Null(Diagram.Shapes[0].Table!.ColumnWidths);
+        Assert.NotEqual(shape.Bounds.X, Diagram.Shapes[0].Bounds.X);
+    }
+
+    [Fact]
+    public void TableHeader_FromTheProperties_TurnsItOff_AsOneStep_AndShowsIt()
+    {
+        // Arrange
+        DiagramShapeModel shape = AddTable();
+        bool? shownBefore = _view.Properties?.HasHeader;
+
+        // Act
+        _view.SelectTableHeader(false);
+
+        // Assert
+        Assert.True(shownBefore);
+        Assert.False(Diagram.Shapes[0].Table!.HasHeader);
+        Assert.False(_view.Properties!.HasHeader);
+        Assert.Null(_view.Properties.Text);
+        _view.Command(DiagramCommand.Undo);
+        Assert.True(Diagram.Shapes[0].Table!.HasHeader);
+        Assert.Equal(shape.Id, Diagram.Shapes[0].Id);
+    }
+
+    [Fact]
+    public void Find_FindsATableByItsCells()
+    {
+        // Arrange
+        DiagramShapeModel shape = AddTable(table => DiagramTable.WithCell(table, 2, 1, "Invoice total"));
+        ClickEmpty();
+
+        // Act
+        _view.Find("invoice");
+
+        // Assert
+        Assert.Equal([shape.Id], _presenter.SelectedShapeIds);
+    }
+
     [Fact]
     public void MermaidObject_ToShapes_IsWhatItShows_Grouped_AndConnectorsToItGo()
     {
@@ -6124,6 +6289,8 @@ public class DiagramEditorPresenterTests
         public event EventHandler<int>? LineWidthSelected;
 
         public event EventHandler<bool>? DashedSelected;
+
+        public event EventHandler<bool>? TableHeaderSelected;
 
         public event EventHandler<int>? FontSizeSelected;
 
@@ -6570,6 +6737,28 @@ public class DiagramEditorPresenterTests
 
             return MermaidAnswer(text);
         }
+
+        /// <summary>What the table dialog answers, given the table it shows: null for Cancel.</summary>
+        public Func<DiagramTableModel, DiagramTableModel?> TableAnswer { get; set; } = _ => null;
+
+        /// <summary>Each table the dialog was shown, with the cell it started in.</summary>
+        public List<(DiagramTableModel Table, (int Row, int Column)? Cell)> TablesAsked { get; } = [];
+
+        /// <summary>What the user does while the table dialog is open, given its Apply; nothing by default.</summary>
+        public Action<Action<DiagramTableModel>> WhileTableAsked { get; set; } = _ => { };
+
+        public DiagramTableModel? AskTable(
+            DiagramTableModel table,
+            (int Row, int Column)? cell,
+            Action<DiagramTableModel> preview)
+        {
+            TablesAsked.Add((table, cell));
+            WhileTableAsked(preview);
+
+            return TableAnswer(table);
+        }
+
+        public void SelectTableHeader(bool hasHeader) => TableHeaderSelected?.Invoke(this, hasHeader);
 
         public void Drop(int x, int y, params string[] paths) =>
             FilesDropped?.Invoke(this, new DiagramFilesDropModel(paths, new Point(x, y)));
