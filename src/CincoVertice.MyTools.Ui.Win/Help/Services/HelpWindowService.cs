@@ -33,7 +33,24 @@ public sealed class HelpWindowService
     ///     The page to show, and a heading in it, e.g. "04-snipping.md#recordingcfg"; null for the contents, or what's
     ///     shown.
     /// </param>
-    public void Open(string? link = null)
+    public void Open(string? link = null) => Open(link, opener: null);
+
+    /// <summary>The help window while it's open, for tests.</summary>
+    internal HelpForm? Window => _form;
+
+    /// <summary>Makes F1 in a window open the guide at the page about it.</summary>
+    /// <param name="topic">The page, as a link; asked at each F1, for a window whose page changes.</param>
+    public void OpenOnF1(Form form, Func<string> topic)
+    {
+        form.OpenHelpOnF1(topic, link => Open(link, form));
+    }
+
+    /// <param name="link">As <see cref="Open(string?)"/>.</param>
+    /// <param name="opener">
+    ///     The window F1 was pressed in, if any. The help window is always on top as that window is: under one that's
+    ///     always on top (the snip editor's option), it was hidden behind it.
+    /// </param>
+    internal void Open(string? link, Form? opener)
     {
         HelpLinkModel? place = link is null ? null : HelpLinkModel.Parse(link);
 
@@ -58,14 +75,14 @@ public sealed class HelpWindowService
             _form.WindowState = FormWindowState.Normal;
         }
 
-        _form.Activate();
-    }
+        bool isOnTop = opener?.TopMost == true;
 
-    /// <summary>Makes F1 in a window open the guide at the page about it.</summary>
-    /// <param name="topic">The page, as a link; asked at each F1, for a window whose page changes.</param>
-    public void OpenOnF1(Form form, Func<string> topic)
-    {
-        form.OpenHelpOnF1(topic, Open);
+        if (_form.TopMost != isOnTop)
+        {
+            _form.TopMost = isOnTop;
+        }
+
+        _form.Activate();
     }
 
     private void Form_FormClosed(object? sender, FormClosedEventArgs e)
