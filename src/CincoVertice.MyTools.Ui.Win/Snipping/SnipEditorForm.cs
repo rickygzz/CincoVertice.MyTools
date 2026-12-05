@@ -29,11 +29,14 @@ public partial class SnipEditorForm : Form, ISnipEditorView
     private readonly List<Image> _images = [];
     private int _iconSize;
 
-    // The color button's image: the current tool's color, replaced when it changes
+    // The color button's image: the current tool's color, replaced only when it changes, as a new image lays the
+    // toolbar out again; and the color it was drawn with
     private Image? _colorSwatch;
+    private int? _colorSwatchArgb;
 
     // The text outline button's image, likewise
     private Image? _textOutlineSwatch;
+    private int? _textOutlineSwatchArgb;
 
     private IReadOnlyList<AnnotationModel> _annotations = [];
 
@@ -56,8 +59,10 @@ public partial class SnipEditorForm : Form, ISnipEditorView
     // The box being dragged to select what's in it, in snip pixels
     private Rectangle? _selectionBand;
 
-    // False while the choices of color, size and transparency are hidden
+    // False while the choices of color, size and transparency are hidden; and false while the color alone is, for
+    // an emoji, kept so that showing the drawing choices doesn't show the color only to hide it again
     private bool _showsDrawingChoices = true;
+    private bool _showsColorChoice = true;
 
     // The grid of each group of emoji, and the emoji shown on the emoji list's button
     private readonly List<EmojiPaletteControl> _emojiPalettes = [];
@@ -287,8 +292,14 @@ public partial class SnipEditorForm : Form, ISnipEditorView
     {
         Palette.SelectedColor = color;
 
+        if (_colorSwatch?.Width == _iconSize && _colorSwatchArgb == color.ToArgb())
+        {
+            return;
+        }
+
         Image? old = _colorSwatch;
         _colorSwatch = CreateSwatch(color, _iconSize);
+        _colorSwatchArgb = color.ToArgb();
         ColorDropDownButton.Image = _colorSwatch;
         old?.Dispose();
     }
@@ -310,7 +321,7 @@ public partial class SnipEditorForm : Form, ISnipEditorView
     public void ShowSizes(IReadOnlyList<int> sizes, int selected)
     {
         _sizes = ShowChoices(SizeComboBox, _sizes, sizes, selected, size => $"{size} px");
-        SizeComboBox.Visible = _showsDrawingChoices && sizes.Count > 0;
+        SetShown(SizeComboBox, _showsDrawingChoices && sizes.Count > 0);
     }
 
     public void ShowTransparencies(IReadOnlyList<int> transparencies, int selected)
@@ -326,29 +337,38 @@ public partial class SnipEditorForm : Form, ISnipEditorView
     public void ShowDrawingChoices(bool isVisible)
     {
         _showsDrawingChoices = isVisible;
-        ColorDropDownButton.Visible = isVisible;
-        SizeComboBox.Visible = isVisible;
-        TransparencyComboBox.Visible = isVisible;
+
+        // The color and the sizes as they were last: ShowColorChoice and ShowSizes come next, and change them only
+        // when they differ, so the same choices shown again show and hide nothing
+        SetShown(ColorDropDownButton, isVisible && _showsColorChoice);
+        SetShown(SizeComboBox, isVisible && _sizes.Count > 0);
+        SetShown(TransparencyComboBox, isVisible);
     }
 
     public void ShowColorChoice(bool isVisible)
     {
-        ColorDropDownButton.Visible = _showsDrawingChoices && isVisible;
+        _showsColorChoice = isVisible;
+        SetShown(ColorDropDownButton, _showsDrawingChoices && isVisible);
     }
 
     public void ShowEmojis(IReadOnlyList<string> recent, string? current)
     {
-        RecentEmojis.Emojis = recent;
-        RecentEmojisLabel.Visible = recent.Count > 0;
-        RecentEmojisHost.Visible = recent.Count > 0;
-        RecentEmojisSeparator.Visible = recent.Count > 0;
+        // Setting them sizes the list again
+        if (!RecentEmojis.Emojis.SequenceEqual(recent))
+        {
+            RecentEmojis.Emojis = recent;
+        }
+
+        SetShown(RecentEmojisLabel, recent.Count > 0);
+        SetShown(RecentEmojisHost, recent.Count > 0);
+        SetShown(RecentEmojisSeparator, recent.Count > 0);
 
         foreach (EmojiPaletteControl palette in _emojiPalettes.Append(RecentEmojis))
         {
             palette.SelectedEmoji = current;
         }
 
-        EmojiDropDownButton.Visible = current is not null;
+        SetShown(EmojiDropDownButton, current is not null);
 
         if (current is not null && current != _shownEmoji)
         {
@@ -364,14 +384,14 @@ public partial class SnipEditorForm : Form, ISnipEditorView
     {
         foreach (ToolStripButton button in ArrowHeadsButtons())
         {
-            button.Visible = selected is not null;
+            SetShown(button, selected is not null);
             button.Checked = ArrowHeadsOf(button) == selected;
         }
     }
 
     public void ShowCornerRadius(IReadOnlyList<int> radii, int? selected)
     {
-        CornerRadiusComboBox.Visible = selected is not null;
+        SetShown(CornerRadiusComboBox, selected is not null);
 
         if (selected is int radius)
         {
@@ -386,8 +406,8 @@ public partial class SnipEditorForm : Form, ISnipEditorView
 
     public void ShowTextOutline(IReadOnlyList<int> widths, SnipTextOutlineModel? outline)
     {
-        TextOutlineDropDownButton.Visible = outline is not null;
-        TextOutlineWidthComboBox.Visible = outline is not null;
+        SetShown(TextOutlineDropDownButton, outline is not null);
+        SetShown(TextOutlineWidthComboBox, outline is not null);
 
         if (outline is null)
         {
@@ -401,11 +421,7 @@ public partial class SnipEditorForm : Form, ISnipEditorView
             outline.Width,
             width => width == 0 ? "No edge" : $"{width} px");
         TextOutlinePalette.SelectedColor = outline.Color;
-
-        Image? old = _textOutlineSwatch;
-        _textOutlineSwatch = CreateSwatch(outline.Color, _iconSize);
-        TextOutlineDropDownButton.Image = _textOutlineSwatch;
-        old?.Dispose();
+        ShowTextOutlineSwatch(outline.Color);
     }
 
     public void ShowAnnotations(IReadOnlyList<AnnotationModel> annotations)
@@ -698,11 +714,9 @@ public partial class SnipEditorForm : Form, ISnipEditorView
             ShowColor(Palette.SelectedColor);
         }
 
-        if (_textOutlineSwatch is Image outline)
+        if (_textOutlineSwatch is not null)
         {
-            _textOutlineSwatch = CreateSwatch(TextOutlinePalette.SelectedColor, _iconSize);
-            TextOutlineDropDownButton.Image = _textOutlineSwatch;
-            outline.Dispose();
+            ShowTextOutlineSwatch(TextOutlinePalette.SelectedColor);
         }
 
         if (_shownEmoji is string emoji)
@@ -742,7 +756,13 @@ public partial class SnipEditorForm : Form, ISnipEditorView
                 list.Items.AddRange([.. values.Select(format)]);
             }
 
-            list.SelectedIndex = values.ToList().IndexOf(selected);
+            // Only when it changes: a combo box draws itself again whenever it's set, to the same one too
+            int index = values.ToList().IndexOf(selected);
+
+            if (list.SelectedIndex != index)
+            {
+                list.SelectedIndex = index;
+            }
         }
         finally
         {
@@ -750,6 +770,35 @@ public partial class SnipEditorForm : Form, ISnipEditorView
         }
 
         return values;
+    }
+
+    /// <summary>
+    ///     Shows or hides a toolbar item, only when that changes it: each change lays the whole toolbar out again,
+    ///     and a list in it is a window of its own, shown or hidden at once, so the presenter showing the same choices
+    ///     again made the toolbar blink on a slower computer. <see cref="ToolStripItem.Available"/>, not
+    ///     <see cref="ToolStripItem.Visible"/>, which is false while the toolbar itself isn't shown.
+    /// </summary>
+    private static void SetShown(ToolStripItem item, bool isShown)
+    {
+        if (item.Available != isShown)
+        {
+            item.Available = isShown;
+        }
+    }
+
+    /// <summary>The text outline button's image, drawn again only for another color or icon size.</summary>
+    private void ShowTextOutlineSwatch(Color color)
+    {
+        if (_textOutlineSwatch?.Width == _iconSize && _textOutlineSwatchArgb == color.ToArgb())
+        {
+            return;
+        }
+
+        Image? old = _textOutlineSwatch;
+        _textOutlineSwatch = CreateSwatch(color, _iconSize);
+        _textOutlineSwatchArgb = color.ToArgb();
+        TextOutlineDropDownButton.Image = _textOutlineSwatch;
+        old?.Dispose();
     }
 
     /// <summary>Selects the next smaller or larger size, if there is one; the presenter hears of it.</summary>

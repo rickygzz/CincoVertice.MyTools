@@ -162,6 +162,63 @@ public sealed class SnipEditorFormTests : IDisposable
         Assert.Equal(!isOnTop, chosen);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheSameChoicesShownAgain_DontLayTheToolbarOutAgain(bool showsColor)
+    {
+        // Arrange: as the presenter shows a tool's choices; without the color (an emoji's), the drawing choices
+        // showing it first hid it again each time
+        using var form = new SnipEditorForm(Solid(50, 40, Color.Red));
+        var tools = Field<ToolStrip>(form, "Tools");
+        var colorButton = Field<ToolStripDropDownButton>(form, "ColorDropDownButton");
+        var sizes = Field<ToolStripComboBox>(form, "SizeComboBox");
+        void ShowChoices()
+        {
+            form.ShowDrawingChoices(true);
+            form.ShowColor(Color.Blue);
+            form.ShowSizes([2, 4, 8], 4);
+            form.ShowTransparencies([0, 50], 0);
+            form.ShowArrowHeads(SnipArrowHeads.End);
+            form.ShowCornerRadius([0, 12], 12);
+            form.ShowTextOutline([0, 2], new SnipTextOutlineModel(2, Color.White));
+            form.ShowColorChoice(showsColor);
+        }
+
+        ShowChoices();
+        Image? swatch = colorButton.Image;
+        int layouts = 0;
+        tools.Layout += (_, _) => layouts++;
+
+        // Act
+        ShowChoices();
+
+        // Assert
+        Assert.Equal(0, layouts);
+        Assert.Same(swatch, colorButton.Image);
+        Assert.Equal(showsColor, colorButton.Available);
+        Assert.True(sizes.Available);
+        Assert.Equal(1, sizes.SelectedIndex);
+    }
+
+    [Fact]
+    public void ShowColor_AnotherColor_DrawsTheSwatchAgain()
+    {
+        // Arrange
+        using var form = new SnipEditorForm(Solid(50, 40, Color.Red));
+        var colorButton = Field<ToolStripDropDownButton>(form, "ColorDropDownButton");
+        form.ShowColor(Color.Blue);
+        Image? blue = colorButton.Image;
+
+        // Act
+        form.ShowColor(Color.Green);
+
+        // Assert
+        Assert.NotSame(blue, colorButton.Image);
+        var swatch = (Bitmap)colorButton.Image!;
+        Assert.Equal(Color.Green.ToArgb(), swatch.GetPixel(swatch.Width / 2, swatch.Height / 2).ToArgb());
+    }
+
     [Fact]
     public void ShowSnip_ShowsThatOne_AndSavesThatOne()
     {
