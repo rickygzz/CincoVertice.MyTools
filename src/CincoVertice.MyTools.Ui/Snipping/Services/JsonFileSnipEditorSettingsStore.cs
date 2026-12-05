@@ -67,7 +67,8 @@ public sealed class JsonFileSnipEditorSettingsStore : ISnipEditorSettingsStore
                 file.HideWhileSnipping ?? true,
                 file.Emoji,
                 file.RecentEmojis is { } recent ? [.. recent.OfType<string>()] : null,
-                file.AdjustBeforeSnipping ?? false);
+                file.AdjustBeforeSnipping ?? false,
+                file.AlwaysOnTop ?? false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -91,7 +92,8 @@ public sealed class JsonFileSnipEditorSettingsStore : ISnipEditorSettingsStore
             settings.HideWhileSnipping,
             settings.Emoji,
             settings.RecentEmojis is { } recent ? [.. recent] : null,
-            settings.AdjustBeforeSnipping);
+            settings.AdjustBeforeSnipping,
+            settings.AlwaysOnTop);
 
         try
         {
@@ -131,7 +133,8 @@ public sealed class JsonFileSnipEditorSettingsStore : ISnipEditorSettingsStore
         bool? HideWhileSnipping = null,
         string? Emoji = null,
         List<string?>? RecentEmojis = null,
-        bool? AdjustBeforeSnipping = null);
+        bool? AdjustBeforeSnipping = null,
+        bool? AlwaysOnTop = null);
 
     private sealed record ToolFile(
         int Size,

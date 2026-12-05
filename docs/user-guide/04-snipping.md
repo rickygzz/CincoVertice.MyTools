@@ -14,6 +14,8 @@ There are three ways to take a snip, one to record a video, and one to pick a co
 
 When you press the hotkey, the whole screen (all monitors) freezes and is shown dimmed with a cross-hair cursor.
 
+![A frozen, dimmed screen with a notes window; the three checklist lines are selected at full brightness, with the label 400 × 140](images/snip-select-area.png)
+
 1. Press the left mouse button and drag. The area you cover appears at normal brightness with a blue border and a label "W × H" showing its size in pixels.
 2. **Release the button.** The snip is taken at once. To move or resize the selection before it's taken, turn on [Adjust the area before snipping](#adjusting-the-area-before-snipping).
 
@@ -44,11 +46,15 @@ In the snip editor, **Options** > **Adjust the area before snipping** changes ho
 - **Esc**, a click on the **cross**, or a right click cancels.
 - When the editor is already open, a new snip **leaves its window where it is**, only fitting its size to the snip, rather than centering it on the screen again.
 
+![A selection kept on the frozen screen, with eight square handles, the label "400 × 140   Enter to snip", and a cross and a green check mark under its bottom right corner](images/snip-adjust.png)
+
 The area of each snip is remembered, in `config\snipping.json`, whether this option is on or not, so turning it on starts at your last snip. The option itself is kept with the editor's settings, in `config\snipeditor.json`, and applies from the next snip.
 
 ## The Snip editor window
 
-The window is titled "Snip editor". It opens at the snip's size (at most 90% of the usable area of the screen your mouse is on), centered on that screen; a snip taken while it's open centers it again, unless [Adjust the area before snipping](#adjusting-the-area-before-snipping) is on. The snip is shown at 100%; a larger snip gets scroll bars. There is no zoom. The minimum window size is 480 by 200 pixels.
+The window is titled "Snip editor". It opens at the snip's size (at most 90% of the usable area of the screen your mouse is on), centered on that screen; a snip taken while it's open centers it again, unless [Adjust the area before snipping](#adjusting-the-area-before-snipping) is on. The snip is shown at 100%; a larger snip gets scroll bars. The minimum window size is 480 by 200 pixels.
+
+**Zoom** with **Ctrl+wheel**, or **Ctrl++** and **Ctrl+-**, from 25% to 800%. The zoom shows at the right of the toolbar; click it, or press **Ctrl+0**, for 100% again. Zooming changes only what you see: you draw on the snip's own pixels, and Copy and Save give the snip at its size.
 
 ![The snip editor, with a checklist marked with an arrow, a highlighted step and a blurred booking code](images/snip-editor.png)
 
@@ -60,34 +66,62 @@ The window is titled "Snip editor". It opens at the snip's size (at most 90% of 
 
 ## Tools
 
+The tools are on the left of the toolbar, in this order. Choose one with its button or its key, then drag on the snip (or click, for Text, Step and Emoji).
+
+![A second snip of the checklist, marked with numbered steps 1 to 3, a highlighted line with an umbrella emoji, a circle drawn with the smooth pen around the booking code, and white text with a red edge](images/snip-tools.png)
+
 | Tool | Key | Tooltip |
 |---|---|---|
 | Select | V | "Select (V): click what's drawn, then drag it or its handles, arrow keys to move it, Delete to remove it, double-click a text to edit it" |
 | Pen | P | "Pen (P)" |
+| Smooth pen | S | "Smooth pen (S): like the pen, with the wobble of the hand evened out" |
 | Highlighter | H | "Highlighter (H)" |
 | Arrow | A | "Arrow (A)" |
 | Rectangle | R | "Rounded rectangle (R)" |
 | Text | T | "Text (T): click where it goes, Enter to end, Esc to end and select it, Shift+Enter for a new line" |
-| Blur | B | "Blur (B): drag over what to hide. It can't be recovered from the copied or saved image" |
+| Step | N | "Numbered step (N): each click adds the next number" |
 | Emoji | E | "Emoji (E): click where it goes; pick which one from the emoji list beside the sizes" |
+| Blur | B | "Blur (B): drag over what to hide. It can't be recovered from the copied or saved image" |
+| Crop | C | "Crop (C): drag over the part to keep, adjust it with its handles, then Enter. Ctrl+Z brings back the rest" |
+
+**Smooth pen** draws as the pen does, but evens out the wobble of your hand as you draw, so a circle around something looks drawn on purpose.
+
+**Step** drops a filled circle with a number, for the steps of a how-to: each click adds the next one. Each snip counts from 1, and after you delete or undo the last step, its number is used again. The size is the circle's width, from 16 to 80 pixels (28 at first).
 
 **Blur** is not a true blur. The covered area is replaced by the average color of the pixels just outside it, with a fixed cloudy pattern. Nothing from the covered pixels is kept, so it cannot be reversed from the copied or saved image. Blur has no color, size or transparency choices.
 
 **Emoji** drops an emoji, in its own colors as Windows shows them, where you click, and again at each click. Choose which one from the emoji list that shows beside the sizes while the tool is chosen: at its top, **Used last** has the 10 emoji you dropped most recently, newest first, and below are all of them by group: Faces, Gestures, Marks and arrows, Work, Hearts and symbols, Nature and food. Picking one from the list also chooses the tool. With an emoji selected, picking another one changes it. An emoji has no color choice, but it has a size, from 16 to 200 pixels, and a transparency. The emoji chosen and the ones used last are remembered between runs. Flags are not offered: Windows draws them as two letters.
 
+![The emoji list open from the toolbar: Used last with an umbrella, a thumbs up, a check mark, a train and a backpack, then the groups Faces, Gestures, Marks and arrows, Work, Hearts and symbols, Nature and food](images/snip-emoji.png)
+
+### Cropping
+
+Choose **Crop** (C) and drag over the part of the snip to keep. The rest is dimmed, and the frame has eight handles: drag a handle to resize it, drag inside to move it, or drag outside to start again. **Apply crop** on the toolbar, **Enter**, or a double-click inside the frame keeps only that part; **Cancel** or **Esc** leaves the snip as it was. After cropping, the tool you had before is chosen again.
+
+![The crop tool: the top part of the checklist is in a frame with eight handles, the rest dimmed, and Apply crop and Cancel buttons on the toolbar](images/snip-crop.png)
+
+A crop is one step of the undo history: **Ctrl+Z** brings back the whole snip. The window fits itself to what's left. Copy, Copy text and Save use the cropped snip.
+
 ## Toolbar choices
 
+While a tool is chosen, the toolbar shows its choices after the tools; while a drawing is selected, it shows that drawing's.
+
+![The rounded rectangle tool chosen, with its color list open: 24 colors and More colors..., then the width, the transparency and how round the corners are (12 px)](images/snip-colors.png)
+
 - **Color of this tool** (a drop-down): a palette of 24 colors, plus "More colors...". Up to 8 custom colors are remembered, newest first.
-- **Line width, or text size, in pixels (- and +)**: line widths 1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24, 32, 40, 48; text sizes 10, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48, 64, 72. Emoji sizes 16, 20, 24, 32, 40, 48, 64, 80, 96, 128, 160, 200 (48 at first).
+- **Line width, or text size, in pixels (- and +)**: line widths 1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24, 32, 40, 48; text sizes 10, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48, 64, 72. Step sizes 16, 20, 24, 28, 32, 40, 48, 64, 80. Emoji sizes 16, 20, 24, 32, 40, 48, 64, 80, 96, 128, 160, 200 (48 at first).
 - **Transparency**: 0 to 90% in steps of 10.
 - **Arrow heads:** "Head at the end", "Head at the start", "Heads at both ends".
+- **How round the corners are**, for rectangles, and for a highlighted area when it's selected: "Square", 4, 8, 12, 16, 24, 32 or 48 px (12 at first).
 - **Text edge:** an "Edge" color drop-down and an edge width list ("No edge" for 0, otherwise "N px": 0, 1, 2, 3, 4, 5, 6, 8, 10, 12).
-- Buttons for Undo, Redo, Copy, Copy text and Save.
+- **Apply crop** and **Cancel**, while a crop is adjusted.
+- Buttons for Undo, Redo, Copy, Copy text and Save, then `<` and `>` with several snips, and the zoom.
 - **Options**, on the right:
   - **Leave this window out of new snips** (on at first): the editor stays on the screen while you snip, but isn't in the screenshot. Turn it off to snip the editor itself.
   - **Adjust the area before snipping** (off at first): a new snip starts at the area snipped last, with handles to move and resize it, and Enter takes it. See [Adjusting the area before snipping](#adjusting-the-area-before-snipping).
+  - **Always on top** (off at first): the editor stays in front of every other window, even when you click another one. Kept for the next time the editor opens.
 
-Defaults: the Pen is the starting tool unless you used another last time. Pen, Arrow and Rectangle are 4 px, the Highlighter is 16 px, 50% transparent and yellow, and Text is 24 px. Everything else starts red. Arrow heads start at the end, and the text edge starts off with white as the edge color. Each tool remembers its own color, size and transparency between runs.
+Defaults: the Pen is the starting tool unless you used another last time. Pen, Smooth pen, Arrow and Rectangle are 4 px, the Highlighter is 16 px, 50% transparent and yellow, Text is 24 px and Step is 28 px. Everything else starts red. Arrow heads start at the end, and the text edge starts off with white as the edge color. Each tool remembers its own color, size and transparency between runs.
 
 ## Keys in the editor
 
@@ -101,9 +135,13 @@ Defaults: the Pen is the starting tool unless you used another last time. Pen, A
 | Alt+Left / Alt+Right | Previous / next snip |
 | `-` or `[` | Next smaller size |
 | `+` or `]` | Next larger size |
-| V, P, H, A, R, T, B, E | Choose a tool |
-| Esc | Ends a text being typed; else deselects the selection; else closes the editor |
-| Enter / Shift+Enter | End a text / start a new line in a text |
+| V, P, S, H, A, R, T, N, E, B, C | Choose a tool |
+| Ctrl+A | Select everything drawn |
+| Ctrl+D | Duplicate what's selected |
+| Ctrl+] / Ctrl+[ | Bring what's selected to the front / send it to the back |
+| Ctrl++ / Ctrl+- / Ctrl+0 | Zoom in / out / back to 100% |
+| Esc | Ends a text being typed; else cancels a crop; else deselects the selection; else closes the editor |
+| Enter / Shift+Enter | End a text / start a new line in a text; Enter also applies a crop |
 
 While you are typing a text, these keys belong to the text. When the text ends they work again right away. When you end a text with Esc, an empty text is dropped; otherwise the text is kept and selected.
 
@@ -111,7 +149,10 @@ While you are typing a text, these keys belong to the text. When the text ends t
 
 Choose Select (V), or end a text with Esc.
 
+![A text selected, with eight handles, its size and edge on the toolbar, and its right-click menu: Duplicate, Bring to front, Send to back, Reset to original and Delete](images/snip-select.png)
+
 - **Select:** click a drawing. Lines and rectangle outlines are selected by clicking on the line (the empty inside of a rectangle does not count). Texts, blurs and highlighted areas are selected anywhere in their box. An arrow can be selected on its line or on its head(s).
+- **Select several:** Shift+click adds a drawing, or takes it away. Dragging on an empty part draws a box that selects what's wholly inside it (with Shift, adds it). **Ctrl+A** selects everything.
 - **Move:** drag it, or use the arrow keys (10 px; with Shift, 1 px).
 - **Scale:** drag one of the small white square handles. A box shows 8 handles (4 corners and 4 edge middles). An arrow shows only its two end points. Where handles overlap, the nearest one is used. There is no rotation.
   - A text changes its font size.
@@ -120,8 +161,12 @@ Choose Select (V), or end a text with Esc.
   - With several drawings selected, the frame around them all has the 8 handles and scales them together: each keeps its place in the frame. Texts and step numbers grow or shrink around their middle, and arrows move their ends with the frame. Line widths stay as they are.
 - **Edit a text:** double-click it.
 - **Delete:** press Delete or Backspace.
-- **Right-click** a drawing for the menu "Reset to original" and "Delete". "Reset to original" returns that one drawing to how it was first drawn, however many changes it had. It is enabled only when the drawing has changed.
-- While a drawing is selected, the toolbar shows and changes its color, size, transparency, arrow heads and text edge instead of the tool's.
+- **Right-click** a drawing for its menu:
+  - **Duplicate** (Ctrl+D) adds a copy, 10 pixels down and to the right, and selects it. A copy of a step gets the next number.
+  - **Bring to front** (Ctrl+]) and **Send to back** (Ctrl+[) put it over or under the other drawings. Each is grayed out when it's there already.
+  - **Reset to original** returns that one drawing to how it was first drawn, however many changes it had. It is enabled only when the drawing has changed.
+  - **Delete**.
+- While a drawing is selected, the toolbar shows and changes its color, size, transparency, arrow heads, corners and text edge instead of the tool's.
 - Every change can be undone with Ctrl+Z. Esc deselects.
 
 ## Recording a video
@@ -132,6 +177,8 @@ Press **Ctrl+Alt+R** (`RecordScreen`) and drag over the area to record, as for a
 - **Pause** stops adding to the video, and **Resume** goes on; the time paused isn't in the video.
 - To stop, press **Ctrl+Alt+R** again or click **Stop**. Stopping during the countdown records nothing. After a moment, a dialog titled "Save recording" asks where to save, starting in your Videos folder with the name `Recording yyyy-MM-dd HHmmss.mp4`. Choose **MP4 video** or **GIF animation** as the type. Cancel deletes the recording.
 - A notification says it was saved. Click it to open the folder with the file selected.
+
+![A notes window being recorded: a red frame around the checklist, and below its right edge the bar titled "Recording (Ctrl+Alt+R stops)" showing 0:07, Pause and Stop](images/screen-recording.png)
 
 In the video:
 
@@ -191,7 +238,7 @@ Your tool choices are saved in `config\snipeditor.json` after every change. If t
 
 Press **Ctrl+Alt+P** (`PickColor`). The screen freezes, as for a snip, and a magnifier follows the pointer, showing the pixels around it larger, with the one in the middle framed. Under it are that pixel's color and its value, such as `#1E90FF` and `rgb(30, 144, 255)`.
 
-![The Color window, showing a picked blue color, its values, shades and matching colors](images/color-picker.png)
+![The magnifier over the letter W of a title: its pixels eight times larger, the one in the middle framed, and under it #191970, rgb(25, 25, 112) and the keys to use](images/color-magnifier.png)
 
 | Key or mouse | Effect |
 |---|---|
@@ -206,6 +253,8 @@ The color is the pixel's as it was when the screen froze, on any monitor.
 ### The Color window
 
 After a pick, the **Color** window opens (or, if it's open, shows the new color):
+
+![The Color window, showing a picked blue color, its values, shades and matching colors](images/color-picker.png)
 
 - **In the middle**, the chosen color, large, with its values, each with a **Copy** button:
   - **HEX**: `#1E90FF`

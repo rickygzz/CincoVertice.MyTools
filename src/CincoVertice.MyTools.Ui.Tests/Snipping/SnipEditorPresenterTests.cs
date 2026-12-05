@@ -3569,6 +3569,41 @@ public class SnipEditorPresenterTests
     }
 
     [Fact]
+    public void AlwaysOnTop_IsOffAtFirst_AndShownAndSavedWhenChosen()
+    {
+        // Arrange
+        bool? atFirst = _view.IsAlwaysOnTop;
+
+        // Act
+        _view.SelectAlwaysOnTop(true);
+
+        // Assert
+        Assert.False(atFirst);
+        Assert.True(_view.IsAlwaysOnTop);
+        Assert.True(_store.Saved[^1].AlwaysOnTop);
+    }
+
+    [Fact]
+    public void AlwaysOnTop_TurnedOnBefore_StaysOn_AndIsKeptWhenOtherSettingsAreSaved()
+    {
+        // Arrange
+        var view = new FakeSnipEditorView();
+        var store = new FakeSettingsStore(new SnipEditorSettingsModel(
+            SnipTool.Pen,
+            new Dictionary<SnipTool, SnipToolSettingsModel>(),
+            [],
+            AlwaysOnTop: true));
+        new SnipEditorPresenter(view, _time, store, _recognizer).Start();
+
+        // Act
+        view.SelectTool(SnipTool.Arrow);
+
+        // Assert
+        Assert.True(view.IsAlwaysOnTop);
+        Assert.True(store.Saved[^1].AlwaysOnTop);
+    }
+
+    [Fact]
     public void HideWhileSnipping_IsKeptWhenOtherSettingsAreSaved()
     {
         // Arrange
@@ -4149,6 +4184,8 @@ public class SnipEditorPresenterTests
 
         public event EventHandler<bool>? AdjustBeforeSnippingSelected;
 
+        public event EventHandler<bool>? AlwaysOnTopSelected;
+
         public event EventHandler<int>? ZoomRequested;
 
         /// <summary>How large every snip is, before any crop.</summary>
@@ -4195,6 +4232,12 @@ public class SnipEditorPresenterTests
         public void SelectAdjustBeforeSnipping(bool isAdjusted) => AdjustBeforeSnippingSelected?.Invoke(this, isAdjusted);
 
         public void ShowAdjustBeforeSnipping(bool isAdjusted) => AdjustsBeforeSnipping = isAdjusted;
+
+        public bool? IsAlwaysOnTop { get; private set; }
+
+        public void SelectAlwaysOnTop(bool isOnTop) => AlwaysOnTopSelected?.Invoke(this, isOnTop);
+
+        public void ShowAlwaysOnTop(bool isOnTop) => IsAlwaysOnTop = isOnTop;
 
         /// <summary>What AskDiscardSnips answers.</summary>
         public bool DiscardAnswer { get; set; }

@@ -14,7 +14,7 @@ in the [online screenshot tour](https://github.com/rickygzz/CincoVertice.MyTools
 2. Press **Ctrl+Alt+S**. Drag around the useful part of the screen and release.
 3. In the snip editor, choose **Arrow** or press **A**. Drag toward the thing you want the other person to notice.
 4. Choose **Text** or press **T**, click beside the arrow, and type a short instruction, such as "Start here".
-5. Want numbered steps? Choose the **Step** tool and click where the first number goes, then the second.
+5. Want numbered steps? Choose **Step** or press **N**, and click where the first number goes, then the second.
 6. If a detail should not be shared, choose **Blur** or press **B** and drag over the entire detail. Check the edges.
 7. Press **Ctrl+C** to copy the result. Paste it into your message, or press **Ctrl+S** to save an image.
 
@@ -23,7 +23,7 @@ in the [online screenshot tour](https://github.com/rickygzz/CincoVertice.MyTools
 ![A snip of a trip checklist with a box around a step, an arrow, a label, a numbered step and a blurred booking code](images/snip-editor.png)
 
 **Try next:** take another snip while the editor is open. Use **Alt+Left** and **Alt+Right** to move between snips.
-Use Crop to keep only the useful part. [All snip editor tools](04-snipping.md).
+Press **C** to crop to the useful part. [All snip editor tools](04-snipping.md).
 
 ## 2. Copy text from a picture
 

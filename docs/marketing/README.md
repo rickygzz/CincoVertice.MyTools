@@ -48,7 +48,7 @@ On Windows with the repository's .NET SDK and dependencies available, run from t
 ```
 
 The helper builds into `artifacts/marketing-capture`, opens the real application forms with sample data, and saves
-twenty-six window-only PNGs in `docs/user-guide/images`, which the guide's pages and the app's help window show. It also
+thirty-five window-only PNGs in `docs/user-guide/images`, which the guide's pages and the app's help window show. It also
 regenerates `docs/tutorials/samples/weekend-plan.svg`, the editable diagram shown in the capture. It briefly shows each demo window while Windows paints it, then disposes it.
 
 The capture does not start the tray application, register global shortcuts, capture desktop pixels, read the clipboard,
@@ -71,9 +71,9 @@ Images speak more than words: a reader decides in seconds whether a tool is for 
 - **Each tutorial:** a picture of what "You should see" describes, under that line.
 - **The README:** a picture in each tour section, at most two, and a gallery (an HTML table, two to a row, each
   image linking its guide page) for the windows that have no tour section.
-- **What a screenshot can't show:** overlays on the whole screen (spotlights, window zones while dragging, the color
-  picker's magnifier), the tray menu, and what happens in other programs (text transforms, hotstrings typed, OCR,
-  recordings). These go in the [storyboard](demo-storyboard.md) as recordings to make.
+- **What a screenshot can't show:** overlays that follow other programs (spotlights, window zones while dragging),
+  the tray menu, and what happens in other programs (text transforms, hotstrings typed, OCR, recordings). These go
+  in the [storyboard](demo-storyboard.md) as recordings to make.
 
 To see where pictures are missing, count them per page from the repository root:
 
@@ -84,7 +84,13 @@ for f in docs/user-guide/[0-9]*.md; do printf "%s %s\n" "$(grep -c '!\[' "$f")" 
 ## How a capture stays on sample data
 
 - Fill a form through its presenter where it has one, so it looks as the app makes it. Give the presenter stores
-  that keep settings in memory (a small class in `Program.cs`), never the app's own, which write to `config`.
+  that keep settings in memory (a small class in `Program.cs`), never the app's own, which write to `config`. The
+  snip editor is the exception: its presenter copies the snip to the clipboard, so the fixture calls the form's
+  view methods as the presenter would (`SnipEditor`).
+- Show an overlay that covers the screen (a snip's selection, the color picker's magnifier, the recording frame) over
+  the sample screen the fixture draws (`SampleScreen`), never over a capture of the desktop.
+- A menu or drop-down list is a window of its own: open it in `Capture`'s `shown` step, and `Capture` draws it over
+  the form.
 - Choose light colors for windows that follow Windows' dark mode (`ShowTheme(false)`, or the settings store's
   `IsDark`), so the pictures match on any computer. Show dark colors only in a picture meant to show them.
 - Write anything that depends on the computer into the fixture, such as the keyboard layout (a US layout) or the

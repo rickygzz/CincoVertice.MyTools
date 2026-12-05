@@ -1,8 +1,9 @@
 using System.Drawing.Imaging;
-using System.Runtime.InteropServices;
 using CincoVertice.Common.Application.Calculator;
 using CincoVertice.Common.Application.Scripting;
+using CincoVertice.Common.WinApi.Libs;
 using CincoVertice.MyTools.Ui.Calculator.Models;
+using CincoVertice.MyTools.Ui.ColorPicker.Models;
 using CincoVertice.MyTools.Ui.ColorPicker.Presenters;
 using CincoVertice.MyTools.Ui.ColorPicker.Services;
 using CincoVertice.MyTools.Ui.ConfigEditor.Models;
@@ -34,6 +35,8 @@ using CincoVertice.MyTools.Ui.JsonEditor.Presenters;
 using CincoVertice.MyTools.Ui.Win.HotkeyEditor;
 using CincoVertice.MyTools.Ui.Win.JsonEditor;
 using CincoVertice.MyTools.Ui.Snipping.Models;
+using CincoVertice.MyTools.Ui.Snipping.Presenters;
+using CincoVertice.MyTools.Ui.Snipping.Services;
 using CincoVertice.MyTools.Ui.Zones.Models;
 using CincoVertice.MyTools.Ui.Win.Calculator;
 using CincoVertice.MyTools.Ui.Win.ColorPicker;
@@ -51,10 +54,6 @@ internal static class Program
     private static string _root = string.Empty;
     private static string _images = string.Empty;
 
-    [DllImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool PrintWindow(nint window, nint destination, uint flags);
-
     [STAThread]
     private static void Main(string[] args)
     {
@@ -65,6 +64,15 @@ internal static class Program
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         Snipping();
+        SnipArea(isAdjustable: false);
+        SnipArea(isAdjustable: true);
+        SnipTools();
+        SnipEmoji();
+        SnipColors();
+        SnipSelect();
+        SnipCrop();
+        Recording();
+        ColorMagnifier();
         Diagram();
         Diff();
         Calculator();
@@ -84,7 +92,8 @@ internal static class Program
         Hotstrings();
     }
 
-    private static void Capture(Form form, string name, Size? size = null)
+    /// <param name="shown">What to do once the form is on the screen, such as opening one of its menus.</param>
+    private static void Capture(Form form, string name, Size? size = null, Action? shown = null)
     {
         using (form)
         {
@@ -94,51 +103,295 @@ internal static class Program
             form.StartPosition = FormStartPosition.Manual;
             form.Location = new Point(80, 80);
             form.Show();
-            for (int i = 0; i < 12; i++)
+            Pump();
+            if (shown is not null)
             {
-                Application.DoEvents();
-                Thread.Sleep(25);
+                shown();
+                Pump();
             }
             form.Refresh();
-            using var bitmap = new Bitmap(form.Width, form.Height, PixelFormat.Format32bppArgb);
-            bool printed;
+            using Bitmap bitmap = Print(form);
+            // A menu or a drop-down list open on the form is a window of its own: drawn over the form where it is
             using (var graphics = Graphics.FromImage(bitmap))
             {
-                nint hdc = graphics.GetHdc();
-                try { printed = PrintWindow(form.Handle, hdc, 2); }
-                finally { graphics.ReleaseHdc(hdc); }
+                foreach (ToolStripDropDown popup in OpenPopups())
+                {
+                    using Bitmap drawn = Print(popup);
+                    graphics.DrawImage(drawn, popup.Left - form.Left, popup.Top - form.Top);
+                    popup.Close();
+                }
             }
-            if (!printed) form.DrawToBitmap(bitmap, new Rectangle(Point.Empty, form.Size));
-            string path = Path.Combine(_images, name + ".png");
-            bitmap.Save(path, ImageFormat.Png);
-            Console.WriteLine($"{name}.png: {bitmap.Width} x {bitmap.Height}");
+            Save(bitmap, name);
             form.Hide();
         }
     }
 
-    private static void Snipping()
+    private static void Pump()
+    {
+        for (int i = 0; i < 12; i++)
+        {
+            Application.DoEvents();
+            Thread.Sleep(25);
+        }
+    }
+
+    /// <summary>A window as Windows draws it, or as the control draws itself when Windows can't.</summary>
+    private static Bitmap Print(Control window, uint flags = 2)
+    {
+        var bitmap = new Bitmap(window.Width, window.Height, PixelFormat.Format32bppArgb);
+        bool printed;
+        using (var graphics = Graphics.FromImage(bitmap))
+        {
+            nint hdc = graphics.GetHdc();
+            try { printed = User32.PrintWindow(window.Handle, hdc, flags); }
+            finally { graphics.ReleaseHdc(hdc); }
+        }
+        if (!printed) window.DrawToBitmap(bitmap, new Rectangle(Point.Empty, window.Size));
+        return bitmap;
+    }
+
+    /// <summary>This program's menus and drop-down lists on the screen.</summary>
+    private static List<ToolStripDropDown> OpenPopups()
+    {
+        var popups = new List<ToolStripDropDown>();
+        User32.EnumWindows((window, _) =>
+        {
+            if (Control.FromHandle(window) is ToolStripDropDown { Visible: true } popup) popups.Add(popup);
+            return true;
+        }, 0);
+        return popups;
+    }
+
+    private static void Save(Bitmap bitmap, string name)
+    {
+        string path = Path.Combine(_images, name + ".png");
+        bitmap.Save(path, ImageFormat.Png);
+        Console.WriteLine($"{name}.png: {bitmap.Width} x {bitmap.Height}");
+    }
+
+    /// <summary>The sample note every snip editor picture marks up.</summary>
+    private static Bitmap Checklist()
     {
         var sample = new Bitmap(900, 490);
-        using (var graphics = Graphics.FromImage(sample))
+        using var graphics = Graphics.FromImage(sample);
+        graphics.Clear(Color.FromArgb(245, 247, 250));
+        using var title = new Font("Segoe UI", 23, FontStyle.Bold);
+        using var body = new Font("Segoe UI", 14);
+        graphics.FillRectangle(Brushes.White, 34, 28, 832, 420);
+        graphics.DrawString("Weekend trip checklist", title, Brushes.MidnightBlue, 65, 54);
+        graphics.DrawString("A sample note for the screenshot tutorial", body, Brushes.SlateGray, 67, 103);
+        graphics.DrawString("1. Book the train tickets", body, Brushes.Black, 70, 174);
+        graphics.DrawString("2. Share the meeting point", body, Brushes.Black, 70, 224);
+        graphics.DrawString("3. Pack a rain jacket", body, Brushes.Black, 70, 274);
+        graphics.DrawString("Booking code:", body, Brushes.Black, 70, 365);
+        graphics.DrawString("DEMO-1234", body, Brushes.Black, 265, 365);
+        return sample;
+    }
+
+    /// <summary>A sample screen to snip, record or pick a color from: a notes window on a plain desktop.</summary>
+    private static Bitmap SampleScreen()
+    {
+        var screen = new Bitmap(1000, 600);
+        using var graphics = Graphics.FromImage(screen);
+        graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+        graphics.Clear(Color.FromArgb(206, 222, 236));
+        using var caption = new Font("Segoe UI", 10);
+        using var title = new Font("Segoe UI", 20, FontStyle.Bold);
+        using var body = new Font("Segoe UI", 13);
+        using var button = new Font("Segoe UI", 12, FontStyle.Bold);
+        graphics.FillRectangle(Brushes.White, 70, 50, 820, 480);
+        graphics.FillRectangle(new SolidBrush(Color.FromArgb(243, 243, 243)), 70, 50, 820, 34);
+        graphics.DrawRectangle(Pens.Silver, 70, 50, 819, 479);
+        graphics.DrawString("Weekend trip - Notes", caption, Brushes.Black, 84, 57);
+        graphics.DrawString("Weekend trip checklist", title, Brushes.MidnightBlue, 100, 106);
+        graphics.DrawString("1. Book the train tickets", body, Brushes.Black, 104, 170);
+        graphics.DrawString("2. Share the meeting point", body, Brushes.Black, 104, 215);
+        graphics.DrawString("3. Pack a rain jacket", body, Brushes.Black, 104, 260);
+        graphics.DrawString("Train: Saturday 8:15, platform 4", body, Brushes.SlateGray, 104, 318);
+        using (var blue = new SolidBrush(Color.FromArgb(39, 102, 171))) graphics.FillRectangle(blue, 104, 384, 170, 44);
+        graphics.DrawString("Book tickets", button, Brushes.White, 132, 394);
+        using (var green = new SolidBrush(Color.FromArgb(46, 160, 90))) graphics.FillRectangle(green, 296, 392, 104, 28);
+        graphics.DrawString("Confirmed", caption, Brushes.White, 314, 397);
+        using (var orange = new SolidBrush(Color.FromArgb(236, 136, 38))) graphics.FillRectangle(orange, 412, 392, 88, 28);
+        graphics.DrawString("Pending", caption, Brushes.White, 431, 397);
+        return screen;
+    }
+
+    /// <summary>
+    ///     The snip editor with the sample note and a tool chosen, its toolbar as the presenter shows it. Not through the
+    ///     presenter, which copies the snip to the clipboard.
+    /// </summary>
+    private static SnipEditorForm SnipEditor(SnipTool tool, Color color, IReadOnlyList<int> sizes, int size,
+        int transparency = 0)
+    {
+        var form = new SnipEditorForm(Checklist());
+        form.ShowPalette(SnipEditorPresenter.Palette, []);
+        form.ShowHideWhileSnipping(true);
+        form.ShowAdjustBeforeSnipping(false);
+        form.ShowZoom(100);
+        form.ShowTool(tool);
+        form.ShowDrawingChoices(tool is not (SnipTool.Blur or SnipTool.Select or SnipTool.Crop));
+        form.ShowColor(color);
+        form.ShowSizes(sizes, size);
+        form.ShowTransparencies(SnipEditorPresenter.Transparencies, transparency);
+        form.ShowArrowHeads(tool == SnipTool.Arrow ? SnipArrowHeads.End : null);
+        form.ShowCornerRadius(SnipEditorPresenter.CornerRadii, tool == SnipTool.Rectangle ? 12 : null);
+        form.ShowTextOutline(SnipEditorPresenter.TextOutlineWidths,
+            tool == SnipTool.Text ? new SnipTextOutlineModel(0, Color.White) : null);
+        form.ShowEmojis([], null);
+        form.ShowColorChoice(tool != SnipTool.Emoji);
+        form.ShowUndoRedo(true, false);
+        return form;
+    }
+
+    private static ToolStripItem ToolbarItem(Form form, string name) =>
+        ((ToolStrip)form.Controls.Find("Tools", true).Single()).Items[name]
+        ?? throw new InvalidOperationException($"No {name} on the toolbar.");
+
+    private static readonly Color SnipBlue = Color.FromArgb(0, 110, 200);
+
+    /// <summary>The overlay of a snip, over the sample screen, with an area selected.</summary>
+    private static void SnipArea(bool isAdjustable)
+    {
+        var area = new Rectangle(88, 156, 400, 140);
+        var form = new SnipOverlayForm(SampleScreen(), new Rectangle(80, 80, 1000, 600));
+        string size = $"{area.Width} × {area.Height}";
+        if (isAdjustable)
         {
-            graphics.Clear(Color.FromArgb(245, 247, 250));
-            using var title = new Font("Segoe UI", 23, FontStyle.Bold);
-            using var body = new Font("Segoe UI", 14);
-            graphics.FillRectangle(Brushes.White, 34, 28, 832, 420);
-            graphics.DrawString("Weekend trip checklist", title, Brushes.MidnightBlue, 65, 54);
-            graphics.DrawString("A sample note for the screenshot tutorial", body, Brushes.SlateGray, 67, 103);
-            graphics.DrawString("1. Book the train tickets", body, Brushes.Black, 70, 174);
-            graphics.DrawString("2. Share the meeting point", body, Brushes.Black, 70, 224);
-            graphics.DrawString("3. Pack a rain jacket", body, Brushes.Black, 70, 274);
-            graphics.DrawString("Booking code:", body, Brushes.Black, 70, 365);
-            graphics.DrawString("DEMO-1234", body, Brushes.Black, 265, 365);
+            form.ShowSelection(area, $"{size}   {SnipPresenter.ConfirmHint}", AnnotationGeometry.FrameOf(area).Handles);
         }
-        var form = new SnipEditorForm(sample);
-        form.ShowTool(SnipTool.Arrow);
-        form.ShowColor(Color.FromArgb(0, 110, 200));
-        form.ShowSizes([2, 4, 6, 8], 4);
-        form.ShowTransparencies([0, 25, 50, 75], 0);
-        form.ShowArrowHeads(SnipArrowHeads.End);
+        else
+        {
+            form.ShowSelection(area, size, []);
+        }
+        Capture(form, isAdjustable ? "snip-adjust" : "snip-select-area");
+    }
+
+    /// <summary>Numbered steps, the smooth pen, the highlighter, an emoji and a text with an edge, on a second snip.</summary>
+    private static void SnipTools()
+    {
+        Color red = SnipEditorPresenter.Palette[0];
+        SnipEditorForm form = SnipEditor(SnipTool.Step, red, SnipEditorPresenter.StepSizes, 28);
+        form.AddSnip(Checklist());
+        form.ShowSnip(1, 2);
+        var circle = Enumerable.Range(0, 40).Select(i =>
+        {
+            double angle = -2.6 + i * 2 * Math.PI * 1.04 / 39;
+            return new Point(325 + (int)Math.Round(78 * Math.Cos(angle)), 378 + (int)Math.Round(27 * Math.Sin(angle)));
+        }).ToList();
+        form.ShowAnnotations([
+            new StrokeAnnotationModel([new Point(68, 288), new Point(292, 288)],
+                Color.FromArgb(128, SnipEditorPresenter.Palette[2]), 24, IsHighlight: true),
+            new StepAnnotationModel(new Point(400, 188), 1, red, 28),
+            new StepAnnotationModel(new Point(400, 238), 2, red, 28),
+            new StepAnnotationModel(new Point(400, 288), 3, red, 28),
+            new EmojiAnnotationModel(new Point(330, 288), "☔", Color.Black, 36),
+            new StrokeAnnotationModel(circle, red, 4, IsSmooth: true),
+            new TextAnnotationModel(new Point(470, 356), "Show this at the station", Color.White, 24,
+                new SnipTextOutlineModel(4, red)),
+        ]);
+        Capture(form, "snip-tools");
+    }
+
+    /// <summary>The emoji list open, with the ones used last at its top.</summary>
+    private static void SnipEmoji()
+    {
+        SnipEditorForm form = SnipEditor(SnipTool.Emoji, Color.Empty, SnipEditorPresenter.EmojiSizes, 48);
+        form.ShowEmojis(["☔", "👍", "✅", "🚆", "🎒"], "☔");
+        form.ShowAnnotations([
+            new EmojiAnnotationModel(new Point(330, 188), "🚆", Color.Black, 40),
+            new EmojiAnnotationModel(new Point(350, 238), "👍", Color.Black, 40),
+            new EmojiAnnotationModel(new Point(305, 288), "☔", Color.Black, 40),
+        ]);
+        Capture(form, "snip-emoji", null,
+            () => ((ToolStripDropDownButton)ToolbarItem(form, "EmojiDropDownButton")).ShowDropDown());
+    }
+
+    /// <summary>The rounded rectangle's toolbar: its color list open, and how round its corners are.</summary>
+    private static void SnipColors()
+    {
+        SnipEditorForm form = SnipEditor(SnipTool.Rectangle, SnipBlue, SnipEditorPresenter.LineSizes, 4);
+        form.ShowAnnotations([
+            new RectangleAnnotationModel(new Rectangle(58, 164, 300, 46), SnipBlue, 4),
+            new RectangleAnnotationModel(new Rectangle(58, 356, 400, 46), SnipEditorPresenter.Palette[3], 4, 24),
+        ]);
+        Capture(form, "snip-colors", null,
+            () => ((ToolStripDropDownButton)ToolbarItem(form, "ColorDropDownButton")).ShowDropDown());
+    }
+
+    /// <summary>A text selected, with its handles, its choices on the toolbar and its right-click menu.</summary>
+    private static void SnipSelect()
+    {
+        SnipEditorForm form = SnipEditor(SnipTool.Select, SnipBlue, SnipEditorPresenter.FontSizes, 24);
+        var text = new TextAnnotationModel(new Point(470, 216), "Meet here first", SnipBlue, 24);
+        form.ShowDrawingChoices(true);
+        form.ShowTextOutline(SnipEditorPresenter.TextOutlineWidths, new SnipTextOutlineModel(0, Color.White));
+        form.ShowAnnotations([
+            new ArrowAnnotationModel(new Point(462, 236), new Point(340, 236), SnipBlue, 4),
+            text,
+            new BlurAnnotationModel(new Rectangle(255, 359, 190, 43)),
+        ]);
+        form.ShowSelection(AnnotationGeometry.SelectionOf(text, form.MeasureText));
+        Capture(form, "snip-select", null,
+            () => form.ShowContextMenu(new Point(560, 236), new SnipContextMenuModel(true, true, true)));
+    }
+
+    /// <summary>A crop being adjusted, with its handles and the Apply crop and Cancel buttons.</summary>
+    private static void SnipCrop()
+    {
+        SnipEditorForm form = SnipEditor(SnipTool.Crop, SnipEditorPresenter.Palette[0], SnipEditorPresenter.LineSizes, 4);
+        form.ShowAnnotations([new StepAnnotationModel(new Point(400, 238), 1, SnipEditorPresenter.Palette[0], 28)]);
+        form.ShowCropPreview(new Rectangle(44, 40, 420, 280));
+        Capture(form, "snip-crop");
+    }
+
+    /// <summary>
+    ///     A recording of the sample screen: the red frame (its color and width from the app's) and the recording bar,
+    ///     printed and placed below the area's right edge as the app places it.
+    /// </summary>
+    private static void Recording()
+    {
+        var area = new Rectangle(88, 92, 640, 350);
+        using Bitmap screen = SampleScreen();
+        using var bar = new RecordingBarForm(new TrayNotificationService());
+        Color frameColor;
+        using (var frame = new RecordingFrameForm(area)) frameColor = frame.BackColor;
+        bar.ShowElapsed(TimeSpan.FromSeconds(7));
+        bar.StartPosition = FormStartPosition.Manual;
+        bar.Location = new Point(80, 80);
+        bar.Show();
+        Pump();
+        bar.Refresh();
+        using (Bitmap drawn = Print(bar, 0))
+        using (var graphics = Graphics.FromImage(screen))
+        {
+            int thickness = RecordingFrameForm.Thickness;
+            using var pen = new Pen(frameColor, thickness) { Alignment = System.Drawing.Drawing2D.PenAlignment.Inset };
+            graphics.DrawRectangle(pen, Rectangle.Inflate(area, thickness, thickness));
+            graphics.DrawImage(drawn, area.Right - bar.Width, area.Bottom + thickness + 6);
+        }
+        bar.Hide();
+        Save(screen, "screen-recording");
+    }
+
+    /// <summary>The color picker's magnifier over a letter of the sample screen's title.</summary>
+    private static void ColorMagnifier()
+    {
+        Bitmap screen = SampleScreen();
+        // On a letter of the title, so the lens shows its edges zoomed
+        Point pixel = Enumerable.Range(118, 12).SelectMany(y => Enumerable.Range(104, 40).Select(x => new Point(x, y)))
+            .First(point => screen.GetPixel(point.X, point.Y).R < 60);
+        Color color = screen.GetPixel(pixel.X, pixel.Y);
+        var form = new ColorPickerOverlayForm(screen, new Rectangle(80, 80, 1000, 600));
+        form.ShowLens(new ColorLensModel(pixel, ColorPickerPresenter.DefaultZoom,
+            ColorPickerPresenter.CellsAt(ColorPickerPresenter.DefaultZoom), color, ColorText.Hex(color), ColorText.Rgb(color)));
+        Capture(form, "color-magnifier");
+    }
+
+    private static void Snipping()
+    {
+        var form = SnipEditor(SnipTool.Arrow, Color.FromArgb(0, 110, 200), SnipEditorPresenter.LineSizes, 4);
         form.ShowAnnotations([
             new RectangleAnnotationModel(new Rectangle(58, 210, 374, 48), Color.FromArgb(0, 110, 200), 3),
             new ArrowAnnotationModel(new Point(653, 211), new Point(443, 233), Color.FromArgb(0, 110, 200), 4),

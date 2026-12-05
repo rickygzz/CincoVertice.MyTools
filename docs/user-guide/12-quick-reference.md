@@ -45,7 +45,7 @@ All other actions have no default hotkey. Add them in `hotkeys.cfg`.
 
 | Key | Effect |
 |---|---|
-| V, P, H, A, R, T, B, E | Select, Pen, Highlighter, Arrow, Rectangle, Text, Blur, Emoji |
+| V, P, S, H, A, R, T, N, E, B, C | Select, Pen, Smooth pen, Highlighter, Arrow, Rectangle, Text, Step, Emoji, Blur, Crop |
 | Ctrl+Z / Ctrl+Y or Ctrl+Shift+Z | Undo / redo |
 | Ctrl+C / Ctrl+S | Copy / save |
 | Ctrl+Shift+C | Copy the text in the snip |
@@ -53,7 +53,11 @@ All other actions have no default hotkey. Add them in `hotkeys.cfg`.
 | `-` or `[` / `+` or `]` | Smaller / larger size |
 | Arrows (Shift for 1 px) | Nudge the selection |
 | Delete or Backspace | Delete the selection |
-| Esc | End text, deselect, or close |
+| Ctrl+A / Ctrl+D | Select all / duplicate the selection |
+| Ctrl+] / Ctrl+[ | Bring to front / send to back |
+| Ctrl++ / Ctrl+- / Ctrl+0, or Ctrl+wheel | Zoom in / out / 100% |
+| Enter while cropping | Apply the crop |
+| Esc | End text, cancel a crop, deselect, or close |
 
 ## Diagram editor
 

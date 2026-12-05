@@ -18,6 +18,7 @@ namespace CincoVertice.MyTools.Ui.Snipping.Models;
 /// <param name="AdjustBeforeSnipping">
 ///     True to keep a snip's selection, with handles to adjust it, until Enter; it starts at the area snipped last.
 /// </param>
+/// <param name="AlwaysOnTop">True to keep the editor in front of every other window.</param>
 public sealed record SnipEditorSettingsModel(
     SnipTool Tool,
     IReadOnlyDictionary<SnipTool, SnipToolSettingsModel> Tools,
@@ -28,4 +29,5 @@ public sealed record SnipEditorSettingsModel(
     bool HideWhileSnipping = true,
     string? Emoji = null,
     IReadOnlyList<string>? RecentEmojis = null,
-    bool AdjustBeforeSnipping = false);
+    bool AdjustBeforeSnipping = false,
+    bool AlwaysOnTop = false);

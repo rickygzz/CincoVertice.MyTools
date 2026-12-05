@@ -65,6 +65,8 @@ Press **Ctrl+Alt+S**, choose an area, and draw attention to what matters. Add ar
 numbered steps, or emoji. Hide details with Blur, crop the image, and copy or save the result. Keep several snips in
 one editor and undo changes as you work.
 
+![A snip of a trip checklist marked with numbered steps, a highlighted line, an emoji, a circle and an outlined note](docs/user-guide/images/snip-tools.png)
+
 [Screenshot tutorial](docs/user-guide/16-tutorials.md#1-explain-a-screenshot) · [Complete guide](docs/user-guide/04-snipping.md)
 
 ### Copy text from a picture
@@ -83,6 +85,8 @@ Use **Copy text** there. Recognition accuracy depends on the image, so check the
 Press **Ctrl+Alt+R** and select an area. After the countdown, show the steps, then press the shortcut again to stop.
 Save an **MP4** video or a looping **GIF**. Pause and resume from the recording bar. Optional overlays show clicks
 and keyboard shortcuts. Recordings have no audio.
+
+![A red frame around the area being recorded, with the recording bar showing the time, Pause and Stop](docs/user-guide/images/screen-recording.png)
 
 [Recording tutorial](docs/user-guide/16-tutorials.md#3-record-a-short-how-to) · [Recording settings](docs/user-guide/04-snipping.md#recordingcfg)
 
@@ -147,6 +151,8 @@ zones, then drop it where you want it. Use columns, rows, grids, or your own siz
 
 Press **Ctrl+Alt+P**, point at a color, and pick it. Copy its HEX, RGB, HSL, or HSV value. The color window shows
 lighter and darker shades and colors that go well together.
+
+![The color picker's magnifier showing a title's letter enlarged, with the pixel's HEX and RGB values](docs/user-guide/images/color-magnifier.png)
 
 ![Color window showing a picked blue color, numeric values, shades, and matching colors](docs/user-guide/images/color-picker.png)
 

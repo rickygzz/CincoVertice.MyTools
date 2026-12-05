@@ -143,6 +143,25 @@ public sealed class SnipEditorFormTests : IDisposable
         Assert.Equal(isAdjusted, form.Location == location);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ShowAlwaysOnTop_KeepsTheWindowInFront_AndTicksTheOption(bool isOnTop)
+    {
+        // Arrange
+        using var form = new SnipEditorForm(Solid(50, 40, Color.Red));
+        bool? chosen = null;
+        form.AlwaysOnTopSelected += (_, value) => chosen = value;
+
+        // Act
+        form.ShowAlwaysOnTop(isOnTop);
+        Field<ToolStripMenuItem>(form, "AlwaysOnTopMenuItem").PerformClick();
+
+        // Assert: the click asks for the other state
+        Assert.Equal(isOnTop, form.TopMost);
+        Assert.Equal(!isOnTop, chosen);
+    }
+
     [Fact]
     public void ShowSnip_ShowsThatOne_AndSavesThatOne()
     {

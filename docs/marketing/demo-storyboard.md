@@ -25,6 +25,7 @@ captioning makes the demo understandable without audio.
 | Demo | Sequence | Link viewers to |
 |---|---|---|
 | Explain a screenshot | Snip → arrow → text → Blur over a complete sample code → copy | [Tutorial 1](../user-guide/16-tutorials.md#1-explain-a-screenshot) |
+| Steps in one picture | Snip → N, click three numbered steps → S, circle a detail → C, drag, Enter → copy | [Cropping](../user-guide/04-snipping.md#cropping) |
 | A quick how-to | Select a sample window → countdown → type a heading → stop → choose GIF | [Tutorial 3](../user-guide/16-tutorials.md#3-record-a-short-how-to) |
 | A changed plan | Open the two sample notes → next change → edit → undo | [Tutorial 4](../user-guide/16-tutorials.md#4-find-what-changed-between-two-texts) |
 | A diagram that follows your changes | Open the sample SVG → move a box → show its connector → export PNG | [Tutorial 5](../user-guide/16-tutorials.md#5-draw-a-plan-you-can-share) |

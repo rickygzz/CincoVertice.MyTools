@@ -95,6 +95,7 @@ partial class SnipEditorForm
         OptionsDropDownButton = new ToolStripDropDownButton();
         HideWhileSnippingMenuItem = new ToolStripMenuItem();
         AdjustBeforeSnippingMenuItem = new ToolStripMenuItem();
+        AlwaysOnTopMenuItem = new ToolStripMenuItem();
         SelectionMenu = new ContextMenuStrip();
         NoticeToolTip = new ToolTip();
         ResetMenuItem = new ToolStripMenuItem();
@@ -464,7 +465,7 @@ partial class SnipEditorForm
         // OptionsDropDownButton
         //
         OptionsDropDownButton.Alignment = ToolStripItemAlignment.Right;
-        OptionsDropDownButton.DropDownItems.AddRange(new ToolStripItem[] { HideWhileSnippingMenuItem, AdjustBeforeSnippingMenuItem });
+        OptionsDropDownButton.DropDownItems.AddRange(new ToolStripItem[] { HideWhileSnippingMenuItem, AdjustBeforeSnippingMenuItem, AlwaysOnTopMenuItem });
         OptionsDropDownButton.Name = "OptionsDropDownButton";
         OptionsDropDownButton.Text = "Options";
         //
@@ -481,6 +482,13 @@ partial class SnipEditorForm
         AdjustBeforeSnippingMenuItem.Text = "Adjust the area before snipping";
         AdjustBeforeSnippingMenuItem.ToolTipText = "A new snip starts at the area snipped last, with handles to move or resize it; Enter takes it";
         AdjustBeforeSnippingMenuItem.Click += AdjustBeforeSnippingMenuItem_Click;
+        //
+        // AlwaysOnTopMenuItem
+        //
+        AlwaysOnTopMenuItem.Name = "AlwaysOnTopMenuItem";
+        AlwaysOnTopMenuItem.Text = "Always on top";
+        AlwaysOnTopMenuItem.ToolTipText = "Keeps this window in front of every other window";
+        AlwaysOnTopMenuItem.Click += AlwaysOnTopMenuItem_Click;
         //
         // SelectionMenu
         //
@@ -645,6 +653,7 @@ partial class SnipEditorForm
     private ToolStripDropDownButton OptionsDropDownButton;
     private ToolStripMenuItem HideWhileSnippingMenuItem;
     private ToolStripMenuItem AdjustBeforeSnippingMenuItem;
+    private ToolStripMenuItem AlwaysOnTopMenuItem;
     private ContextMenuStrip SelectionMenu;
     private ToolTip NoticeToolTip;
     private ToolStripMenuItem ResetMenuItem;

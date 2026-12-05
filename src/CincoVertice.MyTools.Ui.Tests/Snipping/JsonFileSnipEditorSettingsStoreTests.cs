@@ -138,6 +138,9 @@ public sealed class JsonFileSnipEditorSettingsStoreTests : IDisposable
 
         // Off: a snip is taken when let go, as it always was
         Assert.False(_store.Load()!.AdjustBeforeSnipping);
+
+        // Off: a window like any other
+        Assert.False(_store.Load()!.AlwaysOnTop);
     }
 
     [Theory]
@@ -154,6 +157,22 @@ public sealed class JsonFileSnipEditorSettingsStoreTests : IDisposable
 
         // Assert
         Assert.Equal(isAdjusted, _store.Load()!.AdjustBeforeSnipping);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SaveThenLoad_KeepsAlwaysOnTop(bool isOnTop)
+    {
+        // Act
+        _store.Save(new SnipEditorSettingsModel(
+            SnipTool.Pen,
+            new Dictionary<SnipTool, SnipToolSettingsModel>(),
+            [],
+            AlwaysOnTop: isOnTop));
+
+        // Assert
+        Assert.Equal(isOnTop, _store.Load()!.AlwaysOnTop);
     }
 
     [Fact]

@@ -110,6 +110,9 @@ public interface ISnipEditorView
     /// <summary>Raised with true when the user wants to adjust the next snips' area before taking them.</summary>
     event EventHandler<bool>? AdjustBeforeSnippingSelected;
 
+    /// <summary>Raised with true when the user wants the window kept in front of every other window.</summary>
+    event EventHandler<bool>? AlwaysOnTopSelected;
+
     /// <summary>Raised when the user closes the window; cancel to keep it open.</summary>
     event EventHandler<CancelEventArgs>? CloseRequested;
 
@@ -222,6 +225,9 @@ public interface ISnipEditorView
 
     /// <summary>Shows whether the next snips' area is adjusted before they're taken.</summary>
     void ShowAdjustBeforeSnipping(bool isAdjusted);
+
+    /// <summary>Keeps the window in front of every other window, or not.</summary>
+    void ShowAlwaysOnTop(bool isOnTop);
 
     /// <summary>Lets the user type a text at the location; ends with <see cref="TextCommitted"/>.</summary>
     /// <param name="location">Where it goes.</param>
