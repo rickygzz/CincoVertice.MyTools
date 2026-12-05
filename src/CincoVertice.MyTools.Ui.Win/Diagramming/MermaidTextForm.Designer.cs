@@ -28,12 +28,15 @@ partial class MermaidTextForm
     /// </summary>
     private void InitializeComponent()
     {
+        components = new System.ComponentModel.Container();
         HintLabel = new Label();
         CodeBox = new TextBox();
         BottomPanel = new Panel();
         ProblemLabel = new Label();
         OkButton = new Button();
         CancelDialogButton = new Button();
+        TemplatesButton = new Button();
+        TemplatesMenu = new ContextMenuStrip(components);
         BottomPanel.SuspendLayout();
         SuspendLayout();
         //
@@ -68,6 +71,7 @@ partial class MermaidTextForm
         BottomPanel.Controls.Add(ProblemLabel);
         BottomPanel.Controls.Add(OkButton);
         BottomPanel.Controls.Add(CancelDialogButton);
+        BottomPanel.Controls.Add(TemplatesButton);
         BottomPanel.Dock = DockStyle.Bottom;
         BottomPanel.Location = new Point(0, 387);
         BottomPanel.Name = "BottomPanel";
@@ -107,6 +111,22 @@ partial class MermaidTextForm
         CancelDialogButton.Text = "Cancel";
         CancelDialogButton.UseVisualStyleBackColor = true;
         //
+        // TemplatesButton
+        //
+        TemplatesButton.Dock = DockStyle.Left;
+        TemplatesButton.Location = new Point(6, 6);
+        TemplatesButton.Name = "TemplatesButton";
+        TemplatesButton.Size = new Size(110, 32);
+        TemplatesButton.TabIndex = 3;
+        TemplatesButton.Text = "Templates ▾";
+        TemplatesButton.UseVisualStyleBackColor = true;
+        TemplatesButton.Click += TemplatesButton_Click;
+        //
+        // TemplatesMenu
+        //
+        TemplatesMenu.Name = "TemplatesMenu";
+        TemplatesMenu.ShowItemToolTips = true;
+        //
         // MermaidTextForm
         //
         AcceptButton = null;
@@ -137,4 +157,6 @@ partial class MermaidTextForm
     private Label ProblemLabel;
     private Button OkButton;
     private Button CancelDialogButton;
+    private Button TemplatesButton;
+    private ContextMenuStrip TemplatesMenu;
 }

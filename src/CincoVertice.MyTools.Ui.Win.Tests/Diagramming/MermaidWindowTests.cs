@@ -41,6 +41,69 @@ public sealed class MermaidWindowTests
     }
 
     [Fact]
+    public void TheDialog_Empty_SuggestsTheTemplates_AndOneChosenFillsIt()
+    {
+        // Arrange: a new Mermaid object
+        using var dialog = new MermaidTextForm(string.Empty, DiagramMermaid.ProblemOf);
+        dialog.AskReplace = () => throw new InvalidOperationException("Nothing to lose: not asked.");
+        string hint = dialog.ProblemText;
+        var item = (ToolStripMenuItem)dialog.Templates.Items[1];
+
+        // Act
+        item.PerformClick();
+
+        // Assert
+        Assert.Equal(MermaidTextForm.EmptyHint, hint);
+        Assert.Equal(
+            MermaidTemplates.All.Select(template => template.Title),
+            dialog.Templates.Items.Cast<ToolStripItem>().Select(menuItem => menuItem.Text));
+        Assert.Equal(MermaidTemplates.All[1].Text, dialog.MermaidText);
+        Assert.Equal("The flowchart can be drawn.", dialog.ProblemText);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ATemplate_OverAFlowchartWritten_IsAskedFirst(bool replaces)
+    {
+        // Arrange
+        const string Written = "flowchart TD\n  Mine --> Yours";
+        using var dialog = new MermaidTextForm(Written, DiagramMermaid.ProblemOf);
+        int asked = 0;
+        dialog.AskReplace = () =>
+        {
+            asked++;
+
+            return replaces;
+        };
+
+        // Act
+        dialog.UseTemplate(MermaidTemplates.All[0]);
+
+        // Assert
+        Assert.Equal(1, asked);
+        Assert.Equal(replaces ? MermaidTemplates.All[0].Text : Written, dialog.MermaidText);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ATemplate_OverAnotherTemplateOrTheSampleUnchanged_ReplacesItWithoutAsking(bool isSample)
+    {
+        // Arrange: a new object, which starts with the sample; or trying the templates one after another
+        using var dialog = new MermaidTextForm(
+            isSample ? DiagramMermaid.Sample : MermaidTemplates.All[0].Text,
+            DiagramMermaid.ProblemOf);
+        dialog.AskReplace = () => throw new InvalidOperationException("Nothing written: not asked.");
+
+        // Act
+        dialog.UseTemplate(MermaidTemplates.All[2]);
+
+        // Assert
+        Assert.Equal(MermaidTemplates.All[2].Text, dialog.MermaidText);
+    }
+
+    [Fact]
     public void TheMenuOverTheSelection_OffersMermaid_OnlyWithAnObjectSelected()
     {
         // Arrange
