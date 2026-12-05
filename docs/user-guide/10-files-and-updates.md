@@ -28,6 +28,7 @@ Everything below is in the `config` folder next to the exe unless noted.
 | `help.json` | When the help window closes | Where the help window was, the page it showed last, and dark or light if you chose one with its button |
 | `fixers.json` | When you change a choice under **Fix folder for standard** | The fixers that **Fix a folder...** doesn't run, and the line ending and encoding it gives the files |
 | `updates.json` | The first time you click **Check for updates at start** | Whether to look for a newer version at start |
+| `keepawake.json` | The first time you turn keep awake on or off | Whether keep awake is on, so it's on again when My Tools starts (see [Keeping the computer awake](06-mouse-mover.md#keeping-the-computer-awake)) |
 | `backups\` next to the exe, not in `config` | Each time you restore settings | Your settings as they were before each of the last 10 restores (see [Back up or restore settings](#back-up-or-restore-settings)) |
 | `%LocalAppData%\Microsoft\Windows\Fonts\Roboto.ttf` and a Fonts registry entry | The first time the diagram editor opens, if Roboto is not installed | Lets other programs show saved diagrams in the right font |
 | Startup entries in the Windows registry | When you turn **Start with Windows** on | Starts the app when you sign in |

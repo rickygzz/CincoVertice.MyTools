@@ -1,4 +1,5 @@
 ﻿using CincoVertice.Common.WinApi.Helpers;
+using CincoVertice.MyTools.Ui.Shell.Services;
 using CincoVertice.MyTools.Ui.Win.Shell.Actions;
 using CincoVertice.MyTools.Ui.Win.Shell.Models;
 using CincoVertice.MyTools.Ui.Win.Shell.Services;
@@ -297,7 +298,11 @@ public sealed class ActivitySettingsTests : IDisposable
             icons,
             new ActivitySettingsService(path),
             notifications);
-        var keepAwake = new ToggleKeepAwakeAction(keeper, icons, notifications);
+        var keepAwake = new ToggleKeepAwakeAction(
+            keeper,
+            icons,
+            notifications,
+            new JsonFileKeepAwakeStore(Path.Combine(_folder, "keepawake.json")));
 
         try
         {
@@ -356,6 +361,48 @@ public sealed class ActivitySettingsTests : IDisposable
         finally
         {
             simulator.Stop();
+        }
+    }
+
+    [Fact]
+    public void KeepAwake_IsSaved_AndTurnedOnAgainAtTheNextStart()
+    {
+        // Arrange: the toggles run on this thread, as on the UI thread
+        var store = new JsonFileKeepAwakeStore(Path.Combine(_folder, "keepawake.json"));
+        var keeper = new AwakeKeeper();
+        using var icons = new AppIconService();
+        var notifications = new TrayNotificationService();
+        var keepAwake = new ToggleKeepAwakeAction(keeper, icons, notifications, store);
+
+        try
+        {
+            // Act: on, then the app exits
+            keepAwake.ExecuteAsync();
+            keeper.TurnOff();
+
+            // and starts again
+            var nextKeeper = new AwakeKeeper();
+            using var nextIcons = new AppIconService();
+            var next = new ToggleKeepAwakeAction(nextKeeper, nextIcons, notifications, store);
+            next.Restore();
+
+            // Assert
+            Assert.True(store.Load());
+            Assert.True(nextKeeper.IsOn);
+            Assert.Equal("My Tools\nKeeping awake", nextIcons.ToolTipText);
+
+            // And turned off, it stays off at the next start
+            next.ExecuteAsync();
+            var lastKeeper = new AwakeKeeper();
+            using var lastIcons = new AppIconService();
+            new ToggleKeepAwakeAction(lastKeeper, lastIcons, notifications, store).Restore();
+            Assert.False(store.Load());
+            Assert.False(lastKeeper.IsOn);
+            Assert.Equal("My Tools", lastIcons.ToolTipText);
+        }
+        finally
+        {
+            keeper.TurnOff();
         }
     }
 }

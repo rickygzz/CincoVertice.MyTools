@@ -2,6 +2,7 @@
 using CincoVertice.MyTools.Ui.Shell.Presenters;
 using CincoVertice.MyTools.Ui.Win.Setup;
 using CincoVertice.MyTools.Ui.Win.Shell;
+using CincoVertice.MyTools.Ui.Win.Shell.Actions;
 using CincoVertice.MyTools.Ui.Win.Shell.Services;
 using CincoVertice.MyTools.Ui.Win.Hotstrings.Services;
 using CincoVertice.MyTools.Ui.Win.Spotlight.Services;
@@ -52,6 +53,9 @@ public static class Program
 
             // Registers the hotkeys on this thread, the UI thread, and fills the tray menu
             host.Services.GetRequiredService<TrayPresenter>().Start();
+
+            // Keeping awake, when it was on as the app last ran: on this thread, which Windows ties it to
+            host.Services.GetRequiredService<ToggleKeepAwakeAction>().Restore();
 
             // Window zones: the drags of other programs' windows come through this thread's message loop
             host.Services.GetRequiredService<ZoneDragPresenter>().Start();

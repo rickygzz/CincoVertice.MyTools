@@ -50,6 +50,12 @@ public sealed class StartupActionsService
         {
             IAppAction action = actions.First(a => a.Name == startup.ActionName);
 
+            // A line for it means on at start; already on, as kept from the last run, toggling would turn it off
+            if (action is ToggleKeepAwakeAction { IsOn: true })
+            {
+                continue;
+            }
+
             try
             {
                 await RunAsync(action, startup.Argument);

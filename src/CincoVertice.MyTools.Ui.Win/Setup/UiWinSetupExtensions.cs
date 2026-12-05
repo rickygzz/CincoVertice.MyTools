@@ -144,6 +144,9 @@ public static class UiWinSetupExtensions
             CodeLanguageModel.All));
         services.AddSingleton<ShowCalculatorAction>();
         services.AddSingleton<ToggleActivityAction>();
+        // Whether keeping awake was on, turned on again at start: config\keepawake.json
+        services.AddSingleton<IKeepAwakeStore>(_ =>
+            new JsonFileKeepAwakeStore(Path.Combine(AppContext.BaseDirectory, "config", "keepawake.json")));
         services.AddSingleton<ToggleKeepAwakeAction>();
         services.AddSingleton<EditHotkeysAction>();
 

@@ -56,7 +56,9 @@ The two toggles cover each other's gaps, so turn on one or both:
 
 When keep awake is turned off, or My Tools exits, Windows' usual sleep and screen settings apply again.
 
-To keep the computer awake from the moment My Tools starts with Windows, add `Run = ToggleKeepAwake` to `startup.cfg`: see [Startup actions](01-getting-started.md#startup-actions).
+My Tools remembers it: left on when My Tools exits or the computer restarts, keep awake is on again as soon as My Tools starts, without a balloon (the tray menu ticks it, and the icon's tooltip says "Keeping awake"). It's kept in `config\keepawake.json`.
+
+To have it on whenever My Tools starts with Windows, even after you turned it off, add `Run = ToggleKeepAwake` to `startup.cfg`: see [Startup actions](01-getting-started.md#startup-actions). That line turns it on; it never turns off keep awake that's already on.
 
 ## activity.cfg
 

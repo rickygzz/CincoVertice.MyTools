@@ -1,4 +1,6 @@
 ﻿using System.Windows.Forms;
+using CincoVertice.Common.WinApi.Helpers;
+using CincoVertice.MyTools.Ui.Shell.Services;
 using CincoVertice.MyTools.Ui.Win.Shell.Actions;
 using CincoVertice.MyTools.Ui.Win.Shell.Models;
 using CincoVertice.MyTools.Ui.Win.Shell.Services;
@@ -115,6 +117,35 @@ public sealed class StartupActionsServiceTests : IDisposable
 
         // Assert
         Assert.Equal("Broken: takes no value (a).", Assert.Single(_notifications).Text);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RunAsync_KeepAwake_IsOnAfterwards_WhetherItWasKeptOnFromTheLastRunOrNot(bool wasOn)
+    {
+        // Arrange: on this thread, as on the UI thread
+        WriteConfig("Run = ToggleKeepAwake");
+        var keeper = new AwakeKeeper();
+        using var icons = new AppIconService();
+        var store = new JsonFileKeepAwakeStore(Path.Combine(_folder, "keepawake.json"));
+        store.Save(wasOn);
+        var keepAwake = new ToggleKeepAwakeAction(keeper, icons, _notificationService, store);
+        keepAwake.Restore();
+
+        try
+        {
+            // Act
+            await CreateService(keepAwake).RunAsync();
+
+            // Assert
+            Assert.True(keeper.IsOn);
+            Assert.True(store.Load());
+        }
+        finally
+        {
+            keeper.TurnOff();
+        }
     }
 
     [Fact]
