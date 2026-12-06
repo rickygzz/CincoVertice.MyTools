@@ -19,6 +19,9 @@ namespace CincoVertice.MyTools.Ui.Snipping.Models;
 ///     True to keep a snip's selection, with handles to adjust it, until Enter; it starts at the area snipped last.
 /// </param>
 /// <param name="AlwaysOnTop">True to keep the editor in front of every other window.</param>
+/// <param name="LastSavePath">
+///     The image saved last, whose folder and file type the next save offers; null before the first.
+/// </param>
 public sealed record SnipEditorSettingsModel(
     SnipTool Tool,
     IReadOnlyDictionary<SnipTool, SnipToolSettingsModel> Tools,
@@ -30,4 +33,5 @@ public sealed record SnipEditorSettingsModel(
     string? Emoji = null,
     IReadOnlyList<string>? RecentEmojis = null,
     bool AdjustBeforeSnipping = false,
-    bool AlwaysOnTop = false);
+    bool AlwaysOnTop = false,
+    string? LastSavePath = null);

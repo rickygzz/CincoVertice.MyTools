@@ -575,16 +575,25 @@ public partial class SnipEditorForm : Form, ISnipEditorView
         NoticeToolTip.Show(message, Tools, button.Left, Tools.Height, NoticeMilliseconds);
     }
 
-    public string? AskSavePath(string suggestedFileName)
+    public string? AskSavePath(string suggestedFileName, string folder)
     {
         string pictures = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
         string screenshots = Path.Combine(pictures, "Screenshots");
+        string start = folder.Length > 0 && Directory.Exists(folder) ? folder
+            : Directory.Exists(screenshots) ? screenshots
+            : pictures;
 
         using var dialog = new SaveFileDialog
         {
             FileName = suggestedFileName,
             Filter = "PNG image (*.png)|*.png|JPEG image (*.jpg)|*.jpg|Bitmap (*.bmp)|*.bmp",
-            InitialDirectory = Directory.Exists(screenshots) ? screenshots : pictures,
+            FilterIndex = Path.GetExtension(suggestedFileName).ToLowerInvariant() switch
+            {
+                ".jpg" => 2,
+                ".bmp" => 3,
+                _ => 1,
+            },
+            InitialDirectory = start,
             Title = "Save snip",
         };
 

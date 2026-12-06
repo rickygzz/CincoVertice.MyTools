@@ -12,7 +12,8 @@ namespace CincoVertice.MyTools.Ui.Snipping.Services;
 ///     The snip editor's settings in a JSON file, read when an editor opens and written on every change:
 ///     { "tool": "Arrow", "tools": { "Pen": { "size": 4, "transparency": 0, "color": "#FF0000" }, ... },
 ///     "customColors": ["#123456", ...], "arrowHeads": "Both", "textOutline": { "width": 2, "color": "#FFFFFF" },
-///     "cornerRadius": 12, "hideWhileSnipping": true, "adjustBeforeSnipping": false }.
+///     "cornerRadius": 12, "hideWhileSnipping": true, "adjustBeforeSnipping": false,
+///     "lastSavePath": "C:\\Users\\me\\Pictures\\Snip.png" }.
 ///     A missing or broken file gives no settings, so the editor starts with its defaults; a missing or broken
 ///     color gives <see cref="Color.Empty"/>, so that tool keeps its default color. A broken custom color is skipped.
 /// </summary>
@@ -68,7 +69,8 @@ public sealed class JsonFileSnipEditorSettingsStore : ISnipEditorSettingsStore
                 file.Emoji,
                 file.RecentEmojis is { } recent ? [.. recent.OfType<string>()] : null,
                 file.AdjustBeforeSnipping ?? false,
-                file.AlwaysOnTop ?? false);
+                file.AlwaysOnTop ?? false,
+                file.LastSavePath);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -93,7 +95,8 @@ public sealed class JsonFileSnipEditorSettingsStore : ISnipEditorSettingsStore
             settings.Emoji,
             settings.RecentEmojis is { } recent ? [.. recent] : null,
             settings.AdjustBeforeSnipping,
-            settings.AlwaysOnTop);
+            settings.AlwaysOnTop,
+            settings.LastSavePath);
 
         try
         {
@@ -134,7 +137,8 @@ public sealed class JsonFileSnipEditorSettingsStore : ISnipEditorSettingsStore
         string? Emoji = null,
         List<string?>? RecentEmojis = null,
         bool? AdjustBeforeSnipping = null,
-        bool? AlwaysOnTop = null);
+        bool? AlwaysOnTop = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? LastSavePath = null);
 
     private sealed record ToolFile(
         int Size,

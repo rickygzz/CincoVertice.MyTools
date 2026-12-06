@@ -248,9 +248,12 @@ public interface ISnipEditorView
     void ShowNotice(string message);
 
     /// <summary>Asks where to save the image.</summary>
-    /// <param name="suggestedFileName">The file name offered first.</param>
+    /// <param name="suggestedFileName">The file name offered first; its extension picks the file type.</param>
+    /// <param name="folder">
+    ///     Where the dialog starts: the folder saved to last; empty, or a folder that's gone, for Screenshots.
+    /// </param>
     /// <returns>The chosen path; null when the user cancels.</returns>
-    string? AskSavePath(string suggestedFileName);
+    string? AskSavePath(string suggestedFileName, string folder);
 
     /// <summary>Saves the snip with the annotations shown; the format follows the file extension.</summary>
     void SaveImage(string path);

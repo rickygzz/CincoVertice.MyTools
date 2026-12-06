@@ -3893,6 +3893,59 @@ public class SnipEditorPresenterTests
     }
 
     [Fact]
+    public void Save_TheFirstTime_OffersAPngInTheDefaultFolder()
+    {
+        // Act
+        _view.Save();
+
+        // Assert: empty is the view's own default, Screenshots
+        Assert.Equal("", _view.SuggestedFolder);
+        Assert.EndsWith(".png", _view.SuggestedFileName);
+    }
+
+    [Fact]
+    public void Save_RemembersTheFolderAndFileType_ForTheNextSave_AndTheNextEditor()
+    {
+        // Arrange
+        string folder = Path.Combine(Path.GetTempPath(), "Snips");
+        _view.SavePath = Path.Combine(folder, "mine.jpg");
+
+        // Act
+        _view.Save();
+        _view.Save();
+
+        // Assert: the folder and type, with a name of its own; kept for the editors after this one
+        Assert.Equal(folder, _view.SuggestedFolder);
+        Assert.EndsWith(".jpg", _view.SuggestedFileName);
+        Assert.DoesNotContain("mine", _view.SuggestedFileName);
+        Assert.Equal(_view.SavePath, _store.Saved[^1].LastSavePath);
+    }
+
+    [Fact]
+    public void Save_Cancelled_KeepsTheFolderSavedBefore()
+    {
+        // Arrange
+        string saved = Path.Combine(Path.GetTempPath(), "Snips", "mine.bmp");
+        var view = new FakeSnipEditorView();
+        var store = new FakeSettingsStore(new SnipEditorSettingsModel(
+            SnipTool.Pen,
+            new Dictionary<SnipTool, SnipToolSettingsModel>(),
+            [],
+            LastSavePath: saved));
+        new SnipEditorPresenter(view, _time, store, _recognizer).Start();
+
+        // Act
+        view.Save();
+        view.SelectTool(SnipTool.Arrow);
+
+        // Assert
+        Assert.Equal(Path.GetDirectoryName(saved), view.SuggestedFolder);
+        Assert.EndsWith(".bmp", view.SuggestedFileName);
+        Assert.Null(view.SavedPath);
+        Assert.Equal(saved, store.Saved[^1].LastSavePath);
+    }
+
+    [Fact]
     public void Blur_DragHidesThatArea_WhicheverWayItsDragged()
     {
         // Arrange
@@ -4360,6 +4413,8 @@ public class SnipEditorPresenterTests
 
         public string? SuggestedFileName { get; private set; }
 
+        public string? SuggestedFolder { get; private set; }
+
         public string? SavedPath { get; private set; }
 
         public void Press(int x, int y) => PointerPressed?.Invoke(this, new SnipPointerModel(new Point(x, y)));
@@ -4558,9 +4613,10 @@ public class SnipEditorPresenterTests
 
         public void ShowNotice(string message) => Notice = message;
 
-        public string? AskSavePath(string suggestedFileName)
+        public string? AskSavePath(string suggestedFileName, string folder)
         {
             SuggestedFileName = suggestedFileName;
+            SuggestedFolder = folder;
             DuringAskSavePath?.Invoke();
 
             return SavePath;

@@ -175,6 +175,23 @@ public sealed class JsonFileSnipEditorSettingsStoreTests : IDisposable
         Assert.Equal(isOnTop, _store.Load()!.AlwaysOnTop);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData(@"C:\Users\me\Pictures\Snip 2026-12-06.jpg")]
+    public void SaveThenLoad_KeepsTheLastSavePath(string? path)
+    {
+        // Act
+        _store.Save(new SnipEditorSettingsModel(
+            SnipTool.Pen,
+            new Dictionary<SnipTool, SnipToolSettingsModel>(),
+            [],
+            LastSavePath: path));
+
+        // Assert: none isn't written at all
+        Assert.Equal(path, _store.Load()!.LastSavePath);
+        Assert.Equal(path is not null, File.ReadAllText(_store.FilePath).Contains("lastSavePath"));
+    }
+
     [Fact]
     public void SaveThenLoad_KeepsTheArrowHeads()
     {

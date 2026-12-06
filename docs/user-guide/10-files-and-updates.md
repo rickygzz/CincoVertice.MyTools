@@ -14,7 +14,7 @@ Everything below is in the `config` folder next to the exe unless noted.
 | `zones.cfg` | The first time you show the zones, or open it in the config editor | Window zones (see [Window Zones](13-window-zones.md)) |
 | `recording.cfg` | The first time you record the screen, or open the config editor | Screen recording settings (see [recording.cfg](04-snipping.md#recordingcfg)) |
 | `global.vars` | The first time a script uses `global.set` | Values scripts keep between runs |
-| `snipeditor.json` | After the first snip editor setting change | Snip editor tool choices and options |
+| `snipeditor.json` | After the first snip editor setting change | Snip editor tool choices and options, and the folder and file type saved to last |
 | `snipping.json` | After the first snip | The area snipped last, which a snip starts at with **Adjust the area before snipping** on |
 | `diagrameditor.json` | After diagram editor settings are saved | Diagram editor choices and window size, and whether its panels are shown |
 | `defaults\diagrameditor.json` next to the exe, not in `config` | Comes with the app | The diagram editor's settings for someone who has none yet, and what **View > Reset settings to default...** goes back to. An update replaces it; your own settings in `config` stay |

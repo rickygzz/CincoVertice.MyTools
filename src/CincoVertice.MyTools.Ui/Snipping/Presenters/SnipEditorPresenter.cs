@@ -112,6 +112,9 @@ public sealed class SnipEditorPresenter
     private bool _adjustBeforeSnipping;
     private bool _alwaysOnTop;
 
+    // The image saved last, whose folder and type the next save offers
+    private string? _lastSavePath;
+
     // How large the snip is shown, in percent
     private int _zoomPercent = 100;
 
@@ -289,6 +292,7 @@ public sealed class SnipEditorPresenter
         _hideWhileSnipping = saved.HideWhileSnipping;
         _adjustBeforeSnipping = saved.AdjustBeforeSnipping;
         _alwaysOnTop = saved.AlwaysOnTop;
+        _lastSavePath = saved.LastSavePath;
 
         if (saved.CornerRadius is int radius && CornerRadii.Contains(radius))
         {
@@ -346,7 +350,8 @@ public sealed class SnipEditorPresenter
             _emoji,
             [.. _recentEmojis],
             _adjustBeforeSnipping,
-            _alwaysOnTop));
+            _alwaysOnTop,
+            _lastSavePath));
     }
 
     /// <summary>
@@ -1645,8 +1650,18 @@ public sealed class SnipEditorPresenter
     {
         DateTimeOffset now = _timeProvider.GetLocalNow();
         int page = _current;
+
+        // The folder and file type saved to last; a name of its own each time
+        string extension = Path.GetExtension(_lastSavePath)?.ToLowerInvariant() switch
+        {
+            ".jpg" or ".jpeg" => ".jpg",
+            ".bmp" => ".bmp",
+            _ => ".png",
+        };
+        string folder = _lastSavePath is null ? "" : Path.GetDirectoryName(_lastSavePath) ?? "";
         string? path = _view.AskSavePath(
-            $"Snip {now.ToString("yyyy-MM-dd HHmmss", CultureInfo.InvariantCulture)}.png");
+            $"Snip {now.ToString("yyyy-MM-dd HHmmss", CultureInfo.InvariantCulture)}{extension}",
+            folder);
 
         if (path is null)
         {
@@ -1661,6 +1676,8 @@ public sealed class SnipEditorPresenter
 
         _view.SaveImage(path);
         Page.Saved = Page.State;
+        _lastSavePath = path;
+        SaveSettings();
     }
 
     /// <summary>Saved, as it's what the next snips read, whether this editor is still open then or not.</summary>

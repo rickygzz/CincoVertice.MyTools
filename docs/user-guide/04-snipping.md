@@ -230,7 +230,7 @@ The hotkey **Ctrl+Alt+T** is in the `hotkeys.cfg` that a new install creates. If
 
 ## Saving
 
-Press **Ctrl+S** or click **Save**. The dialog is titled "Save snip", with the file types "PNG image (*.png)", "JPEG image (*.jpg)" and "Bitmap (*.bmp)" (PNG first). It starts in `Pictures\Screenshots` if that folder exists, otherwise in `Pictures`, and suggests the name `Snip yyyy-MM-dd HHmmss.png`, which is the date and time of the save. For example, `Snip 2026-11-04 153012.png` is a snip saved on 4 November 2026 at 15:30:12. The file extension decides the format; any other extension saves a PNG.
+Press **Ctrl+S** or click **Save**. The dialog is titled "Save snip", with the file types "PNG image (*.png)", "JPEG image (*.jpg)" and "Bitmap (*.bmp)" (PNG first). The first time, it starts in `Pictures\Screenshots` if that folder exists, otherwise in `Pictures`, with PNG chosen. After that it starts in the folder you saved to last, with the file type you used last, even after a restart; if that folder is gone, it starts in `Pictures\Screenshots` again. It suggests the name `Snip yyyy-MM-dd HHmmss.png` (or `.jpg`, `.bmp`), which is the date and time of the save. For example, `Snip 2026-11-04 153012.png` is a snip saved on 4 November 2026 at 15:30:12. The file extension decides the format; any other extension saves a PNG.
 
 Your tool choices are saved in `config\snipeditor.json` after every change. If that file is missing or damaged, the defaults are used.
 
