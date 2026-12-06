@@ -1,0 +1,30 @@
+﻿using CincoVertice.MyTools.Ui.VideoEditor.Models;
+
+namespace CincoVertice.MyTools.Ui.VideoEditor.Interfaces;
+
+/// <summary>
+///     A video file the editor reads frames of and saves the parts of; one per window. Its tasks finish on the thread
+///     that started them, and so does the progress of <see cref="ExportAsync"/>.
+/// </summary>
+public interface IVideoSource : IDisposable
+{
+    /// <summary>Opens the file, in place of the one open before.</summary>
+    /// <exception cref="VideoException">It isn't a video Windows can play.</exception>
+    Task<VideoInfoModel> OpenAsync(string path);
+
+    /// <summary>The frame at this time of the file, at most this large, as image file bytes.</summary>
+    Task<byte[]> FrameAtAsync(TimeSpan time, int maxWidth, int maxHeight);
+
+    /// <summary>Small pictures of the frames at these times of the file, this high, in the same order.</summary>
+    Task<IReadOnlyList<byte[]>> FramesAtAsync(IReadOnlyList<TimeSpan> times, int height);
+
+    /// <summary>Writes the parts, one after the other, as an MP4, or a GIF for a path ending in .gif.</summary>
+    /// <param name="progress">How far it got, 0 to 100.</param>
+    /// <exception cref="VideoException">It couldn't be written.</exception>
+    /// <exception cref="OperationCanceledException">Cancelled; nothing is left at the path.</exception>
+    Task ExportAsync(
+        IReadOnlyList<VideoSegmentModel> segments,
+        string path,
+        IProgress<double> progress,
+        CancellationToken cancellationToken);
+}

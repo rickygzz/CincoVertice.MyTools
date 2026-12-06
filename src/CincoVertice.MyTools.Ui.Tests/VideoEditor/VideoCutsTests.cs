@@ -1,0 +1,104 @@
+﻿using CincoVertice.MyTools.Ui.VideoEditor.Models;
+using CincoVertice.MyTools.Ui.VideoEditor.Services;
+using Xunit;
+
+namespace CincoVertice.MyTools.Ui.Tests.VideoEditor;
+
+public sealed class VideoCutsTests
+{
+    private static TimeSpan S(double seconds) => TimeSpan.FromSeconds(seconds);
+
+    private static VideoSegmentModel Part(double start, double end) => new(S(start), S(end));
+
+    // 0-4 and 6-10 of a 10 s file: 8 s, with 4-6 cut
+    private static readonly IReadOnlyList<VideoSegmentModel> _twoParts = [Part(0, 4), Part(6, 10)];
+
+    [Fact]
+    public void LengthAndStarts_AreThePartsOneAfterTheOther()
+    {
+        Assert.Equal(S(8), VideoCuts.LengthOf(_twoParts));
+        Assert.Equal(S(0), VideoCuts.StartOf(_twoParts, 0));
+        Assert.Equal(S(4), VideoCuts.StartOf(_twoParts, 1));
+    }
+
+    [Theory]
+    [InlineData(0, 0, 0)]
+    [InlineData(3, 0, 3)]
+    [InlineData(4, 1, 6)]
+    [InlineData(5, 1, 7)]
+    [InlineData(8, 1, 10)]
+    [InlineData(99, 1, 10)]
+    [InlineData(-1, 0, 0)]
+    public void At_GivesThePartPlaying_AndTheTimeInTheFile(double output, int index, double source)
+    {
+        Assert.Equal((index, S(source)), VideoCuts.At(_twoParts, S(output)));
+    }
+
+    [Fact]
+    public void OutputOf_IsAtsOpposite()
+    {
+        Assert.Equal(S(5), VideoCuts.OutputOf(_twoParts, 1, S(7)));
+        Assert.Equal(S(4), VideoCuts.OutputOf(_twoParts, 1, S(2)));
+    }
+
+    [Fact]
+    public void Split_MakesThePartAtTheTimeTwo_There()
+    {
+        // Act: 5 s plays 7 s of the file
+        IReadOnlyList<VideoSegmentModel> split = VideoCuts.Split(_twoParts, S(5));
+
+        // Assert
+        Assert.Equal([Part(0, 4), Part(6, 7), Part(7, 10)], split);
+        Assert.Equal(VideoCuts.LengthOf(_twoParts), VideoCuts.LengthOf(split));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(4)]
+    [InlineData(4.05)]
+    [InlineData(3.95)]
+    [InlineData(8)]
+    public void Split_AtAnEdge_OrNearerThanTheShortestPart_ChangesNothing(double output)
+    {
+        Assert.False(VideoCuts.CanSplit(_twoParts, S(output)));
+        Assert.Same(_twoParts, VideoCuts.Split(_twoParts, S(output)));
+    }
+
+    [Fact]
+    public void Delete_LeavesThePartOut_ButNeverTheLastOne()
+    {
+        Assert.Equal([Part(6, 10)], VideoCuts.Delete(_twoParts, 0));
+
+        IReadOnlyList<VideoSegmentModel> one = [Part(0, 10)];
+        Assert.Same(one, VideoCuts.Delete(one, 0));
+    }
+
+    [Fact]
+    public void Trimmed_MovesAnEdge_BackOverWhatWasCutToo()
+    {
+        Assert.Equal([Part(1, 4), Part(6, 10)], VideoCuts.Trimmed(_twoParts, 0, true, S(1), S(10)));
+        Assert.Equal([Part(0, 4), Part(5, 10)], VideoCuts.Trimmed(_twoParts, 1, true, S(5), S(10)));
+        Assert.Equal([Part(0, 5), Part(6, 10)], VideoCuts.Trimmed(_twoParts, 0, false, S(5), S(10)));
+    }
+
+    [Fact]
+    public void Trimmed_StaysInTheFile_AndNeverShorterThanTheShortestPart()
+    {
+        Assert.Equal(Part(0, 4), VideoCuts.Trimmed(_twoParts, 0, true, S(-3), S(10))[0]);
+        Assert.Equal(Part(6, 10), VideoCuts.Trimmed(_twoParts, 1, false, S(12), S(10))[1]);
+        Assert.Equal(new VideoSegmentModel(S(4) - VideoCuts.MinLength, S(4)),
+            VideoCuts.Trimmed(_twoParts, 0, true, S(9), S(10))[0]);
+        Assert.Equal(new VideoSegmentModel(S(6), S(6) + VideoCuts.MinLength),
+            VideoCuts.Trimmed(_twoParts, 1, false, S(1), S(10))[1]);
+    }
+
+    [Theory]
+    [InlineData(0, "0:00.0")]
+    [InlineData(9.96, "0:09.9")]
+    [InlineData(65.34, "1:05.3")]
+    [InlineData(3725.5, "1:02:05.5")]
+    public void Format_WritesMinutesSecondsAndTenths(double seconds, string expected)
+    {
+        Assert.Equal(expected, VideoCuts.Format(S(seconds)));
+    }
+}

@@ -1,0 +1,41 @@
+﻿# Video Editor
+
+A window to cut a video: keep the parts you want, take out the rest, and save the result as a new MP4 or GIF. It suits a screen recording made with **Ctrl+Alt+R** (see [Recording the screen](04-snipping.md#recording-a-video)), where a pause, a wrong click or a long wait should go. Open it from the tray menu, **Video editor**; each time opens another window. It has no hotkey at first: to give it one, add a line to `hotkeys.cfg`, as `OpenVideoEditor = Ctrl+Alt+Shift+V` (see [Hotkeys](02-hotkeys.md)).
+
+The video you open is never changed: **Save as...** always writes a new file.
+
+## Opening a video
+
+Click **Open...** (**Ctrl+O**), or drop a video file on the window. The editor opens what Windows plays: MP4 (H.264), MOV, WMV and AVI files usually work. Some formats, such as HEVC or WebM, need a video extension from the Microsoft Store; when a file can't be opened, a message says why.
+
+The window shows the frame at the playhead, the timeline under it, and the status bar at the bottom: the playhead's time, the length of what's kept and, once you've cut something, how many parts are left of how long a video.
+
+## The timeline
+
+The timeline shows the parts kept, one after the other, across its whole width, each as a strip of pictures from the video. The ruler above it gives the time, and the red line is the playhead.
+
+- **Move the playhead:** click on the timeline, or drag along it to look through the video. **Left** and **Right** move one frame, **Shift+Left** and **Shift+Right** one second, and **Home** and **End** go to the start and the end.
+- **Play:** **Play** (**Space**) plays from the playhead, only the parts kept, and stops at the end; again to pause. The picture is updated several times a second, so playing is meant to find a place, not to watch smoothly. The editor plays no sound.
+- **Select a part:** click it. The part selected has a yellow border.
+
+## Cutting
+
+- **Split** (**S**) cuts the part at the playhead in two, there. Put the playhead on the first frame you want to cut away, split, then put it on the first frame you want to keep and split again: the part between is now a part of its own.
+- **Delete part** (**Delete**) takes out the part selected, or, with none selected, the part at the playhead. The last part can't be deleted.
+- **Trim:** drag the edge of a part (the pointer becomes a double arrow, and grips mark the edges) to make it start later or end earlier. While you drag, the window shows the frame the part now starts or ends with. An edge can be dragged back over what you cut, up to the start or end of the video.
+- **Undo** (**Ctrl+Z**) and **Redo** (**Ctrl+Y**) go back and forth over every split, delete and trim; a drag is one step.
+
+A part is never shorter than a tenth of a second, so a split very near the edge of a part does nothing.
+
+## Saving
+
+**Save as...** (**Ctrl+S**) asks where to save the parts kept, one after the other. It suggests the video's name with "(edited)" in its folder; choose **MP4 video** or **GIF animation** as the type. You can't save over the video you're editing.
+
+- **MP4:** H.264, at the video's own size, made with the encoder built into Windows, which uses the graphics card when it can. Sound in the video is kept with its parts.
+- **GIF:** made as a recording's GIF is, with `GifFramesPerSecond` and `GifMaxWidth` from [recording.cfg](04-snipping.md#recordingcfg).
+
+Saving takes a while for a long video: the toolbar shows how far it got, and **Cancel** (or **Esc**) stops it without leaving a file. The title bar shows `*` after the name while there are changes not saved; closing the window, or opening another video, then asks first.
+
+---
+
+← Previous: [Keyboard](21-keyboard.md) | [Contents](README.md)

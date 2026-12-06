@@ -49,6 +49,7 @@ using CincoVertice.MyTools.Ui.Win.JsonEditor.Actions;
 using CincoVertice.MyTools.Ui.Win.Keyboard.Actions;
 using CincoVertice.MyTools.Ui.Win.Keyboard.Services;
 using CincoVertice.MyTools.Ui.Win.RegexTester.Actions;
+using CincoVertice.MyTools.Ui.Win.VideoEditor.Actions;
 using CincoVertice.MyTools.Ui.Win.Scripting.Actions;
 using CincoVertice.MyTools.Ui.Win.Scripting.Services;
 using CincoVertice.MyTools.Ui.Win.SettingsBackup.Actions;
@@ -252,6 +253,7 @@ public static class UiWinSetupExtensions
         services.AddSingleton<CompareFilesAction>();
         services.AddSingleton<OpenJsonEditorAction>();
         services.AddSingleton<OpenRegexTesterAction>();
+        services.AddSingleton<OpenVideoEditorAction>();
 
         // The keyboard window: the hotkeys on a drawn keyboard, or what the layout types
         // The actions when read, not at creation: the catalog holds ShowKeyboard, which needs this
@@ -320,6 +322,7 @@ public static class UiWinSetupExtensions
         services.AddSingleton<IAppAction>(sp => sp.GetRequiredService<CompareFilesAction>());
         services.AddSingleton<IAppAction>(sp => sp.GetRequiredService<OpenJsonEditorAction>());
         services.AddSingleton<IAppAction>(sp => sp.GetRequiredService<OpenRegexTesterAction>());
+        services.AddSingleton<IAppAction>(sp => sp.GetRequiredService<OpenVideoEditorAction>());
         services.AddSingleton<IAppAction>(sp => sp.GetRequiredService<ShowKeyboardAction>());
         services.AddSingleton<IAppAction>(sp => sp.GetRequiredService<BackUpSettingsAction>());
         services.AddSingleton<IAppAction>(sp => sp.GetRequiredService<RestoreSettingsAction>());

@@ -60,12 +60,36 @@ public sealed class RecordingFileStore : IRecordingFileStore
         MediaClip clip = await MediaClip.CreateFromFileAsync(video);
         var composition = new MediaComposition();
         composition.Clips.Add(clip);
-
-        // The frames to keep, and their size: no wider than the settings allow, as tall as that keeps them
         Windows.Media.MediaProperties.VideoEncodingProperties properties = clip.GetVideoEncodingProperties();
-        double scale = Math.Min(1, (double)settings.GifMaxWidth / properties.Width);
-        int width = Math.Max(1, (int)(properties.Width * scale));
-        int height = Math.Max(1, (int)(properties.Height * scale));
+
+        await WriteGifAsync(
+            composition,
+            new Size((int)properties.Width, (int)properties.Height),
+            gifPath,
+            settings,
+            null,
+            CancellationToken.None);
+    }
+
+    /// <summary>
+    ///     Writes what a composition plays as a GIF: its frames at the settings' rate, no wider than they allow. The video
+    ///     editor's saves come here too.
+    /// </summary>
+    /// <param name="videoSize">The composition's frames' size, in pixels.</param>
+    /// <param name="progress">How far it got, 0 to 100; null for none.</param>
+    internal static async Task WriteGifAsync(
+        MediaComposition composition,
+        Size videoSize,
+        string gifPath,
+        RecordingSettingsModel settings,
+        Action<double>? progress,
+        CancellationToken cancellationToken)
+    {
+        // The frames to keep, and their size: no wider than the settings allow, as tall as that keeps them
+        double scale = Math.Min(1, (double)settings.GifMaxWidth / videoSize.Width);
+        int width = Math.Max(1, (int)(videoSize.Width * scale));
+        int height = Math.Max(1, (int)(videoSize.Height * scale));
+        TimeSpan duration = composition.Duration;
 
         File.Create(gifPath).Dispose();
         StorageFile gif = await StorageFile.GetFileFromPathAsync(Path.GetFullPath(gifPath));
@@ -88,8 +112,14 @@ public sealed class RecordingFileStore : IRecordingFileStore
         try
         {
             await GifFrameSequence.WriteAsync<ImageStream>(
-                GifFrames(clip.OriginalDuration, settings.GifFramesPerSecond),
-                async times => await composition.GetThumbnailsAsync(times, width, height, VideoFramePrecision.NearestFrame),
+                GifFrames(duration, settings.GifFramesPerSecond),
+                async times =>
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    progress?.Invoke(100 * times[0].Ticks / (double)Math.Max(1, duration.Ticks));
+
+                    return await composition.GetThumbnailsAsync(times, width, height, VideoFramePrecision.NearestFrame);
+                },
                 async (frame, delay) =>
                 {
                     if (previous is not null)

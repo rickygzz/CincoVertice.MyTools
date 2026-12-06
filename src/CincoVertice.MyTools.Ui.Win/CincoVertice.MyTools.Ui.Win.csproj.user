@@ -92,6 +92,12 @@
     <Compile Update="Spotlight\SpotlightForm.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Update="VideoEditor\VideoEditorForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Update="VideoEditor\VideoTimelineControl.cs">
+      <SubType>Component</SubType>
+    </Compile>
     <Compile Update="Zones\ZoneCanvasControl.cs">
       <SubType>Component</SubType>
     </Compile>

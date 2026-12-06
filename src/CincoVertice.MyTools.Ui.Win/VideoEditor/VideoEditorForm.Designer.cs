@@ -1,0 +1,257 @@
+﻿namespace CincoVertice.MyTools.Ui.Win.VideoEditor;
+
+partial class VideoEditorForm
+{
+    /// <summary>
+    /// Required designer variable.
+    /// </summary>
+    private System.ComponentModel.IContainer components = null;
+
+    /// <summary>
+    /// Clean up any resources being used.
+    /// </summary>
+    /// <param name="disposing">true if managed resources should be disposed; otherwise, false.</param>
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing && (components != null))
+        {
+            components.Dispose();
+        }
+
+        base.Dispose(disposing);
+    }
+
+    #region Windows Form Designer generated code
+
+    /// <summary>
+    /// Required method for Designer support - do not modify
+    /// the contents of this method with the code editor.
+    /// </summary>
+    private void InitializeComponent()
+    {
+        components = new System.ComponentModel.Container();
+        Tools = new ToolStrip();
+        OpenButton = new ToolStripButton();
+        OpenSeparator = new ToolStripSeparator();
+        PlayButton = new ToolStripButton();
+        PlaySeparator = new ToolStripSeparator();
+        SplitButton = new ToolStripButton();
+        DeleteButton = new ToolStripButton();
+        EditSeparator = new ToolStripSeparator();
+        UndoButton = new ToolStripButton();
+        RedoButton = new ToolStripButton();
+        UndoSeparator = new ToolStripSeparator();
+        ExportButton = new ToolStripButton();
+        ExportProgress = new ToolStripProgressBar();
+        CancelExportButton = new ToolStripButton();
+        FrameBox = new PictureBox();
+        Timeline = new VideoTimelineControl();
+        StatusBar = new StatusStrip();
+        StatusLabel = new ToolStripStatusLabel();
+        NoticeLabel = new ToolStripStatusLabel();
+        PlaybackTimer = new System.Windows.Forms.Timer(components);
+        NoticeTimer = new System.Windows.Forms.Timer(components);
+        Tools.SuspendLayout();
+        ((System.ComponentModel.ISupportInitialize)FrameBox).BeginInit();
+        StatusBar.SuspendLayout();
+        SuspendLayout();
+        //
+        // Tools
+        //
+        Tools.GripStyle = ToolStripGripStyle.Hidden;
+        Tools.Items.AddRange(new ToolStripItem[] { OpenButton, OpenSeparator, PlayButton, PlaySeparator, SplitButton, DeleteButton, EditSeparator, UndoButton, RedoButton, UndoSeparator, ExportButton, ExportProgress, CancelExportButton });
+        Tools.Location = new Point(0, 0);
+        Tools.Name = "Tools";
+        Tools.Padding = new Padding(6, 2, 6, 2);
+        Tools.Size = new Size(1000, 29);
+        Tools.TabIndex = 0;
+        //
+        // OpenButton
+        //
+        OpenButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
+        OpenButton.Name = "OpenButton";
+        OpenButton.Text = "Open...";
+        OpenButton.ToolTipText = "Open a video (Ctrl+O). You can also drop one on the window";
+        OpenButton.Click += OpenButton_Click;
+        //
+        // OpenSeparator
+        //
+        OpenSeparator.Name = "OpenSeparator";
+        //
+        // PlayButton
+        //
+        PlayButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
+        PlayButton.Name = "PlayButton";
+        PlayButton.Text = "Play";
+        PlayButton.ToolTipText = "Play or pause from the playhead (Space)";
+        PlayButton.Click += PlayButton_Click;
+        //
+        // PlaySeparator
+        //
+        PlaySeparator.Name = "PlaySeparator";
+        //
+        // SplitButton
+        //
+        SplitButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
+        SplitButton.Name = "SplitButton";
+        SplitButton.Text = "Split";
+        SplitButton.ToolTipText = "Split the part at the playhead in two (S)";
+        SplitButton.Click += SplitButton_Click;
+        //
+        // DeleteButton
+        //
+        DeleteButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
+        DeleteButton.Name = "DeleteButton";
+        DeleteButton.Text = "Delete part";
+        DeleteButton.ToolTipText = "Delete the part selected, or the one at the playhead (Delete)";
+        DeleteButton.Click += DeleteButton_Click;
+        //
+        // EditSeparator
+        //
+        EditSeparator.Name = "EditSeparator";
+        //
+        // UndoButton
+        //
+        UndoButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
+        UndoButton.Name = "UndoButton";
+        UndoButton.Text = "Undo";
+        UndoButton.ToolTipText = "Undo (Ctrl+Z)";
+        UndoButton.Click += UndoButton_Click;
+        //
+        // RedoButton
+        //
+        RedoButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
+        RedoButton.Name = "RedoButton";
+        RedoButton.Text = "Redo";
+        RedoButton.ToolTipText = "Redo (Ctrl+Y)";
+        RedoButton.Click += RedoButton_Click;
+        //
+        // UndoSeparator
+        //
+        UndoSeparator.Name = "UndoSeparator";
+        //
+        // ExportButton
+        //
+        ExportButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
+        ExportButton.Name = "ExportButton";
+        ExportButton.Text = "Save as...";
+        ExportButton.ToolTipText = "Save the parts kept as a new MP4 or GIF (Ctrl+S); the video opened stays as it was";
+        ExportButton.Click += ExportButton_Click;
+        //
+        // ExportProgress
+        //
+        ExportProgress.Name = "ExportProgress";
+        ExportProgress.Size = new Size(160, 22);
+        ExportProgress.Visible = false;
+        //
+        // CancelExportButton
+        //
+        CancelExportButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
+        CancelExportButton.Name = "CancelExportButton";
+        CancelExportButton.Text = "Cancel";
+        CancelExportButton.ToolTipText = "Stop saving (Esc)";
+        CancelExportButton.Visible = false;
+        CancelExportButton.Click += CancelExportButton_Click;
+        //
+        // FrameBox
+        //
+        FrameBox.BackColor = Color.Black;
+        FrameBox.Dock = DockStyle.Fill;
+        FrameBox.Location = new Point(0, 29);
+        FrameBox.Name = "FrameBox";
+        FrameBox.Size = new Size(1000, 449);
+        FrameBox.SizeMode = PictureBoxSizeMode.Zoom;
+        FrameBox.TabIndex = 1;
+        FrameBox.TabStop = false;
+        FrameBox.Paint += FrameBox_Paint;
+        //
+        // Timeline
+        //
+        Timeline.Dock = DockStyle.Bottom;
+        Timeline.Location = new Point(0, 478);
+        Timeline.Name = "Timeline";
+        Timeline.Size = new Size(1000, 120);
+        Timeline.TabIndex = 2;
+        Timeline.PlayheadMoved += Timeline_PlayheadMoved;
+        Timeline.SegmentSelected += Timeline_SegmentSelected;
+        Timeline.TrimRequested += Timeline_TrimRequested;
+        //
+        // StatusBar
+        //
+        StatusBar.Items.AddRange(new ToolStripItem[] { StatusLabel, NoticeLabel });
+        StatusBar.Location = new Point(0, 598);
+        StatusBar.Name = "StatusBar";
+        StatusBar.Size = new Size(1000, 22);
+        StatusBar.TabIndex = 3;
+        //
+        // StatusLabel
+        //
+        StatusLabel.Name = "StatusLabel";
+        StatusLabel.Spring = true;
+        StatusLabel.TextAlign = ContentAlignment.MiddleLeft;
+        //
+        // NoticeLabel
+        //
+        NoticeLabel.Name = "NoticeLabel";
+        //
+        // PlaybackTimer
+        //
+        PlaybackTimer.Interval = 33;
+        PlaybackTimer.Tick += PlaybackTimer_Tick;
+        //
+        // NoticeTimer
+        //
+        NoticeTimer.Tick += NoticeTimer_Tick;
+        //
+        // VideoEditorForm
+        //
+        AllowDrop = true;
+        AutoScaleDimensions = new SizeF(96F, 96F);
+        AutoScaleMode = AutoScaleMode.Dpi;
+        ClientSize = new Size(1000, 620);
+        Controls.Add(FrameBox);
+        Controls.Add(Timeline);
+        Controls.Add(StatusBar);
+        Controls.Add(Tools);
+        KeyPreview = true;
+        MinimumSize = new Size(560, 400);
+        Name = "VideoEditorForm";
+        StartPosition = FormStartPosition.Manual;
+        Text = "Video editor";
+        DragDrop += VideoEditorForm_DragDrop;
+        DragEnter += VideoEditorForm_DragEnter;
+        FormClosing += VideoEditorForm_FormClosing;
+        FormClosed += VideoEditorForm_FormClosed;
+        Tools.ResumeLayout(false);
+        Tools.PerformLayout();
+        ((System.ComponentModel.ISupportInitialize)FrameBox).EndInit();
+        StatusBar.ResumeLayout(false);
+        StatusBar.PerformLayout();
+        ResumeLayout(false);
+        PerformLayout();
+    }
+
+    #endregion
+
+    private ToolStrip Tools;
+    private ToolStripButton OpenButton;
+    private ToolStripSeparator OpenSeparator;
+    private ToolStripButton PlayButton;
+    private ToolStripSeparator PlaySeparator;
+    private ToolStripButton SplitButton;
+    private ToolStripButton DeleteButton;
+    private ToolStripSeparator EditSeparator;
+    private ToolStripButton UndoButton;
+    private ToolStripButton RedoButton;
+    private ToolStripSeparator UndoSeparator;
+    private ToolStripButton ExportButton;
+    private ToolStripProgressBar ExportProgress;
+    private ToolStripButton CancelExportButton;
+    private PictureBox FrameBox;
+    private VideoTimelineControl Timeline;
+    private StatusStrip StatusBar;
+    private ToolStripStatusLabel StatusLabel;
+    private ToolStripStatusLabel NoticeLabel;
+    private System.Windows.Forms.Timer PlaybackTimer;
+    private System.Windows.Forms.Timer NoticeTimer;
+}

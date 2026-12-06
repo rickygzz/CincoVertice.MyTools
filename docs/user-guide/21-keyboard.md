@@ -26,3 +26,7 @@ Click a key to see, under the keyboard, every hotkey on it, with the ones of the
 A **dead key** is in red: it types nothing itself, but puts its accent on the next letter you type, as ´ then e for é.
 
 Click a key to see, under the keyboard, each character it types with its Unicode number (`U+20AC` for €), which you can select and copy.
+
+---
+
+← Previous: [Regex Tester](20-regex-tester.md) | [Contents](README.md) | Next: [Video Editor](22-video-editor.md) →

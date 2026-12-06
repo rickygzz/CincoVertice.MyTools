@@ -1,0 +1,583 @@
+﻿using System.ComponentModel;
+using CincoVertice.MyTools.Ui.VideoEditor.Interfaces;
+using CincoVertice.MyTools.Ui.VideoEditor.Models;
+using CincoVertice.MyTools.Ui.VideoEditor.Services;
+using CincoVertice.MyTools.Ui.VideoEditor.Views;
+
+namespace CincoVertice.MyTools.Ui.VideoEditor.Presenters;
+
+/// <summary>
+///     Cuts a video into the parts to keep: split at the playhead, delete a part, drag a part's edges to trim it, with
+///     undo; then saves the parts, one after the other, as an MP4 or a GIF. The file opened is never changed.
+/// </summary>
+public sealed class VideoEditorPresenter : IDisposable
+{
+    public const string Title = "Video editor";
+
+    /// <summary>How high the timeline's pictures are asked for, in pixels.</summary>
+    public const int ThumbnailHeight = 72;
+
+    /// <summary>The most pictures the timeline gets, however long the video.</summary>
+    public const int MaxThumbnails = 120;
+
+    /// <summary>How many pictures are asked for at once, shown as each batch comes.</summary>
+    public const int ThumbnailBatch = 12;
+
+    // The frame shown is made no larger than this, which is plenty for the window
+    private const int MaxFrameSize = 1280;
+
+    private readonly IVideoEditorView _view;
+    private readonly IVideoSource _source;
+    private readonly TimeProvider _time;
+    private readonly Stack<IReadOnlyList<VideoSegmentModel>> _undo = new();
+    private readonly Stack<IReadOnlyList<VideoSegmentModel>> _redo = new();
+    private readonly List<VideoThumbnailModel> _thumbnails = [];
+
+    private VideoInfoModel? _video;
+    private IReadOnlyList<VideoSegmentModel> _segments = [];
+
+    // What was saved last, or opened: anything else is a change the user is asked about before it's lost
+    private IReadOnlyList<VideoSegmentModel> _saved = [];
+    private int? _selected;
+    private TimeSpan _playhead;
+
+    // The parts as they were when an edge started being dragged, for its one undo step
+    private IReadOnlyList<VideoSegmentModel>? _beforeTrim;
+
+    // Playing: from where, and since when
+    private bool _isPlaying;
+    private TimeSpan _playFrom;
+    private long _playStarted;
+
+    // One frame asked for at a time; the time wanted last is asked for when it comes
+    private bool _isReadingFrame;
+    private TimeSpan? _frameWanted;
+
+    // Pictures of an older video that come late are dropped
+    private int _opened;
+
+    private CancellationTokenSource? _export;
+    private string _openFolder = string.Empty;
+
+    public VideoEditorPresenter(IVideoEditorView view, IVideoSource source, TimeProvider time)
+    {
+        _view = view;
+        _source = source;
+        _time = time;
+    }
+
+    private TimeSpan Length => VideoCuts.LengthOf(_segments);
+
+    private bool IsChanged => _video is not null && !_segments.SequenceEqual(_saved);
+
+    private bool IsExporting => _export is not null;
+
+    private string Name => _video is null ? string.Empty : Path.GetFileName(_video.Path);
+
+    public void Start()
+    {
+        _view.OpenRequested += OnOpenRequested;
+        _view.FileDropped += OnFileDropped;
+        _view.PlayheadMoved += OnPlayheadMoved;
+        _view.StepRequested += OnStepRequested;
+        _view.SegmentSelected += OnSegmentSelected;
+        _view.TrimRequested += OnTrimRequested;
+        _view.SplitRequested += OnSplitRequested;
+        _view.DeleteRequested += OnDeleteRequested;
+        _view.UndoRequested += OnUndoRequested;
+        _view.RedoRequested += OnRedoRequested;
+        _view.PlayToggled += OnPlayToggled;
+        _view.PlaybackTicked += OnPlaybackTicked;
+        _view.ExportRequested += OnExportRequested;
+        _view.ExportCancelled += OnExportCancelled;
+        _view.CloseRequested += OnCloseRequested;
+
+        _view.ShowVideo(null);
+        _view.ShowSegments(_segments, null);
+        _view.ShowPlaying(false);
+        _view.ShowExporting(null);
+        ShowAll();
+    }
+
+    /// <summary>Opens a video, asking first when the changes to the one open would be lost.</summary>
+    public async Task OpenAsync(string path)
+    {
+        if (IsExporting || (IsChanged && !_view.Confirm($"Open another video, without saving the changes to {Name}?")))
+        {
+            return;
+        }
+
+        StopPlaying();
+        VideoInfoModel video;
+
+        try
+        {
+            video = await _source.OpenAsync(path);
+        }
+        catch (VideoException ex)
+        {
+            _view.ShowProblem($"{Path.GetFileName(path)} can't be opened: {ex.Message}");
+
+            return;
+        }
+
+        int opened = ++_opened;
+        _video = video;
+        _openFolder = Path.GetDirectoryName(path) ?? string.Empty;
+        _segments = VideoCuts.Whole(video.Duration);
+        _saved = _segments;
+        _undo.Clear();
+        _redo.Clear();
+        _selected = null;
+        _playhead = TimeSpan.Zero;
+        _thumbnails.Clear();
+
+        _view.ShowVideo(video);
+        _view.ShowThumbnails([]);
+        _view.ShowSegments(_segments, null);
+        ShowAll();
+        await ReadThumbnailsAsync(opened, video);
+    }
+
+    public void Dispose()
+    {
+        _export?.Cancel();
+        _source.Dispose();
+    }
+
+    /// <summary>The times of the file the timeline's pictures are of: evenly, about one a second.</summary>
+    public static IReadOnlyList<TimeSpan> ThumbnailTimes(TimeSpan duration)
+    {
+        int count = Math.Clamp((int)Math.Ceiling(duration.TotalSeconds), 8, MaxThumbnails);
+
+        return [.. Enumerable.Range(0, count).Select(index => TimeSpan.FromTicks(duration.Ticks * (2 * index + 1) / (2 * count)))];
+    }
+
+    private async Task ReadThumbnailsAsync(int opened, VideoInfoModel video)
+    {
+        IReadOnlyList<TimeSpan> times = ThumbnailTimes(video.Duration);
+
+        for (int first = 0; first < times.Count; first += ThumbnailBatch)
+        {
+            TimeSpan[] batch = [.. times.Skip(first).Take(ThumbnailBatch)];
+            IReadOnlyList<byte[]> images;
+
+            try
+            {
+                images = await _source.FramesAtAsync(batch, ThumbnailHeight);
+            }
+            catch (VideoException)
+            {
+                // The timeline works without its pictures
+                return;
+            }
+
+            if (opened != _opened)
+            {
+                return;
+            }
+
+            _thumbnails.AddRange(batch.Zip(images, (time, image) => new VideoThumbnailModel(time, image)));
+            _view.ShowThumbnails([.. _thumbnails]);
+        }
+    }
+
+    private async void OnOpenRequested(object? sender, EventArgs e)
+    {
+        if (_view.AskOpenPath(_openFolder) is string path)
+        {
+            await OpenAsync(path);
+        }
+    }
+
+    private async void OnFileDropped(object? sender, string path) => await OpenAsync(path);
+
+    private void OnPlayheadMoved(object? sender, TimeSpan time) => MoveTo(time);
+
+    private void OnStepRequested(object? sender, VideoStep step)
+    {
+        if (_video is null)
+        {
+            return;
+        }
+
+        TimeSpan frame = TimeSpan.FromSeconds(1 / Math.Max(1, _video.FramesPerSecond));
+        TimeSpan second = TimeSpan.FromSeconds(1);
+
+        MoveTo(step switch
+        {
+            VideoStep.PreviousFrame => _playhead - frame,
+            VideoStep.NextFrame => _playhead + frame,
+            VideoStep.SecondBack => _playhead - second,
+            VideoStep.SecondForward => _playhead + second,
+            VideoStep.Start => TimeSpan.Zero,
+            _ => Length,
+        });
+    }
+
+    private void OnSegmentSelected(object? sender, int? index)
+    {
+        _selected = index is int chosen && chosen >= 0 && chosen < _segments.Count ? chosen : null;
+        _view.ShowSegments(_segments, _selected);
+        ShowAll();
+    }
+
+    private void OnTrimRequested(object? sender, VideoTrimModel trim)
+    {
+        if (_video is null || IsExporting)
+        {
+            return;
+        }
+
+        _beforeTrim ??= _segments;
+        _segments = VideoCuts.Trimmed(_segments, trim.Index, trim.IsStart, trim.SourceTime, _video.Duration);
+
+        if (trim.Index >= 0 && trim.Index < _segments.Count)
+        {
+            // The playhead on the edge dragged, so the frame shown is the one the part starts or ends with
+            VideoSegmentModel segment = _segments[trim.Index];
+            _playhead = trim.IsStart
+                ? VideoCuts.StartOf(_segments, trim.Index)
+                : VideoCuts.StartOf(_segments, trim.Index) + segment.Duration;
+            _selected = trim.Index;
+        }
+
+        if (trim.IsDone)
+        {
+            IReadOnlyList<VideoSegmentModel> before = _beforeTrim;
+            _beforeTrim = null;
+
+            if (!before.SequenceEqual(_segments))
+            {
+                _undo.Push(before);
+                _redo.Clear();
+            }
+        }
+
+        RebasePlaying();
+        _view.ShowSegments(_segments, _selected);
+        ShowAll();
+    }
+
+    private void OnSplitRequested(object? sender, EventArgs e)
+    {
+        if (_video is not null && !IsExporting && VideoCuts.CanSplit(_segments, _playhead))
+        {
+            _selected = null;
+            Commit(VideoCuts.Split(_segments, _playhead));
+        }
+    }
+
+    private void OnDeleteRequested(object? sender, EventArgs e)
+    {
+        if (_video is null || IsExporting || _segments.Count < 2)
+        {
+            return;
+        }
+
+        // The part selected, or else the one at the playhead
+        int index = _selected ?? VideoCuts.At(_segments, _playhead).Index;
+        IReadOnlyList<VideoSegmentModel> kept = VideoCuts.Delete(_segments, index);
+
+        _selected = null;
+        Commit(kept);
+        MoveTo(VideoCuts.StartOf(_segments, Math.Min(index, _segments.Count - 1)));
+    }
+
+    private void OnUndoRequested(object? sender, EventArgs e)
+    {
+        if (!IsExporting && _undo.TryPop(out IReadOnlyList<VideoSegmentModel>? before))
+        {
+            _redo.Push(_segments);
+            Restore(before);
+        }
+    }
+
+    private void OnRedoRequested(object? sender, EventArgs e)
+    {
+        if (!IsExporting && _redo.TryPop(out IReadOnlyList<VideoSegmentModel>? after))
+        {
+            _undo.Push(_segments);
+            Restore(after);
+        }
+    }
+
+    private void OnPlayToggled(object? sender, EventArgs e)
+    {
+        if (_isPlaying)
+        {
+            StopPlaying();
+            ShowAll();
+
+            return;
+        }
+
+        if (_video is null)
+        {
+            return;
+        }
+
+        // From the start again once at the end
+        if (_playhead >= Length)
+        {
+            _playhead = TimeSpan.Zero;
+        }
+
+        _isPlaying = true;
+        RebasePlaying();
+        _view.ShowPlaying(true);
+        ShowAll();
+    }
+
+    private void OnPlaybackTicked(object? sender, EventArgs e)
+    {
+        if (!_isPlaying)
+        {
+            return;
+        }
+
+        _playhead = _playFrom + _time.GetElapsedTime(_playStarted);
+
+        if (_playhead >= Length)
+        {
+            _playhead = Length;
+            StopPlaying();
+        }
+
+        ShowAll();
+    }
+
+    private async void OnExportRequested(object? sender, EventArgs e)
+    {
+        if (_video is null || IsExporting)
+        {
+            return;
+        }
+
+        StopPlaying();
+        string suggested = $"{Path.GetFileNameWithoutExtension(_video.Path)} (edited).mp4";
+
+        if (_view.AskExportPath(suggested, Path.GetDirectoryName(_video.Path) ?? string.Empty) is not string path)
+        {
+            return;
+        }
+
+        // The file open is read while the new one is written, and stays as it was
+        if (string.Equals(Path.GetFullPath(path), Path.GetFullPath(_video.Path), StringComparison.OrdinalIgnoreCase))
+        {
+            _view.ShowProblem($"Choose another name: {Name} is the video being edited, which stays as it was.");
+
+            return;
+        }
+
+        IReadOnlyList<VideoSegmentModel> segments = _segments;
+        using var export = new CancellationTokenSource();
+        _export = export;
+        _view.ShowExporting(0);
+        ShowAll();
+
+        try
+        {
+            await _source.ExportAsync(segments, path, new Reporter(_view), export.Token);
+            _saved = segments;
+            _view.ShowNotice($"Saved {Path.GetFileName(path)}");
+        }
+        catch (OperationCanceledException)
+        {
+            _view.ShowNotice("Not saved: cancelled");
+        }
+        catch (VideoException ex)
+        {
+            _view.ShowProblem($"{Path.GetFileName(path)} couldn't be saved: {ex.Message}");
+        }
+        finally
+        {
+            _export = null;
+            _view.ShowExporting(null);
+            ShowAll();
+        }
+    }
+
+    private void OnExportCancelled(object? sender, EventArgs e) => _export?.Cancel();
+
+    private void OnCloseRequested(object? sender, CancelEventArgs e)
+    {
+        if (IsExporting)
+        {
+            if (_view.Confirm($"{Name} is being saved. Stop saving it, and close?"))
+            {
+                _export?.Cancel();
+            }
+            else
+            {
+                e.Cancel = true;
+            }
+
+            return;
+        }
+
+        if (IsChanged && !_view.Confirm($"Close without saving the changes to {Name}?"))
+        {
+            e.Cancel = true;
+        }
+    }
+
+    private void Commit(IReadOnlyList<VideoSegmentModel> segments)
+    {
+        if (segments.SequenceEqual(_segments))
+        {
+            return;
+        }
+
+        _undo.Push(_segments);
+        _redo.Clear();
+        _segments = segments;
+        AfterChange();
+    }
+
+    private void Restore(IReadOnlyList<VideoSegmentModel> segments)
+    {
+        _segments = segments;
+        _selected = null;
+        AfterChange();
+    }
+
+    private void AfterChange()
+    {
+        if (_playhead > Length)
+        {
+            _playhead = Length;
+        }
+
+        RebasePlaying();
+        _view.ShowSegments(_segments, _selected);
+        ShowAll();
+    }
+
+    private void MoveTo(TimeSpan time)
+    {
+        if (_video is null)
+        {
+            return;
+        }
+
+        _playhead = time < TimeSpan.Zero ? TimeSpan.Zero : time > Length ? Length : time;
+        RebasePlaying();
+        ShowAll();
+    }
+
+    // Playing goes on from the playhead, wherever it was put
+    private void RebasePlaying()
+    {
+        _playFrom = _playhead;
+        _playStarted = _time.GetTimestamp();
+    }
+
+    private void StopPlaying()
+    {
+        if (_isPlaying)
+        {
+            _isPlaying = false;
+            _view.ShowPlaying(false);
+        }
+    }
+
+    private void ShowAll()
+    {
+        _view.ShowTitle(_video is null ? Title : $"{Name}{(IsChanged ? " *" : string.Empty)} - {Title}");
+        _view.ShowPlayhead(_playhead);
+        _view.ShowCommands(new VideoCommandsModel(
+            CanPlay: _video is not null && !IsExporting,
+            CanSplit: _video is not null && !IsExporting && VideoCuts.CanSplit(_segments, _playhead),
+            CanDelete: _video is not null && !IsExporting && _segments.Count > 1,
+            CanUndo: !IsExporting && _undo.Count > 0,
+            CanRedo: !IsExporting && _redo.Count > 0,
+            CanExport: _video is not null && !IsExporting));
+        _view.ShowStatus(Status());
+        ShowFrame();
+    }
+
+    private string Status()
+    {
+        if (_video is null)
+        {
+            return "Open a video (Ctrl+O), or drop one here.";
+        }
+
+        string status = $"{VideoCuts.Format(_playhead)} / {VideoCuts.Format(Length)}";
+
+        if (_segments.Count > 1 || Length != _video.Duration)
+        {
+            status += $"   {_segments.Count} {(_segments.Count == 1 ? "part" : "parts")} kept of"
+                + $" {VideoCuts.Format(_video.Duration)}";
+        }
+
+        return status;
+    }
+
+    private async void ShowFrame()
+    {
+        if (_video is null)
+        {
+            _view.ShowFrame(null);
+
+            return;
+        }
+
+        (int index, TimeSpan source) = VideoCuts.At(_segments, _playhead);
+
+        // The end of a part is past its last frame: that frame, then
+        VideoSegmentModel segment = _segments[index];
+        TimeSpan last = segment.End - TimeSpan.FromMilliseconds(1);
+        _frameWanted = source > last ? (last > segment.Start ? last : segment.Start) : source;
+
+        if (_isReadingFrame)
+        {
+            return;
+        }
+
+        _isReadingFrame = true;
+
+        try
+        {
+            while (_frameWanted is TimeSpan wanted)
+            {
+                _frameWanted = null;
+                int opened = _opened;
+                (int width, int height) = FrameSize(_video);
+                byte[] image;
+
+                try
+                {
+                    image = await _source.FrameAtAsync(wanted, width, height);
+                }
+                catch (VideoException)
+                {
+                    continue;
+                }
+
+                if (opened == _opened)
+                {
+                    _view.ShowFrame(image);
+                }
+            }
+        }
+        finally
+        {
+            _isReadingFrame = false;
+        }
+    }
+
+    private static (int Width, int Height) FrameSize(VideoInfoModel video)
+    {
+        double scale = Math.Min(1, (double)MaxFrameSize / Math.Max(video.Width, video.Height));
+
+        return (Math.Max(1, (int)(video.Width * scale)), Math.Max(1, (int)(video.Height * scale)));
+    }
+
+    // Straight to the view: the source reports on the thread that started the save
+    private sealed class Reporter(IVideoEditorView view) : IProgress<double>
+    {
+        public void Report(double value) => view.ShowExporting(Math.Clamp(value, 0, 100));
+    }
+}
