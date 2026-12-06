@@ -1014,6 +1014,7 @@ partial class DiagramEditorForm
         // LineWidthComboBox
         //
         LineWidthComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
+        LineWidthComboBox.FlatStyle = FlatStyle.System;
         LineWidthComboBox.Name = "LineWidthComboBox";
         LineWidthComboBox.Size = new Size(60, 23);
         LineWidthComboBox.ToolTipText = "Line width";
@@ -1052,6 +1053,7 @@ partial class DiagramEditorForm
         // FontSizeComboBox
         //
         FontSizeComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
+        FontSizeComboBox.FlatStyle = FlatStyle.System;
         FontSizeComboBox.Name = "FontSizeComboBox";
         FontSizeComboBox.Size = new Size(60, 23);
         FontSizeComboBox.ToolTipText = "Text size";
@@ -1089,6 +1091,7 @@ partial class DiagramEditorForm
         // TextOutlineWidthComboBox
         //
         TextOutlineWidthComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
+        TextOutlineWidthComboBox.FlatStyle = FlatStyle.System;
         TextOutlineWidthComboBox.Name = "TextOutlineWidthComboBox";
         TextOutlineWidthComboBox.Size = new Size(70, 23);
         TextOutlineWidthComboBox.ToolTipText = "Width of the edge around the text's letters";
@@ -1101,6 +1104,7 @@ partial class DiagramEditorForm
         // RoutingComboBox
         //
         RoutingComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
+        RoutingComboBox.FlatStyle = FlatStyle.System;
         RoutingComboBox.Name = "RoutingComboBox";
         RoutingComboBox.Size = new Size(70, 23);
         RoutingComboBox.ToolTipText = "How connectors go between shapes";
@@ -1109,6 +1113,7 @@ partial class DiagramEditorForm
         // ArrowHeadsComboBox
         //
         ArrowHeadsComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
+        ArrowHeadsComboBox.FlatStyle = FlatStyle.System;
         ArrowHeadsComboBox.Name = "ArrowHeadsComboBox";
         ArrowHeadsComboBox.Size = new Size(105, 23);
         ArrowHeadsComboBox.ToolTipText = "Which ends of a connector have an arrow";

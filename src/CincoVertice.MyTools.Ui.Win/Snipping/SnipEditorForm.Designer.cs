@@ -299,6 +299,7 @@ partial class SnipEditorForm
         // SizeComboBox
         //
         SizeComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
+        SizeComboBox.FlatStyle = FlatStyle.System;
         SizeComboBox.Name = "SizeComboBox";
         SizeComboBox.Size = new Size(70, 23);
         SizeComboBox.ToolTipText = "Line width, or text size, in pixels (- and +)";
@@ -307,6 +308,7 @@ partial class SnipEditorForm
         // TransparencyComboBox
         // 
         TransparencyComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
+        TransparencyComboBox.FlatStyle = FlatStyle.System;
         TransparencyComboBox.Name = "TransparencyComboBox";
         TransparencyComboBox.Size = new Size(60, 23);
         TransparencyComboBox.ToolTipText = "Transparency";
@@ -342,6 +344,7 @@ partial class SnipEditorForm
         // CornerRadiusComboBox
         //
         CornerRadiusComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
+        CornerRadiusComboBox.FlatStyle = FlatStyle.System;
         CornerRadiusComboBox.Name = "CornerRadiusComboBox";
         CornerRadiusComboBox.Size = new Size(70, 23);
         CornerRadiusComboBox.ToolTipText = "How round the corners are";
@@ -373,6 +376,7 @@ partial class SnipEditorForm
         // TextOutlineWidthComboBox
         //
         TextOutlineWidthComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
+        TextOutlineWidthComboBox.FlatStyle = FlatStyle.System;
         TextOutlineWidthComboBox.Name = "TextOutlineWidthComboBox";
         TextOutlineWidthComboBox.Size = new Size(70, 23);
         TextOutlineWidthComboBox.ToolTipText = "Width of the edge around the text's letters";

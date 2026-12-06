@@ -174,6 +174,7 @@ partial class ZoneEditorForm
         // GapComboBox
         //
         GapComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
+        GapComboBox.FlatStyle = FlatStyle.System;
         GapComboBox.Name = "GapComboBox";
         GapComboBox.Size = new Size(70, 25);
         GapComboBox.ToolTipText = "Space between zones and around them, in pixels of the screen";
@@ -187,6 +188,7 @@ partial class ZoneEditorForm
         // MonitorComboBox
         //
         MonitorComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
+        MonitorComboBox.FlatStyle = FlatStyle.System;
         MonitorComboBox.Name = "MonitorComboBox";
         MonitorComboBox.Size = new Size(260, 25);
         MonitorComboBox.ToolTipText = "The default layout, or a monitor's own";
