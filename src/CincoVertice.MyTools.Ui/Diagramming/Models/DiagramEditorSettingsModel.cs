@@ -25,4 +25,21 @@ public sealed record DiagramEditorSettingsModel(
     bool IsLayersPanelVisible = false,
     string? Theme = null,
     IReadOnlyList<Color>? RecentColors = null,
-    IReadOnlyList<string>? RecentFiles = null);
+    IReadOnlyList<string>? RecentFiles = null)
+{
+    /// <summary>
+    ///     The editor's own defaults, when there are neither saved settings nor a defaults file shipped with the app
+    ///     (<see cref="Interfaces.IDiagramEditorSettingsStore.LoadDefaults"/>): white shapes with a dark gray border,
+    ///     elbow connectors with a head at their end, the properties panel shown.
+    /// </summary>
+    public static DiagramEditorSettingsModel Default { get; } = new(
+        new DiagramStyleModel(
+            Color.FromArgb(255, 255, 255),
+            Color.FromArgb(64, 64, 64),
+            2,
+            false,
+            Color.FromArgb(0, 0, 0),
+            14),
+        DiagramRouting.Elbow,
+        DiagramArrowHeads.End);
+}

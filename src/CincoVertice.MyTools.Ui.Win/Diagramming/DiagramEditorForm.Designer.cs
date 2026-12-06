@@ -171,6 +171,8 @@ partial class DiagramEditorForm
         TopLeftMenuItem = new ToolStripMenuItem();
         CenterMenuItem = new ToolStripMenuItem();
         ZoomResetMenuItem = new ToolStripMenuItem();
+        ResetSettingsSeparator = new ToolStripSeparator();
+        ResetSettingsMenuItem = new ToolStripMenuItem();
         Canvas = new DiagramCanvasControl();
         TextInputBox = new RichTextBox();
         PropertiesPanel = new Panel();
@@ -1950,7 +1952,7 @@ partial class DiagramEditorForm
         //
         ViewDropDownButton.Alignment = ToolStripItemAlignment.Right;
         ViewDropDownButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
-        ViewDropDownButton.DropDownItems.AddRange(new ToolStripItem[] { TopLeftMenuItem, CenterMenuItem, ZoomResetMenuItem });
+        ViewDropDownButton.DropDownItems.AddRange(new ToolStripItem[] { TopLeftMenuItem, CenterMenuItem, ZoomResetMenuItem, ResetSettingsSeparator, ResetSettingsMenuItem });
         ViewDropDownButton.Name = "ViewDropDownButton";
         ViewDropDownButton.Overflow = ToolStripItemOverflow.Never;
         ViewDropDownButton.Text = "View";
@@ -1979,6 +1981,18 @@ partial class DiagramEditorForm
         ZoomResetMenuItem.Tag = "ZoomReset";
         ZoomResetMenuItem.Text = "Zoom to 100%";
         ZoomResetMenuItem.Click += CommandButton_Click;
+        //
+        // ResetSettingsSeparator
+        //
+        ResetSettingsSeparator.Name = "ResetSettingsSeparator";
+        //
+        // ResetSettingsMenuItem
+        //
+        ResetSettingsMenuItem.Name = "ResetSettingsMenuItem";
+        ResetSettingsMenuItem.Tag = "ResetSettings";
+        ResetSettingsMenuItem.Text = "Reset settings to default...";
+        ResetSettingsMenuItem.ToolTipText = "The style of new shapes, the theme, routing, arrow heads and the side panel as they were at first";
+        ResetSettingsMenuItem.Click += CommandButton_Click;
         //
         // ZoomLabel
         //
@@ -2197,6 +2211,8 @@ partial class DiagramEditorForm
     private ToolStripMenuItem TopLeftMenuItem;
     private ToolStripMenuItem CenterMenuItem;
     private ToolStripMenuItem ZoomResetMenuItem;
+    private ToolStripSeparator ResetSettingsSeparator;
+    private ToolStripMenuItem ResetSettingsMenuItem;
     private DiagramCanvasControl Canvas;
     private RichTextBox TextInputBox;
     private Panel PropertiesPanel;

@@ -335,6 +335,22 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
         }
     }
 
+    public bool AskResetSettings()
+    {
+        DialogResult answer = MessageBox.Show(
+            this,
+            "Put the diagram editor's settings back to their defaults?\n\n"
+            + "The style of new shapes and connectors, the theme of new diagrams, routing, arrow heads and the side "
+            + "panel go back to how they were at first. Your diagrams, recent files and colors, and the window's size "
+            + "stay as they are.",
+            WindowTitle,
+            MessageBoxButtons.OKCancel,
+            MessageBoxIcon.Question,
+            MessageBoxDefaultButton.Button2);
+
+        return answer == DialogResult.OK;
+    }
+
     public bool AskApplyTheme(string theme)
     {
         DialogResult answer = MessageBox.Show(

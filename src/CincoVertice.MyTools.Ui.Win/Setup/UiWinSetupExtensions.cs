@@ -217,7 +217,9 @@ public static class UiWinSetupExtensions
         services.AddSingleton<IDiagramPdfExporter, PdfDiagramExporter>();
         services.AddSingleton<IDiagramPngExporter, PngDiagramExporter>();
         services.AddSingleton<IDiagramEditorSettingsStore>(_ =>
-            new JsonFileDiagramEditorSettingsStore(OpenDiagramEditorAction.SettingsFilePath));
+            new JsonFileDiagramEditorSettingsStore(
+                OpenDiagramEditorAction.SettingsFilePath,
+                OpenDiagramEditorAction.DefaultsFilePath));
         services.AddSingleton<IDiagramRecoveryStore>(_ =>
             new FolderDiagramRecoveryStore(OpenDiagramEditorAction.RecoveryFolder));
         services.AddSingleton(_ => RobotoFontInstaller.ForCurrentUser());

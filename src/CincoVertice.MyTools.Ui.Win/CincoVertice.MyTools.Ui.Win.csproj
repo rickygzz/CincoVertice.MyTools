@@ -38,6 +38,9 @@
     <Content Include="..\..\docs\user-guide\**\*" Link="docs\user-guide\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <!-- The diagram editor's shape libraries, a folder per library, which its images panel offers -->
     <Content Include="Diagramming\Library\**\*.svg" Link="library\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <!-- The diagram editor's defaults, which a new user starts with and Reset settings goes back to; outside config,
+         so an update replaces them and never the user's own settings -->
+    <Content Include="Diagramming\Defaults\diagrameditor.json" Link="defaults\diagrameditor.json" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
 
   <ItemGroup>

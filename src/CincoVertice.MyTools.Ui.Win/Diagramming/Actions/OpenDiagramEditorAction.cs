@@ -53,6 +53,13 @@ public sealed class OpenDiagramEditorAction : IAppAction
     public static string SettingsFilePath { get; } =
         Path.Combine(AppContext.BaseDirectory, "config", "diagrameditor.json");
 
+    /// <summary>
+    ///     The defaults that come with the app, in the same form, next to the exe: defaults\diagrameditor.json, from
+    ///     Diagramming\Defaults in the source. Outside config, so an update replaces it and never the user's settings.
+    /// </summary>
+    public static string DefaultsFilePath { get; } =
+        Path.Combine(AppContext.BaseDirectory, "defaults", "diagrameditor.json");
+
     /// <summary>Where the images inserted are kept, to insert again: config\images.</summary>
     public static string ImagesFolder { get; } = Path.Combine(AppContext.BaseDirectory, "config", "images");
 

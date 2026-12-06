@@ -93,20 +93,14 @@ public sealed class DiagramEditorPresenter
     private DiagramTool _tool = DiagramTool.Select;
 
     // What new shapes and connectors get
-    private DiagramStyleModel _style = new(
-        Color.FromArgb(255, 255, 255),
-        Color.FromArgb(64, 64, 64),
-        2,
-        false,
-        Color.FromArgb(0, 0, 0),
-        14);
+    private DiagramStyleModel _style = DiagramEditorSettingsModel.Default.Style;
 
     // Kept by Copy style, only in this window. A connector's style has no fill to give
     private DiagramStyleModel? _copiedStyle;
     private bool _copiedStyleHasFill;
 
-    private DiagramRouting _routing = DiagramRouting.Elbow;
-    private DiagramArrowHeads _heads = DiagramArrowHeads.End;
+    private DiagramRouting _routing = DiagramEditorSettingsModel.Default.Routing;
+    private DiagramArrowHeads _heads = DiagramEditorSettingsModel.Default.Heads;
     // The side panel's tabs: one at most is shown
     private bool _isPropertiesPanelVisible = true;
     private bool _isImagesPanelVisible;
@@ -202,7 +196,8 @@ public sealed class DiagramEditorPresenter
         _pdfExporter = pdfExporter;
         _pngExporter = pngExporter;
 
-        Apply(settingsStore.Load());
+        // A new user starts with the defaults shipped with the app
+        Apply(settingsStore.Load() ?? settingsStore.LoadDefaults());
 
         // A new diagram has the theme chosen last
         _diagram = DiagramModel.Empty with { Theme = _themeForNew };
@@ -306,6 +301,22 @@ public sealed class DiagramEditorPresenter
             return;
         }
 
+        ApplyPreferences(saved);
+        _recentFiles = [.. (saved.RecentFiles ?? []).Take(MaxRecentFiles)];
+        _recentColors.AddRange((saved.RecentColors ?? []).Where(color => !color.IsEmpty).Take(MaxRecentColors));
+
+        if (saved.Window is { Size: { Width: > 0, Height: > 0 } })
+        {
+            _windowSize = saved.Window;
+        }
+    }
+
+    /// <summary>
+    ///     What the user chooses of the settings: how new shapes and connectors look, the theme of new diagrams and
+    ///     the panel shown. Not the recent files and colors, nor the window's size, which are history.
+    /// </summary>
+    private void ApplyPreferences(DiagramEditorSettingsModel saved)
+    {
         _style = saved.Style;
         // From before the panels were tabs, several can be on: properties first, then images
         _isPropertiesPanelVisible = saved.IsPropertiesPanelVisible;
@@ -323,13 +334,26 @@ public sealed class DiagramEditorPresenter
         }
 
         _themeForNew = saved.Theme;
-        _recentFiles = [.. (saved.RecentFiles ?? []).Take(MaxRecentFiles)];
-        _recentColors.AddRange((saved.RecentColors ?? []).Where(color => !color.IsEmpty).Take(MaxRecentColors));
+    }
 
-        if (saved.Window is { Size: { Width: > 0, Height: > 0 } })
+    /// <summary>
+    ///     After asking, the preferences go back to the defaults shipped with the app, or the editor's own, in this
+    ///     window at once and for the next ones; the diagram, the recent files and colors and the window's size stay.
+    /// </summary>
+    private void ResetSettings()
+    {
+        if (!_view.AskResetSettings())
         {
-            _windowSize = saved.Window;
+            return;
         }
+
+        ApplyPreferences(_settingsStore.LoadDefaults() ?? DiagramEditorSettingsModel.Default);
+        SaveSettings();
+        _view.ShowPropertiesPanel(_isPropertiesPanelVisible);
+        _view.ShowImagesPanel(_isImagesPanelVisible);
+        _view.ShowLayersPanel(_isLayersPanelVisible);
+        ShowSelectedStyle();
+        Refresh();
     }
 
     /// <param name="withRecentFiles">
@@ -2292,6 +2316,9 @@ public sealed class DiagramEditorPresenter
                 break;
             case DiagramCommand.SendToBack:
                 Reorder(selectedFirst: true);
+                break;
+            case DiagramCommand.ResetSettings:
+                ResetSettings();
                 break;
             case DiagramCommand.RotateRight or DiagramCommand.RotateLeft:
                 TurnSelected(shape => DiagramTurn.Rotated(shape, clockwise: command == DiagramCommand.RotateRight));

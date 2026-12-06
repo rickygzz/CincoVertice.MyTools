@@ -272,6 +272,10 @@ public interface IDiagramEditorView
     /// <returns>The SVG images to insert; none when the user cancels.</returns>
     IReadOnlyList<string> AskImagePaths();
 
+    /// <summary>Asks whether the editor's settings go back to their defaults, saying what changes and what doesn't.</summary>
+    /// <returns>True when the user agrees.</returns>
+    bool AskResetSettings();
+
     /// <returns>The Mermaid file (.mmd, .mermaid or Markdown) to import; null when the user cancels.</returns>
     string? AskMermaidOpenPath();
 

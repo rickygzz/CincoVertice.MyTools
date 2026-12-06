@@ -1,0 +1,20 @@
+// The diagram editor's defaults, shipped as defaults\diagrameditor.json next to the exe: what a new user starts with,
+// and what View > Reset settings to default goes back to. Users' own settings are in config\diagrameditor.json, which
+// an update never replaces. To change these, set up the editor as you want it and copy config\diagrameditor.json over
+// this file; its window size, recent files and recent colors are left out when it's read.
+{
+  "style": {
+    "fill": "#FFFFFF",
+    "line": "#404040",
+    "lineWidth": 2,
+    "dashed": false,
+    "textColor": "#000000",
+    "fontSize": 14,
+    "fontFamily": "Roboto"
+  },
+  "routing": "Elbow",
+  "heads": "End",
+  "propertiesPanel": true,
+  "imagesPanel": false,
+  "layersPanel": false
+}

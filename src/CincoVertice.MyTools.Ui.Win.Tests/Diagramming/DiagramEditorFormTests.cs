@@ -1237,6 +1237,8 @@ public class DiagramEditorFormTests
     {
         public DiagramEditorSettingsModel? Load() => null;
 
+        public DiagramEditorSettingsModel? LoadDefaults() => null;
+
         public void Save(DiagramEditorSettingsModel settings)
         {
         }

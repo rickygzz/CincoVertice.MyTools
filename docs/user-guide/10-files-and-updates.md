@@ -17,6 +17,7 @@ Everything below is in the `config` folder next to the exe unless noted.
 | `snipeditor.json` | After the first snip editor setting change | Snip editor tool choices and options |
 | `snipping.json` | After the first snip | The area snipped last, which a snip starts at with **Adjust the area before snipping** on |
 | `diagrameditor.json` | After diagram editor settings are saved | Diagram editor choices and window size, and whether its panels are shown |
+| `defaults\diagrameditor.json` next to the exe, not in `config` | Comes with the app | The diagram editor's settings for someone who has none yet, and what **View > Reset settings to default...** goes back to. An update replaces it; your own settings in `config` stay |
 | `images\` | When you first insert an image in the diagram editor | The images inserted, to insert again from its images panel, and `recent.json`, which were used last. You can add SVG files and folders of your own (see [Diagram Editor](05-diagram-editor.md#working-with-shapes)) |
 | `library\` next to the exe, not in `config` | Comes with the app | The diagram editor's shape libraries: flowchart, network, cloud and UML shapes. An update replaces them, so put images of your own in `config\images` instead |
 | `recovery\` | While a diagram editor window has changes that aren't saved | A copy of each window's unsaved diagram, deleted once it's saved or you choose not to save it; offered back the next time the diagram editor opens (see [Getting unsaved changes back](05-diagram-editor.md#getting-unsaved-changes-back)) |

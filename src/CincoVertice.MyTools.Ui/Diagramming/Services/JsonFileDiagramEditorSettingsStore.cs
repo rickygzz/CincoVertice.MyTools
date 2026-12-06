@@ -10,7 +10,8 @@ namespace CincoVertice.MyTools.Ui.Diagramming.Services;
 
 /// <summary>
 ///     The diagram editor's settings in a JSON file, read when an editor opens and written on every change. A missing
-///     or broken file gives no settings, so the editor starts with its defaults.
+///     or broken file gives no settings, so the editor starts with its defaults: those of a defaults file in the same
+///     form, shipped with the app outside config (so an update replaces it and never the user's settings), else its own.
 /// </summary>
 public sealed class JsonFileDiagramEditorSettingsStore : IDiagramEditorSettingsStore
 {
@@ -24,23 +25,35 @@ public sealed class JsonFileDiagramEditorSettingsStore : IDiagramEditorSettingsS
         AllowTrailingCommas = true,
     };
 
-    public JsonFileDiagramEditorSettingsStore(string filePath)
+    /// <param name="filePath">The user's settings, written on every change.</param>
+    /// <param name="defaultsPath">The defaults shipped with the app, only read; null for none.</param>
+    public JsonFileDiagramEditorSettingsStore(string filePath, string? defaultsPath = null)
     {
         FilePath = Path.GetFullPath(filePath);
+        DefaultsPath = defaultsPath is null ? null : Path.GetFullPath(defaultsPath);
     }
 
     public string FilePath { get; }
 
-    public DiagramEditorSettingsModel? Load()
+    public string? DefaultsPath { get; }
+
+    public DiagramEditorSettingsModel? Load() => Read(FilePath);
+
+    public DiagramEditorSettingsModel? LoadDefaults() =>
+        DefaultsPath is not null && Read(DefaultsPath) is { } defaults
+            ? defaults with { Window = null, RecentColors = null, RecentFiles = null }
+            : null;
+
+    private static DiagramEditorSettingsModel? Read(string path)
     {
         try
         {
-            if (!File.Exists(FilePath))
+            if (!File.Exists(path))
             {
                 return null;
             }
 
-            var file = JsonSerializer.Deserialize<SettingsFile>(File.ReadAllText(FilePath), _options);
+            var file = JsonSerializer.Deserialize<SettingsFile>(File.ReadAllText(path), _options);
 
             if (file?.Style is null)
             {

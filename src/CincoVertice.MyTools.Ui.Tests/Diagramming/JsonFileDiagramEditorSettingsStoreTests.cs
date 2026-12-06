@@ -42,6 +42,55 @@ public sealed class JsonFileDiagramEditorSettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void LoadDefaults_ReadsTheShippedFile_WithoutItsWindowAndRecentLists_AndNeverTheUsersFile()
+    {
+        // Arrange: a defaults file made by copying someone's settings, window and recent lists included
+        string defaults = Path.Combine(_folder, "defaults", "diagrameditor.json");
+        var copied = new JsonFileDiagramEditorSettingsStore(defaults);
+        copied.Save(new DiagramEditorSettingsModel(
+            _style,
+            DiagramRouting.Straight,
+            DiagramArrowHeads.Both,
+            IsPropertiesPanelVisible: false,
+            Window: new DiagramWindowSizeModel(new Size(900, 600), false),
+            IsLayersPanelVisible: true,
+            Theme: "Office",
+            RecentColors: [Color.Red],
+            RecentFiles: [@"C:\Diagrams\mine.svg"]));
+        var store = new JsonFileDiagramEditorSettingsStore(_store.FilePath, defaults);
+
+        // Act
+        DiagramEditorSettingsModel? read = store.LoadDefaults();
+
+        // Assert: the preferences, not the history; and the user's own settings are still none
+        Assert.Equal(
+            new DiagramEditorSettingsModel(
+                _style,
+                DiagramRouting.Straight,
+                DiagramArrowHeads.Both,
+                IsPropertiesPanelVisible: false,
+                IsLayersPanelVisible: true,
+                Theme: "Office"),
+            read);
+        Assert.Null(store.Load());
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("missing.json")]
+    [InlineData("broken.json")]
+    public void LoadDefaults_WithoutAFileThatCanBeRead_GivesNothing(string? name)
+    {
+        // Arrange
+        string? defaults = name is null ? null : Path.Combine(_folder, name);
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(Path.Combine(_folder, "broken.json"), "{ not json");
+
+        // Act & Assert
+        Assert.Null(new JsonFileDiagramEditorSettingsStore(_store.FilePath, defaults).LoadDefaults());
+    }
+
+    [Fact]
     public void Load_WithoutAFile_GivesNothing()
     {
         Assert.Null(_store.Load());

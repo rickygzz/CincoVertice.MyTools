@@ -66,6 +66,9 @@ public enum DiagramCommand
     /// <summary>Mirrors the selected shapes and images top to bottom, in their boxes.</summary>
     FlipVertical,
 
+    /// <summary>After asking, puts the style of new shapes, the theme, the routing, the heads and the panel back to their defaults.</summary>
+    ResetSettings,
+
     /// <summary>Makes the selected connectors work out their own corners again.</summary>
     ResetRoute,
 

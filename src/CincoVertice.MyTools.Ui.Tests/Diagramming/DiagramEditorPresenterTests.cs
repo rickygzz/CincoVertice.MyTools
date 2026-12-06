@@ -2576,6 +2576,116 @@ public class DiagramEditorPresenterTests
     }
 
     [Fact]
+    public void Settings_NoneSaved_TheShippedDefaultsAreUsed()
+    {
+        // Arrange: the defaults that come with the app, red dashed straight connectors with both heads
+        var defaults = new DiagramEditorSettingsModel(
+            DiagramEditorSettingsModel.Default.Style with { Line = Color.Red, Dashed = true },
+            DiagramRouting.Straight,
+            DiagramArrowHeads.Both,
+            IsPropertiesPanelVisible: false,
+            IsImagesPanelVisible: false,
+            IsLayersPanelVisible: true);
+        var view = new FakeView();
+
+        // Act
+        new DiagramEditorPresenter(
+            view, _store, new FakeSettingsStore(defaults: defaults), _exporter, _pngExporter, _catalog, _recovery, _picker)
+            .Start();
+
+        // Assert
+        Assert.Equal(defaults.Style, view.ShownStyle);
+        Assert.Equal((DiagramRouting.Straight, DiagramArrowHeads.Both), (view.ShownRouting, view.ShownHeads));
+        Assert.Equal((false, true), (view.PanelShown, view.LayersPanelShown));
+    }
+
+    [Fact]
+    public void Settings_SavedOnes_WinOverTheShippedDefaults()
+    {
+        // Arrange
+        var saved = DiagramEditorSettingsModel.Default with { Routing = DiagramRouting.Elbow };
+        var defaults = DiagramEditorSettingsModel.Default with { Routing = DiagramRouting.Straight };
+        var view = new FakeView();
+
+        // Act
+        new DiagramEditorPresenter(
+            view, _store, new FakeSettingsStore(saved, defaults), _exporter, _pngExporter, _catalog, _recovery, _picker)
+            .Start();
+
+        // Assert
+        Assert.Equal(DiagramRouting.Elbow, view.ShownRouting);
+    }
+
+    [Fact]
+    public void ResetSettings_Cancelled_ChangesNothing()
+    {
+        // Arrange
+        _view.SelectLineWidth(5);
+        int saves = _settings.Saved.Count;
+
+        // Act
+        _view.Command(DiagramCommand.ResetSettings);
+
+        // Assert
+        Assert.Equal(1, _view.ResetAsked);
+        Assert.Equal(saves, _settings.Saved.Count);
+        Assert.Equal(5, _view.ShownStyle!.LineWidth);
+    }
+
+    [Fact]
+    public void ResetSettings_PutsThePreferencesBack_ToTheShippedDefaults_KeepingTheHistoryAndTheDiagram()
+    {
+        // Arrange: someone's own settings, a diagram drawn
+        var window = new DiagramWindowSizeModel(new Size(900, 600), false);
+        var saved = new DiagramEditorSettingsModel(
+            DiagramEditorSettingsModel.Default.Style with { LineWidth = 6, FontSize = 30 },
+            DiagramRouting.Straight,
+            DiagramArrowHeads.None,
+            IsPropertiesPanelVisible: false,
+            Window: window,
+            IsLayersPanelVisible: true,
+            Theme: DiagramThemes.All[^1].Name,
+            RecentColors: [Color.Teal],
+            RecentFiles: [@"C:\Diagrams\a.svg"]);
+        var defaults = DiagramEditorSettingsModel.Default with { Heads = DiagramArrowHeads.Both };
+        var store = new FakeSettingsStore(saved, defaults);
+        var view = new FakeView { ResetAnswer = true };
+        var presenter = new DiagramEditorPresenter(
+            view, _store, store, _exporter, _pngExporter, _catalog, _recovery, _picker);
+        presenter.Start();
+        view.Tool(DiagramTool.Rectangle);
+        view.Drag(100, 100, 200, 150);
+        DiagramModel drawn = presenter.Diagram;
+
+        // Act
+        view.Command(DiagramCommand.ResetSettings);
+
+        // Assert: shown at once, saved, and the diagram, the window and the recent lists as they were
+        DiagramEditorSettingsModel kept = store.Saved[^1];
+        Assert.Equal(
+            (defaults.Style, defaults.Routing, defaults.Heads, (string?)null, true, false),
+            (kept.Style, kept.Routing, kept.Heads, kept.Theme, kept.IsPropertiesPanelVisible, kept.IsLayersPanelVisible));
+        Assert.Equal((window, Color.Teal, @"C:\Diagrams\a.svg"), (kept.Window, kept.RecentColors![0], kept.RecentFiles![0]));
+        Assert.Equal((DiagramRouting.Elbow, DiagramArrowHeads.Both), (view.ShownRouting, view.ShownHeads));
+        Assert.Equal((true, false), (view.PanelShown, view.LayersPanelShown));
+        Assert.Same(drawn, presenter.Diagram);
+    }
+
+    [Fact]
+    public void ResetSettings_WithoutShippedDefaults_UsesTheEditorsOwn()
+    {
+        // Arrange
+        _view.SelectLineWidth(7);
+        _view.ResetAnswer = true;
+
+        // Act
+        _view.Command(DiagramCommand.ResetSettings);
+
+        // Assert
+        Assert.Equal(DiagramEditorSettingsModel.Default.Style.LineWidth, _settings.Saved[^1].Style.LineWidth);
+    }
+
+    [Fact]
     public void Settings_ChangingSomethingElse_KeepsTheWindowsSizeThatWasSaved()
     {
         // Arrange
@@ -5688,11 +5798,15 @@ public class DiagramEditorPresenterTests
     private static Rectangle Moved(Rectangle box, int offset) =>
         new(box.X + offset, box.Y + offset, box.Width, box.Height);
 
-    private sealed class FakeSettingsStore(DiagramEditorSettingsModel? loaded = null) : IDiagramEditorSettingsStore
+    private sealed class FakeSettingsStore(
+        DiagramEditorSettingsModel? loaded = null,
+        DiagramEditorSettingsModel? defaults = null) : IDiagramEditorSettingsStore
     {
         public List<DiagramEditorSettingsModel> Saved { get; } = [];
 
         public DiagramEditorSettingsModel? Load() => loaded;
+
+        public DiagramEditorSettingsModel? LoadDefaults() => defaults;
 
         public void Save(DiagramEditorSettingsModel settings) => Saved.Add(settings);
     }
@@ -6786,6 +6900,18 @@ public class DiagramEditorPresenterTests
         public string? MermaidToOpen { get; set; }
 
         public string? AskMermaidOpenPath() => MermaidToOpen;
+
+        /// <summary>What the question before resetting the settings answers; how many times it was asked.</summary>
+        public bool ResetAnswer { get; set; }
+
+        public int ResetAsked { get; private set; }
+
+        public bool AskResetSettings()
+        {
+            ResetAsked++;
+
+            return ResetAnswer;
+        }
 
         public string? MermaidToExport { get; set; }
 
