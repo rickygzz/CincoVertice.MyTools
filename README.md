@@ -39,13 +39,13 @@ Windows may ask you to confirm an unsigned application; see [Troubleshooting](do
 | Show someone what to click | Record an area as MP4 or GIF, with optional click and shortcut overlays | **Ctrl+Alt+R** · [Tutorial](docs/user-guide/16-tutorials.md#3-record-a-short-how-to) |
 | Find what changed | Compare and edit two text files or pasted texts side by side | Tray → **Compare files...** · [Tutorial](docs/user-guide/16-tutorials.md#4-find-what-changed-between-two-texts) |
 | Work out a number or conversion | Calculate expressions; convert units, temperatures, time zones, and dates | **Ctrl+Alt+C** · [Tutorial](docs/user-guide/16-tutorials.md#7-calculate-and-convert-without-breaking-your-flow) |
-| Put a plan into a picture | Draw shapes and connectors, or write a Mermaid flowchart that lays itself out; save editable SVG and export PNG or PDF | **Ctrl+Alt+D** · [Tutorial](docs/user-guide/16-tutorials.md#5-draw-a-plan-you-can-share) |
+| Put a plan into a picture | Draw shapes, connectors, and tables, or write a Mermaid flowchart that lays itself out; save editable SVG and export PNG or PDF | **Ctrl+Alt+D** · [Tutorial](docs/user-guide/16-tutorials.md#5-draw-a-plan-you-can-share) |
 | Fix the text you selected | Change its case, sort or trim lines, encode or decode it, format JSON, in any program | **Ctrl+Alt+X** · [Guide](docs/user-guide/17-text-transforms.md) |
 | Stop typing the same phrase | Type a short name, such as `btw`, and get the full text | Tray → **Edit hotkeys...**, then `hotstrings.cfg` · [Guide](docs/user-guide/19-hotstrings.md) |
 | Keep your workspace organized | Design window zones and drop windows into them | **Shift while dragging a window** · [Tutorial](docs/user-guide/16-tutorials.md#6-set-up-a-workspace-that-fits-your-task) |
 | Reuse a color you see | Pick a screen color, copy its values, and explore matching shades | **Ctrl+Alt+P** · [Guide](docs/user-guide/04-snipping.md#picking-a-color-from-the-screen) |
 | Find your pointer during a presentation | Dim the screen around a spotlight that follows the pointer | **Tap Left Ctrl twice** · [Guide](docs/user-guide/14-mouse-spotlight.md) |
-| Keep the computer awake temporarily | Toggle Keep Awake, or use the separate configurable mouse mover | **Ctrl+Alt+K** / **Ctrl+Alt+M** · [Guide](docs/user-guide/06-mouse-mover.md) |
+| Keep the computer awake temporarily | Toggle Keep Awake, which stays on after a restart until you turn it off, or use the separate configurable mouse mover | **Ctrl+Alt+K** / **Ctrl+Alt+M** · [Guide](docs/user-guide/06-mouse-mover.md) |
 | Choose your own shortcuts | See every action with its shortcut; press a new one to assign it | Tray → **Hotkeys...** · [Guide](docs/user-guide/02-hotkeys.md#the-hotkeys-window) |
 | Save time on repeated steps | Run scripts from the tray or a shortcut | [First shortcut tutorial](docs/user-guide/16-tutorials.md#8-make-a-shortcut-for-a-repeated-task) |
 | Read, search, or fix JSON | Colors, a tree of values, JMESPath search, schema checks, repair, and conversions | **Ctrl+Alt+J** · [Guide](docs/user-guide/18-json-editor.md) |
@@ -121,13 +121,14 @@ reuse a result or change an earlier calculation; it's still there the next time 
 **Useful for:** explaining a process, planning a trip, mapping a project, or sketching an idea.
 
 Press **Ctrl+Alt+D**. Draw shapes and connectors, add labels, and arrange your plan. Connectors follow shapes as
-you move them. Group objects, use layers, insert SVG images, and choose colors and styles. Save editable SVG, or
-export PNG and PDF to share.
+you move them. Add tables, or paste cells from Excel or Google Sheets as one. Rotate and flip shapes, group objects,
+use layers, insert SVG images, and choose colors and styles. Save editable SVG, or export PNG and PDF to share.
 
 ![A four-step trip-planning diagram in the diagram editor](docs/user-guide/images/diagram-editor.png)
 
 Prefer to type it? The **Mermaid** tool takes a flowchart written as text, such as `A[Start] --> B{Rain?}`, and lays
-it out by itself. Double-click it to change the text, resize it to spread it out, or turn it into ordinary shapes.
+it out by itself. Double-click it to change the text or start from a template, resize it to spread it out, or turn
+it into ordinary shapes.
 Import and export `.mmd` files, or paste a flowchart copied from a README.
 
 ![A Mermaid flowchart of weekend choices, laid out by the diagram editor, with Yes and No branches](docs/user-guide/images/diagram-mermaid.png)
@@ -202,7 +203,7 @@ repair almost-JSON, check a schema, and convert to YAML or CSV.
 | See which window you're typing in | The screen dims around the active window, framed | Tap **Right Ctrl twice** · [Guide](docs/user-guide/14-mouse-spotlight.md#app-spotlight) |
 | Keep a video or notes in view | Keep the active window on top of the others, or let it go | **Ctrl+Alt+Win+T** · [Guide](docs/user-guide/13-window-zones.md#keeping-a-window-on-top) |
 | See your shortcuts on a keyboard | A drawn keyboard with your hotkeys on their keys, or what each key types | Tray → **Keyboard** · [Guide](docs/user-guide/21-keyboard.md) |
-| Keep the computer awake while you need it | Keep Awake, with a visible tray-menu state | **Ctrl+Alt+K** · [Guide](docs/user-guide/06-mouse-mover.md) |
+| Keep the computer awake while you need it | Keep Awake, ticked in the tray menu and still on after a restart | **Ctrl+Alt+K** · [Guide](docs/user-guide/06-mouse-mover.md) |
 | Move the pointer periodically | A separate, configurable mouse mover | **Ctrl+Alt+M** · [Guide](docs/user-guide/06-mouse-mover.md) |
 | Edit settings as text | A config editor with colors, suggestions, problem hints, and a dark look | Tray → **Edit hotkeys...** · [Guide](docs/user-guide/07-config-editor.md) |
 | Tidy C# and JavaScript formatting | A folder checker and configurable fixer | Tray → **Check folder for standard...** · [Guide](docs/user-guide/09-code-review.md) |
@@ -222,6 +223,10 @@ repair almost-JSON, check a schema, and convert to YAML or CSV.
   <tr>
     <td><a href="docs/user-guide/19-hotstrings.md"><img src="docs/user-guide/images/hotstrings.png" alt="Sample hotstrings such as btw and omw in hotstrings.cfg"></a><br><b>Hotstrings</b>: type <code>btw</code>, get "by the way".</td>
     <td><a href="docs/user-guide/18-json-editor.md#dark-or-light"><img src="docs/user-guide/images/json-editor-dark.png" alt="The JSON editor in dark colors"></a><br><b>Dark or light</b>: the JSON editor, config editor, hotkeys, and help windows switch.</td>
+  </tr>
+  <tr>
+    <td><a href="docs/user-guide/05-diagram-editor.md#tables"><img src="docs/user-guide/images/diagram-table.png" alt="A packing list drawn as a table in the diagram editor, with a header row"></a><br><b>Diagram tables</b>: rows and columns of text, pasted from a spreadsheet or edited in a grid.</td>
+    <td><a href="docs/user-guide/05-diagram-editor.md#mermaid-flowcharts"><img src="docs/user-guide/images/diagram-mermaid-templates.png" alt="The Mermaid window with its Templates menu open"></a><br><b>Mermaid templates</b>: ten flowcharts to start from, previewed with <b>Apply</b>.</td>
   </tr>
   <tr>
     <td colspan="2" align="center"><a href="docs/user-guide/01-getting-started.md#the-tray-icon-and-menu"><img src="docs/user-guide/images/help-window.png" width="70%" alt="The help window showing a page of the guide with its picture"></a><br><b>Help, built in</b>: <b>F1</b> opens the guide at the page you need, with pictures and search.</td>
