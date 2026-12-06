@@ -80,6 +80,9 @@ internal static class Program
         Zones();
         Scripts();
         Mermaid();
+        MermaidTemplates();
+        DiagramTables();
+        DiagramTableGrid();
         Hotkeys();
         Json();
         Json(isDark: true);
@@ -535,6 +538,78 @@ internal static class Program
         form.ShowZoom(100);
         form.ShowScene(new(diagram, new HashSet<int>(), new HashSet<int>(), new(1, Point.Empty), null, [], null, null, null));
         Capture(form, "diagram-mermaid", new Size(900, 640));
+    }
+
+    // The Mermaid window with its Templates menu open, over the weekend flowchart
+    private static void MermaidTemplates()
+    {
+        const string text = """
+            flowchart TD
+                A([Friday evening]) --> B{Rain forecast?}
+                B -->|Yes| C[Museum and cafe]
+                B -->|No| D[Hike to the lake]
+                C --> E[(Trip photos)]
+                D --> E
+            """;
+        var form = new MermaidTextForm(text, _ => null, _ => { });
+        Capture(form, "diagram-mermaid-templates", new Size(760, 560), () =>
+        {
+            var button = (Button)form.Controls.Find("TemplatesButton", true).Single();
+            button.PerformClick();
+            Pump();
+
+            // Above the button, inside the window, so the picture holds it whole
+            Point top = button.PointToScreen(Point.Empty);
+            foreach (ToolStripDropDown popup in OpenPopups())
+            {
+                popup.Location = new Point(top.X, top.Y - popup.Height);
+            }
+        });
+    }
+
+    private static readonly DiagramTableModel PackingTable = new(
+    [
+        ["Item", "Who", "Packed"],
+        ["Train tickets", "Sam", "Yes"],
+        ["Rain jackets", "Everyone", "Yes"],
+        ["Snacks for the hike", "Alex", "Not yet"],
+        ["Picnic blanket", "Jo", "Not yet"],
+    ]);
+
+    // A table on the canvas, selected, beside the step it belongs to
+    private static void DiagramTables()
+    {
+        DiagramStyleModel blue = new(Color.FromArgb(224, 239, 255), Color.FromArgb(39, 102, 171), 2,
+            false, Color.FromArgb(25, 53, 85), 18);
+        DiagramStyleModel cells = blue with { Fill = Color.White, FontSize = 16 };
+        Size natural = DiagramTable.NaturalSize(PackingTable, cells);
+        DiagramModel diagram = new([
+            new(1, DiagramShapeKind.Text, new Rectangle(60, 30, 650, 50), "Packing list",
+                blue with { Fill = Color.Empty, FontSize = 27, TextAlignment = DiagramTextAlignment.Left }),
+            new(2, DiagramShapeKind.RoundedRectangle, new Rectangle(60, 140, 190, 90), "Book the tickets", blue),
+            new(3, DiagramShapeKind.Table, new Rectangle(new Point(340, 100), natural), "", cells,
+                Table: PackingTable),
+        ], [
+            new(4, 2, 3, DiagramRouting.Straight, DiagramArrowHeads.End, "", blue),
+        ]);
+        var form = new DiagramEditorForm();
+        form.ShowSizes([1, 2, 3, 4, 6], [12, 14, 16, 18, 20, 24, 28], [0, 1, 2, 3]);
+        form.ShowStyle(cells, DiagramRouting.Straight, DiagramArrowHeads.End);
+        form.ShowTool(DiagramTool.Select);
+        form.ShowDocument("packing-list.svg", false);
+        form.ShowPropertiesPanel(false);
+        form.ShowImagesPanel(false);
+        form.ShowLayersPanel(false);
+        form.ShowZoom(100);
+        form.ShowScene(new(diagram, new HashSet<int> { 3 }, new HashSet<int>(), new(1, Point.Empty), null, [], null, null, null));
+        Capture(form, "diagram-table", new Size(1060, 480));
+    }
+
+    // The grid a table is edited in, with the second row's first cell chosen
+    private static void DiagramTableGrid()
+    {
+        var form = new DiagramTableForm(PackingTable, (3, 0), _ => { });
+        Capture(form, "diagram-table-grid", new Size(640, 320));
     }
 
     // Actions with the shortcuts a first run gives them, and the two example scripts: one given the shortcut its

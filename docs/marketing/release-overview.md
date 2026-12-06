@@ -12,7 +12,8 @@ Try these first:
 - **Ctrl+Alt+T:** capture words on screen and paste them as text.
 - **Ctrl+Alt+R:** record a selected area, then save MP4 or GIF.
 - **Ctrl+Alt+C:** calculate or convert; try `10 km to mi`.
-- **Ctrl+Alt+D:** draw a diagram, or write a Mermaid flowchart that lays itself out; save editable SVG, PNG, or PDF.
+- **Ctrl+Alt+D:** draw a diagram with shapes and tables, or write a Mermaid flowchart that lays itself out; save
+  editable SVG, PNG, or PDF.
 - **Tray > Compare files...:** see changed lines and words, then edit either side.
 - **Tray > Hotkeys...:** see every shortcut, and press a new one to assign it.
 
