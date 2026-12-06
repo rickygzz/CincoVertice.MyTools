@@ -3157,7 +3157,9 @@ public class DiagramEditorPresenterTests
         _view.RightClick(120, 120);
 
         // Assert
-        Assert.Equal((new Point(120, 120), new DiagramContextMenuModel(false, false, false)), _view.ContextMenu);
+        Assert.Equal(
+            (new Point(120, 120), new DiagramContextMenuModel(false, false, false, CanTurn: true)),
+            _view.ContextMenu);
         _view.Command(DiagramCommand.Delete);
         Assert.Equal(400, Assert.Single(Diagram.Shapes).Bounds.X);
     }
@@ -5953,6 +5955,80 @@ public class DiagramEditorPresenterTests
 
         // Assert
         Assert.Equal([shape.Id], _presenter.SelectedShapeIds);
+    }
+
+    [Fact]
+    public void RotateRight_TurnsTheSelectedShape_AroundItsMiddle_AsOneStep()
+    {
+        // Arrange
+        _view.Tool(DiagramTool.Parallelogram);
+        _view.Drag(100, 100, 200, 150);
+        DiagramShapeModel shape = Diagram.Shapes[0];
+
+        // Act
+        _view.Command(DiagramCommand.RotateRight);
+
+        // Assert: its box stands up, around the same middle
+        Assert.Equal((1, new Rectangle(125, 75, 50, 100)), (Diagram.Shapes[0].QuarterTurns, Diagram.Shapes[0].Bounds));
+        _view.Command(DiagramCommand.Undo);
+        Assert.Equal(shape, Diagram.Shapes[0]);
+    }
+
+    [Fact]
+    public void RotateAndFlip_LeaveTheShapesThatCantBeTurned()
+    {
+        // Arrange: a container and a table, which read one way up, with a shape that can be turned
+        _view.Tool(DiagramTool.Container);
+        _view.Drag(100, 100, 400, 300);
+        AddTable();
+        DiagramShapeModel shape = AddShape(1000, 1000);
+        _view.Command(DiagramCommand.SelectAll);
+
+        // Act
+        _view.Command(DiagramCommand.RotateLeft);
+        _view.Command(DiagramCommand.FlipVertical);
+
+        // Assert
+        Assert.All(
+            Diagram.Shapes.Where(s => s.Id != shape.Id),
+            s => Assert.Equal((0, false), (s.QuarterTurns, s.IsMirrored)));
+        DiagramShapeModel turned = Diagram.Shapes.Single(s => s.Id == shape.Id);
+        Assert.True(turned.QuarterTurns != 0 || turned.IsMirrored);
+    }
+
+    [Fact]
+    public void Rotate_LeavesAShapeWhoseSizeIsLocked_ButAFlipStillMirrorsIt()
+    {
+        // Arrange
+        DiagramShapeModel shape = AddShape(100, 100);
+        _view.ToggleLock(DiagramLock.Width, true);
+
+        // Act
+        _view.Command(DiagramCommand.RotateRight);
+        Rectangle afterRotate = Diagram.Shapes[0].Bounds;
+        _view.Command(DiagramCommand.FlipHorizontal);
+
+        // Assert
+        Assert.Equal(shape.Bounds, afterRotate);
+        Assert.Equal((0, true), (Diagram.Shapes[0].QuarterTurns, Diagram.Shapes[0].IsMirrored));
+    }
+
+    [Fact]
+    public void RightClick_SaysWhetherTheSelectionCanBeTurned()
+    {
+        // Arrange
+        DiagramShapeModel shape = AddShape(100, 100);
+        DiagramShapeModel table = AddTable();
+
+        // Act
+        _view.RightClick(shape.Bounds.X + 5, shape.Bounds.Y + 5);
+        bool onShape = _view.ContextMenu!.Value.Menu.CanTurn;
+        _view.RightClick(table.Bounds.X + 5, table.Bounds.Y + 5);
+        bool onTable = _view.ContextMenu!.Value.Menu.CanTurn;
+
+        // Assert
+        Assert.True(onShape);
+        Assert.False(onTable);
     }
 
     [Fact]

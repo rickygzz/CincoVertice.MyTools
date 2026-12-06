@@ -63,7 +63,8 @@ public static class DiagramRouter
 
         // How far along the line to the point the border is: 1 is the point itself
         float along;
-        IReadOnlyList<PointF>? corners = DiagramFigures.PolygonOf(shape.Kind, bounds);
+        // As turned: a turned parallelogram's slanted sides are its top and bottom
+        IReadOnlyList<PointF>? corners = DiagramFigures.PolygonOf(shape);
 
         if (shape.Kind == DiagramShapeKind.Ellipse)
         {

@@ -54,7 +54,9 @@ public static class DiagramJson
                 NameOrNull(shape.Name),
                 shape.IsHidden ? true : null,
                 shape.IsLocked ? true : null,
-                TableFile.From(shape.Table)))],
+                TableFile.From(shape.Table),
+                shape.QuarterTurns % 4 == 0 ? null : shape.QuarterTurns % 4,
+                shape.IsMirrored ? true : null))],
             [.. diagram.Connectors.Select(connector => new ConnectorFile(
                 connector.Id,
                 connector.FromShapeId,
@@ -217,7 +219,11 @@ public static class DiagramJson
         shape.Locked == true,
 
         // A table always has one: a file written by hand without it gets the new table's
-        shape.Kind == DiagramShapeKind.Table ? DiagramTable.Normalized(shape.Table?.ToTable() ?? DiagramTable.Default) : null);
+        shape.Kind == DiagramShapeKind.Table ? DiagramTable.Normalized(shape.Table?.ToTable() ?? DiagramTable.Default) : null,
+
+        // Only shapes that can be turned are, a quarter at a time, from a file written by hand too
+        DiagramTurn.CanTurn(shape.Kind) ? (((shape.QuarterTurns ?? 0) % 4) + 4) % 4 : 0,
+        DiagramTurn.CanTurn(shape.Kind) && shape.Mirrored == true);
 
     /// <summary>A style read from a file, with values out of range brought into range.</summary>
     internal static DiagramStyleModel ToStyle(StyleFile? style) => new(
@@ -286,7 +292,9 @@ public static class DiagramJson
         string? Name = null,
         bool? Hidden = null,
         bool? Locked = null,
-        TableFile? Table = null);
+        TableFile? Table = null,
+        int? QuarterTurns = null,
+        bool? Mirrored = null);
 
     /// <summary>A table's cells, row by row; its header written only when it has none, its sizes once dragged.</summary>
     private sealed record TableFile(

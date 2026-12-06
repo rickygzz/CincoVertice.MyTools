@@ -46,10 +46,11 @@ public static class DiagramPdf
         {
             if (shape is { Kind: DiagramShapeKind.Image, Image: string markup }
                 && imageRasterizer is not null
-                && Rasterize(imageRasterizer, DiagramSvgImage.Filling(markup), shape.Bounds) is { } image)
+                && Rasterize(imageRasterizer, DiagramSvgImage.Filling(markup), DiagramTurn.UprightBounds(shape)) is
+                    { } image)
             {
                 images.Add(image);
-                WriteImage(content, shape.Bounds, images.Count);
+                WriteImage(content, shape, images.Count);
             }
 
             WriteShape(content, shape, textOutliner);
@@ -80,10 +81,20 @@ public static class DiagramPdf
             Math.Max((int)Math.Round(bounds.Height * scale), 1));
     }
 
-    /// <summary>The image numbered so, stretched over the bounds; its first row at their top.</summary>
-    private static void WriteImage(StringBuilder content, Rectangle bounds, int number) =>
+    /// <summary>
+    ///     The image numbered so, stretched over the shape's upright box, its first row at its top, then mirrored and
+    ///     turned onto its bounds: PDF takes the last matrix written first.
+    /// </summary>
+    private static void WriteImage(StringBuilder content, DiagramShapeModel shape, int number)
+    {
+        Rectangle bounds = DiagramTurn.UprightBounds(shape);
+        string turn = DiagramTurn.IsTurned(shape)
+            ? $"{string.Join(' ', DiagramTurn.MatrixOf(shape).Select(Number))} cm "
+            : string.Empty;
+
         content.Append(
-            $"q {bounds.Width} 0 0 {-bounds.Height} {bounds.X} {bounds.Bottom} cm /Im{number} Do Q\n");
+            $"q {turn}{bounds.Width} 0 0 {-bounds.Height} {bounds.X} {bounds.Bottom} cm /Im{number} Do Q\n");
+    }
 
     private static void WriteShape(StringBuilder content, DiagramShapeModel shape, IDiagramTextOutliner textOutliner)
     {

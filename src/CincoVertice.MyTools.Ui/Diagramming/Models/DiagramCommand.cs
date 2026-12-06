@@ -54,6 +54,18 @@ public enum DiagramCommand
     BringToFront,
     SendToBack,
 
+    /// <summary>Turns the selected shapes and images a quarter clockwise, each around its middle.</summary>
+    RotateRight,
+
+    /// <summary>Turns the selected shapes and images a quarter back.</summary>
+    RotateLeft,
+
+    /// <summary>Mirrors the selected shapes and images left to right, in their boxes.</summary>
+    FlipHorizontal,
+
+    /// <summary>Mirrors the selected shapes and images top to bottom, in their boxes.</summary>
+    FlipVertical,
+
     /// <summary>Makes the selected connectors work out their own corners again.</summary>
     ResetRoute,
 

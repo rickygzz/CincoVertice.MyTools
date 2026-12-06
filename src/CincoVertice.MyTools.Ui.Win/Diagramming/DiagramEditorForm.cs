@@ -725,6 +725,7 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
         MermaidContextSeparator.Visible = menu.HasMermaid;
         EditMermaidContextMenuItem.Visible = menu.HasMermaid;
         ConvertMermaidContextMenuItem.Visible = menu.HasMermaid;
+        TurnContextMenuItem.Enabled = menu.CanTurn;
         SelectionMenu.Show(Canvas, location);
     }
 
@@ -2412,6 +2413,8 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
             (Keys.Control, Keys.A) => DiagramCommand.SelectAll,
             (Keys.Control, Keys.G) => DiagramCommand.Group,
             (Keys.Control | Keys.Shift, Keys.G) => DiagramCommand.Ungroup,
+            (Keys.Control, Keys.R) => DiagramCommand.RotateRight,
+            (Keys.Control | Keys.Shift, Keys.R) => DiagramCommand.RotateLeft,
             (Keys.Control, Keys.OemCloseBrackets) => DiagramCommand.BringToFront,
             (Keys.Control, Keys.OemOpenBrackets) => DiagramCommand.SendToBack,
             (Keys.Control, Keys.Oemplus or Keys.Add) => DiagramCommand.ZoomIn,

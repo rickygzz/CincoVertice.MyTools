@@ -110,14 +110,25 @@ public static class DiagramSvg
         // Its own SVG, inside a link of its own, so its ids and styles can't mix with another's
         if (shape is { Kind: DiagramShapeKind.Image, Image: string markup })
         {
-            group.Add(new XElement(
+            // Upright, then mirrored and turned onto its box
+            Rectangle upright = DiagramTurn.UprightBounds(shape);
+            var image = new XElement(
                 _svg + "image",
-                new XAttribute("x", shape.Bounds.X),
-                new XAttribute("y", shape.Bounds.Y),
-                new XAttribute("width", shape.Bounds.Width),
-                new XAttribute("height", shape.Bounds.Height),
+                new XAttribute("x", upright.X),
+                new XAttribute("y", upright.Y),
+                new XAttribute("width", upright.Width),
+                new XAttribute("height", upright.Height),
                 new XAttribute("preserveAspectRatio", "none"),
-                new XAttribute(_xlink + "href", DiagramSvgImage.DataUri(DiagramSvgImage.Filling(markup)))));
+                new XAttribute(_xlink + "href", DiagramSvgImage.DataUri(DiagramSvgImage.Filling(markup))));
+
+            if (DiagramTurn.IsTurned(shape))
+            {
+                image.Add(new XAttribute(
+                    "transform",
+                    $"matrix({string.Join(' ', DiagramTurn.MatrixOf(shape).Select(Number))})"));
+            }
+
+            group.Add(image);
         }
 
         foreach (DiagramFigureModel figure in DiagramFigures.Of(shape))

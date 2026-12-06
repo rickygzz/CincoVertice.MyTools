@@ -76,6 +76,7 @@ All other actions have no default hotkey. Add them in `hotkeys.cfg`.
 | Ctrl+Shift+C / Ctrl+Shift+V | Copy style / paste style |
 | Ctrl+A | Select all |
 | Ctrl+G / Ctrl+Shift+G | Group / ungroup |
+| Ctrl+R / Ctrl+Shift+R | Rotate a quarter right / left |
 | Ctrl+] / Ctrl+[ | Bring to front / send to back |
 | Ctrl++ / Ctrl+- / Ctrl+0 | Zoom in / out / reset |
 | F4 | Properties panel |

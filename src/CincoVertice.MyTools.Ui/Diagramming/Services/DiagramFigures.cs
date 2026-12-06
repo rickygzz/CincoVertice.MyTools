@@ -73,13 +73,17 @@ public static class DiagramFigures
         return new RectangleF(bounds.Left, bounds.Top, bounds.Width, Math.Min(height, bounds.Height));
     }
 
-    /// <summary>The paths to draw for a shape, in order; a container's title band as high as its title.</summary>
+    /// <summary>
+    ///     The paths to draw for a shape, in order; a container's title band as high as its title. A turned shape's are
+    ///     drawn upright, then turned onto its box (<see cref="DiagramTurn"/>).
+    /// </summary>
     public static IReadOnlyList<DiagramFigureModel> Of(DiagramShapeModel shape)
     {
         int top = TopCornerRadius(shape);
         int bottom = BottomCornerRadius(shape);
+        Rectangle bounds = DiagramTurn.UprightBounds(shape);
 
-        return shape.Kind switch
+        IReadOnlyList<DiagramFigureModel> figures = shape.Kind switch
         {
             DiagramShapeKind.Container => Container(
                 shape.Bounds,
@@ -88,9 +92,21 @@ public static class DiagramFigures
                 bottom,
                 shape.Style.TitleFill.IsEmpty),
             DiagramShapeKind.Rectangle or DiagramShapeKind.RoundedRectangle when top > 0 || bottom > 0 =>
-                [RoundedBox(shape.Bounds, top, bottom)],
-            _ => Of(shape.Kind, shape.Bounds, shape.CornerRadius),
+                [RoundedBox(bounds, top, bottom)],
+            _ => Of(shape.Kind, bounds, shape.CornerRadius),
         };
+
+        return DiagramTurn.IsTurned(shape) ? DiagramTurn.Map(shape, figures) : figures;
+    }
+
+    /// <summary>The corners of a shape with only straight sides, as turned; null for the others.</summary>
+    public static IReadOnlyList<PointF>? PolygonOf(DiagramShapeModel shape)
+    {
+        IReadOnlyList<PointF>? corners = PolygonOf(shape.Kind, DiagramTurn.UprightBounds(shape));
+
+        return corners is not null && DiagramTurn.IsTurned(shape)
+            ? [.. corners.Select(corner => DiagramTurn.Map(shape, corner))]
+            : corners;
     }
 
     /// <summary>How round a shape's top corners are: its own radius, or its kind's usual one.</summary>
@@ -101,12 +117,17 @@ public static class DiagramFigures
     public static int BottomCornerRadius(DiagramShapeModel shape) =>
         Math.Max(shape.BottomCornerRadius ?? TopCornerRadius(shape), 0);
 
-    /// <summary>The part of a shape its text fits in; a container's title band, as high as its title.</summary>
+    /// <summary>
+    ///     The part of a shape its text fits in; a container's title band, as high as its title. A turned shape's text
+    ///     stays level, in the part of its box the upright shape's area turns into.
+    /// </summary>
     public static RectangleF TextArea(DiagramShapeModel shape)
     {
         if (shape.Kind != DiagramShapeKind.Container)
         {
-            return TextArea(shape.Kind, shape.Bounds);
+            RectangleF area = TextArea(shape.Kind, DiagramTurn.UprightBounds(shape));
+
+            return DiagramTurn.IsTurned(shape) ? DiagramTurn.Map(shape, area) : area;
         }
 
         RectangleF title = ContainerTitle(shape);

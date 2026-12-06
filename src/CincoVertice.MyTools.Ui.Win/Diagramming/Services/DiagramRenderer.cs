@@ -133,11 +133,37 @@ public static class DiagramRenderer
         return pen;
     }
 
+    /// <summary>An image upright in the shape's upright box, then mirrored and turned onto its bounds.</summary>
+    private static void DrawImage(Graphics graphics, DiagramShapeModel shape, string markup)
+    {
+        if (!DiagramTurn.IsTurned(shape))
+        {
+            SvgImageRenderer.Draw(graphics, markup, shape.Bounds);
+
+            return;
+        }
+
+        GraphicsState state = graphics.Save();
+
+        try
+        {
+            float[] m = DiagramTurn.MatrixOf(shape);
+            using var turn = new Matrix(m[0], m[1], m[2], m[3], m[4], m[5]);
+
+            graphics.MultiplyTransform(turn);
+            SvgImageRenderer.Draw(graphics, markup, DiagramTurn.UprightBounds(shape));
+        }
+        finally
+        {
+            graphics.Restore(state);
+        }
+    }
+
     private static void DrawShape(Graphics graphics, DiagramShapeModel shape)
     {
         if (shape is { Kind: DiagramShapeKind.Image, Image: string markup })
         {
-            SvgImageRenderer.Draw(graphics, DiagramSvgImage.Filling(markup), shape.Bounds);
+            DrawImage(graphics, shape, DiagramSvgImage.Filling(markup));
         }
 
         using Pen pen = CreateLinePen(shape.Style);

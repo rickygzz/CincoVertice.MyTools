@@ -1967,7 +1967,8 @@ public sealed class DiagramEditorPresenter
                 CanUngroup(),
                 SelectedUnits().Count >= 2,
                 SelectedUnits().Count >= 3,
-                SelectedMermaid().Count > 0));
+                SelectedMermaid().Count > 0,
+                _diagram.Shapes.Any(shape => _selectedShapes.Contains(shape.Id) && DiagramTurn.CanTurn(shape.Kind))));
     }
 
     private void OnPointerDoubleClicked(object? sender, DiagramPointerModel pointer)
@@ -2031,7 +2032,7 @@ public sealed class DiagramEditorPresenter
                             {
                                 Bounds = Locked(
                                     shape.Bounds,
-                                    new Rectangle(shape.Bounds.Location, DiagramSvgImage.InsertSize(image)),
+                                    new Rectangle(shape.Bounds.Location, TurnedSize(shape, DiagramSvgImage.InsertSize(image))),
                                     shape.Locks & DiagramLock.Bounds),
                             }
                             : shape),
@@ -2039,6 +2040,10 @@ public sealed class DiagramEditorPresenter
             },
             onlyIfChanged: true);
     }
+
+    /// <summary>An upright size as a shape turned a quarter, or three, holds it: width and height swapped.</summary>
+    private static Size TurnedSize(DiagramShapeModel shape, Size upright) =>
+        shape.QuarterTurns % 2 == 0 ? upright : new Size(upright.Height, upright.Width);
 
     private void BeginShapeText(DiagramShapeModel shape)
     {
@@ -2287,6 +2292,12 @@ public sealed class DiagramEditorPresenter
                 break;
             case DiagramCommand.SendToBack:
                 Reorder(selectedFirst: true);
+                break;
+            case DiagramCommand.RotateRight or DiagramCommand.RotateLeft:
+                TurnSelected(shape => DiagramTurn.Rotated(shape, clockwise: command == DiagramCommand.RotateRight));
+                break;
+            case DiagramCommand.FlipHorizontal or DiagramCommand.FlipVertical:
+                TurnSelected(shape => DiagramTurn.Flipped(shape, horizontally: command == DiagramCommand.FlipHorizontal));
                 break;
             case DiagramCommand.AlignLeft or DiagramCommand.AlignCenter or DiagramCommand.AlignRight
                 or DiagramCommand.AlignTop or DiagramCommand.AlignMiddle or DiagramCommand.AlignBottom
@@ -3114,6 +3125,35 @@ public sealed class DiagramEditorPresenter
             GroupId = inner[^1],
             InnerGroupIds = inner.Count > 1 ? [.. inner.Take(inner.Count - 1)] : null,
         };
+    }
+
+    /// <summary>
+    ///     Rotates or flips the selected shapes and images that can be, each in its own box, as one step. A rotation
+    ///     changes a box's width and height, so it leaves out a shape whose place or size is locked; a flip keeps the box.
+    /// </summary>
+    private void TurnSelected(Func<DiagramShapeModel, DiagramShapeModel> turn)
+    {
+        DiagramModel turned = _diagram with
+        {
+            Shapes =
+            [
+                .. _diagram.Shapes.Select(shape =>
+                {
+                    if (!_selectedShapes.Contains(shape.Id) || !DiagramTurn.CanTurn(shape.Kind))
+                    {
+                        return shape;
+                    }
+
+                    DiagramShapeModel changed = turn(shape);
+
+                    return changed.Bounds != shape.Bounds && (shape.Locks & DiagramLock.Bounds) != DiagramLock.None
+                        ? shape
+                        : changed;
+                }),
+            ],
+        };
+
+        Commit(turned, onlyIfChanged: true);
     }
 
     /// <summary>Moves the selected shapes to the start or the end of the list, keeping their order.</summary>

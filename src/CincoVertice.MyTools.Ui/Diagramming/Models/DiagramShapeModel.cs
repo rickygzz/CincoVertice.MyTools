@@ -35,6 +35,11 @@ namespace CincoVertice.MyTools.Ui.Diagramming.Models;
 ///     <paramref name="Locks"/>, which keep its place and size as it's moved.
 /// </param>
 /// <param name="Table">A table's rows and columns; null for other kinds.</param>
+/// <param name="QuarterTurns">
+///     How many quarter turns, clockwise, its outline or image is turned in its box, 0 to 3; its text stays level.
+///     <paramref name="Bounds"/> is the box as turned (<see cref="Services.DiagramTurn"/>).
+/// </param>
+/// <param name="IsMirrored">True when its outline or image is mirrored left to right, before it's turned.</param>
 public sealed record DiagramShapeModel(
     int Id,
     DiagramShapeKind Kind,
@@ -51,4 +56,6 @@ public sealed record DiagramShapeModel(
     string? Name = null,
     bool IsHidden = false,
     bool IsLocked = false,
-    DiagramTableModel? Table = null);
+    DiagramTableModel? Table = null,
+    int QuarterTurns = 0,
+    bool IsMirrored = false);

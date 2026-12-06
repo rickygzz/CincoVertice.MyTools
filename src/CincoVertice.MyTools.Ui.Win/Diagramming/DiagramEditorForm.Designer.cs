@@ -147,6 +147,17 @@ partial class DiagramEditorForm
         ConnectorsSeparator = new ToolStripSeparator();
         GroupMenuItem = new ToolStripMenuItem();
         UngroupMenuItem = new ToolStripMenuItem();
+        TurnSeparator = new ToolStripSeparator();
+        RotateRightMenuItem = new ToolStripMenuItem();
+        RotateLeftMenuItem = new ToolStripMenuItem();
+        FlipHorizontalMenuItem = new ToolStripMenuItem();
+        FlipVerticalMenuItem = new ToolStripMenuItem();
+        TurnContextSeparator = new ToolStripSeparator();
+        TurnContextMenuItem = new ToolStripMenuItem();
+        RotateRightContextMenuItem = new ToolStripMenuItem();
+        RotateLeftContextMenuItem = new ToolStripMenuItem();
+        FlipHorizontalContextMenuItem = new ToolStripMenuItem();
+        FlipVerticalContextMenuItem = new ToolStripMenuItem();
         ImageSeparator = new ToolStripSeparator();
         InsertImageMenuItem = new ToolStripMenuItem();
         FrontButton = new ToolStripButton();
@@ -427,7 +438,7 @@ partial class DiagramEditorForm
         // EditDropDownButton
         //
         EditDropDownButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
-        EditDropDownButton.DropDownItems.AddRange(new ToolStripItem[] { UndoMenuItem, RedoMenuItem, HistorySeparator, CopyPictureMenuItem, DuplicateMenuItem, CopyStyleMenuItem, PasteStyleMenuItem, TextFormatSeparator, BoldMenuItem, ItalicMenuItem, GroupSeparator, GroupMenuItem, UngroupMenuItem, ImageSeparator, InsertImageMenuItem, ResetSizeMenuItem, MermaidEditSeparator, EditMermaidMenuItem, ConvertMermaidMenuItem });
+        EditDropDownButton.DropDownItems.AddRange(new ToolStripItem[] { UndoMenuItem, RedoMenuItem, HistorySeparator, CopyPictureMenuItem, DuplicateMenuItem, CopyStyleMenuItem, PasteStyleMenuItem, TextFormatSeparator, BoldMenuItem, ItalicMenuItem, GroupSeparator, GroupMenuItem, UngroupMenuItem, TurnSeparator, RotateRightMenuItem, RotateLeftMenuItem, FlipHorizontalMenuItem, FlipVerticalMenuItem, ImageSeparator, InsertImageMenuItem, ResetSizeMenuItem, MermaidEditSeparator, EditMermaidMenuItem, ConvertMermaidMenuItem });
         EditDropDownButton.Name = "EditDropDownButton";
         EditDropDownButton.Text = "Edit";
         EditDropDownButton.ToolTipText = "Undo, redo, copy and paste a style, group";
@@ -584,7 +595,7 @@ partial class DiagramEditorForm
         //
         // SelectionMenu
         //
-        SelectionMenu.Items.AddRange(new ToolStripItem[] { CenterContextMenuItem, CenterContextSeparator, CopyPictureContextMenuItem, DuplicateContextMenuItem, CopyPictureContextSeparator, CopyStyleContextMenuItem, PasteStyleContextMenuItem, GroupContextSeparator, GroupContextMenuItem, UngroupContextMenuItem, AlignContextSeparator, AlignContextMenuItem, MermaidContextSeparator, EditMermaidContextMenuItem, ConvertMermaidContextMenuItem });
+        SelectionMenu.Items.AddRange(new ToolStripItem[] { CenterContextMenuItem, CenterContextSeparator, CopyPictureContextMenuItem, DuplicateContextMenuItem, CopyPictureContextSeparator, CopyStyleContextMenuItem, PasteStyleContextMenuItem, GroupContextSeparator, GroupContextMenuItem, UngroupContextMenuItem, TurnContextSeparator, TurnContextMenuItem, AlignContextSeparator, AlignContextMenuItem, MermaidContextSeparator, EditMermaidContextMenuItem, ConvertMermaidContextMenuItem });
         SelectionMenu.Name = "SelectionMenu";
         //
         // DuplicateContextMenuItem
@@ -630,6 +641,46 @@ partial class DiagramEditorForm
         UngroupContextMenuItem.Tag = "Ungroup";
         UngroupContextMenuItem.Text = "Ungroup";
         UngroupContextMenuItem.Click += CommandButton_Click;
+        //
+        // TurnContextSeparator
+        //
+        TurnContextSeparator.Name = "TurnContextSeparator";
+        //
+        // TurnContextMenuItem
+        //
+        TurnContextMenuItem.DropDownItems.AddRange(new ToolStripItem[] { RotateRightContextMenuItem, RotateLeftContextMenuItem, FlipHorizontalContextMenuItem, FlipVerticalContextMenuItem });
+        TurnContextMenuItem.Name = "TurnContextMenuItem";
+        TurnContextMenuItem.Text = "Rotate or flip";
+        //
+        // RotateRightContextMenuItem
+        //
+        RotateRightContextMenuItem.Name = "RotateRightContextMenuItem";
+        RotateRightContextMenuItem.ShortcutKeyDisplayString = "Ctrl+R";
+        RotateRightContextMenuItem.Tag = "RotateRight";
+        RotateRightContextMenuItem.Text = "Rotate right 90°";
+        RotateRightContextMenuItem.Click += CommandButton_Click;
+        //
+        // RotateLeftContextMenuItem
+        //
+        RotateLeftContextMenuItem.Name = "RotateLeftContextMenuItem";
+        RotateLeftContextMenuItem.ShortcutKeyDisplayString = "Ctrl+Shift+R";
+        RotateLeftContextMenuItem.Tag = "RotateLeft";
+        RotateLeftContextMenuItem.Text = "Rotate left 90°";
+        RotateLeftContextMenuItem.Click += CommandButton_Click;
+        //
+        // FlipHorizontalContextMenuItem
+        //
+        FlipHorizontalContextMenuItem.Name = "FlipHorizontalContextMenuItem";
+        FlipHorizontalContextMenuItem.Tag = "FlipHorizontal";
+        FlipHorizontalContextMenuItem.Text = "Flip horizontally";
+        FlipHorizontalContextMenuItem.Click += CommandButton_Click;
+        //
+        // FlipVerticalContextMenuItem
+        //
+        FlipVerticalContextMenuItem.Name = "FlipVerticalContextMenuItem";
+        FlipVerticalContextMenuItem.Tag = "FlipVertical";
+        FlipVerticalContextMenuItem.Text = "Flip vertically";
+        FlipVerticalContextMenuItem.Click += CommandButton_Click;
         //
         // FileDropDownButton
         //
@@ -1092,6 +1143,44 @@ partial class DiagramEditorForm
         UngroupMenuItem.ShortcutKeyDisplayString = "Ctrl+Shift+G";
         UngroupMenuItem.ToolTipText = "Ungroup the selected groups";
         UngroupMenuItem.Click += CommandButton_Click;
+        //
+        // TurnSeparator
+        //
+        TurnSeparator.Name = "TurnSeparator";
+        //
+        // RotateRightMenuItem
+        //
+        RotateRightMenuItem.Name = "RotateRightMenuItem";
+        RotateRightMenuItem.Tag = "RotateRight";
+        RotateRightMenuItem.Text = "Rotate right 90°";
+        RotateRightMenuItem.ShortcutKeyDisplayString = "Ctrl+R";
+        RotateRightMenuItem.ToolTipText = "Turn the selected shapes and images a quarter clockwise; their text stays level";
+        RotateRightMenuItem.Click += CommandButton_Click;
+        //
+        // RotateLeftMenuItem
+        //
+        RotateLeftMenuItem.Name = "RotateLeftMenuItem";
+        RotateLeftMenuItem.Tag = "RotateLeft";
+        RotateLeftMenuItem.Text = "Rotate left 90°";
+        RotateLeftMenuItem.ShortcutKeyDisplayString = "Ctrl+Shift+R";
+        RotateLeftMenuItem.ToolTipText = "Turn the selected shapes and images a quarter counterclockwise";
+        RotateLeftMenuItem.Click += CommandButton_Click;
+        //
+        // FlipHorizontalMenuItem
+        //
+        FlipHorizontalMenuItem.Name = "FlipHorizontalMenuItem";
+        FlipHorizontalMenuItem.Tag = "FlipHorizontal";
+        FlipHorizontalMenuItem.Text = "Flip horizontally";
+        FlipHorizontalMenuItem.ToolTipText = "Mirror the selected shapes and images left to right";
+        FlipHorizontalMenuItem.Click += CommandButton_Click;
+        //
+        // FlipVerticalMenuItem
+        //
+        FlipVerticalMenuItem.Name = "FlipVerticalMenuItem";
+        FlipVerticalMenuItem.Tag = "FlipVertical";
+        FlipVerticalMenuItem.Text = "Flip vertically";
+        FlipVerticalMenuItem.ToolTipText = "Mirror the selected shapes and images top to bottom";
+        FlipVerticalMenuItem.Click += CommandButton_Click;
         //
         // ImageSeparator
         //
@@ -2082,6 +2171,17 @@ partial class DiagramEditorForm
     private ToolStripSeparator ConnectorsSeparator;
     private ToolStripMenuItem GroupMenuItem;
     private ToolStripMenuItem UngroupMenuItem;
+    private ToolStripSeparator TurnSeparator;
+    private ToolStripMenuItem RotateRightMenuItem;
+    private ToolStripMenuItem RotateLeftMenuItem;
+    private ToolStripMenuItem FlipHorizontalMenuItem;
+    private ToolStripMenuItem FlipVerticalMenuItem;
+    private ToolStripSeparator TurnContextSeparator;
+    private ToolStripMenuItem TurnContextMenuItem;
+    private ToolStripMenuItem RotateRightContextMenuItem;
+    private ToolStripMenuItem RotateLeftContextMenuItem;
+    private ToolStripMenuItem FlipHorizontalContextMenuItem;
+    private ToolStripMenuItem FlipVerticalContextMenuItem;
     private ToolStripSeparator ImageSeparator;
     private ToolStripMenuItem InsertImageMenuItem;
     private ToolStripButton FrontButton;

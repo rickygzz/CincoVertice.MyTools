@@ -43,9 +43,12 @@ public static class SvgImageRenderer
 
         float scale;
 
+        // The length of the x axis, not its first number: a quarter turn makes that 0
         using (Matrix transform = graphics.Transform)
         {
-            scale = Math.Max(Math.Abs(transform.Elements[0]), 0.01f);
+            float[] m = transform.Elements;
+
+            scale = Math.Max(MathF.Sqrt((m[0] * m[0]) + (m[1] * m[1])), 0.01f);
         }
 
         (int width, int height) = PixelSize(bounds.Width * scale, bounds.Height * scale);

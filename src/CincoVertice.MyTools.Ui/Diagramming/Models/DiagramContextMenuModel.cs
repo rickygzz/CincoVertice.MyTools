@@ -9,10 +9,12 @@
 /// <param name="CanAlign">True when two or more shapes, or groups, are selected.</param>
 /// <param name="CanDistribute">True when three or more shapes, or groups, are selected.</param>
 /// <param name="HasMermaid">True when a Mermaid object is selected, to edit or make shapes of.</param>
+/// <param name="CanTurn">True when a selected shape or image can be rotated and flipped.</param>
 public sealed record DiagramContextMenuModel(
     bool CanPasteStyle,
     bool CanGroup,
     bool CanUngroup,
     bool CanAlign = false,
     bool CanDistribute = false,
-    bool HasMermaid = false);
+    bool HasMermaid = false,
+    bool CanTurn = false);
