@@ -82,10 +82,26 @@ public partial class SnipEditorForm : Form, ISnipEditorView
     private Font? _textFont;
 
     /// <param name="snip">The image to edit; the form owns it and disposes it.</param>
-    public SnipEditorForm(Bitmap snip)
+    /// <param name="overlayTitle">
+    ///     The title when drawing over something else, as a video's frame (with a Done button, and without crop, copy,
+    ///     save or snipping options, as the presenter's overlay); null for a snip.
+    /// </param>
+    public SnipEditorForm(Bitmap snip, string? overlayTitle = null)
     {
         InitializeComponent();
         VersionInTitle.Attach(this);
+
+        if (overlayTitle is not null)
+        {
+            Text = overlayTitle;
+            DoneButton.Visible = true;
+
+            foreach (ToolStripItem item in new ToolStripItem[]
+                { CropButton, HistorySeparator, CopyButton, CopyTextButton, SaveButton, OptionsDropDownButton })
+            {
+                item.Visible = false;
+            }
+        }
 
         _snips.Add(snip);
         SizeCanvas();
@@ -1322,6 +1338,10 @@ public partial class SnipEditorForm : Form, ISnipEditorView
 
         return e.KeyData is Keys.Delete or Keys.Back ? () => DeleteRequested?.Invoke(this, EventArgs.Empty) : null;
     }
+
+
+    // Drawing over something else: closing gives it what's drawn
+    private void DoneButton_Click(object? sender, EventArgs e) => Close();
 
     /// <summary>
     ///     Asks only when the user closes it: on Windows shutting down or the app exiting, a question could stop either.

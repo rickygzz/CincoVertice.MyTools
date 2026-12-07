@@ -69,6 +69,9 @@ public sealed class SnipEditorPresenter
     private readonly ISnipEditorSettingsStore _settingsStore;
     private readonly ITextRecognizer _textRecognizer;
 
+    // Drawing over something else, as a video: no clipboard, crop, saving, other snips or question at closing
+    private readonly bool _isOverlay;
+
     // Every snip of the window, oldest first; starts with the one it opened with
     private readonly List<SnipPage> _pages = [new SnipPage()];
 
@@ -161,18 +164,36 @@ public sealed class SnipEditorPresenter
     ///     last, and saves them on every change.
     /// </param>
     /// <param name="textRecognizer">Reads the text of the snip shown, for Copy text.</param>
+    /// <param name="overlay">
+    ///     What is drawn already, to draw over something other than a snip, as a video's frame; null for a snip. Then
+    ///     nothing goes to the clipboard and there's no crop, saving, other snip or question at closing:
+    ///     <see cref="Annotations"/> is what was drawn.
+    /// </param>
     public SnipEditorPresenter(
         ISnipEditorView view,
         TimeProvider timeProvider,
         ISnipEditorSettingsStore settingsStore,
-        ITextRecognizer textRecognizer)
+        ITextRecognizer textRecognizer,
+        IReadOnlyList<AnnotationModel>? overlay = null)
     {
         _view = view;
         _timeProvider = timeProvider;
         _settingsStore = settingsStore;
         _textRecognizer = textRecognizer;
+        _isOverlay = overlay is not null;
 
         Apply(settingsStore.Load());
+
+        if (overlay is not null)
+        {
+            _pages[0].State = new SnipPageState([.. overlay], null);
+            _pages[0].Saved = _pages[0].State;
+
+            if (_tool == SnipTool.Crop)
+            {
+                _tool = SnipTool.Select;
+            }
+        }
 
         _view.PointerPressed += OnPointerPressed;
         _view.PointerMoved += OnPointerMoved;
@@ -1204,6 +1225,11 @@ public sealed class SnipEditorPresenter
 
     private void OnToolSelected(object? sender, SnipTool tool)
     {
+        if (_isOverlay && tool == SnipTool.Crop)
+        {
+            return;
+        }
+
         if (tool == SnipTool.Crop && _tool != SnipTool.Crop)
         {
             _toolBeforeCrop = _tool;
@@ -1561,6 +1587,11 @@ public sealed class SnipEditorPresenter
 
     private void OnSnipAdded(object? sender, EventArgs e)
     {
+        if (_isOverlay)
+        {
+            return;
+        }
+
         // At its own size, as a new window shows it
         if (_zoomPercent != 100)
         {
@@ -1609,7 +1640,10 @@ public sealed class SnipEditorPresenter
 
     private void OnCopyRequested(object? sender, EventArgs e)
     {
-        _view.CopyImageToClipboard();
+        if (!_isOverlay)
+        {
+            _view.CopyImageToClipboard();
+        }
     }
 
     private async void OnCopyTextRequested(object? sender, EventArgs e)
@@ -1648,6 +1682,11 @@ public sealed class SnipEditorPresenter
 
     private void OnSaveRequested(object? sender, EventArgs e)
     {
+        if (_isOverlay)
+        {
+            return;
+        }
+
         DateTimeOffset now = _timeProvider.GetLocalNow();
         int page = _current;
 
@@ -1710,6 +1749,12 @@ public sealed class SnipEditorPresenter
     /// </summary>
     private void OnCloseRequested(object? sender, CancelEventArgs e)
     {
+        // Over something else, what's drawn goes back to it
+        if (_isOverlay)
+        {
+            return;
+        }
+
         int unsaved = _pages.Count(page => !ReferenceEquals(page.Saved, page.State));
 
         if (unsaved > 1 && !_view.AskDiscardSnips(unsaved))
@@ -1780,7 +1825,11 @@ public sealed class SnipEditorPresenter
     private void Changed()
     {
         Refresh();
-        _view.CopyImageToClipboard();
+
+        if (!_isOverlay)
+        {
+            _view.CopyImageToClipboard();
+        }
     }
 
     private void Refresh()

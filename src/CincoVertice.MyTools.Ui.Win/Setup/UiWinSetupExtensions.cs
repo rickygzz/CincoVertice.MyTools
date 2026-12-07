@@ -50,6 +50,7 @@ using CincoVertice.MyTools.Ui.Win.Keyboard.Actions;
 using CincoVertice.MyTools.Ui.Win.Keyboard.Services;
 using CincoVertice.MyTools.Ui.Win.RegexTester.Actions;
 using CincoVertice.MyTools.Ui.Win.VideoEditor.Actions;
+using CincoVertice.MyTools.Ui.Win.VideoEditor.Services;
 using CincoVertice.MyTools.Ui.Win.Scripting.Actions;
 using CincoVertice.MyTools.Ui.Win.Scripting.Services;
 using CincoVertice.MyTools.Ui.Win.SettingsBackup.Actions;
@@ -253,6 +254,7 @@ public static class UiWinSetupExtensions
         services.AddSingleton<CompareFilesAction>();
         services.AddSingleton<OpenJsonEditorAction>();
         services.AddSingleton<OpenRegexTesterAction>();
+        services.AddSingleton<VideoDrawingEditor>();
         services.AddSingleton<OpenVideoEditorAction>();
 
         // The keyboard window: the hotkeys on a drawn keyboard, or what the layout types

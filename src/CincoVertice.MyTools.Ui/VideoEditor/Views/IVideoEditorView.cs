@@ -39,6 +39,18 @@ public interface IVideoEditorView
     /// <summary>Raised while a text is dragged, and once more when it's let go.</summary>
     event EventHandler<VideoTextDragModel>? TextDragged;
 
+    /// <summary>Raised for Draw: the presenter asks what to draw over the frame at the playhead, and puts it there.</summary>
+    event EventHandler? AddDrawingRequested;
+
+    /// <summary>Raised with the drawing clicked, on the timeline or over the picture; null for none.</summary>
+    event EventHandler<int?>? DrawingSelected;
+
+    /// <summary>Raised with the drawing double-clicked, to change what is drawn.</summary>
+    event EventHandler<int>? DrawingEditRequested;
+
+    /// <summary>Raised while a drawing is dragged, on the timeline or the picture, and once more when it's let go.</summary>
+    event EventHandler<VideoDrawingDragModel>? DrawingDragged;
+
     /// <summary>Raised for Add sound: the presenter asks which file, and puts it at the playhead.</summary>
     event EventHandler? AddSoundRequested;
 
@@ -94,6 +106,12 @@ public interface IVideoEditorView
     /// </summary>
     void ShowTexts(IReadOnlyList<VideoTextModel> texts, int? selected);
 
+    /// <summary>
+    ///     The drawings over the video, and the one selected, if any: on the timeline, and over the picture those
+    ///     showing at the playhead (<see cref="Services.VideoDrawings.VisibleAt"/>).
+    /// </summary>
+    void ShowDrawings(IReadOnlyList<VideoDrawingModel> drawings, int? selected);
+
     /// <summary>The sounds played with the video, on the timeline, and the one selected, if any.</summary>
     void ShowSounds(IReadOnlyList<VideoSoundModel> sounds, int? selected);
 
@@ -131,6 +149,14 @@ public interface IVideoEditorView
     /// <param name="isNew">True for a text being added.</param>
     /// <returns>The text as the user left it; null when they cancel.</returns>
     VideoTextModel? AskText(VideoTextModel text, bool isNew);
+
+    /// <summary>Lets the user draw over a frame with the snip editor's tools.</summary>
+    /// <param name="frame">The frame drawn over, at the video's size, as image file bytes.</param>
+    /// <param name="annotations">What is drawn already, in the video's pixels; empty for a new drawing.</param>
+    /// <returns>What is drawn when the user is done; empty when they took it all away.</returns>
+    IReadOnlyList<Snipping.Models.AnnotationModel> AskDrawing(
+        byte[] frame,
+        IReadOnlyList<Snipping.Models.AnnotationModel> annotations);
 
     /// <returns>The video to open; null when the user cancels.</returns>
     string? AskOpenPath(string folder);

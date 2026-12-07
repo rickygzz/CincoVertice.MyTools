@@ -245,6 +245,103 @@ public sealed class VideoEditorFormTests
     }
 
     [Fact]
+    public void Picture_FindsTheDrawingShowingUnderTheMouse_AndADragMovesWhatIsDrawn()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange: a box over the middle of the 640 by 360 video, from 1 s to 4 s
+            using var form = new VideoEditorForm { Size = new Size(1000, 700) };
+            form.Show();
+            form.ShowVideo(_video);
+            var box = new Ui.Snipping.Models.RectangleAnnotationModel(new Rectangle(220, 130, 200, 100), Color.Red, 8);
+            form.ShowDrawings([new VideoDrawingModel([box], S(1), S(4))], null);
+            RectangleF picture = form.PictureArea;
+            float scale = picture.Width / 640;
+            var onEdge = Point.Round(new PointF(picture.Left + 222 * scale, picture.Top + 180 * scale));
+            var dragged = new List<VideoDrawingDragModel>();
+            form.DrawingDragged += (_, drag) => dragged.Add(drag);
+
+            // Act & Assert: only while it shows, on what is drawn
+            Assert.Null(form.DrawingAt(onEdge));
+            form.ShowPlayhead(S(2));
+            Assert.Equal(0, form.DrawingAt(onEdge));
+            Assert.Null(form.DrawingAt(Point.Round(picture.Location)));
+
+            // A tenth of the picture to the right: 64 of the video's pixels
+            int step = (int)Math.Round(picture.Width / 10);
+            form.DragOnPicture(onEdge, new Point(onEdge.X + step, onEdge.Y));
+            Assert.True(dragged[^1].IsDone);
+            Rectangle moved = ((Ui.Snipping.Models.RectangleAnnotationModel)dragged[^1].Drawing.Annotations[0]).Bounds;
+            Assert.InRange(moved.X, 282, 286);
+            Assert.Equal(130, moved.Y);
+        });
+    }
+
+    [Fact]
+    public void Timeline_PutsDrawingsInTheirRow_BetweenTextsAndSounds()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange
+            using var form = new VideoEditorForm { Size = new Size(1000, 600) };
+            form.Show();
+            VideoTimelineControl timeline = form.TimelineControl;
+            form.ShowSegments([new(S(0), S(10))], null);
+            var arrow = new Ui.Snipping.Models.ArrowAnnotationModel(new Point(0, 0), new Point(9, 9), Color.Red, 4);
+            form.ShowTexts([new("Beach", S(2), S(6), 0.5, 0.85, 0.07, "#FFFFFF", true)], null);
+            form.ShowDrawings([new VideoDrawingModel([arrow], S(2), S(6))], null);
+            form.ShowSounds([new VideoSoundModel(@"C:\Music\beach.mp3", S(2), S(6), S(0), S(30))], null);
+            RectangleF drawing = timeline.DrawingBoxOf(0);
+            int y = (int)(drawing.Top + drawing.Height / 2);
+
+            // Assert
+            Assert.True(drawing.Top >= timeline.TextBoxOf(0).Bottom);
+            Assert.True(drawing.Bottom <= timeline.SoundBoxOf(0).Top);
+            Assert.Equal((0, VideoTextEdge.None), timeline.DrawingAt(new Point((int)timeline.XOf(S(4)), y)));
+            Assert.Equal((0, VideoTextEdge.End), timeline.DrawingAt(new Point((int)drawing.Right - 1, y)));
+            Assert.Equal("Arrow", VideoTimelineControl.DescriptionOf(new VideoDrawingModel([arrow, arrow], S(0), S(1))));
+        });
+    }
+
+    [Fact]
+    public void Draw_WithoutAnEditor_IsOff_AndTheDKeyDoesNothing()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange
+            using var form = new VideoEditorForm();
+            int raised = 0;
+            form.AddDrawingRequested += (_, _) => raised++;
+            form.ShowVideo(_video);
+
+            // Act
+            form.ShowCommands(new VideoCommandsModel(true, true, true, false, false, true, CanAddDrawing: true));
+            form.Press(Keys.D);
+
+            // Assert
+            Assert.Equal(0, raised);
+        });
+    }
+
+    [Fact]
+    public void SnipEditor_OverAVideo_HasDone_AndNoCropCopyOrSave()
+    {
+        StaThread.Run(() =>
+        {
+            // Act
+            using var form = new Ui.Win.Snipping.SnipEditorForm(new Bitmap(64, 36), VideoDrawingEditor.Title);
+
+            // Assert
+            ToolStripItem[] items = [.. form.Controls.OfType<ToolStrip>().SelectMany(strip => strip.Items.Cast<ToolStripItem>())];
+            Assert.True(items.Single(item => item.Name == "DoneButton").Available);
+            Assert.All(
+                items.Where(item => item.Name is "CropButton" or "CopyButton" or "CopyTextButton" or "SaveButton" or "OptionsDropDownButton"),
+                item => Assert.False(item.Available));
+            Assert.Equal(VideoDrawingEditor.Title, VersionInTitle.Without(form.Text));
+        });
+    }
+
+    [Fact]
     public void ShowFrame_ShowsTheImage_AndExportingShowsCancel()
     {
         StaThread.Run(() =>

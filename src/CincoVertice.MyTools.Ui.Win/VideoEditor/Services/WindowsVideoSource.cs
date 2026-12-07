@@ -21,7 +21,8 @@ namespace CincoVertice.MyTools.Ui.Win.VideoEditor.Services;
 ///     composition of a copy of that clip per part, each trimmed to it (a part at another speed is written as a
 ///     video of its own first, without sound, by <see cref="VideoSpeedRenderer"/>), with each text over them as a
 ///     picture of the video's size on an overlay layer (a PNG's transparency is kept, measured), and each sound as a
-///     background audio track, delayed to its start and trimmed to the part of its file it plays. A GIF is made from
+///     background audio track, delayed to its start and trimmed to the part of its file it plays; the drawings as the
+///     texts, on a layer under theirs. A GIF is made from
 ///     that saved as an MP4 first, as a recording's is, with recording.cfg's rate and width.
 /// </summary>
 public sealed class WindowsVideoSource : IVideoSource
@@ -220,6 +221,7 @@ public sealed class WindowsVideoSource : IVideoSource
 
             TimeSpan length = VideoCuts.LengthOf(edit.Segments);
             MediaComposition composition = Composition(clip, edit.Segments, spedParts, edit.VideoVolume);
+            await AddDrawingsAsync(composition, VideoDrawings.Kept(edit.Drawings, length), edit.Segments, workFolder);
             await AddTextsAsync(composition, VideoTexts.Kept(edit.Texts, length), workFolder);
             IReadOnlyList<VideoSoundModel> sounds = isGif ? [] : VideoSounds.Kept(edit.Sounds, length);
             await AddSoundsAsync(composition, sounds);
@@ -401,6 +403,66 @@ public sealed class WindowsVideoSource : IVideoSource
         }
 
         composition.OverlayLayers.Add(layer);
+    }
+
+    // Each drawing as a picture of the whole frame, as the snip editor draws it, on a layer under the texts' one. A blur
+    // takes its color from the frame where its drawing starts
+    private async Task AddDrawingsAsync(
+        MediaComposition composition,
+        IReadOnlyList<VideoDrawingModel> drawings,
+        IReadOnlyList<VideoSegmentModel> segments,
+        string folder)
+    {
+        if (drawings.Count == 0)
+        {
+            return;
+        }
+
+        Directory.CreateDirectory(folder);
+        var layer = new MediaOverlayLayer();
+
+        for (int index = 0; index < drawings.Count; index++)
+        {
+            VideoDrawingModel drawing = drawings[index];
+            string png = Path.Combine(folder, $"drawing{index}.png");
+
+            using (Bitmap under = await UnderDrawingAsync(drawing, segments))
+            using (var image = new Bitmap(_size.Width, _size.Height, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
+            {
+                using (var graphics = Graphics.FromImage(image))
+                {
+                    AnnotationRenderer.Draw(graphics, drawing.Annotations, under);
+                }
+
+                image.Save(png, System.Drawing.Imaging.ImageFormat.Png);
+            }
+
+            StorageFile file = await StorageFile.GetFileFromPathAsync(png);
+            MediaClip clip = await MediaClip.CreateFromImageFileAsync(file, drawing.End - drawing.Start);
+            layer.Overlays.Add(new MediaOverlay(clip, new Windows.Foundation.Rect(0, 0, _size.Width, _size.Height), 1)
+            {
+                Delay = drawing.Start,
+            });
+        }
+
+        composition.OverlayLayers.Add(layer);
+    }
+
+    // The frame where a drawing starts, for its blurs; without blurs, nothing reads it
+    private async Task<Bitmap> UnderDrawingAsync(VideoDrawingModel drawing, IReadOnlyList<VideoSegmentModel> segments)
+    {
+        if (!drawing.Annotations.OfType<BlurAnnotationModel>().Any())
+        {
+            return new Bitmap(1, 1);
+        }
+
+        (int index, TimeSpan source) = VideoCuts.At(segments, drawing.Start);
+        TimeSpan last = segments[index].End - TimeSpan.FromMilliseconds(1);
+        byte[] bytes = await FrameAtAsync(source > last ? last : source, _size.Width, _size.Height);
+        using var stream = new MemoryStream(bytes);
+        using Image decoded = Image.FromStream(stream);
+
+        return new Bitmap(decoded, _size);
     }
 
     // Windows may still hold a picture until its objects are collected: the temporary folder is cleaned up anyway

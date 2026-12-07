@@ -19,15 +19,18 @@ public sealed class OpenVideoEditorAction : IAppAction
     private readonly AppIconService _appIcon;
     private readonly HelpWindowService _help;
     private readonly RecordingSettingsService _recordingSettings;
+    private readonly VideoDrawingEditor _drawingEditor;
 
     public OpenVideoEditorAction(
         AppIconService appIcon,
         HelpWindowService help,
-        RecordingSettingsService recordingSettings)
+        RecordingSettingsService recordingSettings,
+        VideoDrawingEditor drawingEditor)
     {
         _appIcon = appIcon;
         _help = help;
         _recordingSettings = recordingSettings;
+        _drawingEditor = drawingEditor;
     }
 
     public string Name => "OpenVideoEditor";
@@ -39,7 +42,7 @@ public sealed class OpenVideoEditorAction : IAppAction
     /// <summary>Opens a window, with this video in it when one is given.</summary>
     public async Task OpenAsync(string? path)
     {
-        var form = new VideoEditorForm { Icon = _appIcon.Current };
+        var form = new VideoEditorForm(_drawingEditor) { Icon = _appIcon.Current };
         var presenter = new VideoEditorPresenter(
             form,
             new WindowsVideoSource(() => _recordingSettings.Load().Settings));

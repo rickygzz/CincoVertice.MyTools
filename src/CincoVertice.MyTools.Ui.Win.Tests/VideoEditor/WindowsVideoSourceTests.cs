@@ -357,6 +357,38 @@ public sealed class WindowsVideoSourceTests : IDisposable
     }
 
     [Fact]
+    public async Task Export_WithADrawing_WritesItOnlyWhileItShows_AndABlurTakesTheColorAroundIt()
+    {
+        // Arrange: a thick white box from 0.5 s to 1.5 s of the red, and a blur over the middle of the green
+        await WriteColorsAsync(Input);
+        using var source = new WindowsVideoSource(() => RecordingSettingsModel.Default);
+        await source.OpenAsync(Input);
+        var box = new CincoVertice.MyTools.Ui.Snipping.Models.RectangleAnnotationModel(new Rectangle(40, 40, 200, 120), Color.White, 16, 0);
+        var blur = new CincoVertice.MyTools.Ui.Snipping.Models.BlurAnnotationModel(new Rectangle(120, 80, 80, 80));
+        var edit = new VideoEditModel([new(S(0), S(6))], [])
+        {
+            Drawings = [new VideoDrawingModel([box], S(0.5), S(1.5)), new VideoDrawingModel([blur], S(2.5), S(3.5))],
+        };
+        string output = Path.Combine(_folder, "drawn.mp4");
+
+        // Act
+        await source.ExportAsync(edit, output, new Progress([]), TestContext.Current.CancellationToken);
+
+        // Assert: white on the box's edge while it shows; the blur as green as around it
+        using var saved = new WindowsVideoSource(() => RecordingSettingsModel.Default);
+        await saved.OpenAsync(output);
+        using Bitmap before = ImageOf(await saved.FrameAtAsync(S(0.2), 320, 240));
+        using Bitmap during = ImageOf(await saved.FrameAtAsync(S(1), 320, 240));
+        using Bitmap after = ImageOf(await saved.FrameAtAsync(S(1.8), 320, 240));
+        using Bitmap blurred = ImageOf(await saved.FrameAtAsync(S(3), 320, 240));
+        AssertNear(Color.Red, before.GetPixel(48, 100));
+        AssertNear(Color.White, during.GetPixel(48, 100));
+        AssertNear(Color.Red, during.GetPixel(160, 120));
+        AssertNear(Color.Red, after.GetPixel(48, 100));
+        AssertNear(Color.Lime, blurred.GetPixel(160, 120));
+    }
+
+    [Fact]
     public async Task SoundLength_IsHowLongTheFilePlays_AndAFileThatIsntASound_SaysSo()
     {
         // Arrange

@@ -1,9 +1,12 @@
 ﻿using System.ComponentModel;
+using CincoVertice.MyTools.Ui.Snipping.Models;
+using CincoVertice.MyTools.Ui.Snipping.Services;
 using CincoVertice.MyTools.Ui.VideoEditor.Models;
 using CincoVertice.MyTools.Ui.VideoEditor.Presenters;
 using CincoVertice.MyTools.Ui.VideoEditor.Services;
 using CincoVertice.MyTools.Ui.VideoEditor.Views;
 using CincoVertice.MyTools.Ui.Win.Behaviors;
+using CincoVertice.MyTools.Ui.Win.Snipping.Services;
 using CincoVertice.MyTools.Ui.Win.VideoEditor.Services;
 
 namespace CincoVertice.MyTools.Ui.Win.VideoEditor;
@@ -33,8 +36,22 @@ public partial class VideoEditorForm : Form, IVideoEditorView
     // A text dragged over the picture: which, as it was, and where the mouse went down
     private (int Index, VideoTextModel Text, Point From)? _textDrag;
 
-    public VideoEditorForm()
+    // Draws over a frame with the snip editor; null without one, as in tests, where Draw does nothing
+    private readonly VideoDrawingEditor? _drawingEditor;
+    private bool _canAddDrawing;
+    private IReadOnlyList<VideoDrawingModel> _drawings = [];
+    private int? _selectedDrawing;
+
+    // Each drawing as drawn over the picture, at the picture's size: drawing it each paint is too slow while playing
+    private readonly Dictionary<VideoDrawingModel, Bitmap> _drawingImages = new(ReferenceEqualityComparer.Instance);
+
+    // A drawing dragged over the picture: which, as it was, and where the mouse went down
+    private (int Index, VideoDrawingModel Drawing, Point From)? _drawingDrag;
+
+    /// <param name="drawingEditor">Draws over a frame, for Draw; null leaves Draw off.</param>
+    public VideoEditorForm(VideoDrawingEditor? drawingEditor = null)
     {
+        _drawingEditor = drawingEditor;
         InitializeComponent();
         VersionInTitle.Attach(this);
         DpiFollower.Attach(this, _ => { });
@@ -50,6 +67,14 @@ public partial class VideoEditorForm : Form, IVideoEditorView
             VolumeButton.DropDownItems.Add(new ToolStripMenuItem(VideoSounds.FormatVolume(volume)) { Tag = volume });
         }
     }
+
+    public event EventHandler? AddDrawingRequested;
+
+    public event EventHandler<int?>? DrawingSelected;
+
+    public event EventHandler<int>? DrawingEditRequested;
+
+    public event EventHandler<VideoDrawingDragModel>? DrawingDragged;
 
     public event EventHandler? AddSoundRequested;
 
@@ -153,8 +178,9 @@ public partial class VideoEditorForm : Form, IVideoEditorView
 
     public void ShowPlayhead(TimeSpan time)
     {
-        // The picture again only when other texts show then
-        bool isOther = !VideoTexts.VisibleAt(_texts, time).SequenceEqual(VideoTexts.VisibleAt(_texts, _playhead));
+        // The picture again only when other texts or drawings show then
+        bool isOther = !VideoTexts.VisibleAt(_texts, time).SequenceEqual(VideoTexts.VisibleAt(_texts, _playhead))
+            || !VideoDrawings.VisibleAt(_drawings, time).SequenceEqual(VideoDrawings.VisibleAt(_drawings, _playhead));
         _playhead = time;
         Timeline.ShowPlayhead(time);
 
@@ -228,6 +254,8 @@ public partial class VideoEditorForm : Form, IVideoEditorView
         }
 
         AddSoundButton.Enabled = commands.CanAddSound;
+        _canAddDrawing = commands.CanAddDrawing && _drawingEditor is not null;
+        DrawButton.Enabled = _canAddDrawing;
         VolumeButton.Enabled = commands.Volume is not null;
         string whose = commands.IsSoundVolume ? "Sound" : "Video sound";
         VolumeButton.Text = commands.Volume is double volume ? $"{whose} {VideoSounds.FormatVolume(volume)}" : "Volume";
@@ -243,6 +271,97 @@ public partial class VideoEditorForm : Form, IVideoEditorView
     }
 
     public void ShowSounds(IReadOnlyList<VideoSoundModel> sounds, int? selected) => Timeline.ShowSounds(sounds, selected);
+
+    public void ShowDrawings(IReadOnlyList<VideoDrawingModel> drawings, int? selected)
+    {
+        _drawings = drawings;
+        _selectedDrawing = selected;
+        ForgetDrawingImages(keep: drawings);
+        Timeline.ShowDrawings(drawings, selected);
+        FrameBox.Invalidate();
+    }
+
+    public IReadOnlyList<AnnotationModel> AskDrawing(byte[] frame, IReadOnlyList<AnnotationModel> annotations) =>
+        _drawingEditor?.Edit(this, ImageOf(frame), annotations) ?? annotations;
+
+    /// <summary>The drawing showing at this point of the picture, the one on top; for the tests too.</summary>
+    internal int? DrawingAt(Point point)
+    {
+        RectangleF picture = PictureArea;
+
+        if (picture.Width <= 0 || _videoSize.Width <= 0)
+        {
+            return null;
+        }
+
+        // In the video's pixels, as what's drawn is
+        double scale = _videoSize.Width / picture.Width;
+        var inVideo = new Point((int)((point.X - picture.X) * scale), (int)((point.Y - picture.Y) * scale));
+
+        return VideoDrawings.VisibleAt(_drawings, _playhead)
+            .Reverse()
+            .Select(index => (int?)index)
+            .FirstOrDefault(index => _drawings[index!.Value].Annotations.Any(annotation =>
+                AnnotationGeometry.Hits(annotation, inVideo, AnnotationRenderer.MeasureText, 1 / scale)));
+    }
+
+    /// <summary>A drag with the left button over the picture, of a drawing; for the tests.</summary>
+    internal Size DrawingDelta(Point from, Point to)
+    {
+        RectangleF picture = PictureArea;
+        double scale = _videoSize.Width / Math.Max(1, picture.Width);
+
+        return new Size((int)Math.Round((to.X - from.X) * scale), (int)Math.Round((to.Y - from.Y) * scale));
+    }
+
+    // The pictures of drawings no longer shown are freed
+    private void ForgetDrawingImages(IReadOnlyList<VideoDrawingModel> keep)
+    {
+        foreach (VideoDrawingModel drawing in _drawingImages.Keys.Where(drawing => !keep.Contains(drawing, ReferenceEqualityComparer.Instance)).ToList())
+        {
+            _drawingImages[drawing].Dispose();
+            _drawingImages.Remove(drawing);
+        }
+    }
+
+    // A drawing as drawn over the picture, at its size; drawn again when the picture's size changes. A blur takes its
+    // color from the frame shown when it's drawn
+    private Bitmap DrawingImageOf(VideoDrawingModel drawing, RectangleF picture)
+    {
+        var size = new Size(Math.Max(1, (int)Math.Round(picture.Width)), Math.Max(1, (int)Math.Round(picture.Height)));
+
+        if (_drawingImages.TryGetValue(drawing, out Bitmap? image) && image.Size == size)
+        {
+            return image;
+        }
+
+        image?.Dispose();
+        image = new Bitmap(size.Width, size.Height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+
+        using (var graphics = Graphics.FromImage(image))
+        using (Bitmap under = UnderDrawing(drawing))
+        {
+            graphics.ScaleTransform(size.Width / (float)Math.Max(1, _videoSize.Width), size.Height / (float)Math.Max(1, _videoSize.Height));
+            AnnotationRenderer.Draw(graphics, drawing.Annotations, under);
+        }
+
+        _drawingImages[drawing] = image;
+
+        return image;
+    }
+
+    // The frame shown at the video's size, for blurs to take their color from; without blurs, nothing reads it
+    private Bitmap UnderDrawing(VideoDrawingModel drawing)
+    {
+        if (!drawing.Annotations.OfType<BlurAnnotationModel>().Any())
+        {
+            return new Bitmap(1, 1);
+        }
+
+        var size = new Size(Math.Max(1, _videoSize.Width), Math.Max(1, _videoSize.Height));
+
+        return FrameBox.Image is Image frame ? new Bitmap(frame, size) : new Bitmap(size.Width, size.Height);
+    }
 
     public string? AskSoundPath(string folder)
     {
@@ -365,6 +484,9 @@ public partial class VideoEditorForm : Form, IVideoEditorView
             case Keys.S:
                 SplitRequested?.Invoke(this, EventArgs.Empty);
                 return true;
+            case Keys.D when _canAddDrawing:
+                AddDrawingRequested?.Invoke(this, EventArgs.Empty);
+                return true;
             case Keys.T when _canAddText:
                 AddTextRequested?.Invoke(this, EventArgs.Empty);
                 return true;
@@ -468,6 +590,14 @@ public partial class VideoEditorForm : Form, IVideoEditorView
 
     private void Timeline_TextSelected(object? sender, int? index) => TextSelected?.Invoke(this, index);
 
+
+    private void DrawButton_Click(object? sender, EventArgs e) => AddDrawingRequested?.Invoke(this, EventArgs.Empty);
+
+    private void Timeline_DrawingSelected(object? sender, int? index) => DrawingSelected?.Invoke(this, index);
+
+    private void Timeline_DrawingEditRequested(object? sender, int index) => DrawingEditRequested?.Invoke(this, index);
+
+    private void Timeline_DrawingDragged(object? sender, VideoDrawingDragModel drag) => DrawingDragged?.Invoke(this, drag);
     private void Timeline_SoundSelected(object? sender, int? index) => SoundSelected?.Invoke(this, index);
 
     private void Timeline_SoundDragged(object? sender, VideoSoundDragModel drag) => SoundDragged?.Invoke(this, drag);
@@ -495,6 +625,22 @@ public partial class VideoEditorForm : Form, IVideoEditorView
         }
 
         RectangleF picture = PictureArea;
+
+        // The drawings under the texts, as the save puts them
+        foreach (int index in VideoDrawings.VisibleAt(_drawings, _playhead))
+        {
+            e.Graphics.DrawImage(DrawingImageOf(_drawings[index], picture), picture.Location);
+
+            if (index == _selectedDrawing)
+            {
+                RectangleF box = DrawingBoxOf(_drawings[index], picture);
+                using var pen = new Pen(Color.FromArgb(255, 196, 0), LogicalToDeviceUnits(2))
+                {
+                    DashStyle = System.Drawing.Drawing2D.DashStyle.Dash,
+                };
+                e.Graphics.DrawRectangle(pen, box.X, box.Y, box.Width, box.Height);
+            }
+        }
 
         foreach (int index in VideoTexts.VisibleAt(_texts, _playhead))
         {
@@ -550,13 +696,29 @@ public partial class VideoEditorForm : Form, IVideoEditorView
             return;
         }
 
+        // A text, on top, else a drawing
         int? index = TextAt(e.Location);
+        int? drawing = index is null ? DrawingAt(e.Location) : null;
+
+        if (drawing is int picked)
+        {
+            DrawingSelected?.Invoke(this, picked);
+            _drawingDrag = (picked, _drawings[picked], e.Location);
+            FrameBox.Capture = true;
+
+            return;
+        }
+
         TextSelected?.Invoke(this, index);
 
         if (index is int text)
         {
             _textDrag = (text, _texts[text], e.Location);
             FrameBox.Capture = true;
+        }
+        else
+        {
+            DrawingSelected?.Invoke(this, null);
         }
     }
 
@@ -569,7 +731,16 @@ public partial class VideoEditorForm : Form, IVideoEditorView
             return;
         }
 
-        FrameBox.Cursor = TextAt(e.Location) is not null ? Cursors.SizeAll : Cursors.Default;
+        if (_drawingDrag is { } drawingDrag)
+        {
+            DrawingDragged?.Invoke(this, DrawingDragOf(drawingDrag, e.Location, isDone: false));
+
+            return;
+        }
+
+        FrameBox.Cursor = TextAt(e.Location) is not null || DrawingAt(e.Location) is not null
+            ? Cursors.SizeAll
+            : Cursors.Default;
     }
 
     private void FrameBox_MouseUp(object? sender, MouseEventArgs e)
@@ -578,6 +749,12 @@ public partial class VideoEditorForm : Form, IVideoEditorView
         {
             _textDrag = null;
             TextDragged?.Invoke(this, DragOf(drag, e.Location, isDone: true));
+        }
+
+        if (_drawingDrag is { } drawingDrag)
+        {
+            _drawingDrag = null;
+            DrawingDragged?.Invoke(this, DrawingDragOf(drawingDrag, e.Location, isDone: true));
         }
 
         FrameBox.Capture = false;
@@ -591,14 +768,44 @@ public partial class VideoEditorForm : Form, IVideoEditorView
             _textDrag = null;
             TextDragged?.Invoke(this, DragOf(drag, FrameBox.PointToClient(MousePosition), isDone: true));
         }
+
+        if (!FrameBox.Capture && _drawingDrag is { } drawingDrag)
+        {
+            _drawingDrag = null;
+            DrawingDragged?.Invoke(this, DrawingDragOf(drawingDrag, FrameBox.PointToClient(MousePosition), isDone: true));
+        }
     }
 
     private void FrameBox_MouseDoubleClick(object? sender, MouseEventArgs e)
     {
-        if (e.Button == MouseButtons.Left && TextAt(e.Location) is int index)
+        if (e.Button != MouseButtons.Left)
+        {
+            return;
+        }
+
+        if (TextAt(e.Location) is int index)
         {
             TextEditRequested?.Invoke(this, index);
         }
+        else if (DrawingAt(e.Location) is int drawing)
+        {
+            DrawingEditRequested?.Invoke(this, drawing);
+        }
+    }
+
+    // What's drawn moved by as much of the video as the mouse moved over the picture
+    private VideoDrawingDragModel DrawingDragOf((int Index, VideoDrawingModel Drawing, Point From) drag, Point to, bool isDone) =>
+        new(drag.Index, VideoDrawings.Moved(drag.Drawing, DrawingDelta(drag.From, to)), VideoTextEdge.None, isDone);
+
+    // Around everything drawn, on the picture
+    private RectangleF DrawingBoxOf(VideoDrawingModel drawing, RectangleF picture)
+    {
+        Rectangle box = drawing.Annotations
+            .Select(annotation => AnnotationGeometry.BoxOf(annotation, AnnotationRenderer.MeasureText))
+            .Aggregate(Rectangle.Union);
+        float scale = picture.Width / Math.Max(1, _videoSize.Width);
+
+        return new RectangleF(picture.X + box.X * scale, picture.Y + box.Y * scale, box.Width * scale, box.Height * scale);
     }
 
     // The text moved by as much of the picture as the mouse moved
@@ -649,5 +856,6 @@ public partial class VideoEditorForm : Form, IVideoEditorView
         NoticeTimer.Stop();
         FrameBox.Image?.Dispose();
         FrameBox.Image = null;
+        ForgetDrawingImages(keep: []);
     }
 }

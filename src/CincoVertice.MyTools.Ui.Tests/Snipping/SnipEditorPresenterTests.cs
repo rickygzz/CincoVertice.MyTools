@@ -158,6 +158,69 @@ public class SnipEditorPresenterTests
     }
 
     [Fact]
+    public void Overlay_StartsWithWhatIsDrawn_AndGivesBackWhatIsDrawnThen()
+    {
+        // Arrange: a box drawn already, over a video's frame
+        var box = new RectangleAnnotationModel(new Rectangle(10, 10, 50, 30), Color.Red, 4);
+        var view = new FakeSnipEditorView();
+        var presenter = new SnipEditorPresenter(view, _time, new FakeSettingsStore(), _recognizer, [box]);
+
+        // Act: a pen line more
+        presenter.Start();
+        view.SelectTool(SnipTool.Pen);
+        view.Press(100, 100);
+        view.Move(120, 110);
+        view.Release(140, 120);
+
+        // Assert
+        Assert.Equal(box, view.Annotations[0]);
+        Assert.Equal(2, presenter.Annotations.Count);
+        Assert.IsType<StrokeAnnotationModel>(presenter.Annotations[1]);
+    }
+
+    [Fact]
+    public void Overlay_NeverTouchesTheClipboard_AndHasNoCropSavingOtherSnipsOrQuestion()
+    {
+        // Arrange
+        var view = new FakeSnipEditorView { SavePath = @"C:\Snips\frame.png" };
+        var presenter = new SnipEditorPresenter(view, _time, new FakeSettingsStore(), _recognizer, []);
+        presenter.Start();
+
+        // Act
+        view.SelectTool(SnipTool.Rectangle);
+        view.Press(10, 10);
+        view.Release(60, 40);
+        view.Copy();
+        view.Save();
+        view.SelectTool(SnipTool.Crop);
+        view.AddSnip();
+        bool staysOpen = view.Close();
+
+        // Assert
+        Assert.Equal(0, view.CopyCount);
+        Assert.Null(view.SavedPath);
+        Assert.Null(view.SuggestedFileName);
+        Assert.Equal(SnipTool.Rectangle, view.Tool);
+        Assert.Single(presenter.Annotations);
+        Assert.False(staysOpen);
+        Assert.Null(view.AskedToDiscard);
+    }
+
+    [Fact]
+    public void Overlay_StartsWithSelect_WhenCropWasTheToolSavedLast()
+    {
+        // Arrange
+        var view = new FakeSnipEditorView();
+        var store = new FakeSettingsStore(new SnipEditorSettingsModel(SnipTool.Crop, new Dictionary<SnipTool, SnipToolSettingsModel>(), []));
+
+        // Act
+        new SnipEditorPresenter(view, _time, store, _recognizer, []).Start();
+
+        // Assert
+        Assert.Equal(SnipTool.Select, view.Tool);
+    }
+
+    [Fact]
     public void NewEditor_ShowsTheSavedCustomColorsInTheirOrder()
     {
         // Arrange: blue is in the palette already, so it's left out

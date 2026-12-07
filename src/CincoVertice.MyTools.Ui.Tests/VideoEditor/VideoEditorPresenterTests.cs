@@ -1,4 +1,6 @@
 ﻿using System.ComponentModel;
+using System.Drawing;
+using CincoVertice.MyTools.Ui.Snipping.Models;
 using CincoVertice.MyTools.Ui.VideoEditor.Interfaces;
 using CincoVertice.MyTools.Ui.VideoEditor.Models;
 using CincoVertice.MyTools.Ui.VideoEditor.Presenters;
@@ -11,6 +13,8 @@ namespace CincoVertice.MyTools.Ui.Tests.VideoEditor;
 public sealed class VideoEditorPresenterTests
 {
     private const string VideoPath = @"C:\Videos\trip.mp4";
+
+    private static readonly AnnotationModel _box = new RectangleAnnotationModel(new Rectangle(10, 10, 100, 50), Color.Red, 4);
 
     private readonly FakeView _view = new();
     private readonly FakeSource _source = new();
@@ -785,6 +789,129 @@ public sealed class VideoEditorPresenterTests
         Assert.Equal("trip.mp4 - Video editor", _view.Title);
     }
 
+    [Fact]
+    public async Task Draw_AsksOverTheFrameAtThePlayhead_AndPutsTheDrawingThereForThreeSeconds_Selected()
+    {
+        // Arrange
+        await OpenTenSeconds();
+        _view.MovePlayhead(S(4));
+
+        // Act
+        _view.RaiseAddDrawingRequested();
+
+        // Assert
+        Assert.Equal(S(4), _source.Frames[^1]);
+        Assert.Empty(_view.DrawingsAsked.Single().Annotations);
+        VideoDrawingModel drawing = _view.Drawings.Single();
+        Assert.Equal((S(4), S(7)), (drawing.Start, drawing.End));
+        Assert.Equal([_box], drawing.Annotations);
+        Assert.Equal(0, _view.SelectedDrawing);
+        Assert.Contains("Drawing from 0:04.0 to 0:07.0", _view.Status);
+        Assert.True(_view.Commands!.CanDelete);
+
+        _view.RaiseUndoRequested();
+        Assert.Empty(_view.Drawings);
+    }
+
+    [Fact]
+    public async Task Draw_LeftEmpty_AddsNothing()
+    {
+        // Arrange
+        await OpenTenSeconds();
+        _view.DrawingAnswer = _ => [];
+
+        // Act
+        _view.RaiseAddDrawingRequested();
+
+        // Assert
+        Assert.Empty(_view.Drawings);
+        Assert.False(_view.Commands!.CanUndo);
+    }
+
+    [Fact]
+    public async Task EditDrawing_AsksOverItsFirstFrame_WithWhatIsDrawn_AndEmptiedDeletesIt()
+    {
+        // Arrange
+        await OpenTenSeconds();
+        _view.MovePlayhead(S(2));
+        _view.RaiseAddDrawingRequested();
+        _view.MovePlayhead(S(9));
+        int framesBefore = _source.Frames.Count;
+
+        // Act: one more box
+        _view.EditDrawing(0);
+
+        // Assert: over the frame at 2 s, starting from the box
+        Assert.Equal(S(2), _source.Frames[framesBefore]);
+        Assert.Equal([_box], _view.DrawingsAsked[^1].Annotations);
+        Assert.Equal(2, _view.Drawings[0].Annotations.Count);
+
+        // Emptied, it goes
+        _view.DrawingAnswer = _ => [];
+        _view.EditDrawing(0);
+        Assert.Empty(_view.Drawings);
+        Assert.Null(_view.SelectedDrawing);
+    }
+
+    [Fact]
+    public async Task DragDrawing_MovesWhatIsDrawnOrItsTimes_AsOneStepToUndo()
+    {
+        // Arrange
+        await OpenTenSeconds();
+        _view.RaiseAddDrawingRequested();
+        VideoDrawingModel drawing = _view.Drawings[0];
+        VideoDrawingModel moved = VideoDrawings.Moved(drawing, new Size(30, 0));
+
+        // Act: moved on the picture, a step of the way first
+        _view.DragDrawing(new VideoDrawingDragModel(0, VideoDrawings.Moved(drawing, new Size(10, 0)), VideoTextEdge.None, false));
+        _view.DragDrawing(new VideoDrawingDragModel(0, moved, VideoTextEdge.None, true));
+
+        // Assert
+        Assert.Equal(new Rectangle(40, 10, 100, 50), ((RectangleAnnotationModel)_view.Drawings[0].Annotations[0]).Bounds);
+        _view.RaiseUndoRequested();
+        Assert.Same(drawing, _view.Drawings[0]);
+
+        // Its end dragged past the video's: at the end
+        _view.DragDrawing(new VideoDrawingDragModel(0, drawing with { End = S(20) }, VideoTextEdge.End, true));
+        Assert.Equal(S(10), _view.Drawings[0].End);
+    }
+
+    [Fact]
+    public async Task Delete_WithADrawingSelected_DeletesTheDrawing_AndSelectingIt_UnselectsTheRest()
+    {
+        // Arrange
+        await OpenTenSeconds();
+        _view.RaiseAddTextRequested();
+        _view.RaiseAddDrawingRequested();
+        Assert.Null(_view.SelectedText);
+
+        // Act & Assert
+        _view.SelectText(0);
+        Assert.Null(_view.SelectedDrawing);
+        _view.SelectDrawing(0);
+        Assert.Null(_view.SelectedText);
+        _view.RaiseDeleteRequested();
+        Assert.Empty(_view.Drawings);
+        Assert.Single(_view.Texts);
+        Assert.Equal([Part(0, 10)], _view.Segments);
+    }
+
+    [Fact]
+    public async Task Export_SavesTheDrawings()
+    {
+        // Arrange
+        await OpenTenSeconds();
+        _view.RaiseAddDrawingRequested();
+        _view.ExportPath = @"C:\Videos\drawn.mp4";
+
+        // Act
+        _view.RaiseExportRequested();
+
+        // Assert
+        Assert.Equal(_view.Drawings, _source.Exported!.Value.Edit.Drawings);
+        Assert.Equal("trip.mp4 - Video editor", _view.Title);
+    }
+
     private static VideoTextModel Text(string text, double start, double end) =>
         new(text, S(start), S(end), 0.5, 0.85, VideoTexts.DefaultSize, VideoTexts.DefaultColor, true);
 
@@ -923,6 +1050,14 @@ public sealed class VideoEditorPresenterTests
 
         public event EventHandler<VideoTextDragModel>? TextDragged;
 
+        public event EventHandler? AddDrawingRequested;
+
+        public event EventHandler<int?>? DrawingSelected;
+
+        public event EventHandler<int>? DrawingEditRequested;
+
+        public event EventHandler<VideoDrawingDragModel>? DrawingDragged;
+
         public event EventHandler? AddSoundRequested;
 
         public event EventHandler<int?>? SoundSelected;
@@ -966,6 +1101,16 @@ public sealed class VideoEditorPresenterTests
         public IReadOnlyList<VideoSoundModel> Sounds { get; private set; } = [];
 
         public int? SelectedSound { get; private set; }
+
+        public IReadOnlyList<VideoDrawingModel> Drawings { get; private set; } = [];
+
+        public int? SelectedDrawing { get; private set; }
+
+        /// <summary>What AskDrawing answers: given what is drawn already, what the user leaves.</summary>
+        public Func<IReadOnlyList<AnnotationModel>, IReadOnlyList<AnnotationModel>> DrawingAnswer { get; set; } =
+            annotations => [.. annotations, new RectangleAnnotationModel(new Rectangle(10, 10, 100, 50), Color.Red, 4)];
+
+        public List<(byte[] Frame, IReadOnlyList<AnnotationModel> Annotations)> DrawingsAsked { get; } = [];
 
         public string? SoundPath { get; set; } = @"C:\Music\beach.mp3";
 
@@ -1052,6 +1197,14 @@ public sealed class VideoEditorPresenterTests
 
         public void ChooseVolume(double volume) => VolumeRequested?.Invoke(this, volume);
 
+        public void RaiseAddDrawingRequested() => AddDrawingRequested?.Invoke(this, EventArgs.Empty);
+
+        public void SelectDrawing(int? index) => DrawingSelected?.Invoke(this, index);
+
+        public void EditDrawing(int index) => DrawingEditRequested?.Invoke(this, index);
+
+        public void DragDrawing(VideoDrawingDragModel drag) => DrawingDragged?.Invoke(this, drag);
+
         /// <returns>True when the close was cancelled.</returns>
         public bool Close()
         {
@@ -1075,6 +1228,19 @@ public sealed class VideoEditorPresenterTests
         {
             Texts = texts;
             SelectedText = selected;
+        }
+
+        public void ShowDrawings(IReadOnlyList<VideoDrawingModel> drawings, int? selected)
+        {
+            Drawings = drawings;
+            SelectedDrawing = selected;
+        }
+
+        public IReadOnlyList<AnnotationModel> AskDrawing(byte[] frame, IReadOnlyList<AnnotationModel> annotations)
+        {
+            DrawingsAsked.Add((frame, annotations));
+
+            return DrawingAnswer(annotations);
         }
 
         public void ShowSounds(IReadOnlyList<VideoSoundModel> sounds, int? selected)

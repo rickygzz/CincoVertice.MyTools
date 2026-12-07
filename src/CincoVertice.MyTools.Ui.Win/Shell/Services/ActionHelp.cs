@@ -21,7 +21,7 @@ public static class ActionHelp
         ["CompareFiles"] = "Opens a new Compare files window",
         ["OpenJsonEditor"] = "Opens a JSON editor: sections that collapse, colors, JMESPath search and paths",
         ["OpenRegexTester"] = "Opens a regex tester: a pattern, a text with its matches colored, groups and replacing",
-        ["OpenVideoEditor"] = "Opens a video editor: split, trim, delete and speed up parts of a video, put text and music or a voice over it, then save it as MP4 or GIF",
+        ["OpenVideoEditor"] = "Opens a video editor: split, trim, delete and speed up parts of a video, put text, drawings (the snip editor's tools) and music or a voice over it, then save it as MP4 or GIF",
         ["ShowKeyboard"] = "Shows a keyboard with your hotkeys on its keys, or what your keyboard layout types",
         ["OpenHotkeyEditor"] = "Opens the hotkeys window: each action's shortcut, to assign by pressing it or remove",
         ["CheckFolder"] = "Picks a folder and checks the C# standard",

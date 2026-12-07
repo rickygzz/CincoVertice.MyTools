@@ -1,6 +1,6 @@
 ﻿# Video Editor
 
-A window to cut a video and put text over it: keep the parts you want, take out the rest, speed up the slow parts, add titles and notes, music or a voice, and save the result as a new MP4 or GIF. It suits a screen recording made with **Ctrl+Alt+R** (see [Recording the screen](04-snipping.md#recording-a-video)), where a pause, a wrong click or a long wait should go. Open it from the tray menu, **Video editor**; each time opens another window. It has no hotkey at first: to give it one, add a line to `hotkeys.cfg`, as `OpenVideoEditor = Ctrl+Alt+Shift+V` (see [Hotkeys](02-hotkeys.md)).
+A window to cut a video and put text over it: keep the parts you want, take out the rest, speed up the slow parts, add titles and notes, arrows, boxes and blurs, music or a voice, and save the result as a new MP4 or GIF. It suits a screen recording made with **Ctrl+Alt+R** (see [Recording the screen](04-snipping.md#recording-a-video)), where a pause, a wrong click or a long wait should go. Open it from the tray menu, **Video editor**; each time opens another window. It has no hotkey at first: to give it one, add a line to `hotkeys.cfg`, as `OpenVideoEditor = Ctrl+Alt+Shift+V` (see [Hotkeys](02-hotkeys.md)).
 
 The video you open is never changed: **Save as...** always writes a new file.
 
@@ -21,9 +21,9 @@ The timeline shows the parts kept, one after the other, across its whole width, 
 ## Cutting
 
 - **Split** (**S**) cuts the part at the playhead in two, there. Put the playhead on the first frame you want to cut away, split, then put it on the first frame you want to keep and split again: the part between is now a part of its own.
-- **Delete** (**Delete**) takes out the part selected, or, with none selected, the part at the playhead. The last part can't be deleted. With a text or a sound selected, it deletes that instead.
+- **Delete** (**Delete**) takes out the part selected, or, with none selected, the part at the playhead. The last part can't be deleted. With a text, a drawing or a sound selected, it deletes that instead.
 - **Trim:** drag the edge of a part (the pointer becomes a double arrow, and grips mark the edges) to make it start later or end earlier. While you drag, the window shows the frame the part now starts or ends with. An edge can be dragged back over what you cut, up to the start or end of the video.
-- **Undo** (**Ctrl+Z**) and **Redo** (**Ctrl+Y**) go back and forth over every split, delete, trim and change of speed, and every change to a text or a sound; a drag is one step.
+- **Undo** (**Ctrl+Z**) and **Redo** (**Ctrl+Y**) go back and forth over every split, delete, trim and change of speed, and every change to a text, a drawing or a sound; a drag is one step.
 
 A part is never shorter than a tenth of a second, so a split very near the edge of a part does nothing.
 
@@ -46,6 +46,18 @@ Texts go on a layer of their own, over the picture: a title at the start, a note
 - **Delete it:** click it to select it, then **Delete**.
 
 A text's times are those of the result, as the timeline shows them: cutting or trimming a part doesn't move the texts, which stay at the same time. A text past the end of what's kept isn't saved, and one going past it is shortened.
+
+## Drawing over the video
+
+Everything the snip editor draws can go over the video: arrows, rectangles, the pens and the highlighter, numbered steps, texts, emoji and blurs (see [Snipping](04-snipping.md)).
+
+- **Draw...** (**D**) opens the snip editor over the frame at the playhead, with its tools, colors and sizes, the same as for snips. Draw, then click **Done** (or close the window): what you drew goes over the video from the playhead, for three seconds. Crop, copy and save aren't there: the drawing belongs to the video.
+- **When it shows:** each drawing is a purple bar in its own row, under the texts, named after what it has ("Arrow, Step"). Drag the bar to move it in time, or drag one of its ends to make it start or end at another time.
+- **Place it:** drag it on the picture to move all of it. The one selected has a dashed yellow frame.
+- **Change it:** double-click it, on the picture or on its bar: the snip editor opens over its first frame with what's drawn, to move, add, change or delete anything in it. Taking everything away deletes the drawing.
+- **Delete it:** click it to select it, then **Delete**.
+
+Drawings are under the texts. As texts, they keep their times in the result when parts are cut. A blur takes its color from the frame where its drawing starts, so it hides the same place for as long as it shows, even if the picture under it changes.
 
 ## Sound
 

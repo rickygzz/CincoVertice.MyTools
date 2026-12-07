@@ -92,6 +92,7 @@ partial class SnipEditorForm
         SnipPositionLabel = new ToolStripLabel();
         NextSnipButton = new ToolStripButton();
         ZoomLabel = new ToolStripLabel();
+        DoneButton = new ToolStripButton();
         OptionsDropDownButton = new ToolStripDropDownButton();
         HideWhileSnippingMenuItem = new ToolStripMenuItem();
         AdjustBeforeSnippingMenuItem = new ToolStripMenuItem();
@@ -116,7 +117,7 @@ partial class SnipEditorForm
         // Tools
         //
         Tools.GripStyle = ToolStripGripStyle.Hidden;
-        Tools.Items.AddRange(new ToolStripItem[] { SelectButton, PenButton, SmoothPenButton, HighlighterButton, ArrowButton, RectangleButton, TextButton, StepButton, EmojiButton, BlurButton, CropButton, ApplyCropButton, CancelCropButton, ToolsSeparator, ColorDropDownButton, SizeComboBox, TransparencyComboBox, ArrowHeadEndButton, ArrowHeadStartButton, ArrowHeadsBothButton, CornerRadiusComboBox, TextOutlineDropDownButton, TextOutlineWidthComboBox, EmojiDropDownButton, ColorsSeparator, UndoButton, RedoButton, HistorySeparator, CopyButton, CopyTextButton, SaveButton, SnipsSeparator, PreviousSnipButton, SnipPositionLabel, NextSnipButton, OptionsDropDownButton, ZoomLabel });
+        Tools.Items.AddRange(new ToolStripItem[] { SelectButton, PenButton, SmoothPenButton, HighlighterButton, ArrowButton, RectangleButton, TextButton, StepButton, EmojiButton, BlurButton, CropButton, ApplyCropButton, CancelCropButton, ToolsSeparator, ColorDropDownButton, SizeComboBox, TransparencyComboBox, ArrowHeadEndButton, ArrowHeadStartButton, ArrowHeadsBothButton, CornerRadiusComboBox, TextOutlineDropDownButton, TextOutlineWidthComboBox, EmojiDropDownButton, ColorsSeparator, UndoButton, RedoButton, HistorySeparator, CopyButton, CopyTextButton, SaveButton, SnipsSeparator, PreviousSnipButton, SnipPositionLabel, NextSnipButton, OptionsDropDownButton, ZoomLabel, DoneButton });
         Tools.Location = new Point(0, 0);
         Tools.Name = "Tools";
         Tools.Padding = new Padding(4, 2, 4, 2);
@@ -463,6 +464,16 @@ partial class SnipEditorForm
         ZoomLabel.Name = "ZoomLabel";
         ZoomLabel.Overflow = ToolStripItemOverflow.Never;
         ZoomLabel.Text = "100%";
+        //
+        // DoneButton
+        //
+        DoneButton.Alignment = ToolStripItemAlignment.Right;
+        DoneButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
+        DoneButton.Name = "DoneButton";
+        DoneButton.Text = "Done";
+        DoneButton.ToolTipText = "Back to the video with what's drawn";
+        DoneButton.Visible = false;
+        DoneButton.Click += DoneButton_Click;
         ZoomLabel.ToolTipText = "Ctrl+wheel, or Ctrl+ and Ctrl-, to zoom. Click, or Ctrl+0, for 100%";
         ZoomLabel.Click += ZoomLabel_Click;
         //
@@ -654,6 +665,7 @@ partial class SnipEditorForm
     private ToolStripLabel SnipPositionLabel;
     private ToolStripButton NextSnipButton;
     private ToolStripLabel ZoomLabel;
+    private ToolStripButton DoneButton;
     private ToolStripDropDownButton OptionsDropDownButton;
     private ToolStripMenuItem HideWhileSnippingMenuItem;
     private ToolStripMenuItem AdjustBeforeSnippingMenuItem;
