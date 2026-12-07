@@ -4,6 +4,7 @@ using CincoVertice.Common.Utils.Helpers;
 using CincoVertice.MyTools.Ui.Snipping.Models;
 using CincoVertice.MyTools.Ui.VideoEditor.Interfaces;
 using CincoVertice.MyTools.Ui.VideoEditor.Models;
+using CincoVertice.MyTools.Ui.VideoEditor.Services;
 using CincoVertice.MyTools.Ui.Win.Snipping.Services;
 using Windows.Graphics.Imaging;
 using Windows.Media.Editing;
@@ -17,7 +18,8 @@ namespace CincoVertice.MyTools.Ui.Win.VideoEditor.Services;
 /// <summary>
 ///     A video read and saved with Windows' own editing (<see cref="MediaComposition"/>), which plays what Windows
 ///     plays and encodes H.264 with the graphics card when it can. Frames come from the file as one clip; a save is a
-///     composition of a copy of that clip per part, each trimmed to it. GIFs are made as recordings' are, with
+///     composition of a copy of that clip per part, each trimmed to it, with each text over them as a
+///     picture of the video's size on an overlay layer (a PNG's transparency is kept, measured). GIFs are made as recordings' are, with
 ///     recording.cfg's rate and width.
 /// </summary>
 public sealed class WindowsVideoSource : IVideoSource
@@ -114,13 +116,14 @@ public sealed class WindowsVideoSource : IVideoSource
     }
 
     public async Task ExportAsync(
-        IReadOnlyList<VideoSegmentModel> segments,
+        VideoEditModel edit,
         string path,
         IProgress<double> progress,
         CancellationToken cancellationToken)
     {
         MediaClip clip = _clip ?? throw new InvalidOperationException("No video is open.");
-        MediaComposition composition = Composition(clip, segments);
+        MediaComposition composition = Composition(clip, edit.Segments);
+        string textFolder = Path.Combine(Path.GetTempPath(), "MyTools-video-texts-" + Guid.NewGuid().ToString("N"));
 
         // Reported where the save started, as IVideoSource says, whichever thread Windows reports on
         SynchronizationContext? context = SynchronizationContext.Current;
@@ -138,6 +141,7 @@ public sealed class WindowsVideoSource : IVideoSource
 
         try
         {
+            await AddTextsAsync(composition, VideoTexts.Kept(edit.Texts, VideoCuts.LengthOf(edit.Segments)), textFolder);
             await AtomicFile.WriteAsync(path, async temporaryPath =>
             {
                 if (path.EndsWith(".gif", StringComparison.OrdinalIgnoreCase))
@@ -201,6 +205,10 @@ public sealed class WindowsVideoSource : IVideoSource
         {
             throw new VideoException(Reason(ex), ex);
         }
+        finally
+        {
+            DeleteFolder(textFolder);
+        }
     }
 
     public void Dispose()
@@ -224,6 +232,53 @@ public sealed class WindowsVideoSource : IVideoSource
         }
 
         return composition;
+    }
+
+    // Each text as a picture of the whole frame, shown from its start for as long as it lasts, on one layer
+    private async Task AddTextsAsync(MediaComposition composition, IReadOnlyList<VideoTextModel> texts, string folder)
+    {
+        if (texts.Count == 0)
+        {
+            return;
+        }
+
+        Directory.CreateDirectory(folder);
+        var layer = new MediaOverlayLayer();
+
+        for (int index = 0; index < texts.Count; index++)
+        {
+            VideoTextModel text = texts[index];
+            string png = Path.Combine(folder, $"text{index}.png");
+
+            using (Bitmap image = VideoTextRenderer.Render(text, _size))
+            {
+                image.Save(png, System.Drawing.Imaging.ImageFormat.Png);
+            }
+
+            StorageFile file = await StorageFile.GetFileFromPathAsync(png);
+            MediaClip clip = await MediaClip.CreateFromImageFileAsync(file, text.End - text.Start);
+            layer.Overlays.Add(new MediaOverlay(clip, new Windows.Foundation.Rect(0, 0, _size.Width, _size.Height), 1)
+            {
+                Delay = text.Start,
+            });
+        }
+
+        composition.OverlayLayers.Add(layer);
+    }
+
+    // Windows may still hold a picture until its objects are collected: the temporary folder is cleaned up anyway
+    private static void DeleteFolder(string folder)
+    {
+        try
+        {
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
     }
 
     private static async Task<byte[]> BytesOf(IRandomAccessStream image)

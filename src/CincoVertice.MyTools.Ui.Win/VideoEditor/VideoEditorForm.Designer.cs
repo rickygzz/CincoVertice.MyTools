@@ -37,6 +37,7 @@ partial class VideoEditorForm
         PlaySeparator = new ToolStripSeparator();
         SplitButton = new ToolStripButton();
         DeleteButton = new ToolStripButton();
+        AddTextButton = new ToolStripButton();
         EditSeparator = new ToolStripSeparator();
         UndoButton = new ToolStripButton();
         RedoButton = new ToolStripButton();
@@ -59,7 +60,7 @@ partial class VideoEditorForm
         // Tools
         //
         Tools.GripStyle = ToolStripGripStyle.Hidden;
-        Tools.Items.AddRange(new ToolStripItem[] { OpenButton, OpenSeparator, PlayButton, PlaySeparator, SplitButton, DeleteButton, EditSeparator, UndoButton, RedoButton, UndoSeparator, ExportButton, ExportProgress, CancelExportButton });
+        Tools.Items.AddRange(new ToolStripItem[] { OpenButton, OpenSeparator, PlayButton, PlaySeparator, SplitButton, DeleteButton, AddTextButton, EditSeparator, UndoButton, RedoButton, UndoSeparator, ExportButton, ExportProgress, CancelExportButton });
         Tools.Location = new Point(0, 0);
         Tools.Name = "Tools";
         Tools.Padding = new Padding(6, 2, 6, 2);
@@ -102,9 +103,17 @@ partial class VideoEditorForm
         //
         DeleteButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
         DeleteButton.Name = "DeleteButton";
-        DeleteButton.Text = "Delete part";
-        DeleteButton.ToolTipText = "Delete the part selected, or the one at the playhead (Delete)";
+        DeleteButton.Text = "Delete";
+        DeleteButton.ToolTipText = "Delete the text or the part selected, or else the part at the playhead (Delete)";
         DeleteButton.Click += DeleteButton_Click;
+        //
+        // AddTextButton
+        //
+        AddTextButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
+        AddTextButton.Name = "AddTextButton";
+        AddTextButton.Text = "Add text";
+        AddTextButton.ToolTipText = "Add a text over the video at the playhead (T); drag it on the picture to place it";
+        AddTextButton.Click += AddTextButton_Click;
         //
         // EditSeparator
         //
@@ -159,22 +168,30 @@ partial class VideoEditorForm
         FrameBox.Dock = DockStyle.Fill;
         FrameBox.Location = new Point(0, 29);
         FrameBox.Name = "FrameBox";
-        FrameBox.Size = new Size(1000, 449);
+        FrameBox.Size = new Size(1000, 419);
         FrameBox.SizeMode = PictureBoxSizeMode.Zoom;
         FrameBox.TabIndex = 1;
         FrameBox.TabStop = false;
         FrameBox.Paint += FrameBox_Paint;
+        FrameBox.MouseCaptureChanged += FrameBox_MouseCaptureChanged;
+        FrameBox.MouseDoubleClick += FrameBox_MouseDoubleClick;
+        FrameBox.MouseDown += FrameBox_MouseDown;
+        FrameBox.MouseMove += FrameBox_MouseMove;
+        FrameBox.MouseUp += FrameBox_MouseUp;
         //
         // Timeline
         //
         Timeline.Dock = DockStyle.Bottom;
-        Timeline.Location = new Point(0, 478);
+        Timeline.Location = new Point(0, 448);
         Timeline.Name = "Timeline";
-        Timeline.Size = new Size(1000, 120);
+        Timeline.Size = new Size(1000, 150);
         Timeline.TabIndex = 2;
         Timeline.PlayheadMoved += Timeline_PlayheadMoved;
         Timeline.SegmentSelected += Timeline_SegmentSelected;
         Timeline.TrimRequested += Timeline_TrimRequested;
+        Timeline.TextDragged += Timeline_TextDragged;
+        Timeline.TextEditRequested += Timeline_TextEditRequested;
+        Timeline.TextSelected += Timeline_TextSelected;
         //
         // StatusBar
         //
@@ -240,6 +257,7 @@ partial class VideoEditorForm
     private ToolStripSeparator PlaySeparator;
     private ToolStripButton SplitButton;
     private ToolStripButton DeleteButton;
+    private ToolStripButton AddTextButton;
     private ToolStripSeparator EditSeparator;
     private ToolStripButton UndoButton;
     private ToolStripButton RedoButton;

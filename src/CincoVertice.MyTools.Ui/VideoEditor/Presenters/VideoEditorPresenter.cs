@@ -7,8 +7,9 @@ using CincoVertice.MyTools.Ui.VideoEditor.Views;
 namespace CincoVertice.MyTools.Ui.VideoEditor.Presenters;
 
 /// <summary>
-///     Cuts a video into the parts to keep: split at the playhead, delete a part, drag a part's edges to trim it, with
-///     undo; then saves the parts, one after the other, as an MP4 or a GIF. The file opened is never changed.
+///     Cuts a video into the parts to keep: split at the playhead, delete a part, drag a part's edges to trim it; puts
+///     texts over it, on a layer of their own; all with undo. Then saves the parts, one after the other, with the texts,
+///     as an MP4 or a GIF. The file opened is never changed.
 /// </summary>
 public sealed class VideoEditorPresenter : IDisposable
 {
@@ -29,20 +30,22 @@ public sealed class VideoEditorPresenter : IDisposable
     private readonly IVideoEditorView _view;
     private readonly IVideoSource _source;
     private readonly TimeProvider _time;
-    private readonly Stack<IReadOnlyList<VideoSegmentModel>> _undo = new();
-    private readonly Stack<IReadOnlyList<VideoSegmentModel>> _redo = new();
+    private readonly Stack<VideoEditModel> _undo = new();
+    private readonly Stack<VideoEditModel> _redo = new();
     private readonly List<VideoThumbnailModel> _thumbnails = [];
 
     private VideoInfoModel? _video;
     private IReadOnlyList<VideoSegmentModel> _segments = [];
+    private IReadOnlyList<VideoTextModel> _texts = [];
 
     // What was saved last, or opened: anything else is a change the user is asked about before it's lost
-    private IReadOnlyList<VideoSegmentModel> _saved = [];
+    private VideoEditModel _saved = new([], []);
     private int? _selected;
+    private int? _selectedText;
     private TimeSpan _playhead;
 
-    // The parts as they were when an edge started being dragged, for its one undo step
-    private IReadOnlyList<VideoSegmentModel>? _beforeTrim;
+    // What was made as it was when an edge or a text started being dragged, for its one undo step
+    private VideoEditModel? _beforeDrag;
 
     // Playing: from where, and since when
     private bool _isPlaying;
@@ -68,7 +71,9 @@ public sealed class VideoEditorPresenter : IDisposable
 
     private TimeSpan Length => VideoCuts.LengthOf(_segments);
 
-    private bool IsChanged => _video is not null && !_segments.SequenceEqual(_saved);
+    private VideoEditModel Edit => new(_segments, _texts);
+
+    private bool IsChanged => _video is not null && !Edit.IsSameAs(_saved);
 
     private bool IsExporting => _export is not null;
 
@@ -82,6 +87,10 @@ public sealed class VideoEditorPresenter : IDisposable
         _view.StepRequested += OnStepRequested;
         _view.SegmentSelected += OnSegmentSelected;
         _view.TrimRequested += OnTrimRequested;
+        _view.AddTextRequested += OnAddTextRequested;
+        _view.TextSelected += OnTextSelected;
+        _view.TextEditRequested += OnTextEditRequested;
+        _view.TextDragged += OnTextDragged;
         _view.SplitRequested += OnSplitRequested;
         _view.DeleteRequested += OnDeleteRequested;
         _view.UndoRequested += OnUndoRequested;
@@ -95,6 +104,7 @@ public sealed class VideoEditorPresenter : IDisposable
         _view.ShowVideo(null);
         _view.ShowSegments(_segments, null);
         _view.ShowPlaying(false);
+        _view.ShowTexts(_texts, null);
         _view.ShowExporting(null);
         ShowAll();
     }
@@ -125,16 +135,18 @@ public sealed class VideoEditorPresenter : IDisposable
         _video = video;
         _openFolder = Path.GetDirectoryName(path) ?? string.Empty;
         _segments = VideoCuts.Whole(video.Duration);
-        _saved = _segments;
+        _texts = [];
+        _saved = Edit;
         _undo.Clear();
         _redo.Clear();
         _selected = null;
+        _selectedText = null;
         _playhead = TimeSpan.Zero;
         _thumbnails.Clear();
 
         _view.ShowVideo(video);
         _view.ShowThumbnails([]);
-        _view.ShowSegments(_segments, null);
+        ShowEdit();
         ShowAll();
         await ReadThumbnailsAsync(opened, video);
     }
@@ -218,7 +230,86 @@ public sealed class VideoEditorPresenter : IDisposable
     private void OnSegmentSelected(object? sender, int? index)
     {
         _selected = index is int chosen && chosen >= 0 && chosen < _segments.Count ? chosen : null;
-        _view.ShowSegments(_segments, _selected);
+        _selectedText = null;
+        ShowEdit();
+        ShowAll();
+    }
+
+    private void OnAddTextRequested(object? sender, EventArgs e)
+    {
+        if (_video is null || IsExporting)
+        {
+            return;
+        }
+
+        StopPlaying();
+
+        if (_view.AskText(VideoTexts.New(_playhead, Length), isNew: true) is not VideoTextModel text
+            || text.Text.Trim().Length == 0)
+        {
+            return;
+        }
+
+        _selected = null;
+        _selectedText = _texts.Count;
+        Commit(Edit with { Texts = [.. _texts, VideoTexts.Fitted(text, VideoTextEdge.None, Length)] });
+    }
+
+    private void OnTextSelected(object? sender, int? index)
+    {
+        _selectedText = index is int chosen && chosen >= 0 && chosen < _texts.Count ? chosen : null;
+
+        if (_selectedText is not null)
+        {
+            _selected = null;
+        }
+
+        ShowEdit();
+        ShowAll();
+    }
+
+    private void OnTextEditRequested(object? sender, int index)
+    {
+        if (_video is null || IsExporting || index < 0 || index >= _texts.Count)
+        {
+            return;
+        }
+
+        StopPlaying();
+        _selected = null;
+        _selectedText = index;
+        ShowEdit();
+
+        if (_view.AskText(_texts[index], isNew: false) is not VideoTextModel text)
+        {
+            return;
+        }
+
+        // Emptied, it goes, as a text with nothing to say
+        if (text.Text.Trim().Length == 0)
+        {
+            _selectedText = null;
+            Commit(Edit with { Texts = [.. _texts.Where((_, other) => other != index)] });
+        }
+        else
+        {
+            Commit(Edit with { Texts = WithText(index, VideoTexts.Fitted(text, VideoTextEdge.None, Length)) });
+        }
+    }
+
+    private void OnTextDragged(object? sender, VideoTextDragModel drag)
+    {
+        if (_video is null || IsExporting || drag.Index < 0 || drag.Index >= _texts.Count)
+        {
+            return;
+        }
+
+        _beforeDrag ??= Edit;
+        _texts = WithText(drag.Index, VideoTexts.Fitted(drag.Text, drag.Edge, Length));
+        _selected = null;
+        _selectedText = drag.Index;
+        EndDrag(drag.IsDone);
+        ShowEdit();
         ShowAll();
     }
 
@@ -229,7 +320,7 @@ public sealed class VideoEditorPresenter : IDisposable
             return;
         }
 
-        _beforeTrim ??= _segments;
+        _beforeDrag ??= Edit;
         _segments = VideoCuts.Trimmed(_segments, trim.Index, trim.IsStart, trim.SourceTime, _video.Duration);
 
         if (trim.Index >= 0 && trim.Index < _segments.Count)
@@ -240,22 +331,12 @@ public sealed class VideoEditorPresenter : IDisposable
                 ? VideoCuts.StartOf(_segments, trim.Index)
                 : VideoCuts.StartOf(_segments, trim.Index) + segment.Duration;
             _selected = trim.Index;
+            _selectedText = null;
         }
 
-        if (trim.IsDone)
-        {
-            IReadOnlyList<VideoSegmentModel> before = _beforeTrim;
-            _beforeTrim = null;
-
-            if (!before.SequenceEqual(_segments))
-            {
-                _undo.Push(before);
-                _redo.Clear();
-            }
-        }
-
+        EndDrag(trim.IsDone);
         RebasePlaying();
-        _view.ShowSegments(_segments, _selected);
+        ShowEdit();
         ShowAll();
     }
 
@@ -264,40 +345,53 @@ public sealed class VideoEditorPresenter : IDisposable
         if (_video is not null && !IsExporting && VideoCuts.CanSplit(_segments, _playhead))
         {
             _selected = null;
-            Commit(VideoCuts.Split(_segments, _playhead));
+            Commit(Edit with { Segments = VideoCuts.Split(_segments, _playhead) });
         }
     }
 
     private void OnDeleteRequested(object? sender, EventArgs e)
     {
-        if (_video is null || IsExporting || _segments.Count < 2)
+        if (_video is null || IsExporting)
         {
             return;
         }
 
-        // The part selected, or else the one at the playhead
+        // The text selected, else the part selected, else the part at the playhead
+        if (_selectedText is int text)
+        {
+            _selectedText = null;
+            Commit(Edit with { Texts = [.. _texts.Where((_, other) => other != text)] });
+
+            return;
+        }
+
+        if (_segments.Count < 2)
+        {
+            return;
+        }
+
         int index = _selected ?? VideoCuts.At(_segments, _playhead).Index;
         IReadOnlyList<VideoSegmentModel> kept = VideoCuts.Delete(_segments, index);
 
         _selected = null;
-        Commit(kept);
+        Commit(Edit with { Segments = kept });
         MoveTo(VideoCuts.StartOf(_segments, Math.Min(index, _segments.Count - 1)));
     }
 
     private void OnUndoRequested(object? sender, EventArgs e)
     {
-        if (!IsExporting && _undo.TryPop(out IReadOnlyList<VideoSegmentModel>? before))
+        if (!IsExporting && _undo.TryPop(out VideoEditModel? before))
         {
-            _redo.Push(_segments);
+            _redo.Push(Edit);
             Restore(before);
         }
     }
 
     private void OnRedoRequested(object? sender, EventArgs e)
     {
-        if (!IsExporting && _redo.TryPop(out IReadOnlyList<VideoSegmentModel>? after))
+        if (!IsExporting && _redo.TryPop(out VideoEditModel? after))
         {
-            _undo.Push(_segments);
+            _undo.Push(Edit);
             Restore(after);
         }
     }
@@ -370,7 +464,7 @@ public sealed class VideoEditorPresenter : IDisposable
             return;
         }
 
-        IReadOnlyList<VideoSegmentModel> segments = _segments;
+        VideoEditModel edit = Edit;
         using var export = new CancellationTokenSource();
         _export = export;
         _view.ShowExporting(0);
@@ -378,8 +472,8 @@ public sealed class VideoEditorPresenter : IDisposable
 
         try
         {
-            await _source.ExportAsync(segments, path, new Reporter(_view), export.Token);
-            _saved = segments;
+            await _source.ExportAsync(edit, path, new Reporter(_view), export.Token);
+            _saved = edit;
             _view.ShowNotice($"Saved {Path.GetFileName(path)}");
         }
         catch (OperationCanceledException)
@@ -422,24 +516,53 @@ public sealed class VideoEditorPresenter : IDisposable
         }
     }
 
-    private void Commit(IReadOnlyList<VideoSegmentModel> segments)
+    private void Commit(VideoEditModel edit)
     {
-        if (segments.SequenceEqual(_segments))
+        if (edit.IsSameAs(Edit))
         {
             return;
         }
 
-        _undo.Push(_segments);
+        _undo.Push(Edit);
         _redo.Clear();
-        _segments = segments;
+        _segments = edit.Segments;
+        _texts = edit.Texts;
         AfterChange();
     }
 
-    private void Restore(IReadOnlyList<VideoSegmentModel> segments)
+    private void Restore(VideoEditModel edit)
     {
-        _segments = segments;
+        _segments = edit.Segments;
+        _texts = edit.Texts;
         _selected = null;
+        _selectedText = null;
         AfterChange();
+    }
+
+    // A drag let go is one step to undo, when it changed anything
+    private void EndDrag(bool isDone)
+    {
+        if (!isDone || _beforeDrag is not VideoEditModel before)
+        {
+            return;
+        }
+
+        _beforeDrag = null;
+
+        if (!before.IsSameAs(Edit))
+        {
+            _undo.Push(before);
+            _redo.Clear();
+        }
+    }
+
+    private IReadOnlyList<VideoTextModel> WithText(int index, VideoTextModel text) =>
+        [.. _texts.Select((other, at) => at == index ? text : other)];
+
+    private void ShowEdit()
+    {
+        _view.ShowSegments(_segments, _selected);
+        _view.ShowTexts(_texts, _selectedText);
     }
 
     private void AfterChange()
@@ -450,7 +573,7 @@ public sealed class VideoEditorPresenter : IDisposable
         }
 
         RebasePlaying();
-        _view.ShowSegments(_segments, _selected);
+        ShowEdit();
         ShowAll();
     }
 
@@ -489,10 +612,11 @@ public sealed class VideoEditorPresenter : IDisposable
         _view.ShowCommands(new VideoCommandsModel(
             CanPlay: _video is not null && !IsExporting,
             CanSplit: _video is not null && !IsExporting && VideoCuts.CanSplit(_segments, _playhead),
-            CanDelete: _video is not null && !IsExporting && _segments.Count > 1,
+            CanDelete: _video is not null && !IsExporting && (_selectedText is not null || _segments.Count > 1),
             CanUndo: !IsExporting && _undo.Count > 0,
             CanRedo: !IsExporting && _redo.Count > 0,
-            CanExport: _video is not null && !IsExporting));
+            CanExport: _video is not null && !IsExporting,
+            CanAddText: _video is not null && !IsExporting));
         _view.ShowStatus(Status());
         ShowFrame();
     }
@@ -510,6 +634,13 @@ public sealed class VideoEditorPresenter : IDisposable
         {
             status += $"   {_segments.Count} {(_segments.Count == 1 ? "part" : "parts")} kept of"
                 + $" {VideoCuts.Format(_video.Duration)}";
+        }
+
+        if (_selectedText is int index)
+        {
+            VideoTextModel text = _texts[index];
+            status += $"   Text from {VideoCuts.Format(text.Start)} to {VideoCuts.Format(text.End)}"
+                + " (double-click to change it)";
         }
 
         return status;

@@ -18,12 +18,15 @@ public interface IVideoSource : IDisposable
     /// <summary>Small pictures of the frames at these times of the file, this high, in the same order.</summary>
     Task<IReadOnlyList<byte[]>> FramesAtAsync(IReadOnlyList<TimeSpan> times, int height);
 
-    /// <summary>Writes the parts, one after the other, as an MP4, or a GIF for a path ending in .gif.</summary>
+    /// <summary>
+    ///     Writes the parts, one after the other, with the texts over them (<see cref="Services.VideoTexts.Kept"/>), as
+    ///     an MP4, or a GIF for a path ending in .gif.
+    /// </summary>
     /// <param name="progress">How far it got, 0 to 100.</param>
     /// <exception cref="VideoException">It couldn't be written.</exception>
     /// <exception cref="OperationCanceledException">Cancelled; nothing is left at the path.</exception>
     Task ExportAsync(
-        IReadOnlyList<VideoSegmentModel> segments,
+        VideoEditModel edit,
         string path,
         IProgress<double> progress,
         CancellationToken cancellationToken);

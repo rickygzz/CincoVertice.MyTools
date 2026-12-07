@@ -2,8 +2,10 @@
 using System.Drawing.Imaging;
 using System.Windows.Forms;
 using CincoVertice.MyTools.Ui.VideoEditor.Models;
+using CincoVertice.MyTools.Ui.Win.Behaviors;
 using CincoVertice.MyTools.Ui.Win.Tests.JsonEditor;
 using CincoVertice.MyTools.Ui.Win.VideoEditor;
+using CincoVertice.MyTools.Ui.Win.VideoEditor.Services;
 using Xunit;
 
 namespace CincoVertice.MyTools.Ui.Win.Tests.VideoEditor;
@@ -28,21 +30,23 @@ public sealed class VideoEditorFormTests
             form.StepRequested += (_, step) => raised.Add(step.ToString());
             form.OpenRequested += (_, _) => raised.Add("Open");
             form.UndoRequested += (_, _) => raised.Add("Undo");
+            form.AddTextRequested += (_, _) => raised.Add("Text");
 
             // Act: before a video, only Ctrl+O and Ctrl+Z
             form.Press(Keys.S);
             form.Press(Keys.Control | Keys.O);
             form.Press(Keys.Control | Keys.Z);
             form.ShowVideo(_video);
-            form.ShowCommands(new VideoCommandsModel(true, true, true, false, false, true));
+            form.ShowCommands(new VideoCommandsModel(true, true, true, false, false, true, CanAddText: true));
             form.Press(Keys.S);
+            form.Press(Keys.T);
             form.Press(Keys.Space);
             form.Press(Keys.Delete);
             form.Press(Keys.Shift | Keys.Right);
             form.Press(Keys.Home);
 
             // Assert
-            Assert.Equal(["Open", "Undo", "Split", "Play", "Delete", "SecondForward", "Start"], raised);
+            Assert.Equal(["Open", "Undo", "Split", "Text", "Play", "Delete", "SecondForward", "Start"], raised);
         });
     }
 
@@ -70,6 +74,102 @@ public sealed class VideoEditorFormTests
             Assert.Equal((1, false), timeline.EdgeAt((int)end - 1));
             Assert.Null(timeline.EdgeAt((int)timeline.XOf(S(2))));
         });
+    }
+
+    [Fact]
+    public void Picture_FindsTheTextShowingUnderTheMouse_AndADragMovesIt()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange: a text in the middle from 1 s to 4 s
+            using var form = new VideoEditorForm { Size = new Size(1000, 700) };
+            form.Show();
+            form.ShowVideo(_video);
+            VideoTextModel text = new("Beach", S(1), S(4), 0.5, 0.5, 0.1, "#FFFFFF", true);
+            form.ShowTexts([text], null);
+            RectangleF picture = form.PictureArea;
+            var middle = Point.Round(new PointF(picture.Left + picture.Width / 2, picture.Top + picture.Height / 2));
+            var dragged = new List<VideoTextDragModel>();
+            form.TextDragged += (_, drag) => dragged.Add(drag);
+
+            // Act & Assert: only while it shows
+            Assert.Null(form.TextAt(middle));
+            form.ShowPlayhead(S(2));
+            Assert.Equal(0, form.TextAt(middle));
+            Assert.Null(form.TextAt(Point.Round(picture.Location)));
+            Assert.Equal(640f / 360, picture.Width / picture.Height, 2);
+
+            // A tenth of the picture to the right
+            int step = (int)Math.Round(picture.Width / 10);
+            form.DragOnPicture(middle, new Point(middle.X + step, middle.Y));
+            Assert.True(dragged[^1].IsDone);
+            Assert.Equal(0.6, dragged[^1].Text.X, 2);
+            Assert.Equal(VideoTextEdge.None, dragged[^1].Edge);
+        });
+    }
+
+    [Fact]
+    public void Timeline_PutsTextsInTheirRow_AndTellsAnEndFromTheMiddle()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange: 10 s, a text from 2 s to 6 s
+            using var form = new VideoEditorForm { Size = new Size(1000, 600) };
+            form.Show();
+            VideoTimelineControl timeline = form.TimelineControl;
+            form.ShowSegments([new(S(0), S(10))], null);
+            form.ShowTexts([new("Beach", S(2), S(6), 0.5, 0.85, 0.07, "#FFFFFF", true)], 0);
+            RectangleF box = timeline.TextBoxOf(0);
+            int y = (int)(box.Top + box.Height / 2);
+
+            // Assert
+            Assert.Equal(timeline.XOf(S(2)), box.Left);
+            Assert.Equal(timeline.XOf(S(6)), box.Right, 1);
+            Assert.Equal((0, VideoTextEdge.Start), timeline.TextAt(new Point((int)box.Left + 1, y)));
+            Assert.Equal((0, VideoTextEdge.End), timeline.TextAt(new Point((int)box.Right - 1, y)));
+            Assert.Equal((0, VideoTextEdge.None), timeline.TextAt(new Point((int)timeline.XOf(S(4)), y)));
+            Assert.Null(timeline.TextAt(new Point((int)timeline.XOf(S(8)), y)));
+        });
+    }
+
+    [Fact]
+    public void TextWindow_GivesWhatItSaysAndHowItLooks_AndCtrlEnterIsOk()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange
+            VideoTextModel text = new("Beach", S(1), S(4), 0.3, 0.2, 0.07, "#FFCC00", false);
+            using var form = new VideoTextForm(text, isNew: false);
+
+            // Act
+            form.Box.Text = "Day one\r\nat the beach";
+            bool handled = form.Press(Keys.Control | Keys.Enter);
+
+            // Assert
+            Assert.True(handled);
+            Assert.Equal(DialogResult.OK, form.DialogResult);
+            Assert.Equal(text with { Text = "Day one\nat the beach" }, form.Result);
+            Assert.Equal("Change text", VersionInTitle.Without(form.Text));
+        });
+    }
+
+    [Fact]
+    public void Renderer_DrawsTheTextOverATransparentPicture_InsideItsBox()
+    {
+        // Arrange: white on a dark box, in the middle
+        VideoTextModel text = new("Beach day", S(0), S(1), 0.5, 0.5, 0.15, "#FFFFFF", true);
+        var frame = new RectangleF(0, 0, 640, 360);
+
+        // Act
+        using Bitmap image = VideoTextRenderer.Render(text, new Size(640, 360));
+        RectangleF box = VideoTextRenderer.BoundsOf(text, frame);
+
+        // Assert: transparent outside its box, dark inside it, centered
+        Assert.Equal(0, image.GetPixel(5, 5).A);
+        Assert.True(image.GetPixel((int)box.Left + 3, (int)(box.Top + box.Height / 2)).A > 100);
+        Assert.Equal(320, box.Left + box.Width / 2, 1);
+        Assert.Equal(180, box.Top + box.Height / 2, 1);
+        Assert.InRange(box.Height, 54, 54 * 1.5);
     }
 
     [Fact]

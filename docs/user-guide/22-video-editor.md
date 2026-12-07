@@ -1,6 +1,6 @@
 ﻿# Video Editor
 
-A window to cut a video: keep the parts you want, take out the rest, and save the result as a new MP4 or GIF. It suits a screen recording made with **Ctrl+Alt+R** (see [Recording the screen](04-snipping.md#recording-a-video)), where a pause, a wrong click or a long wait should go. Open it from the tray menu, **Video editor**; each time opens another window. It has no hotkey at first: to give it one, add a line to `hotkeys.cfg`, as `OpenVideoEditor = Ctrl+Alt+Shift+V` (see [Hotkeys](02-hotkeys.md)).
+A window to cut a video and put text over it: keep the parts you want, take out the rest, add titles and notes, and save the result as a new MP4 or GIF. It suits a screen recording made with **Ctrl+Alt+R** (see [Recording the screen](04-snipping.md#recording-a-video)), where a pause, a wrong click or a long wait should go. Open it from the tray menu, **Video editor**; each time opens another window. It has no hotkey at first: to give it one, add a line to `hotkeys.cfg`, as `OpenVideoEditor = Ctrl+Alt+Shift+V` (see [Hotkeys](02-hotkeys.md)).
 
 The video you open is never changed: **Save as...** always writes a new file.
 
@@ -21,15 +21,27 @@ The timeline shows the parts kept, one after the other, across its whole width, 
 ## Cutting
 
 - **Split** (**S**) cuts the part at the playhead in two, there. Put the playhead on the first frame you want to cut away, split, then put it on the first frame you want to keep and split again: the part between is now a part of its own.
-- **Delete part** (**Delete**) takes out the part selected, or, with none selected, the part at the playhead. The last part can't be deleted.
+- **Delete** (**Delete**) takes out the part selected, or, with none selected, the part at the playhead. The last part can't be deleted. With a text selected, it deletes the text instead.
 - **Trim:** drag the edge of a part (the pointer becomes a double arrow, and grips mark the edges) to make it start later or end earlier. While you drag, the window shows the frame the part now starts or ends with. An edge can be dragged back over what you cut, up to the start or end of the video.
-- **Undo** (**Ctrl+Z**) and **Redo** (**Ctrl+Y**) go back and forth over every split, delete and trim; a drag is one step.
+- **Undo** (**Ctrl+Z**) and **Redo** (**Ctrl+Y**) go back and forth over every split, delete and trim, and every change to a text; a drag is one step.
 
 A part is never shorter than a tenth of a second, so a split very near the edge of a part does nothing.
 
+## Text over the video
+
+Texts go on a layer of their own, over the picture: a title at the start, a note on what a click does, a label on a part of the screen.
+
+- **Add text** (**T**) asks what the text says, then puts it at the playhead for three seconds, near the bottom of the picture. In the window that asks, **Enter** starts a new line and **Ctrl+Enter** is OK. You also choose its **Size** (how high a line is, as a part of the picture's height, so it looks the same at any size), its **Color**, and whether it has a **dark box** behind it, so it reads over any picture; without the box, it has a shadow.
+- **Place it:** drag the text on the picture. The picture shows the texts showing at the playhead; the one selected has a dashed yellow frame.
+- **When it shows:** each text is a blue bar in the row under the parts. Drag the bar to move it in time, or drag one of its ends to make it start or end at another time. Texts showing at the same time are put in rows of their own.
+- **Change it:** double-click it, on the picture or on its bar. Emptied, it's deleted.
+- **Delete it:** click it to select it, then **Delete**.
+
+A text's times are those of the result, as the timeline shows them: cutting or trimming a part doesn't move the texts, which stay at the same time. A text past the end of what's kept isn't saved, and one going past it is shortened.
+
 ## Saving
 
-**Save as...** (**Ctrl+S**) asks where to save the parts kept, one after the other. It suggests the video's name with "(edited)" in its folder; choose **MP4 video** or **GIF animation** as the type. You can't save over the video you're editing.
+**Save as...** (**Ctrl+S**) asks where to save the parts kept, one after the other, with the texts over them. It suggests the video's name with "(edited)" in its folder; choose **MP4 video** or **GIF animation** as the type. You can't save over the video you're editing.
 
 - **MP4:** H.264, at the video's own size, made with the encoder built into Windows, which uses the graphics card when it can. Sound in the video is kept with its parts.
 - **GIF:** made as a recording's GIF is, with `GifFramesPerSecond` and `GifMaxWidth` from [recording.cfg](04-snipping.md#recordingcfg).

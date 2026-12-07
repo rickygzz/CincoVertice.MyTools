@@ -27,6 +27,18 @@ public interface IVideoEditorView
     /// <summary>Raised while an edge of a part is dragged, and once more when it's let go.</summary>
     event EventHandler<VideoTrimModel>? TrimRequested;
 
+    /// <summary>Raised for Add text: the presenter asks what it says, and puts it at the playhead.</summary>
+    event EventHandler? AddTextRequested;
+
+    /// <summary>Raised with the text clicked, on the timeline or over the picture; null for none.</summary>
+    event EventHandler<int?>? TextSelected;
+
+    /// <summary>Raised with the text double-clicked, to change what it says and how it looks.</summary>
+    event EventHandler<int>? TextEditRequested;
+
+    /// <summary>Raised while a text is dragged, and once more when it's let go.</summary>
+    event EventHandler<VideoTextDragModel>? TextDragged;
+
     event EventHandler? SplitRequested;
 
     event EventHandler? DeleteRequested;
@@ -55,6 +67,12 @@ public interface IVideoEditorView
     /// <summary>The parts kept, in the order they play, and the one selected, if any.</summary>
     void ShowSegments(IReadOnlyList<VideoSegmentModel> segments, int? selected);
 
+    /// <summary>
+    ///     The texts over the video, and the one selected, if any: on the timeline, and over the picture those showing
+    ///     at the playhead (<see cref="Services.VideoTexts.VisibleAt"/>).
+    /// </summary>
+    void ShowTexts(IReadOnlyList<VideoTextModel> texts, int? selected);
+
     void ShowPlayhead(TimeSpan time);
 
     /// <summary>The frame at the playhead, as image file bytes; null for none.</summary>
@@ -80,6 +98,12 @@ public interface IVideoEditorView
 
     /// <returns>True when the user says yes to this question.</returns>
     bool Confirm(string question);
+
+    /// <summary>Asks what a text says and how it looks.</summary>
+    /// <param name="text">The text as it is; empty for a new one.</param>
+    /// <param name="isNew">True for a text being added.</param>
+    /// <returns>The text as the user left it; null when they cancel.</returns>
+    VideoTextModel? AskText(VideoTextModel text, bool isNew);
 
     /// <returns>The video to open; null when the user cancels.</returns>
     string? AskOpenPath(string folder);

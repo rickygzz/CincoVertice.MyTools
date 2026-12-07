@@ -84,7 +84,7 @@ public sealed class WindowsVideoSourceTests : IDisposable
 
         // Act
         await source.ExportAsync(
-            [new(TimeSpan.Zero, TimeSpan.FromSeconds(2)), new(TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(6))],
+            new VideoEditModel([new(TimeSpan.Zero, TimeSpan.FromSeconds(2)), new(TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(6))], []),
             output,
             new Progress(reported),
             TestContext.Current.CancellationToken);
@@ -111,7 +111,7 @@ public sealed class WindowsVideoSourceTests : IDisposable
 
         // Act
         await source.ExportAsync(
-            [new(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4))],
+            new VideoEditModel([new(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4))], []),
             gif,
             new Progress([]),
             TestContext.Current.CancellationToken);
@@ -120,6 +120,49 @@ public sealed class WindowsVideoSourceTests : IDisposable
         using var image = (Bitmap)Image.FromFile(gif);
         Assert.InRange(image.GetFrameCount(System.Drawing.Imaging.FrameDimension.Time), 10, 11);
         AssertNear(Color.Lime, image.GetPixel(160, 120));
+    }
+
+    [Fact]
+    public async Task Export_WithATextOverTheVideo_WritesItOnlyWhileItShows_InTheMp4AndTheGif()
+    {
+        // Arrange: a big white text without a box, at the top left, from 0.5 s to 1.5 s of the red
+        await WriteColorsAsync(Input);
+        using var source = new WindowsVideoSource(() => RecordingSettingsModel.Default with { GifFramesPerSecond = 4 });
+        await source.OpenAsync(Input);
+        VideoTextModel text = new("█████", TimeSpan.FromSeconds(0.5), TimeSpan.FromSeconds(1.5), 0.3, 0.2, 0.3, "#FFFFFF", false);
+        var edit = new VideoEditModel([new(TimeSpan.Zero, TimeSpan.FromSeconds(2))], [text]);
+        RectangleF box = VideoTextRenderer.BoundsOf(text, new RectangleF(0, 0, 320, 240));
+        var inside = Point.Round(new PointF(box.Left + box.Width / 2, box.Top + box.Height / 2));
+        string mp4 = Path.Combine(_folder, "titled.mp4");
+        string gif = Path.Combine(_folder, "titled.gif");
+
+        // Act
+        await source.ExportAsync(edit, mp4, new Progress([]), TestContext.Current.CancellationToken);
+        await source.ExportAsync(edit, gif, new Progress([]), TestContext.Current.CancellationToken);
+
+        // Assert: white where the text is while it shows, red before and after, and red beside it
+        using var titled = new WindowsVideoSource(() => RecordingSettingsModel.Default);
+        await titled.OpenAsync(mp4);
+        using Bitmap before = ImageOf(await titled.FrameAtAsync(TimeSpan.FromSeconds(0.2), 320, 240));
+        using Bitmap during = ImageOf(await titled.FrameAtAsync(TimeSpan.FromSeconds(1), 320, 240));
+        using Bitmap after = ImageOf(await titled.FrameAtAsync(TimeSpan.FromSeconds(1.8), 320, 240));
+        AssertNear(Color.Red, before.GetPixel(inside.X, inside.Y));
+        AssertNear(Color.White, during.GetPixel(inside.X, inside.Y));
+        AssertNear(Color.Red, during.GetPixel(300, 220));
+        AssertNear(Color.Red, after.GetPixel(inside.X, inside.Y));
+
+        using var animation = (Bitmap)Image.FromFile(gif);
+        System.Drawing.Imaging.FrameDimension time = System.Drawing.Imaging.FrameDimension.Time;
+        var colors = new List<Color>();
+
+        for (int frame = 0; frame < animation.GetFrameCount(time); frame++)
+        {
+            animation.SelectActiveFrame(time, frame);
+            colors.Add(animation.GetPixel(inside.X, inside.Y));
+        }
+
+        Assert.Contains(colors, color => color.G > 200 && color.B > 200);
+        AssertNear(Color.Red, colors[0]);
     }
 
     [Fact]
@@ -135,7 +178,7 @@ public sealed class WindowsVideoSourceTests : IDisposable
 
         // Act & Assert
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => source.ExportAsync(
-            [new(TimeSpan.Zero, TimeSpan.FromSeconds(6))],
+            new VideoEditModel([new(TimeSpan.Zero, TimeSpan.FromSeconds(6))], []),
             output,
             new Progress([]),
             cancel.Token));

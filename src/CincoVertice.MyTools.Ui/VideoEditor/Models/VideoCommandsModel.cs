@@ -7,4 +7,5 @@ public sealed record VideoCommandsModel(
     bool CanDelete,
     bool CanUndo,
     bool CanRedo,
-    bool CanExport);
+    bool CanExport,
+    bool CanAddText = false);
