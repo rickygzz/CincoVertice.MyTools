@@ -92,6 +92,59 @@ public sealed class VideoCutsTests
             VideoCuts.Trimmed(_twoParts, 1, false, S(1), S(10))[1]);
     }
 
+    // 0-4 as it is, then 6-10 twice as fast: 6 s
+    private static readonly IReadOnlyList<VideoSegmentModel> _fastSecond = [Part(0, 4), new(S(6), S(10), 2)];
+
+    [Fact]
+    public void APartAtAnotherSpeed_PlaysInItsLengthOverItsSpeed()
+    {
+        Assert.Equal(S(6), VideoCuts.LengthOf(_fastSecond));
+        Assert.Equal(S(4), _fastSecond[1].FileLength);
+        Assert.Equal(S(2), _fastSecond[1].Duration);
+        Assert.Equal(S(8), new VideoSegmentModel(S(0), S(2), 0.25).Duration);
+    }
+
+    [Theory]
+    [InlineData(4, 1, 6)]
+    [InlineData(5, 1, 8)]
+    [InlineData(5.5, 1, 9)]
+    [InlineData(6, 1, 10)]
+    public void At_InAFasterPart_GoesThroughTheFileFaster(double output, int index, double source)
+    {
+        Assert.Equal((index, S(source)), VideoCuts.At(_fastSecond, S(output)));
+        Assert.Equal(S(output), VideoCuts.OutputOf(_fastSecond, index, S(source)));
+    }
+
+    [Fact]
+    public void Split_AndTrim_KeepThePartsSpeed()
+    {
+        // Act: 5 s plays 8 s of the file
+        IReadOnlyList<VideoSegmentModel> split = VideoCuts.Split(_fastSecond, S(5));
+        IReadOnlyList<VideoSegmentModel> trimmed = VideoCuts.Trimmed(_fastSecond, 1, true, S(5), S(10));
+
+        // Assert
+        Assert.Equal([Part(0, 4), new(S(6), S(8), 2), new(S(8), S(10), 2)], split);
+        Assert.Equal(new VideoSegmentModel(S(5), S(10), 2), trimmed[1]);
+    }
+
+    [Fact]
+    public void WithSpeed_TakesOnlyTheSpeedsOffered()
+    {
+        Assert.Equal([Part(0, 4), new(S(6), S(10), 4)], VideoCuts.WithSpeed(_fastSecond, 1, 4));
+        Assert.Same(_fastSecond, VideoCuts.WithSpeed(_fastSecond, 1, 2));
+        Assert.Same(_fastSecond, VideoCuts.WithSpeed(_fastSecond, 1, 3));
+        Assert.Same(_fastSecond, VideoCuts.WithSpeed(_fastSecond, 5, 4));
+    }
+
+    [Theory]
+    [InlineData(2, "2×")]
+    [InlineData(1.5, "1.5×")]
+    [InlineData(0.25, "0.25×")]
+    public void FormatSpeed_WritesTheTimes(double speed, string expected)
+    {
+        Assert.Equal(expected, VideoCuts.FormatSpeed(speed));
+    }
+
     [Theory]
     [InlineData(0, "0:00.0")]
     [InlineData(9.96, "0:09.9")]

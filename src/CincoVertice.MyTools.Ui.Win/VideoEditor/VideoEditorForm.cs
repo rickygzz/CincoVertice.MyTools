@@ -35,6 +35,12 @@ public partial class VideoEditorForm : Form, IVideoEditorView
         InitializeComponent();
         VersionInTitle.Attach(this);
         DpiFollower.Attach(this, _ => { });
+
+        // A choice per speed offered; their clicks come through the button's DropDownItemClicked
+        foreach (double speed in VideoCuts.Speeds)
+        {
+            SpeedButton.DropDownItems.Add(new ToolStripMenuItem(VideoCuts.FormatSpeed(speed)) { Tag = speed });
+        }
     }
 
     public event EventHandler? OpenRequested;
@@ -56,6 +62,8 @@ public partial class VideoEditorForm : Form, IVideoEditorView
     public event EventHandler<int>? TextEditRequested;
 
     public event EventHandler<VideoTextDragModel>? TextDragged;
+
+    public event EventHandler<double>? SpeedRequested;
 
     public event EventHandler? SplitRequested;
 
@@ -158,6 +166,16 @@ public partial class VideoEditorForm : Form, IVideoEditorView
         DeleteButton.Enabled = commands.CanDelete;
         _canAddText = commands.CanAddText;
         AddTextButton.Enabled = commands.CanAddText;
+        SpeedButton.Enabled = commands.Speed is not null;
+        SpeedButton.Text = commands.Speed is double speed && speed != 1
+            ? $"Speed {VideoCuts.FormatSpeed(speed)}"
+            : "Speed";
+
+        foreach (ToolStripMenuItem item in SpeedButton.DropDownItems.OfType<ToolStripMenuItem>())
+        {
+            item.Checked = Equals(item.Tag, commands.Speed);
+        }
+
         UndoButton.Enabled = commands.CanUndo;
         RedoButton.Enabled = commands.CanRedo;
         ExportButton.Enabled = commands.CanExport;
@@ -315,6 +333,25 @@ public partial class VideoEditorForm : Form, IVideoEditorView
     private void SplitButton_Click(object? sender, EventArgs e) => SplitRequested?.Invoke(this, EventArgs.Empty);
 
     private void AddTextButton_Click(object? sender, EventArgs e) => AddTextRequested?.Invoke(this, EventArgs.Empty);
+
+    private void SpeedButton_DropDownItemClicked(object? sender, ToolStripItemClickedEventArgs e)
+    {
+        if (e.ClickedItem?.Tag is double speed)
+        {
+            SpeedRequested?.Invoke(this, speed);
+        }
+    }
+
+    /// <summary>A speed chosen in the Speed menu; for the tests.</summary>
+    internal void ChooseSpeed(double speed) =>
+        SpeedButton_DropDownItemClicked(
+            SpeedButton,
+            new ToolStripItemClickedEventArgs(SpeedButton.DropDownItems.Cast<ToolStripItem>().First(item => Equals(item.Tag, speed))));
+
+    /// <summary>The Speed button's text and the speed ticked in its menu; for the tests.</summary>
+    internal (string Text, double? Ticked) SpeedShown =>
+        (SpeedButton.Text ?? string.Empty,
+            SpeedButton.DropDownItems.OfType<ToolStripMenuItem>().FirstOrDefault(item => item.Checked)?.Tag as double?);
 
     private void DeleteButton_Click(object? sender, EventArgs e) => DeleteRequested?.Invoke(this, EventArgs.Empty);
 

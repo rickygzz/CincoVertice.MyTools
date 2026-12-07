@@ -512,6 +512,94 @@ public sealed class VideoEditorPresenterTests
         Assert.Equal("trip.mp4 - Video editor", _view.Title);
     }
 
+    [Fact]
+    public async Task Speed_ChangesThePartAtThePlayhead_KeepsItsFrame_AndUndoes()
+    {
+        // Arrange: 0-4 and 4-10, the playhead 2 s into the second
+        await OpenTenSeconds();
+        _view.MovePlayhead(S(4));
+        _view.RaiseSplitRequested();
+        _view.MovePlayhead(S(6));
+
+        // Act
+        _view.ChooseSpeed(2);
+
+        // Assert: 6 s of the second part in 3 s, the same frame a second sooner
+        Assert.Equal([Part(0, 4), new VideoSegmentModel(S(4), S(10), 2)], _view.Segments);
+        Assert.Equal(S(5), _view.Playhead);
+        Assert.Equal(S(6), _source.Frames[^1]);
+        Assert.Equal(2, _view.Commands!.Speed);
+        Assert.Equal("0:05.0 / 0:07.0   2 parts kept of 0:10.0   This part plays at 2\u00D7", _view.Status);
+        Assert.Equal("trip.mp4 * - Video editor", _view.Title);
+
+        _view.RaiseUndoRequested();
+        Assert.Equal([Part(0, 4), Part(4, 10)], _view.Segments);
+        Assert.Equal(1, _view.Commands!.Speed);
+    }
+
+    [Fact]
+    public async Task Speed_ChangesThePartSelected_RatherThanThePartAtThePlayhead()
+    {
+        // Arrange
+        await OpenTenSeconds();
+        _view.MovePlayhead(S(4));
+        _view.RaiseSplitRequested();
+        _view.MovePlayhead(S(8));
+        _view.SelectSegment(0);
+
+        // Act
+        _view.ChooseSpeed(0.5);
+
+        // Assert: the first part plays 8 s, the playhead after it
+        Assert.Equal([new VideoSegmentModel(S(0), S(4), 0.5), Part(4, 10)], _view.Segments);
+        Assert.Equal(S(12), _view.Playhead);
+        Assert.Equal(0.5, _view.Commands!.Speed);
+    }
+
+    [Fact]
+    public async Task Play_GoesThroughAFasterPart_Faster()
+    {
+        // Arrange: the whole video at 4x, so 2.5 s
+        await OpenTenSeconds();
+        _view.ChooseSpeed(4);
+
+        // Act
+        _view.RaisePlayToggled();
+        _time.Advance(S(1));
+        _view.RaisePlaybackTicked();
+
+        // Assert: a second plays 4 s of the file
+        Assert.Equal(S(1), _view.Playhead);
+        Assert.Equal(S(4), _source.Frames[^1]);
+    }
+
+    [Fact]
+    public async Task Speed_NotOffered_OrWhileNothingIsOpen_ChangesNothing()
+    {
+        _view.ChooseSpeed(2);
+        Assert.Null(_view.Commands!.Speed);
+
+        await OpenTenSeconds();
+        _view.ChooseSpeed(3);
+        Assert.Equal([Part(0, 10)], _view.Segments);
+        Assert.False(_view.Commands!.CanUndo);
+    }
+
+    [Fact]
+    public async Task Export_SavesThePartsSpeeds()
+    {
+        // Arrange
+        await OpenTenSeconds();
+        _view.ChooseSpeed(8);
+        _view.ExportPath = @"C:\Videos\fast.mp4";
+
+        // Act
+        _view.RaiseExportRequested();
+
+        // Assert
+        Assert.Equal([new VideoSegmentModel(S(0), S(10), 8)], _source.Exported!.Value.Edit.Segments);
+    }
+
     private static VideoTextModel Text(string text, double start, double end) =>
         new(text, S(start), S(end), 0.5, 0.85, VideoTexts.DefaultSize, VideoTexts.DefaultColor, true);
 
@@ -602,6 +690,8 @@ public sealed class VideoEditorPresenterTests
 
         public event EventHandler<VideoTextDragModel>? TextDragged;
 
+        public event EventHandler<double>? SpeedRequested;
+
         public event EventHandler? SplitRequested;
 
         public event EventHandler? DeleteRequested;
@@ -670,6 +760,8 @@ public sealed class VideoEditorPresenterTests
         public void RaiseOpenRequested() => OpenRequested?.Invoke(this, EventArgs.Empty);
 
         public void RaiseSplitRequested() => SplitRequested?.Invoke(this, EventArgs.Empty);
+
+        public void ChooseSpeed(double speed) => SpeedRequested?.Invoke(this, speed);
 
         public void RaiseDeleteRequested() => DeleteRequested?.Invoke(this, EventArgs.Empty);
 

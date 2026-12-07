@@ -7,7 +7,7 @@ using CincoVertice.MyTools.Ui.VideoEditor.Views;
 namespace CincoVertice.MyTools.Ui.VideoEditor.Presenters;
 
 /// <summary>
-///     Cuts a video into the parts to keep: split at the playhead, delete a part, drag a part's edges to trim it; puts
+///     Cuts a video into the parts to keep: split at the playhead, delete a part, drag a part's edges to trim it, play a part faster or slower; puts
 ///     texts over it, on a layer of their own; all with undo. Then saves the parts, one after the other, with the texts,
 ///     as an MP4 or a GIF. The file opened is never changed.
 /// </summary>
@@ -91,6 +91,7 @@ public sealed class VideoEditorPresenter : IDisposable
         _view.TextSelected += OnTextSelected;
         _view.TextEditRequested += OnTextEditRequested;
         _view.TextDragged += OnTextDragged;
+        _view.SpeedRequested += OnSpeedRequested;
         _view.SplitRequested += OnSplitRequested;
         _view.DeleteRequested += OnDeleteRequested;
         _view.UndoRequested += OnUndoRequested;
@@ -338,6 +339,20 @@ public sealed class VideoEditorPresenter : IDisposable
         RebasePlaying();
         ShowEdit();
         ShowAll();
+    }
+
+    private void OnSpeedRequested(object? sender, double speed)
+    {
+        if (_video is null || IsExporting || SpeedTarget() is not int index)
+        {
+            return;
+        }
+
+        // The playhead stays on the same frame, which is now played sooner or later
+        (int at, TimeSpan source) = VideoCuts.At(_segments, _playhead);
+        IReadOnlyList<VideoSegmentModel> changed = VideoCuts.WithSpeed(_segments, index, speed);
+        Commit(Edit with { Segments = changed });
+        MoveTo(VideoCuts.OutputOf(_segments, at, source));
     }
 
     private void OnSplitRequested(object? sender, EventArgs e)
@@ -616,10 +631,15 @@ public sealed class VideoEditorPresenter : IDisposable
             CanUndo: !IsExporting && _undo.Count > 0,
             CanRedo: !IsExporting && _redo.Count > 0,
             CanExport: _video is not null && !IsExporting,
-            CanAddText: _video is not null && !IsExporting));
+            CanAddText: _video is not null && !IsExporting,
+            Speed: !IsExporting && SpeedTarget() is int index ? _segments[index].Speed : null));
         _view.ShowStatus(Status());
         ShowFrame();
     }
+
+    // The part Speed changes: the one selected, or else the one at the playhead
+    private int? SpeedTarget() =>
+        _video is null || _segments.Count == 0 ? null : _selected ?? VideoCuts.At(_segments, _playhead).Index;
 
     private string Status()
     {
@@ -634,6 +654,11 @@ public sealed class VideoEditorPresenter : IDisposable
         {
             status += $"   {_segments.Count} {(_segments.Count == 1 ? "part" : "parts")} kept of"
                 + $" {VideoCuts.Format(_video.Duration)}";
+        }
+
+        if (SpeedTarget() is int part && _segments[part].Speed != 1)
+        {
+            status += $"   This part plays at {VideoCuts.FormatSpeed(_segments[part].Speed)}";
         }
 
         if (_selectedText is int index)

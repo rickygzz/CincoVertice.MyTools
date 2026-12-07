@@ -18,9 +18,10 @@ namespace CincoVertice.MyTools.Ui.Win.VideoEditor.Services;
 /// <summary>
 ///     A video read and saved with Windows' own editing (<see cref="MediaComposition"/>), which plays what Windows
 ///     plays and encodes H.264 with the graphics card when it can. Frames come from the file as one clip; a save is a
-///     composition of a copy of that clip per part, each trimmed to it, with each text over them as a
-///     picture of the video's size on an overlay layer (a PNG's transparency is kept, measured). GIFs are made as recordings' are, with
-///     recording.cfg's rate and width.
+///     composition of a copy of that clip per part, each trimmed to it (a part at another speed is written as a
+///     video of its own first, without sound, by <see cref="VideoSpeedRenderer"/>), with each text over them as a
+///     picture of the video's size on an overlay layer (a PNG's transparency is kept, measured). A GIF is made from
+///     that saved as an MP4 first, as a recording's is, with recording.cfg's rate and width.
 /// </summary>
 public sealed class WindowsVideoSource : IVideoSource
 {
@@ -122,37 +123,61 @@ public sealed class WindowsVideoSource : IVideoSource
         CancellationToken cancellationToken)
     {
         MediaClip clip = _clip ?? throw new InvalidOperationException("No video is open.");
-        MediaComposition composition = Composition(clip, edit.Segments);
-        string textFolder = Path.Combine(Path.GetTempPath(), "MyTools-video-texts-" + Guid.NewGuid().ToString("N"));
+        string workFolder = Path.Combine(Path.GetTempPath(), "MyTools-video-" + Guid.NewGuid().ToString("N"));
+        bool isGif = path.EndsWith(".gif", StringComparison.OrdinalIgnoreCase);
 
-        // Reported where the save started, as IVideoSource says, whichever thread Windows reports on
+        // Each step of the save, a part at another speed, the video, then the GIF, an equal share of the progress;
+        // reported where the save started, as IVideoSource says, whichever thread Windows reports on
+        int spedCount = edit.Segments.Count(segment => segment.Speed != 1);
+        int steps = spedCount + 1 + (isGif ? 1 : 0);
+        int step = 0;
         SynchronizationContext? context = SynchronizationContext.Current;
         void Report(double percent)
         {
+            double overall = (100.0 * step + Math.Clamp(percent, 0, 100)) / steps;
+
             if (context is null)
             {
-                progress.Report(percent);
+                progress.Report(overall);
             }
             else
             {
-                context.Post(_ => progress.Report(percent), null);
+                context.Post(_ => progress.Report(overall), null);
             }
         }
 
         try
         {
-            await AddTextsAsync(composition, VideoTexts.Kept(edit.Texts, VideoCuts.LengthOf(edit.Segments)), textFolder);
+            Directory.CreateDirectory(workFolder);
+            var spedParts = new Dictionary<int, MediaClip>();
+
+            for (int index = 0; index < edit.Segments.Count; index++)
+            {
+                VideoSegmentModel segment = edit.Segments[index];
+
+                if (segment.Speed == 1)
+                {
+                    continue;
+                }
+
+                string partPath = Path.Combine(workFolder, $"part{index}.mp4");
+                await VideoSpeedRenderer.WriteAsync(clip, segment, _size, _frameRate, partPath, Report, cancellationToken);
+                spedParts[index] = await MediaClip.CreateFromFileAsync(await StorageFile.GetFileFromPathAsync(partPath));
+                step++;
+            }
+
+            MediaComposition composition = Composition(clip, edit.Segments, spedParts);
+            await AddTextsAsync(composition, VideoTexts.Kept(edit.Texts, VideoCuts.LengthOf(edit.Segments)), workFolder);
             await AtomicFile.WriteAsync(path, async temporaryPath =>
             {
-                if (path.EndsWith(".gif", StringComparison.OrdinalIgnoreCase))
+                if (isGif)
                 {
-                    await RecordingFileStore.WriteGifAsync(
-                        composition,
-                        _size,
-                        temporaryPath,
-                        _gifSettings(),
-                        Report,
-                        cancellationToken);
+                    // From the video saved first: a composition's frames come right one at a time but without its
+                    // texts, and with them when asked for several at once, but all as the first one (measured)
+                    string video = Path.Combine(workFolder, "video.mp4");
+                    await RenderAsync(composition, video, withAudio: false, Report, cancellationToken);
+                    step++;
+                    await RecordingFileStore.WriteGifAsync(video, temporaryPath, _gifSettings(), Report, cancellationToken);
 
                     return;
                 }
@@ -162,37 +187,8 @@ public sealed class WindowsVideoSource : IVideoSource
 
                 try
                 {
-                    File.Create(mp4).Dispose();
-                    StorageFile file = await StorageFile.GetFileFromPathAsync(Path.GetFullPath(mp4));
-                    // A quality for the height, at the video's own size and rate: Auto leaves the profile
-                    // incomplete for a composition (0xC00D6D60, measured)
-                    MediaEncodingProfile profile = MediaEncodingProfile.CreateMp4(_size.Height switch
-                    {
-                        <= 240 => VideoEncodingQuality.Qvga,
-                        <= 480 => VideoEncodingQuality.Vga,
-                        <= 720 => VideoEncodingQuality.HD720p,
-                        _ => VideoEncodingQuality.HD1080p,
-                    });
-                    profile.Video.Width = (uint)_size.Width;
-                    profile.Video.Height = (uint)_size.Height;
-                    profile.Video.FrameRate.Numerator = _frameRate.Numerator;
-                    profile.Video.FrameRate.Denominator = _frameRate.Denominator;
-
                     // Without audio when the file has none: an empty audio track is refused by some players
-                    if (clip.EmbeddedAudioTracks.Count == 0)
-                    {
-                        profile.Audio = null;
-                    }
-
-                    TranscodeFailureReason result = await composition
-                        .RenderToFileAsync(file, MediaTrimmingPreference.Precise, profile)
-                        .AsTask(cancellationToken, new Progress<double>(Report));
-
-                    if (result != TranscodeFailureReason.None)
-                    {
-                        throw new VideoException($"Windows couldn't encode it ({result}).");
-                    }
-
+                    await RenderAsync(composition, mp4, clip.EmbeddedAudioTracks.Count > 0, Report, cancellationToken);
                     File.Move(mp4, temporaryPath, overwrite: true);
                 }
                 finally
@@ -207,7 +203,7 @@ public sealed class WindowsVideoSource : IVideoSource
         }
         finally
         {
-            DeleteFolder(textFolder);
+            DeleteFolder(workFolder);
         }
     }
 
@@ -218,13 +214,66 @@ public sealed class WindowsVideoSource : IVideoSource
         _whole = null;
     }
 
-    /// <summary>A copy of the clip for each part, trimmed to it, one after the other.</summary>
-    internal static MediaComposition Composition(MediaClip clip, IReadOnlyList<VideoSegmentModel> segments)
+    // Encodes the composition as an MP4 at the video's own size and rate
+    private async Task RenderAsync(
+        MediaComposition composition,
+        string mp4,
+        bool withAudio,
+        Action<double> report,
+        CancellationToken cancellationToken)
+    {
+        File.Create(mp4).Dispose();
+        StorageFile file = await StorageFile.GetFileFromPathAsync(Path.GetFullPath(mp4));
+
+        // A quality for the height: Auto leaves the profile incomplete for a composition (0xC00D6D60, measured)
+        MediaEncodingProfile profile = MediaEncodingProfile.CreateMp4(_size.Height switch
+        {
+            <= 240 => VideoEncodingQuality.Qvga,
+            <= 480 => VideoEncodingQuality.Vga,
+            <= 720 => VideoEncodingQuality.HD720p,
+            _ => VideoEncodingQuality.HD1080p,
+        });
+        profile.Video.Width = (uint)_size.Width;
+        profile.Video.Height = (uint)_size.Height;
+        profile.Video.FrameRate.Numerator = _frameRate.Numerator;
+        profile.Video.FrameRate.Denominator = _frameRate.Denominator;
+
+        if (!withAudio)
+        {
+            profile.Audio = null;
+        }
+
+        TranscodeFailureReason result = await composition
+            .RenderToFileAsync(file, MediaTrimmingPreference.Precise, profile)
+            .AsTask(cancellationToken, new Progress<double>(report));
+
+        if (result != TranscodeFailureReason.None)
+        {
+            throw new VideoException($"Windows couldn't encode it ({result}).");
+        }
+    }
+
+    /// <summary>
+    ///     A copy of the clip for each part, trimmed to it, one after the other; a part at another speed is its own video,
+    ///     written before.
+    /// </summary>
+    private static MediaComposition Composition(
+        MediaClip clip,
+        IReadOnlyList<VideoSegmentModel> segments,
+        IReadOnlyDictionary<int, MediaClip> spedParts)
     {
         var composition = new MediaComposition();
 
-        foreach (VideoSegmentModel segment in segments)
+        for (int index = 0; index < segments.Count; index++)
         {
+            if (spedParts.TryGetValue(index, out MediaClip? sped))
+            {
+                composition.Clips.Add(sped);
+
+                continue;
+            }
+
+            VideoSegmentModel segment = segments[index];
             MediaClip part = clip.Clone();
             part.TrimTimeFromStart = segment.Start;
             part.TrimTimeFromEnd = clip.OriginalDuration - segment.End;

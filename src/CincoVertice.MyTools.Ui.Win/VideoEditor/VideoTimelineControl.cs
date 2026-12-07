@@ -288,7 +288,8 @@ public sealed class VideoTimelineControl : Control
         if (e.Y >= Strip.Top && EdgeAt(e.X) is (int index, bool isStart))
         {
             VideoSegmentModel segment = _segments[index];
-            double ticksPerPixel = Length.Ticks / (double)Math.Max(1, Strip.Width);
+            // A pixel is time played: more of the file for a faster part
+            double ticksPerPixel = Length.Ticks * segment.Speed / Math.Max(1, Strip.Width);
             _trim = (index, isStart, isStart ? segment.Start : segment.End, e.X, ticksPerPixel);
             Capture = true;
 
@@ -477,10 +478,23 @@ public sealed class VideoTimelineControl : Control
             {
                 float middle = Math.Min(x + tile / 2, right);
                 TimeSpan source = segment.Start + TimeSpan.FromTicks(
-                    (long)(segment.Duration.Ticks * (middle - left) / Math.Max(1, right - left)));
+                    (long)(segment.FileLength.Ticks * (middle - left) / Math.Max(1, right - left)));
                 Image image = Nearest(source);
                 graphics.DrawImage(image, new RectangleF(x, strip.Top, tile, strip.Height));
             }
+        }
+
+        // Its speed, when it isn't its own, in a dark label at the top left
+        if (segment.Speed != 1)
+        {
+            string speed = VideoCuts.FormatSpeed(segment.Speed);
+            int padding = LogicalToDeviceUnits(3);
+            SizeF size = graphics.MeasureString(speed, Font);
+            var label = new RectangleF(left + LogicalToDeviceUnits(8), strip.Top + padding, size.Width + 2 * padding, size.Height);
+            using var labelFill = new SolidBrush(Color.FromArgb(200, 20, 20, 20));
+            using var labelText = new SolidBrush(Color.FromArgb(255, 196, 0));
+            graphics.FillRectangle(labelFill, label);
+            graphics.DrawString(speed, Font, labelText, label.X + padding, label.Y);
         }
 
         graphics.Restore(state);

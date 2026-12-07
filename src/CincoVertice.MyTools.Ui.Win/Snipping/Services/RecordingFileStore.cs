@@ -32,7 +32,9 @@ public sealed class RecordingFileStore : IRecordingFileStore
 
         try
         {
-            await AtomicFile.WriteAsync(path, outputPath => WriteGifAsync(temporaryPath, outputPath, settings));
+            await AtomicFile.WriteAsync(
+                path,
+                outputPath => WriteGifAsync(temporaryPath, outputPath, settings, null, CancellationToken.None));
         }
         catch (COMException ex)
         {
@@ -54,7 +56,14 @@ public sealed class RecordingFileStore : IRecordingFileStore
         }
     }
 
-    private static async Task WriteGifAsync(string videoPath, string gifPath, RecordingSettingsModel settings)
+    /// <summary>Writes a video file as a GIF; the video editor's saves come here too, through an MP4 of their own.</summary>
+    /// <param name="progress">How far it got, 0 to 100; null for none.</param>
+    internal static async Task WriteGifAsync(
+        string videoPath,
+        string gifPath,
+        RecordingSettingsModel settings,
+        Action<double>? progress,
+        CancellationToken cancellationToken)
     {
         StorageFile video = await StorageFile.GetFileFromPathAsync(Path.GetFullPath(videoPath));
         MediaClip clip = await MediaClip.CreateFromFileAsync(video);
@@ -67,17 +76,17 @@ public sealed class RecordingFileStore : IRecordingFileStore
             new Size((int)properties.Width, (int)properties.Height),
             gifPath,
             settings,
-            null,
-            CancellationToken.None);
+            progress,
+            cancellationToken);
     }
 
     /// <summary>
-    ///     Writes what a composition plays as a GIF: its frames at the settings' rate, no wider than they allow. The video
-    ///     editor's saves come here too.
+    ///     Writes what a composition plays as a GIF: its frames at the settings' rate, no wider than they allow. Its
+    ///     overlays are left out: Windows gives them only with frames asked for several at once, which are all the first.
     /// </summary>
     /// <param name="videoSize">The composition's frames' size, in pixels.</param>
     /// <param name="progress">How far it got, 0 to 100; null for none.</param>
-    internal static async Task WriteGifAsync(
+    private static async Task WriteGifAsync(
         MediaComposition composition,
         Size videoSize,
         string gifPath,
@@ -118,7 +127,31 @@ public sealed class RecordingFileStore : IRecordingFileStore
                     cancellationToken.ThrowIfCancellationRequested();
                     progress?.Invoke(100 * times[0].Ticks / (double)Math.Max(1, duration.Ticks));
 
-                    return await composition.GetThumbnailsAsync(times, width, height, VideoFramePrecision.NearestFrame);
+                    // One time a call: given several, even a tenth of a second apart, Windows gives the first one's
+                    // frame for all (measured). GetThumbnailsAsync rather than GetThumbnailAsync, which leaves out the
+                    // overlays, as the video editor's texts
+                    var frames = new List<ImageStream>(times.Length);
+
+                    try
+                    {
+                        foreach (TimeSpan time in times)
+                        {
+                            IReadOnlyList<ImageStream> one = await composition.GetThumbnailsAsync(
+                                new[] { time },
+                                width,
+                                height,
+                                VideoFramePrecision.NearestFrame);
+                            frames.AddRange(one);
+                        }
+                    }
+                    catch
+                    {
+                        frames.ForEach(frame => frame.Dispose());
+
+                        throw;
+                    }
+
+                    return frames;
                 },
                 async (frame, delay) =>
                 {

@@ -173,6 +173,30 @@ public sealed class VideoEditorFormTests
     }
 
     [Fact]
+    public void SpeedMenu_ShowsThePartsSpeed_AndRaisesTheOneChosen()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange
+            using var form = new VideoEditorForm();
+            var chosen = new List<double>();
+            form.SpeedRequested += (_, speed) => chosen.Add(speed);
+
+            // Act
+            form.ShowCommands(new VideoCommandsModel(true, true, true, false, false, true, true, Speed: 2));
+            (string Text, double? Ticked) fast = form.SpeedShown;
+            form.ChooseSpeed(0.5);
+            form.ShowCommands(new VideoCommandsModel(true, true, true, false, false, true, true, Speed: 1));
+            (string Text, double? Ticked) normal = form.SpeedShown;
+
+            // Assert
+            Assert.Equal(("Speed 2×", 2), fast);
+            Assert.Equal(("Speed", 1), normal);
+            Assert.Equal([0.5], chosen);
+        });
+    }
+
+    [Fact]
     public void ShowFrame_ShowsTheImage_AndExportingShowsCancel()
     {
         StaThread.Run(() =>

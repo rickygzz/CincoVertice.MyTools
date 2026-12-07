@@ -39,6 +39,12 @@ public interface IVideoEditorView
     /// <summary>Raised while a text is dragged, and once more when it's let go.</summary>
     event EventHandler<VideoTextDragModel>? TextDragged;
 
+    /// <summary>
+    ///     Raised with a speed of <see cref="Services.VideoCuts.Speeds"/>, for the part selected, or else the part at the
+    ///     playhead.
+    /// </summary>
+    event EventHandler<double>? SpeedRequested;
+
     event EventHandler? SplitRequested;
 
     event EventHandler? DeleteRequested;

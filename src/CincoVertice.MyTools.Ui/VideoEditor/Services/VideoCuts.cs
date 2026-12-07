@@ -8,8 +8,11 @@ namespace CincoVertice.MyTools.Ui.VideoEditor.Services;
 /// </summary>
 public static class VideoCuts
 {
-    /// <summary>The shortest a part can be, by a split or a trim.</summary>
+    /// <summary>The shortest a part can be in the file, by a split or a trim.</summary>
     public static readonly TimeSpan MinLength = TimeSpan.FromMilliseconds(100);
+
+    /// <summary>The speeds a part can be played at, slowest first.</summary>
+    public static readonly IReadOnlyList<double> Speeds = [0.25, 0.5, 1, 1.5, 2, 4, 8, 16];
 
     /// <summary>The whole file, as one part.</summary>
     public static IReadOnlyList<VideoSegmentModel> Whole(TimeSpan duration) => [new(TimeSpan.Zero, duration)];
@@ -41,7 +44,10 @@ public static class VideoCuts
 
             if (output < end)
             {
-                return (index, segments[index].Start + Max(output - start, TimeSpan.Zero));
+                VideoSegmentModel segment = segments[index];
+                TimeSpan offset = segment.FileOffsetOf(Max(output - start, TimeSpan.Zero));
+
+                return (index, Min(segment.Start + offset, segment.End));
             }
 
             start = end;
@@ -55,7 +61,7 @@ public static class VideoCuts
     {
         VideoSegmentModel segment = segments[index];
 
-        return StartOf(segments, index) + Clamp(source, segment.Start, segment.End) - segment.Start;
+        return StartOf(segments, index) + segment.PlayedOf(Clamp(source, segment.Start, segment.End) - segment.Start);
     }
 
     /// <summary>True when a split at this time leaves both parts at least <see cref="MinLength"/>.</summary>
@@ -130,6 +136,30 @@ public static class VideoCuts
         return result;
     }
 
+    /// <summary>
+    ///     This part played at this speed, one of <see cref="Speeds"/>; the same list when it already is, or for a speed
+    ///     not offered.
+    /// </summary>
+    public static IReadOnlyList<VideoSegmentModel> WithSpeed(
+        IReadOnlyList<VideoSegmentModel> segments,
+        int index,
+        double speed)
+    {
+        if (index < 0 || index >= segments.Count || !Speeds.Contains(speed) || segments[index].Speed == speed)
+        {
+            return segments;
+        }
+
+        var result = segments.ToList();
+        result[index] = segments[index] with { Speed = speed };
+
+        return result;
+    }
+
+    /// <summary>A speed as the editor writes it: 2×, 1.5×, 0.25×.</summary>
+    public static string FormatSpeed(double speed) =>
+        speed.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "×";
+
     /// <summary>A time as the editor writes it: 1:05.3, or 1:02:05.3 from an hour.</summary>
     public static string Format(TimeSpan time)
     {
@@ -143,6 +173,8 @@ public static class VideoCuts
     }
 
     private static TimeSpan Max(TimeSpan first, TimeSpan second) => first > second ? first : second;
+
+    private static TimeSpan Min(TimeSpan first, TimeSpan second) => first < second ? first : second;
 
     private static TimeSpan Clamp(TimeSpan value, TimeSpan min, TimeSpan max) =>
         value < min ? min : value > max ? max : value;

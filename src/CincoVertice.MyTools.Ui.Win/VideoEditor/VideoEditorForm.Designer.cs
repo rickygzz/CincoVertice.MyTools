@@ -37,6 +37,7 @@ partial class VideoEditorForm
         PlaySeparator = new ToolStripSeparator();
         SplitButton = new ToolStripButton();
         DeleteButton = new ToolStripButton();
+        SpeedButton = new ToolStripDropDownButton();
         AddTextButton = new ToolStripButton();
         EditSeparator = new ToolStripSeparator();
         UndoButton = new ToolStripButton();
@@ -60,7 +61,7 @@ partial class VideoEditorForm
         // Tools
         //
         Tools.GripStyle = ToolStripGripStyle.Hidden;
-        Tools.Items.AddRange(new ToolStripItem[] { OpenButton, OpenSeparator, PlayButton, PlaySeparator, SplitButton, DeleteButton, AddTextButton, EditSeparator, UndoButton, RedoButton, UndoSeparator, ExportButton, ExportProgress, CancelExportButton });
+        Tools.Items.AddRange(new ToolStripItem[] { OpenButton, OpenSeparator, PlayButton, PlaySeparator, SplitButton, DeleteButton, SpeedButton, AddTextButton, EditSeparator, UndoButton, RedoButton, UndoSeparator, ExportButton, ExportProgress, CancelExportButton });
         Tools.Location = new Point(0, 0);
         Tools.Name = "Tools";
         Tools.Padding = new Padding(6, 2, 6, 2);
@@ -106,6 +107,14 @@ partial class VideoEditorForm
         DeleteButton.Text = "Delete";
         DeleteButton.ToolTipText = "Delete the text or the part selected, or else the part at the playhead (Delete)";
         DeleteButton.Click += DeleteButton_Click;
+        //
+        // SpeedButton
+        //
+        SpeedButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
+        SpeedButton.Name = "SpeedButton";
+        SpeedButton.Text = "Speed";
+        SpeedButton.ToolTipText = "Play the part selected, or else the part at the playhead, faster or slower";
+        SpeedButton.DropDownItemClicked += SpeedButton_DropDownItemClicked;
         //
         // AddTextButton
         //
@@ -257,6 +266,7 @@ partial class VideoEditorForm
     private ToolStripSeparator PlaySeparator;
     private ToolStripButton SplitButton;
     private ToolStripButton DeleteButton;
+    private ToolStripDropDownButton SpeedButton;
     private ToolStripButton AddTextButton;
     private ToolStripSeparator EditSeparator;
     private ToolStripButton UndoButton;

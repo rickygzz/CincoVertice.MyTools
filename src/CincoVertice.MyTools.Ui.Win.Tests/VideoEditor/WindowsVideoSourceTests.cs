@@ -123,6 +123,31 @@ public sealed class WindowsVideoSourceTests : IDisposable
     }
 
     [Fact]
+    public async Task Export_AsAGif_HasEachFramesOwnPicture_AcrossAChangeOfColor()
+    {
+        // Arrange: the whole video at 10 frames a second, so the green starts at frame 20, inside a batch of reads
+        await WriteColorsAsync(Input);
+        using var source = new WindowsVideoSource(() => RecordingSettingsModel.Default with { GifFramesPerSecond = 10 });
+        await source.OpenAsync(Input);
+        string gif = Path.Combine(_folder, "colors.gif");
+
+        // Act
+        await source.ExportAsync(
+            new VideoEditModel([new(S(0), S(6))], []),
+            gif,
+            new Progress([]),
+            TestContext.Current.CancellationToken);
+
+        // Assert
+        IReadOnlyList<Color> colors = GifColors(gif);
+        Assert.Equal(60, colors.Count);
+        AssertNear(Color.Red, colors[19]);
+        AssertNear(Color.Lime, colors[21]);
+        AssertNear(Color.Lime, colors[39]);
+        AssertNear(Color.Blue, colors[41]);
+    }
+
+    [Fact]
     public async Task Export_WithATextOverTheVideo_WritesItOnlyWhileItShows_InTheMp4AndTheGif()
     {
         // Arrange: a big white text without a box, at the top left, from 0.5 s to 1.5 s of the red
@@ -166,6 +191,130 @@ public sealed class WindowsVideoSourceTests : IDisposable
     }
 
     [Fact]
+    public async Task Export_APartAtAnotherSpeed_PlaysInItsNewTime_BesideTheOthers()
+    {
+        // Arrange: the red as it is (2 s), the green 4 times as fast (0.5 s), the blue at half speed (4 s)
+        await WriteColorsAsync(Input);
+        using var source = new WindowsVideoSource(() => RecordingSettingsModel.Default);
+        await source.OpenAsync(Input);
+        string output = Path.Combine(_folder, "speeds.mp4");
+        var reported = new List<double>();
+        var edit = new VideoEditModel(
+            [new(S(0), S(2)), new(S(2), S(4), 4), new(S(4), S(6), 0.5)],
+            []);
+
+        // Act
+        await source.ExportAsync(edit, output, new Progress(reported), TestContext.Current.CancellationToken);
+
+        // Assert
+        using var saved = new WindowsVideoSource(() => RecordingSettingsModel.Default);
+        VideoInfoModel video = await saved.OpenAsync(output);
+        Assert.InRange(video.Duration.TotalSeconds, 6.3, 6.7);
+        AssertNear(Color.Red, await PixelAtAsync(saved, S(1)));
+        AssertNear(Color.Lime, await PixelAtAsync(saved, S(2.25)));
+        AssertNear(Color.Blue, await PixelAtAsync(saved, S(3)));
+        AssertNear(Color.Blue, await PixelAtAsync(saved, S(6.2)));
+        Assert.Contains(reported, percent => percent is > 0 and <= 50);
+        Assert.All(reported, percent => Assert.InRange(percent, 0, 100));
+    }
+
+    [Fact]
+    public async Task Export_APartAtAnotherSpeed_HasEachFramesOwnPicture()
+    {
+        // Arrange: 1.5 times as fast, so the green starts at 1.33 s, not where a second of frames starts
+        await WriteColorsAsync(Input);
+        using var source = new WindowsVideoSource(() => RecordingSettingsModel.Default);
+        await source.OpenAsync(Input);
+        string output = Path.Combine(_folder, "faster.mp4");
+
+        // Act
+        await source.ExportAsync(
+            new VideoEditModel([new(S(0), S(6), 1.5)], []),
+            output,
+            new Progress([]),
+            TestContext.Current.CancellationToken);
+
+        // Assert
+        using var saved = new WindowsVideoSource(() => RecordingSettingsModel.Default);
+        VideoInfoModel video = await saved.OpenAsync(output);
+        Assert.InRange(video.Duration.TotalSeconds, 3.8, 4.2);
+        AssertNear(Color.Red, await PixelAtAsync(saved, S(1.2)));
+        AssertNear(Color.Lime, await PixelAtAsync(saved, S(1.5)));
+        AssertNear(Color.Lime, await PixelAtAsync(saved, S(2.5)));
+        AssertNear(Color.Blue, await PixelAtAsync(saved, S(2.8)));
+    }
+
+    [Fact]
+    public async Task Export_TheWholeVideoTwiceAsFast_AsAGif_TakesHalfTheTime()
+    {
+        // Arrange: 6 s at 2x, 5 frames a second
+        await WriteColorsAsync(Input);
+        using var source = new WindowsVideoSource(() => RecordingSettingsModel.Default with { GifFramesPerSecond = 5 });
+        await source.OpenAsync(Input);
+        string gif = Path.Combine(_folder, "fast.gif");
+
+        // Act
+        await source.ExportAsync(
+            new VideoEditModel([new(S(0), S(6), 2)], []),
+            gif,
+            new Progress([]),
+            TestContext.Current.CancellationToken);
+
+        // Assert: 3 s of frames, a second of each color
+        IReadOnlyList<Color> colors = GifColors(gif);
+        Assert.InRange(colors.Count, 15, 16);
+        AssertNear(Color.Red, colors[2]);
+        AssertNear(Color.Lime, colors[7]);
+        AssertNear(Color.Blue, colors[12]);
+    }
+
+    [Fact]
+    public async Task Export_AVideoWithSound_KeepsItsSound_WithAPartAtAnotherSpeedBetween()
+    {
+        // Arrange: the colors with a tone under them; the green made twice as fast, which has no sound
+        string silent = Path.Combine(_folder, "silent.mp4");
+        await WriteColorsAsync(silent);
+        await WriteWithToneAsync(silent, Input);
+        using var source = new WindowsVideoSource(() => RecordingSettingsModel.Default);
+        await source.OpenAsync(Input);
+        string output = Path.Combine(_folder, "sound.mp4");
+
+        // Act
+        await source.ExportAsync(
+            new VideoEditModel([new(S(0), S(2)), new(S(2), S(4), 2), new(S(4), S(6))], []),
+            output,
+            new Progress([]),
+            TestContext.Current.CancellationToken);
+
+        // Assert
+        StorageFile file = await StorageFile.GetFileFromPathAsync(output);
+        MediaClip clip = await MediaClip.CreateFromFileAsync(file);
+        Assert.InRange(clip.OriginalDuration.TotalSeconds, 4.8, 5.2);
+        Assert.NotEmpty(clip.EmbeddedAudioTracks);
+        using var saved = new WindowsVideoSource(() => RecordingSettingsModel.Default);
+        await saved.OpenAsync(output);
+        AssertNear(Color.Lime, await PixelAtAsync(saved, S(2.5)));
+        AssertNear(Color.Blue, await PixelAtAsync(saved, S(4)));
+    }
+
+    [Fact]
+    public void FileTimes_OfAPartAtAnotherSpeed_StepThroughTheFileAtItsSpeed_InsideThePart()
+    {
+        // 1 s of the file twice as fast at 10 frames a second: 5 frames, 0.2 s of the file apart
+        Assert.Equal(
+            [S(3), S(3.2), S(3.4), S(3.6), S(3.8)],
+            VideoSpeedRenderer.FileTimes(new VideoSegmentModel(S(3), S(4), 2), 10));
+
+        // Half speed: each time twice, and never the part's end, which is past its last frame
+        IReadOnlyList<TimeSpan> slow = VideoSpeedRenderer.FileTimes(new VideoSegmentModel(S(0), S(0.2), 0.5), 10);
+        Assert.Equal(4, slow.Count);
+        Assert.All(slow, time => Assert.True(time < S(0.2)));
+
+        // A part shorter than a frame still has one
+        Assert.Single(VideoSpeedRenderer.FileTimes(new VideoSegmentModel(S(0), S(0.1), 16), 30));
+    }
+
+    [Fact]
     public async Task Export_Cancelled_LeavesNoFile()
     {
         // Arrange
@@ -200,6 +349,77 @@ public sealed class WindowsVideoSourceTests : IDisposable
         profile.Video.Width = 320;
         profile.Video.Height = 240;
         await composition.RenderToFileAsync(file, MediaTrimmingPreference.Precise, profile);
+    }
+
+    // A video with sound: the one given, with a second of a 440 Hz tone over and over under it
+    private async Task WriteWithToneAsync(string videoPath, string path)
+    {
+        string wav = Path.Combine(_folder, "tone.wav");
+        const int rate = 44100;
+        short[] samples = [.. Enumerable.Range(0, rate).Select(index => (short)(8000 * Math.Sin(2 * Math.PI * 440 * index / rate)))];
+
+        using (var writer = new BinaryWriter(File.Create(wav)))
+        {
+            writer.Write("RIFF"u8);
+            writer.Write(36 + samples.Length * 2);
+            writer.Write("WAVEfmt "u8);
+            writer.Write(16);
+            writer.Write((short)1);
+            writer.Write((short)1);
+            writer.Write(rate);
+            writer.Write(rate * 2);
+            writer.Write((short)2);
+            writer.Write((short)16);
+            writer.Write("data"u8);
+            writer.Write(samples.Length * 2);
+
+            foreach (short sample in samples)
+            {
+                writer.Write(sample);
+            }
+        }
+
+        var composition = new MediaComposition();
+        composition.Clips.Add(await MediaClip.CreateFromFileAsync(await StorageFile.GetFileFromPathAsync(videoPath)));
+
+        for (int second = 0; second < 6; second++)
+        {
+            BackgroundAudioTrack tone = await BackgroundAudioTrack.CreateFromFileAsync(await StorageFile.GetFileFromPathAsync(wav));
+            tone.Delay = TimeSpan.FromSeconds(second);
+            composition.BackgroundAudioTracks.Add(tone);
+        }
+
+        File.Create(path).Dispose();
+        StorageFile file = await StorageFile.GetFileFromPathAsync(path);
+        MediaEncodingProfile profile = MediaEncodingProfile.CreateMp4(VideoEncodingQuality.Qvga);
+        profile.Video.Width = 320;
+        profile.Video.Height = 240;
+        await composition.RenderToFileAsync(file, MediaTrimmingPreference.Precise, profile);
+    }
+
+    private static TimeSpan S(double seconds) => TimeSpan.FromSeconds(seconds);
+
+    // The color in the middle of each frame of a GIF
+    private static IReadOnlyList<Color> GifColors(string gif)
+    {
+        using var image = (Bitmap)Image.FromFile(gif);
+        System.Drawing.Imaging.FrameDimension time = System.Drawing.Imaging.FrameDimension.Time;
+        var colors = new List<Color>();
+
+        for (int frame = 0; frame < image.GetFrameCount(time); frame++)
+        {
+            image.SelectActiveFrame(time, frame);
+            colors.Add(image.GetPixel(image.Width / 2, image.Height / 2));
+        }
+
+        return colors;
+    }
+
+    private static async Task<Color> PixelAtAsync(WindowsVideoSource source, TimeSpan time)
+    {
+        using Bitmap frame = ImageOf(await source.FrameAtAsync(time, 320, 240));
+
+        return frame.GetPixel(160, 120);
     }
 
     private static Bitmap ImageOf(byte[] bytes)
