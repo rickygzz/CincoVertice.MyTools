@@ -102,6 +102,9 @@ public interface IVideoEditorView
     /// <summary>The frame at the playhead, as image file bytes; null for none.</summary>
     void ShowFrame(byte[]? image);
 
+    /// <summary>A frame while playing, in place of the one shown.</summary>
+    void ShowPlaybackFrame(VideoFrameModel frame);
+
     /// <summary>Small pictures of the file's frames, by their time in the file, which the timeline's parts show.</summary>
     void ShowThumbnails(IReadOnlyList<VideoThumbnailModel> thumbnails);
 

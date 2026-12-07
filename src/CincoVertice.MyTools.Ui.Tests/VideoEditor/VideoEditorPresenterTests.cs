@@ -14,12 +14,11 @@ public sealed class VideoEditorPresenterTests
 
     private readonly FakeView _view = new();
     private readonly FakeSource _source = new();
-    private readonly ManualTime _time = new();
     private readonly VideoEditorPresenter _presenter;
 
     public VideoEditorPresenterTests()
     {
-        _presenter = new VideoEditorPresenter(_view, _source, _time);
+        _presenter = new VideoEditorPresenter(_view, _source);
         _presenter.Start();
     }
 
@@ -166,52 +165,96 @@ public sealed class VideoEditorPresenterTests
     }
 
     [Fact]
-    public async Task Play_MovesThePlayheadWithTheClock_AndStopsAtTheEnd()
+    public async Task Play_PlaysTheEditFromThePlayhead_FollowsThePlayer_AndStopsAtTheEnd()
     {
         // Arrange
         await OpenTenSeconds();
         _view.MovePlayhead(S(8));
+        int stills = _source.Frames.Count;
 
         // Act
         _view.RaisePlayToggled();
-        _time.Advance(S(1.5));
+        FakePlayback playback = _source.Playbacks.Single();
+        playback.Position = S(9.5);
+        playback.Frame = new VideoFrameModel(2, 2, new byte[16]);
         _view.RaisePlaybackTicked();
 
-        // Assert
+        // Assert: its frames shown, no still asked for meanwhile
         Assert.True(_view.IsPlaying);
+        Assert.Equal(S(8), playback.From);
+        Assert.Equal([new VideoSegmentModel(S(0), S(10))], playback.Edit.Segments);
         Assert.Equal(S(9.5), _view.Playhead);
+        Assert.Single(_view.PlaybackFrames);
+        Assert.Equal(stills, _source.Frames.Count);
 
-        _time.Advance(S(1));
+        playback.IsEnded = true;
         _view.RaisePlaybackTicked();
         Assert.False(_view.IsPlaying);
+        Assert.True(playback.IsDisposed);
         Assert.Equal(S(10), _view.Playhead);
+        Assert.Equal(S(10) - TimeSpan.FromMilliseconds(1), _source.Frames[^1]);
 
         // From the start again once at the end
         _view.RaisePlayToggled();
-        Assert.Equal(S(0), _view.Playhead);
+        Assert.Equal(S(0), _source.Playbacks[^1].From);
     }
 
     [Fact]
-    public async Task Play_PlaysOnlyThePartsKept()
+    public async Task Play_Paused_StopsThePlayer_AndShowsTheStillAtThePlayhead()
     {
-        // Arrange: 0-3 and 7-10 kept
+        // Arrange
         await OpenTenSeconds();
-        _view.MovePlayhead(S(3));
-        _view.RaiseSplitRequested();
-        _view.MovePlayhead(S(7));
-        _view.RaiseSplitRequested();
-        _view.SelectSegment(1);
-        _view.RaiseDeleteRequested();
-        _view.MovePlayhead(S(2));
-
-        // Act: two seconds from 2 s
         _view.RaisePlayToggled();
-        _time.Advance(S(2));
+        _source.Playbacks[0].Position = S(3);
         _view.RaisePlaybackTicked();
 
-        // Assert: 4 s plays 8 s of the file, past the part cut
-        Assert.Equal(S(4), _view.Playhead);
-        Assert.Equal(S(8), _source.Frames[^1]);
+        // Act
+        _view.RaisePlayToggled();
+
+        // Assert
+        Assert.False(_view.IsPlaying);
+        Assert.True(_source.Playbacks[0].IsDisposed);
+        Assert.Equal(S(3), _source.Frames[^1]);
+    }
+
+    [Fact]
+    public async Task Play_MovingThePlayhead_Seeks_AndAnEdit_PlaysWhatIsMadeNow()
+    {
+        // Arrange
+        await OpenTenSeconds();
+        _view.RaisePlayToggled();
+
+        // Act
+        _view.MovePlayhead(S(4));
+        _view.RaiseSplitRequested();
+
+        // Assert: the first player went to 4 s, then another plays the two parts from there
+        Assert.Equal([S(4)], _source.Playbacks[0].Seeks);
+        Assert.True(_source.Playbacks[0].IsDisposed);
+        Assert.Equal(2, _source.Playbacks[1].Edit.Segments.Count);
+        Assert.Equal(S(4), _source.Playbacks[1].From);
+        Assert.True(_view.IsPlaying);
+    }
+
+    [Fact]
+    public async Task Play_WhatWindowsCantPlay_SaysWhy()
+    {
+        // Arrange
+        await OpenTenSeconds();
+        _source.PlayProblem = "no player.";
+
+        // Act
+        _view.RaisePlayToggled();
+        _source.PlayProblem = null;
+        _view.RaisePlayToggled();
+        _source.Playbacks[0].Problem = "Windows couldn't decode it.";
+        _source.Playbacks[0].IsEnded = true;
+        _view.RaisePlaybackTicked();
+
+        // Assert
+        Assert.Equal(["trip.mp4 can't be played: no player.", "trip.mp4 can't be played: Windows couldn't decode it."], _view.Problems);
+        Assert.False(_view.IsPlaying);
+        Assert.Equal(S(0), _view.Playhead);
     }
 
     [Theory]
@@ -557,7 +600,7 @@ public sealed class VideoEditorPresenterTests
     }
 
     [Fact]
-    public async Task Play_GoesThroughAFasterPart_Faster()
+    public async Task Play_GivesThePlayerThePartsSpeeds()
     {
         // Arrange: the whole video at 4x, so 2.5 s
         await OpenTenSeconds();
@@ -565,12 +608,12 @@ public sealed class VideoEditorPresenterTests
 
         // Act
         _view.RaisePlayToggled();
-        _time.Advance(S(1));
+        _source.Playbacks[0].Position = S(2);
         _view.RaisePlaybackTicked();
 
-        // Assert: a second plays 4 s of the file
-        Assert.Equal(S(1), _view.Playhead);
-        Assert.Equal(S(4), _source.Frames[^1]);
+        // Assert: the player has the speed, and its times are the result's
+        Assert.Equal(4, _source.Playbacks[0].Edit.Segments[0].Speed);
+        Assert.Equal(S(2), _view.Playhead);
     }
 
     [Fact]
@@ -745,19 +788,60 @@ public sealed class VideoEditorPresenterTests
     private static VideoTextModel Text(string text, double start, double end) =>
         new(text, S(start), S(end), 0.5, 0.85, VideoTexts.DefaultSize, VideoTexts.DefaultColor, true);
 
-    private sealed class ManualTime : TimeProvider
+    private sealed class FakePlayback(VideoEditModel edit, TimeSpan from) : IVideoPlayback
     {
-        private long _ticks;
+        public VideoEditModel Edit { get; } = edit;
 
-        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+        public TimeSpan From { get; } = from;
 
-        public override long GetTimestamp() => _ticks;
+        public TimeSpan Position { get; set; } = from;
 
-        public void Advance(TimeSpan time) => _ticks += time.Ticks;
+        public bool IsEnded { get; set; }
+
+        public string? Problem { get; set; }
+
+        public VideoFrameModel? Frame { get; set; }
+
+        public List<TimeSpan> Seeks { get; } = [];
+
+        public bool IsDisposed { get; private set; }
+
+        public void Seek(TimeSpan output)
+        {
+            Seeks.Add(output);
+            Position = output;
+        }
+
+        public VideoFrameModel? TakeFrame()
+        {
+            VideoFrameModel? frame = Frame;
+            Frame = null;
+
+            return frame;
+        }
+
+        public void Dispose() => IsDisposed = true;
     }
 
     private sealed class FakeSource : IVideoSource
     {
+        public List<FakePlayback> Playbacks { get; } = [];
+
+        public string? PlayProblem { get; set; }
+
+        public IVideoPlayback Play(VideoEditModel edit, TimeSpan from, int maxWidth, int maxHeight)
+        {
+            if (PlayProblem is string problem)
+            {
+                throw new VideoException(problem);
+            }
+
+            var playback = new FakePlayback(edit, from);
+            Playbacks.Add(playback);
+
+            return playback;
+        }
+
         public string? OpenProblem { get; set; }
 
         public bool WaitForCancel { get; set; }
@@ -1002,6 +1086,10 @@ public sealed class VideoEditorPresenterTests
         public void ShowPlayhead(TimeSpan time) => Playhead = time;
 
         public void ShowFrame(byte[]? image) => Frame = image;
+
+        public List<VideoFrameModel> PlaybackFrames { get; } = [];
+
+        public void ShowPlaybackFrame(VideoFrameModel frame) => PlaybackFrames.Add(frame);
 
         public void ShowThumbnails(IReadOnlyList<VideoThumbnailModel> thumbnails) => Thumbnails = thumbnails;
 

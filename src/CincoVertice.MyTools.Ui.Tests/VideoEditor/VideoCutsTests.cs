@@ -127,6 +127,24 @@ public sealed class VideoCutsTests
         Assert.Equal(new VideoSegmentModel(S(5), S(10), 2), trimmed[1]);
     }
 
+    [Theory]
+    [InlineData(0, 0, 0)]
+    [InlineData(3, 3, 0)]
+    [InlineData(5, 6, 1)]
+    [InlineData(6, 8, 1)]
+    public void UnspedOf_IsTheTimeWithEveryPartAtItsOwnSpeed_AndOutputOfUnspedItsOpposite(double output, double unsped, int index)
+    {
+        // 0-4 as it is, then 6-10 twice as fast: 4 s of the second part take 2
+        Assert.Equal(S(unsped), VideoCuts.UnspedOf(_fastSecond, S(output)));
+        Assert.Equal((index, S(output)), VideoCuts.OutputOfUnsped(_fastSecond, S(unsped)));
+    }
+
+    [Fact]
+    public void OutputOfUnsped_PastTheEnd_IsTheEnd()
+    {
+        Assert.Equal((1, S(6)), VideoCuts.OutputOfUnsped(_fastSecond, S(20)));
+    }
+
     [Fact]
     public void WithSpeed_TakesOnlyTheSpeedsOffered()
     {

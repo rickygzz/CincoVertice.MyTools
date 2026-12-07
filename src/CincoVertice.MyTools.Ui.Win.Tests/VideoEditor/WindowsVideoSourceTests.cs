@@ -1,5 +1,6 @@
 ﻿using System.Drawing;
 using CincoVertice.MyTools.Ui.Snipping.Models;
+using CincoVertice.MyTools.Ui.VideoEditor.Interfaces;
 using CincoVertice.MyTools.Ui.VideoEditor.Models;
 using CincoVertice.MyTools.Ui.Win.VideoEditor.Services;
 using Windows.Media.Editing;
@@ -298,6 +299,64 @@ public sealed class WindowsVideoSourceTests : IDisposable
     }
 
     [Fact]
+    public async Task Play_GivesFramesAsItPlays_AtItsPosition_WithAFasterPart_ToTheEnd()
+    {
+        // Arrange: the red 4 times as fast (0.5 s), then the green and the blue as they are: 4.5 s
+        await WriteColorsAsync(Input);
+        using var source = new WindowsVideoSource(() => RecordingSettingsModel.Default);
+        await source.OpenAsync(Input);
+        var edit = new VideoEditModel([new(S(0), S(2), 4), new(S(2), S(6))], []);
+        var seen = new List<(double Position, Color Color)>();
+
+        // Act
+        using IVideoPlayback playback = source.Play(edit, S(0), 160, 120);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+
+        while (!playback.IsEnded && clock.Elapsed < TimeSpan.FromSeconds(15))
+        {
+            await Task.Delay(15, TestContext.Current.CancellationToken);
+            TimeSpan position = playback.Position;
+
+            if (playback.TakeFrame() is VideoFrameModel frame)
+            {
+                int middle = (frame.Height / 2 * frame.Width + frame.Width / 2) * 4;
+                seen.Add((position.TotalSeconds, Color.FromArgb(frame.Pixels[middle + 2], frame.Pixels[middle + 1], frame.Pixels[middle])));
+            }
+        }
+
+        // Assert: to the end in about its time, with frames all the way, each of the color its place has
+        Assert.Null(playback.Problem);
+        Assert.True(playback.IsEnded);
+        Assert.Equal(S(4.5), playback.Position);
+        Assert.InRange(clock.Elapsed.TotalSeconds, 3.5, 8);
+        Assert.True(seen.Count > 50, $"Only {seen.Count} frames");
+        Assert.All(seen.Where(frame => frame.Position is > 0.8 and < 2.3), frame => AssertNear(Color.Lime, frame.Color));
+        Assert.All(seen.Where(frame => frame.Position is > 2.8 and < 4.3), frame => AssertNear(Color.Blue, frame.Color));
+    }
+
+    [Fact]
+    public async Task Play_FromATime_AndSeeking_GoOnFromThere()
+    {
+        // Arrange
+        await WriteColorsAsync(Input);
+        using var source = new WindowsVideoSource(() => RecordingSettingsModel.Default);
+        await source.OpenAsync(Input);
+
+        // Act: from the blue, then back to the red
+        using IVideoPlayback playback = source.Play(new VideoEditModel([new(S(0), S(6))], []), S(4.5), 160, 120);
+        Color blue = await NextFrameColorAsync(playback);
+        playback.Seek(S(0.2));
+        await Task.Delay(300, TestContext.Current.CancellationToken);
+        playback.TakeFrame();
+        Color red = await NextFrameColorAsync(playback);
+
+        // Assert
+        AssertNear(Color.Blue, blue);
+        AssertNear(Color.Red, red);
+        Assert.InRange(playback.Position.TotalSeconds, 0.2, 2);
+    }
+
+    [Fact]
     public async Task SoundLength_IsHowLongTheFilePlays_AndAFileThatIsntASound_SaysSo()
     {
         // Arrange
@@ -465,6 +524,26 @@ public sealed class WindowsVideoSourceTests : IDisposable
     }
 
     private static TimeSpan S(double seconds) => TimeSpan.FromSeconds(seconds);
+
+    // The color in the middle of the next frame the player gives, within 5 s
+    private static async Task<Color> NextFrameColorAsync(IVideoPlayback playback)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+
+        while (clock.Elapsed < TimeSpan.FromSeconds(5))
+        {
+            if (playback.TakeFrame() is VideoFrameModel frame)
+            {
+                int middle = (frame.Height / 2 * frame.Width + frame.Width / 2) * 4;
+
+                return Color.FromArgb(frame.Pixels[middle + 2], frame.Pixels[middle + 1], frame.Pixels[middle]);
+            }
+
+            await Task.Delay(15, TestContext.Current.CancellationToken);
+        }
+
+        throw new TimeoutException($"No frame; {playback.Problem}");
+    }
 
     // The color in the middle of each frame of a GIF
     private static IReadOnlyList<Color> GifColors(string gif)

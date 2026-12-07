@@ -30,7 +30,6 @@ public sealed class VideoEditorPresenter : IDisposable
 
     private readonly IVideoEditorView _view;
     private readonly IVideoSource _source;
-    private readonly TimeProvider _time;
     private readonly Stack<VideoEditModel> _undo = new();
     private readonly Stack<VideoEditModel> _redo = new();
     private readonly List<VideoThumbnailModel> _thumbnails = [];
@@ -51,10 +50,8 @@ public sealed class VideoEditorPresenter : IDisposable
     // What was made as it was when an edge or a text started being dragged, for its one undo step
     private VideoEditModel? _beforeDrag;
 
-    // Playing: from where, and since when
-    private bool _isPlaying;
-    private TimeSpan _playFrom;
-    private long _playStarted;
+    // What plays, while it plays
+    private IVideoPlayback? _playback;
 
     // One frame asked for at a time; the time wanted last is asked for when it comes
     private bool _isReadingFrame;
@@ -67,11 +64,10 @@ public sealed class VideoEditorPresenter : IDisposable
     private string _openFolder = string.Empty;
     private string _soundFolder = string.Empty;
 
-    public VideoEditorPresenter(IVideoEditorView view, IVideoSource source, TimeProvider time)
+    public VideoEditorPresenter(IVideoEditorView view, IVideoSource source)
     {
         _view = view;
         _source = source;
-        _time = time;
     }
 
     private TimeSpan Length => VideoCuts.LengthOf(_segments);
@@ -81,6 +77,8 @@ public sealed class VideoEditorPresenter : IDisposable
     private bool IsChanged => _video is not null && !Edit.IsSameAs(_saved);
 
     private bool IsExporting => _export is not null;
+
+    private bool IsPlaying => _playback is not null;
 
     private string Name => _video is null ? string.Empty : Path.GetFileName(_video.Path);
 
@@ -168,6 +166,8 @@ public sealed class VideoEditorPresenter : IDisposable
     public void Dispose()
     {
         _export?.Cancel();
+        _playback?.Dispose();
+        _playback = null;
         _source.Dispose();
     }
 
@@ -356,7 +356,7 @@ public sealed class VideoEditorPresenter : IDisposable
         }
 
         EndDrag(trim.IsDone);
-        RebasePlaying();
+        StopPlaying();
         ShowEdit();
         ShowAll();
     }
@@ -526,7 +526,7 @@ public sealed class VideoEditorPresenter : IDisposable
 
     private void OnPlayToggled(object? sender, EventArgs e)
     {
-        if (_isPlaying)
+        if (IsPlaying)
         {
             StopPlaying();
             ShowAll();
@@ -534,7 +534,7 @@ public sealed class VideoEditorPresenter : IDisposable
             return;
         }
 
-        if (_video is null)
+        if (_video is null || IsExporting)
         {
             return;
         }
@@ -545,28 +545,65 @@ public sealed class VideoEditorPresenter : IDisposable
             _playhead = TimeSpan.Zero;
         }
 
-        _isPlaying = true;
-        RebasePlaying();
-        _view.ShowPlaying(true);
+        StartPlaying();
         ShowAll();
     }
 
     private void OnPlaybackTicked(object? sender, EventArgs e)
     {
-        if (!_isPlaying)
+        if (_playback is not IVideoPlayback playback)
         {
             return;
         }
 
-        _playhead = _playFrom + _time.GetElapsedTime(_playStarted);
+        TimeSpan position = playback.Position;
+        _playhead = position < TimeSpan.Zero ? TimeSpan.Zero : position > Length ? Length : position;
 
-        if (_playhead >= Length)
+        if (playback.TakeFrame() is VideoFrameModel frame)
         {
-            _playhead = Length;
+            _view.ShowPlaybackFrame(frame);
+        }
+
+        if (playback.IsEnded)
+        {
+            string? problem = playback.Problem;
             StopPlaying();
+
+            if (problem is not null)
+            {
+                _view.ShowProblem($"{Name} can't be played: {problem}");
+            }
+            else
+            {
+                _playhead = Length;
+            }
         }
 
         ShowAll();
+    }
+
+    // Plays from the playhead what is made now, with its sounds; says why when Windows can't
+    private void StartPlaying()
+    {
+        if (_video is null)
+        {
+            return;
+        }
+
+        (int width, int height) = FrameSize(_video);
+
+        try
+        {
+            _playback = _source.Play(Edit, _playhead, width, height);
+        }
+        catch (VideoException ex)
+        {
+            _view.ShowProblem($"{Name} can't be played: {ex.Message}");
+
+            return;
+        }
+
+        _view.ShowPlaying(true);
     }
 
     private async void OnExportRequested(object? sender, EventArgs e)
@@ -708,7 +745,13 @@ public sealed class VideoEditorPresenter : IDisposable
             _playhead = Length;
         }
 
-        RebasePlaying();
+        // Playing goes on with what is made now: the player has what was made when it started
+        if (IsPlaying)
+        {
+            StopPlaying();
+            StartPlaying();
+        }
+
         ShowEdit();
         ShowAll();
     }
@@ -721,22 +764,18 @@ public sealed class VideoEditorPresenter : IDisposable
         }
 
         _playhead = time < TimeSpan.Zero ? TimeSpan.Zero : time > Length ? Length : time;
-        RebasePlaying();
-        ShowAll();
-    }
 
-    // Playing goes on from the playhead, wherever it was put
-    private void RebasePlaying()
-    {
-        _playFrom = _playhead;
-        _playStarted = _time.GetTimestamp();
+        // Playing goes on from the playhead, wherever it was put
+        _playback?.Seek(_playhead);
+        ShowAll();
     }
 
     private void StopPlaying()
     {
-        if (_isPlaying)
+        if (_playback is IVideoPlayback playback)
         {
-            _isPlaying = false;
+            _playback = null;
+            playback.Dispose();
             _view.ShowPlaying(false);
         }
     }
@@ -761,7 +800,12 @@ public sealed class VideoEditorPresenter : IDisposable
                 : _videoVolume,
             IsSoundVolume: _selectedSound is not null));
         _view.ShowStatus(Status());
-        ShowFrame();
+
+        // While playing, the frames come from the player
+        if (!IsPlaying)
+        {
+            ShowFrame();
+        }
     }
 
     // The part Speed changes: the one selected, or else the one at the playhead

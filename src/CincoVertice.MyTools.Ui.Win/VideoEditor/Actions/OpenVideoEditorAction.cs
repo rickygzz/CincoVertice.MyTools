@@ -42,8 +42,7 @@ public sealed class OpenVideoEditorAction : IAppAction
         var form = new VideoEditorForm { Icon = _appIcon.Current };
         var presenter = new VideoEditorPresenter(
             form,
-            new WindowsVideoSource(() => _recordingSettings.Load().Settings),
-            TimeProvider.System);
+            new WindowsVideoSource(() => _recordingSettings.Load().Settings));
 
         form.FormClosed += (_, _) => presenter.Dispose();
         _help.OpenOnF1(form, () => HelpTopics.VideoEditor);

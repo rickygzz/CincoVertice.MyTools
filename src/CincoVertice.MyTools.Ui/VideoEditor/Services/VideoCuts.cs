@@ -64,6 +64,41 @@ public static class VideoCuts
         return StartOf(segments, index) + segment.PlayedOf(Clamp(source, segment.Start, segment.End) - segment.Start);
     }
 
+    /// <summary>
+    ///     The time this time of the result has with every part at its own speed, one after the other: what a player of
+    ///     the parts as they are in the file plays then.
+    /// </summary>
+    public static TimeSpan UnspedOf(IReadOnlyList<VideoSegmentModel> segments, TimeSpan output)
+    {
+        (int index, TimeSpan source) = At(segments, output);
+
+        return index < 0
+            ? TimeSpan.Zero
+            : TimeSpan.FromTicks(segments.Take(index).Sum(segment => segment.FileLength.Ticks)) + source - segments[index].Start;
+    }
+
+    /// <summary>
+    ///     <see cref="UnspedOf"/>'s opposite, and the part playing then; past the end, the end of the last part.
+    /// </summary>
+    public static (int Index, TimeSpan Output) OutputOfUnsped(IReadOnlyList<VideoSegmentModel> segments, TimeSpan unsped)
+    {
+        TimeSpan start = TimeSpan.Zero;
+
+        for (int index = 0; index < segments.Count; index++)
+        {
+            VideoSegmentModel segment = segments[index];
+
+            if (unsped < start + segment.FileLength)
+            {
+                return (index, StartOf(segments, index) + segment.PlayedOf(Max(unsped - start, TimeSpan.Zero)));
+            }
+
+            start += segment.FileLength;
+        }
+
+        return (segments.Count - 1, LengthOf(segments));
+    }
+
     /// <summary>True when a split at this time leaves both parts at least <see cref="MinLength"/>.</summary>
     public static bool CanSplit(IReadOnlyList<VideoSegmentModel> segments, TimeSpan output)
     {

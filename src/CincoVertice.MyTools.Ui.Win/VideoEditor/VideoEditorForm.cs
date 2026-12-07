@@ -18,6 +18,9 @@ public partial class VideoEditorForm : Form, IVideoEditorView
     private const int NoticeMilliseconds = 6000;
     private const string Hint = "Open a video (Ctrl+O), or drop one here";
 
+    // Marks the picture frames are copied into while playing
+    private static readonly object _playbackTag = new();
+
     private bool _hasVideo;
     private bool _canPlay;
     private bool _isExporting;
@@ -166,6 +169,41 @@ public partial class VideoEditorForm : Form, IVideoEditorView
         Image? old = FrameBox.Image;
         FrameBox.Image = image is null ? null : ImageOf(image);
         old?.Dispose();
+    }
+
+    public void ShowPlaybackFrame(VideoFrameModel frame)
+    {
+        // Into the picture shown when it's one of these frames, as large: a new bitmap 30 times a second is a lot to
+        // collect
+        if (FrameBox.Image is not Bitmap bitmap || !ReferenceEquals(bitmap.Tag, _playbackTag)
+            || bitmap.Width != frame.Width || bitmap.Height != frame.Height)
+        {
+            bitmap = new Bitmap(frame.Width, frame.Height, System.Drawing.Imaging.PixelFormat.Format32bppRgb) { Tag = _playbackTag };
+            Image? old = FrameBox.Image;
+            FrameBox.Image = bitmap;
+            old?.Dispose();
+        }
+
+        System.Drawing.Imaging.BitmapData data = bitmap.LockBits(
+            new Rectangle(0, 0, frame.Width, frame.Height),
+            System.Drawing.Imaging.ImageLockMode.WriteOnly,
+            System.Drawing.Imaging.PixelFormat.Format32bppRgb);
+
+        try
+        {
+            int stride = frame.Width * 4;
+
+            for (int y = 0; y < frame.Height; y++)
+            {
+                System.Runtime.InteropServices.Marshal.Copy(frame.Pixels, y * stride, data.Scan0 + y * data.Stride, stride);
+            }
+        }
+        finally
+        {
+            bitmap.UnlockBits(data);
+        }
+
+        FrameBox.Invalidate();
     }
 
     public void ShowThumbnails(IReadOnlyList<VideoThumbnailModel> thumbnails) =>

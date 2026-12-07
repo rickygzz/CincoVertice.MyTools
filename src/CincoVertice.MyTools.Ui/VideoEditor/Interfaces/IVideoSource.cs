@@ -18,6 +18,12 @@ public interface IVideoSource : IDisposable
     /// <summary>Small pictures of the frames at these times of the file, this high, in the same order.</summary>
     Task<IReadOnlyList<byte[]>> FramesAtAsync(IReadOnlyList<TimeSpan> times, int height);
 
+    /// <summary>Starts playing the edit, with its sounds, from this time of the result.</summary>
+    /// <param name="maxWidth">The widest the frames are made.</param>
+    /// <param name="maxHeight">The highest the frames are made.</param>
+    /// <exception cref="VideoException">It can't be played.</exception>
+    IVideoPlayback Play(VideoEditModel edit, TimeSpan from, int maxWidth, int maxHeight);
+
     /// <summary>How long a sound file plays.</summary>
     /// <exception cref="VideoException">It isn't a sound Windows can play.</exception>
     Task<TimeSpan> SoundLengthAsync(string path);

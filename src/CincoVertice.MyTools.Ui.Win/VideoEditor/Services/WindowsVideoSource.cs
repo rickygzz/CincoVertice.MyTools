@@ -72,6 +72,36 @@ public sealed class WindowsVideoSource : IVideoSource
         }
     }
 
+    public IVideoPlayback Play(VideoEditModel edit, TimeSpan from, int maxWidth, int maxHeight)
+    {
+        MediaClip clip = _clip ?? throw new InvalidOperationException("No video is open.");
+        double scale = Math.Min(1, Math.Min((double)maxWidth / _size.Width, (double)maxHeight / _size.Height));
+        var playback = new WindowsVideoPlayback(
+            edit.Segments,
+            from,
+            Math.Max(2, (int)(_size.Width * scale)),
+            Math.Max(2, (int)(_size.Height * scale)));
+
+        _ = playback.StartAsync(async () =>
+        {
+            // Every part at its own speed, which the player changes; the sounds placed in that composition's times
+            MediaComposition composition = Composition(clip, edit.Segments, new Dictionary<int, MediaClip>(), edit.VideoVolume);
+            IReadOnlyList<VideoSoundModel> sounds =
+            [
+                .. VideoSounds.Kept(edit.Sounds, VideoCuts.LengthOf(edit.Segments)).Select(sound => sound with
+                {
+                    Start = VideoCuts.UnspedOf(edit.Segments, sound.Start),
+                    End = VideoCuts.UnspedOf(edit.Segments, sound.End),
+                }),
+            ];
+            await AddSoundsAsync(composition, sounds);
+
+            return composition;
+        });
+
+        return playback;
+    }
+
     public async Task<TimeSpan> SoundLengthAsync(string path)
     {
         try

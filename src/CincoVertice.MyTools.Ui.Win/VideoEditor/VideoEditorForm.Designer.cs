@@ -242,7 +242,7 @@ partial class VideoEditorForm
         //
         // PlaybackTimer
         //
-        PlaybackTimer.Interval = 33;
+        PlaybackTimer.Interval = 15;
         PlaybackTimer.Tick += PlaybackTimer_Tick;
         //
         // NoticeTimer

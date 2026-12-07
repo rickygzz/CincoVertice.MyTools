@@ -15,7 +15,7 @@ The window shows the frame at the playhead, the timeline under it, and the statu
 The timeline shows the parts kept, one after the other, across its whole width, each as a strip of pictures from the video. The ruler above it gives the time, and the red line is the playhead.
 
 - **Move the playhead:** click on the timeline, or drag along it to look through the video. **Left** and **Right** move one frame, **Shift+Left** and **Shift+Right** one second, and **Home** and **End** go to the start and the end.
-- **Play:** **Play** (**Space**) plays from the playhead, only the parts kept, and stops at the end; again to pause. The picture is updated several times a second, so playing is meant to find a place, not to watch smoothly. The editor plays no sound, neither the video's nor the sounds added: you hear them in the video saved.
+- **Play:** **Play** (**Space**) plays from the playhead, only the parts kept, and stops at the end; again to pause. It plays smoothly, with the sound: the video's own at its volume and the sounds added, and the texts over the picture. Clicking on the timeline or stepping while it plays goes on playing from there; a change, such as a split, goes on playing what is made now.
 - **Select a part:** click it. The part selected has a yellow border.
 
 ## Cutting
@@ -31,7 +31,7 @@ A part is never shorter than a tenth of a second, so a split very near the edge 
 
 **Speed** plays the part selected, or with none selected the part at the playhead, faster or slower: from 0.25× (four times as long) to 16× (a sixteenth of the time). Split first to speed up only a wait, a long download or a slow install, and keep the rest as it is.
 
-The part takes its new length on the timeline, with its speed in a label at its top left, and **Play** goes through it at that speed. The status bar says the speed of the part you'd change, and **Speed** ticks it. Trimming a part keeps its speed.
+The part takes its new length on the timeline, with its speed in a label at its top left, and **Play** goes through it at that speed. While it plays, the sounds are played at that speed too, the video's and those added; in the video saved, the part has none of its own, and the sounds added play as they are. The status bar says the speed of the part you'd change, and **Speed** ticks it. Trimming a part keeps its speed.
 
 A part at another speed is saved without sound: the other parts keep theirs. Saving it takes longer than a part at its own speed, since each of its frames is taken from the video one by one.
 
