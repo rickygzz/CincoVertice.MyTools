@@ -63,27 +63,8 @@ public static class VideoTexts
     ///     A row of the timeline for each text, so texts showing at the same time are side by side: the first row free
     ///     when each starts, in the order they start.
     /// </summary>
-    public static IReadOnlyList<int> Rows(IReadOnlyList<VideoTextModel> texts)
-    {
-        int[] rows = new int[texts.Count];
-        var rowEnds = new List<TimeSpan>();
-
-        foreach (int index in Enumerable.Range(0, texts.Count).OrderBy(index => texts[index].Start))
-        {
-            int row = rowEnds.FindIndex(end => end <= texts[index].Start);
-
-            if (row < 0)
-            {
-                row = rowEnds.Count;
-                rowEnds.Add(TimeSpan.Zero);
-            }
-
-            rowEnds[row] = texts[index].End;
-            rows[index] = row;
-        }
-
-        return rows;
-    }
+    public static IReadOnlyList<int> Rows(IReadOnlyList<VideoTextModel> texts) =>
+        VideoCuts.Rows([.. texts.Select(text => (text.Start, text.End))]);
 
     /// <summary>
     ///     The texts a save writes over a result of this length: not those empty or starting after its end, and none

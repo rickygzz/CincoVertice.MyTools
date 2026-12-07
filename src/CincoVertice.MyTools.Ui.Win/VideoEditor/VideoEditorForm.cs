@@ -41,7 +41,20 @@ public partial class VideoEditorForm : Form, IVideoEditorView
         {
             SpeedButton.DropDownItems.Add(new ToolStripMenuItem(VideoCuts.FormatSpeed(speed)) { Tag = speed });
         }
+
+        foreach (double volume in VideoSounds.Volumes)
+        {
+            VolumeButton.DropDownItems.Add(new ToolStripMenuItem(VideoSounds.FormatVolume(volume)) { Tag = volume });
+        }
     }
+
+    public event EventHandler? AddSoundRequested;
+
+    public event EventHandler<int?>? SoundSelected;
+
+    public event EventHandler<VideoSoundDragModel>? SoundDragged;
+
+    public event EventHandler<double>? VolumeRequested;
 
     public event EventHandler? OpenRequested;
 
@@ -176,9 +189,35 @@ public partial class VideoEditorForm : Form, IVideoEditorView
             item.Checked = Equals(item.Tag, commands.Speed);
         }
 
+        AddSoundButton.Enabled = commands.CanAddSound;
+        VolumeButton.Enabled = commands.Volume is not null;
+        string whose = commands.IsSoundVolume ? "Sound" : "Video sound";
+        VolumeButton.Text = commands.Volume is double volume ? $"{whose} {VideoSounds.FormatVolume(volume)}" : "Volume";
+
+        foreach (ToolStripMenuItem item in VolumeButton.DropDownItems.OfType<ToolStripMenuItem>())
+        {
+            item.Checked = Equals(item.Tag, commands.Volume);
+        }
+
         UndoButton.Enabled = commands.CanUndo;
         RedoButton.Enabled = commands.CanRedo;
         ExportButton.Enabled = commands.CanExport;
+    }
+
+    public void ShowSounds(IReadOnlyList<VideoSoundModel> sounds, int? selected) => Timeline.ShowSounds(sounds, selected);
+
+    public string? AskSoundPath(string folder)
+    {
+        using var dialog = new OpenFileDialog
+        {
+            Filter = "Sounds (*.mp3;*.wav;*.m4a;*.wma;*.aac;*.flac)|*.mp3;*.wav;*.m4a;*.wma;*.aac;*.flac|All files (*.*)|*.*",
+            InitialDirectory = folder.Length > 0 && Directory.Exists(folder)
+                ? folder
+                : Environment.GetFolderPath(Environment.SpecialFolder.MyMusic),
+            Title = "Add a sound",
+        };
+
+        return dialog.ShowDialog(this) == DialogResult.OK ? dialog.FileName : null;
     }
 
     public void ShowPlaying(bool isPlaying)
@@ -334,6 +373,25 @@ public partial class VideoEditorForm : Form, IVideoEditorView
 
     private void AddTextButton_Click(object? sender, EventArgs e) => AddTextRequested?.Invoke(this, EventArgs.Empty);
 
+    private void AddSoundButton_Click(object? sender, EventArgs e) => AddSoundRequested?.Invoke(this, EventArgs.Empty);
+
+    private void VolumeButton_DropDownItemClicked(object? sender, ToolStripItemClickedEventArgs e)
+    {
+        if (e.ClickedItem?.Tag is double volume)
+        {
+            VolumeRequested?.Invoke(this, volume);
+        }
+    }
+
+    /// <summary>A volume chosen in the Volume menu; for the tests.</summary>
+    internal void ChooseVolume(double volume) =>
+        VolumeButton_DropDownItemClicked(
+            VolumeButton,
+            new ToolStripItemClickedEventArgs(VolumeButton.DropDownItems.Cast<ToolStripItem>().First(item => Equals(item.Tag, volume))));
+
+    /// <summary>The Volume button's text; for the tests.</summary>
+    internal string VolumeShown => VolumeButton.Text ?? string.Empty;
+
     private void SpeedButton_DropDownItemClicked(object? sender, ToolStripItemClickedEventArgs e)
     {
         if (e.ClickedItem?.Tag is double speed)
@@ -371,6 +429,10 @@ public partial class VideoEditorForm : Form, IVideoEditorView
     private void Timeline_TrimRequested(object? sender, VideoTrimModel trim) => TrimRequested?.Invoke(this, trim);
 
     private void Timeline_TextSelected(object? sender, int? index) => TextSelected?.Invoke(this, index);
+
+    private void Timeline_SoundSelected(object? sender, int? index) => SoundSelected?.Invoke(this, index);
+
+    private void Timeline_SoundDragged(object? sender, VideoSoundDragModel drag) => SoundDragged?.Invoke(this, drag);
 
     private void Timeline_TextEditRequested(object? sender, int index) => TextEditRequested?.Invoke(this, index);
 

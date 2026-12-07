@@ -18,9 +18,14 @@ public interface IVideoSource : IDisposable
     /// <summary>Small pictures of the frames at these times of the file, this high, in the same order.</summary>
     Task<IReadOnlyList<byte[]>> FramesAtAsync(IReadOnlyList<TimeSpan> times, int height);
 
+    /// <summary>How long a sound file plays.</summary>
+    /// <exception cref="VideoException">It isn't a sound Windows can play.</exception>
+    Task<TimeSpan> SoundLengthAsync(string path);
+
     /// <summary>
-    ///     Writes the parts, one after the other, with the texts over them (<see cref="Services.VideoTexts.Kept"/>), as
-    ///     an MP4, or a GIF for a path ending in .gif.
+    ///     Writes the parts, one after the other, with the texts over them (<see cref="Services.VideoTexts.Kept"/>) and
+    ///     the sounds with them (<see cref="Services.VideoSounds.Kept"/>), as an MP4, or a GIF, which has no sound, for a
+    ///     path ending in .gif.
     /// </summary>
     /// <param name="progress">How far it got, 0 to 100.</param>
     /// <exception cref="VideoException">It couldn't be written.</exception>

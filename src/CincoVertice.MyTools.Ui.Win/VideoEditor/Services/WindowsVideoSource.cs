@@ -20,7 +20,8 @@ namespace CincoVertice.MyTools.Ui.Win.VideoEditor.Services;
 ///     plays and encodes H.264 with the graphics card when it can. Frames come from the file as one clip; a save is a
 ///     composition of a copy of that clip per part, each trimmed to it (a part at another speed is written as a
 ///     video of its own first, without sound, by <see cref="VideoSpeedRenderer"/>), with each text over them as a
-///     picture of the video's size on an overlay layer (a PNG's transparency is kept, measured). A GIF is made from
+///     picture of the video's size on an overlay layer (a PNG's transparency is kept, measured), and each sound as a
+///     background audio track, delayed to its start and trimmed to the part of its file it plays. A GIF is made from
 ///     that saved as an MP4 first, as a recording's is, with recording.cfg's rate and width.
 /// </summary>
 public sealed class WindowsVideoSource : IVideoSource
@@ -63,6 +64,27 @@ public sealed class WindowsVideoSource : IVideoSource
                 : (double)properties.FrameRate.Numerator / properties.FrameRate.Denominator;
 
             return new VideoInfoModel(path, clip.OriginalDuration, _size.Width, _size.Height, framesPerSecond);
+        }
+        catch (Exception ex) when (ex is COMException or IOException or UnauthorizedAccessException
+            or ArgumentException)
+        {
+            throw new VideoException(Reason(ex), ex);
+        }
+    }
+
+    public async Task<TimeSpan> SoundLengthAsync(string path)
+    {
+        try
+        {
+            StorageFile file = await StorageFile.GetFileFromPathAsync(Path.GetFullPath(path));
+            BackgroundAudioTrack track = await BackgroundAudioTrack.CreateFromFileAsync(file);
+
+            if (track.OriginalDuration <= TimeSpan.Zero)
+            {
+                throw new VideoException("it has no sound.");
+            }
+
+            return track.OriginalDuration;
         }
         catch (Exception ex) when (ex is COMException or IOException or UnauthorizedAccessException
             or ArgumentException)
@@ -166,8 +188,15 @@ public sealed class WindowsVideoSource : IVideoSource
                 step++;
             }
 
-            MediaComposition composition = Composition(clip, edit.Segments, spedParts);
-            await AddTextsAsync(composition, VideoTexts.Kept(edit.Texts, VideoCuts.LengthOf(edit.Segments)), workFolder);
+            TimeSpan length = VideoCuts.LengthOf(edit.Segments);
+            MediaComposition composition = Composition(clip, edit.Segments, spedParts, edit.VideoVolume);
+            await AddTextsAsync(composition, VideoTexts.Kept(edit.Texts, length), workFolder);
+            IReadOnlyList<VideoSoundModel> sounds = isGif ? [] : VideoSounds.Kept(edit.Sounds, length);
+            await AddSoundsAsync(composition, sounds);
+
+            // Without audio when nothing is heard: an empty audio track is refused by some players
+            bool withAudio = (clip.EmbeddedAudioTracks.Count > 0 && edit.VideoVolume > 0)
+                || sounds.Any(sound => sound.Volume > 0);
             await AtomicFile.WriteAsync(path, async temporaryPath =>
             {
                 if (isGif)
@@ -187,8 +216,7 @@ public sealed class WindowsVideoSource : IVideoSource
 
                 try
                 {
-                    // Without audio when the file has none: an empty audio track is refused by some players
-                    await RenderAsync(composition, mp4, clip.EmbeddedAudioTracks.Count > 0, Report, cancellationToken);
+                    await RenderAsync(composition, mp4, withAudio, Report, cancellationToken);
                     File.Move(mp4, temporaryPath, overwrite: true);
                 }
                 finally
@@ -260,7 +288,8 @@ public sealed class WindowsVideoSource : IVideoSource
     private static MediaComposition Composition(
         MediaClip clip,
         IReadOnlyList<VideoSegmentModel> segments,
-        IReadOnlyDictionary<int, MediaClip> spedParts)
+        IReadOnlyDictionary<int, MediaClip> spedParts,
+        double volume)
     {
         var composition = new MediaComposition();
 
@@ -277,11 +306,40 @@ public sealed class WindowsVideoSource : IVideoSource
             MediaClip part = clip.Clone();
             part.TrimTimeFromStart = segment.Start;
             part.TrimTimeFromEnd = clip.OriginalDuration - segment.End;
+            part.Volume = volume;
             composition.Clips.Add(part);
         }
 
         return composition;
     }
+
+    // Each sound as a track of its own, from its start in the result, trimmed to the part of its file it plays
+    private static async Task AddSoundsAsync(MediaComposition composition, IReadOnlyList<VideoSoundModel> sounds)
+    {
+        foreach (VideoSoundModel sound in sounds)
+        {
+            StorageFile file;
+
+            try
+            {
+                file = await StorageFile.GetFileFromPathAsync(Path.GetFullPath(sound.Path));
+            }
+            catch (FileNotFoundException ex)
+            {
+                throw new VideoException($"the sound {sound.Name} isn't there any more.", ex);
+            }
+
+            BackgroundAudioTrack track = await BackgroundAudioTrack.CreateFromFileAsync(file);
+            TimeSpan played = sound.End - sound.Start;
+            track.Delay = sound.Start;
+            track.TrimTimeFromStart = sound.FileStart;
+            track.TrimTimeFromEnd = Max(TimeSpan.Zero, track.OriginalDuration - sound.FileStart - played);
+            track.Volume = sound.Volume;
+            composition.BackgroundAudioTracks.Add(track);
+        }
+    }
+
+    private static TimeSpan Max(TimeSpan first, TimeSpan second) => first > second ? first : second;
 
     // Each text as a picture of the whole frame, shown from its start for as long as it lasts, on one layer
     private async Task AddTextsAsync(MediaComposition composition, IReadOnlyList<VideoTextModel> texts, string folder)

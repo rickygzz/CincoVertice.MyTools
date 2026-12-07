@@ -7,9 +7,10 @@ using CincoVertice.MyTools.Ui.VideoEditor.Views;
 namespace CincoVertice.MyTools.Ui.VideoEditor.Presenters;
 
 /// <summary>
-///     Cuts a video into the parts to keep: split at the playhead, delete a part, drag a part's edges to trim it, play a part faster or slower; puts
-///     texts over it, on a layer of their own; all with undo. Then saves the parts, one after the other, with the texts,
-///     as an MP4 or a GIF. The file opened is never changed.
+///     Cuts a video into the parts to keep: split at the playhead, delete a part, drag a part's edges to trim it, play
+///     a part faster or slower; puts texts over it, on a layer of their own, and sound files with it, each at a volume
+///     of its own, as the video's own sound is; all with undo. Then saves the parts, one after the other, with the
+///     texts and the sounds, as an MP4 or a GIF. The file opened is never changed.
 /// </summary>
 public sealed class VideoEditorPresenter : IDisposable
 {
@@ -37,11 +38,14 @@ public sealed class VideoEditorPresenter : IDisposable
     private VideoInfoModel? _video;
     private IReadOnlyList<VideoSegmentModel> _segments = [];
     private IReadOnlyList<VideoTextModel> _texts = [];
+    private IReadOnlyList<VideoSoundModel> _sounds = [];
+    private double _videoVolume = 1;
 
     // What was saved last, or opened: anything else is a change the user is asked about before it's lost
     private VideoEditModel _saved = new([], []);
     private int? _selected;
     private int? _selectedText;
+    private int? _selectedSound;
     private TimeSpan _playhead;
 
     // What was made as it was when an edge or a text started being dragged, for its one undo step
@@ -61,6 +65,7 @@ public sealed class VideoEditorPresenter : IDisposable
 
     private CancellationTokenSource? _export;
     private string _openFolder = string.Empty;
+    private string _soundFolder = string.Empty;
 
     public VideoEditorPresenter(IVideoEditorView view, IVideoSource source, TimeProvider time)
     {
@@ -71,7 +76,7 @@ public sealed class VideoEditorPresenter : IDisposable
 
     private TimeSpan Length => VideoCuts.LengthOf(_segments);
 
-    private VideoEditModel Edit => new(_segments, _texts);
+    private VideoEditModel Edit => new(_segments, _texts) { Sounds = _sounds, VideoVolume = _videoVolume };
 
     private bool IsChanged => _video is not null && !Edit.IsSameAs(_saved);
 
@@ -91,6 +96,10 @@ public sealed class VideoEditorPresenter : IDisposable
         _view.TextSelected += OnTextSelected;
         _view.TextEditRequested += OnTextEditRequested;
         _view.TextDragged += OnTextDragged;
+        _view.AddSoundRequested += OnAddSoundRequested;
+        _view.SoundSelected += OnSoundSelected;
+        _view.SoundDragged += OnSoundDragged;
+        _view.VolumeRequested += OnVolumeRequested;
         _view.SpeedRequested += OnSpeedRequested;
         _view.SplitRequested += OnSplitRequested;
         _view.DeleteRequested += OnDeleteRequested;
@@ -106,6 +115,7 @@ public sealed class VideoEditorPresenter : IDisposable
         _view.ShowSegments(_segments, null);
         _view.ShowPlaying(false);
         _view.ShowTexts(_texts, null);
+        _view.ShowSounds(_sounds, null);
         _view.ShowExporting(null);
         ShowAll();
     }
@@ -137,11 +147,14 @@ public sealed class VideoEditorPresenter : IDisposable
         _openFolder = Path.GetDirectoryName(path) ?? string.Empty;
         _segments = VideoCuts.Whole(video.Duration);
         _texts = [];
+        _sounds = [];
+        _videoVolume = 1;
         _saved = Edit;
         _undo.Clear();
         _redo.Clear();
         _selected = null;
         _selectedText = null;
+        _selectedSound = null;
         _playhead = TimeSpan.Zero;
         _thumbnails.Clear();
 
@@ -232,6 +245,7 @@ public sealed class VideoEditorPresenter : IDisposable
     {
         _selected = index is int chosen && chosen >= 0 && chosen < _segments.Count ? chosen : null;
         _selectedText = null;
+        _selectedSound = null;
         ShowEdit();
         ShowAll();
     }
@@ -253,12 +267,14 @@ public sealed class VideoEditorPresenter : IDisposable
 
         _selected = null;
         _selectedText = _texts.Count;
+        _selectedSound = null;
         Commit(Edit with { Texts = [.. _texts, VideoTexts.Fitted(text, VideoTextEdge.None, Length)] });
     }
 
     private void OnTextSelected(object? sender, int? index)
     {
         _selectedText = index is int chosen && chosen >= 0 && chosen < _texts.Count ? chosen : null;
+        _selectedSound = null;
 
         if (_selectedText is not null)
         {
@@ -279,6 +295,7 @@ public sealed class VideoEditorPresenter : IDisposable
         StopPlaying();
         _selected = null;
         _selectedText = index;
+        _selectedSound = null;
         ShowEdit();
 
         if (_view.AskText(_texts[index], isNew: false) is not VideoTextModel text)
@@ -290,6 +307,7 @@ public sealed class VideoEditorPresenter : IDisposable
         if (text.Text.Trim().Length == 0)
         {
             _selectedText = null;
+            _selectedSound = null;
             Commit(Edit with { Texts = [.. _texts.Where((_, other) => other != index)] });
         }
         else
@@ -309,6 +327,7 @@ public sealed class VideoEditorPresenter : IDisposable
         _texts = WithText(drag.Index, VideoTexts.Fitted(drag.Text, drag.Edge, Length));
         _selected = null;
         _selectedText = drag.Index;
+        _selectedSound = null;
         EndDrag(drag.IsDone);
         ShowEdit();
         ShowAll();
@@ -333,6 +352,7 @@ public sealed class VideoEditorPresenter : IDisposable
                 : VideoCuts.StartOf(_segments, trim.Index) + segment.Duration;
             _selected = trim.Index;
             _selectedText = null;
+            _selectedSound = null;
         }
 
         EndDrag(trim.IsDone);
@@ -355,6 +375,90 @@ public sealed class VideoEditorPresenter : IDisposable
         MoveTo(VideoCuts.OutputOf(_segments, at, source));
     }
 
+    private async void OnAddSoundRequested(object? sender, EventArgs e)
+    {
+        if (_video is null || IsExporting)
+        {
+            return;
+        }
+
+        StopPlaying();
+
+        if (_view.AskSoundPath(_soundFolder.Length > 0 ? _soundFolder : _openFolder) is not string path)
+        {
+            return;
+        }
+
+        TimeSpan fileLength;
+
+        try
+        {
+            fileLength = await _source.SoundLengthAsync(path);
+        }
+        catch (VideoException ex)
+        {
+            _view.ShowProblem($"{Path.GetFileName(path)} can't be added: {ex.Message}");
+
+            return;
+        }
+
+        // The video may have been closed or saved meanwhile
+        if (_video is null || IsExporting)
+        {
+            return;
+        }
+
+        _soundFolder = Path.GetDirectoryName(path) ?? string.Empty;
+        _selected = null;
+        _selectedText = null;
+        _selectedSound = _sounds.Count;
+        Commit(Edit with { Sounds = [.. _sounds, VideoSounds.New(path, fileLength, _playhead, Length)] });
+    }
+
+    private void OnSoundSelected(object? sender, int? index)
+    {
+        _selectedSound = index is int chosen && chosen >= 0 && chosen < _sounds.Count ? chosen : null;
+
+        if (_selectedSound is not null)
+        {
+            _selected = null;
+            _selectedText = null;
+        }
+
+        ShowEdit();
+        ShowAll();
+    }
+
+    private void OnSoundDragged(object? sender, VideoSoundDragModel drag)
+    {
+        if (_video is null || IsExporting || drag.Index < 0 || drag.Index >= _sounds.Count)
+        {
+            return;
+        }
+
+        _beforeDrag ??= Edit;
+        _sounds = [.. _sounds.Select((other, at) => at == drag.Index ? VideoSounds.Fitted(drag.Sound, drag.Edge, Length) : other)];
+        _selected = null;
+        _selectedText = null;
+        _selectedSound = drag.Index;
+        EndDrag(drag.IsDone);
+        ShowEdit();
+        ShowAll();
+    }
+
+    private void OnVolumeRequested(object? sender, double volume)
+    {
+        if (_video is null || IsExporting || !VideoSounds.Volumes.Contains(volume))
+        {
+            return;
+        }
+
+        // The sound selected, else the video's own sound
+        Commit(_selectedSound is int index
+            ? Edit with { Sounds = [.. _sounds.Select((sound, at) => at == index ? sound with { Volume = volume } : sound)] }
+            : Edit with { VideoVolume = volume });
+    }
+
     private void OnSplitRequested(object? sender, EventArgs e)
     {
         if (_video is not null && !IsExporting && VideoCuts.CanSplit(_segments, _playhead))
@@ -371,11 +475,20 @@ public sealed class VideoEditorPresenter : IDisposable
             return;
         }
 
-        // The text selected, else the part selected, else the part at the playhead
+        // The text or the sound selected, else the part selected, else the part at the playhead
         if (_selectedText is int text)
         {
             _selectedText = null;
+            _selectedSound = null;
             Commit(Edit with { Texts = [.. _texts.Where((_, other) => other != text)] });
+
+            return;
+        }
+
+        if (_selectedSound is int sound)
+        {
+            _selectedSound = null;
+            Commit(Edit with { Sounds = [.. _sounds.Where((_, other) => other != sound)] });
 
             return;
         }
@@ -540,18 +653,25 @@ public sealed class VideoEditorPresenter : IDisposable
 
         _undo.Push(Edit);
         _redo.Clear();
-        _segments = edit.Segments;
-        _texts = edit.Texts;
+        Apply(edit);
         AfterChange();
     }
 
     private void Restore(VideoEditModel edit)
     {
-        _segments = edit.Segments;
-        _texts = edit.Texts;
+        Apply(edit);
         _selected = null;
         _selectedText = null;
+        _selectedSound = null;
         AfterChange();
+    }
+
+    private void Apply(VideoEditModel edit)
+    {
+        _segments = edit.Segments;
+        _texts = edit.Texts;
+        _sounds = edit.Sounds;
+        _videoVolume = edit.VideoVolume;
     }
 
     // A drag let go is one step to undo, when it changed anything
@@ -578,6 +698,7 @@ public sealed class VideoEditorPresenter : IDisposable
     {
         _view.ShowSegments(_segments, _selected);
         _view.ShowTexts(_texts, _selectedText);
+        _view.ShowSounds(_sounds, _selectedSound);
     }
 
     private void AfterChange()
@@ -627,12 +748,18 @@ public sealed class VideoEditorPresenter : IDisposable
         _view.ShowCommands(new VideoCommandsModel(
             CanPlay: _video is not null && !IsExporting,
             CanSplit: _video is not null && !IsExporting && VideoCuts.CanSplit(_segments, _playhead),
-            CanDelete: _video is not null && !IsExporting && (_selectedText is not null || _segments.Count > 1),
+            CanDelete: _video is not null && !IsExporting
+                && (_selectedText is not null || _selectedSound is not null || _segments.Count > 1),
             CanUndo: !IsExporting && _undo.Count > 0,
             CanRedo: !IsExporting && _redo.Count > 0,
             CanExport: _video is not null && !IsExporting,
             CanAddText: _video is not null && !IsExporting,
-            Speed: !IsExporting && SpeedTarget() is int index ? _segments[index].Speed : null));
+            Speed: !IsExporting && SpeedTarget() is int index ? _segments[index].Speed : null,
+            CanAddSound: _video is not null && !IsExporting,
+            Volume: _video is null || IsExporting ? null
+                : _selectedSound is int sound ? _sounds[sound].Volume
+                : _videoVolume,
+            IsSoundVolume: _selectedSound is not null));
         _view.ShowStatus(Status());
         ShowFrame();
     }
@@ -666,6 +793,17 @@ public sealed class VideoEditorPresenter : IDisposable
             VideoTextModel text = _texts[index];
             status += $"   Text from {VideoCuts.Format(text.Start)} to {VideoCuts.Format(text.End)}"
                 + " (double-click to change it)";
+        }
+
+        if (_selectedSound is int sound)
+        {
+            VideoSoundModel selected = _sounds[sound];
+            status += $"   {selected.Name} from {VideoCuts.Format(selected.Start)} to {VideoCuts.Format(selected.End)}"
+                + $", volume {VideoSounds.FormatVolume(selected.Volume)}";
+        }
+        else if (_videoVolume != 1)
+        {
+            status += $"   Video's sound {VideoSounds.FormatVolume(_videoVolume)}";
         }
 
         return status;

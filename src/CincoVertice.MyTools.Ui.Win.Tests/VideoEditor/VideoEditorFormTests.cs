@@ -197,6 +197,54 @@ public sealed class VideoEditorFormTests
     }
 
     [Fact]
+    public void VolumeMenu_SaysWhoseVolume_AndRaisesTheOneChosen()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange
+            using var form = new VideoEditorForm();
+            var chosen = new List<double>();
+            form.VolumeRequested += (_, volume) => chosen.Add(volume);
+
+            // Act
+            form.ShowCommands(new VideoCommandsModel(true, true, true, false, false, true, Volume: 0.5, IsSoundVolume: true));
+            string sound = form.VolumeShown;
+            form.ChooseVolume(0);
+            form.ShowCommands(new VideoCommandsModel(true, true, true, false, false, true, Volume: 0));
+            string video = form.VolumeShown;
+
+            // Assert
+            Assert.Equal("Sound 50%", sound);
+            Assert.Equal("Video sound Off", video);
+            Assert.Equal([0.0], chosen);
+        });
+    }
+
+    [Fact]
+    public void Timeline_PutsSoundsInTheirRow_AndTellsAnEndFromTheMiddle()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange: 10 s, a sound from 2 s to 6 s
+            using var form = new VideoEditorForm { Size = new Size(1000, 600) };
+            form.Show();
+            VideoTimelineControl timeline = form.TimelineControl;
+            form.ShowSegments([new(S(0), S(10))], null);
+            form.ShowSounds([new VideoSoundModel(@"C:\Music\beach.mp3", S(2), S(6), S(0), S(30))], null);
+            RectangleF box = timeline.SoundBoxOf(0);
+            int y = (int)(box.Top + box.Height / 2);
+
+            // Assert: at the bottom, at its times
+            Assert.InRange(timeline.ClientSize.Height - box.Bottom, 0, 20);
+            Assert.Equal(timeline.XOf(S(2)), box.Left);
+            Assert.Equal((0, VideoTextEdge.Start), timeline.SoundAt(new Point((int)box.Left + 1, y)));
+            Assert.Equal((0, VideoTextEdge.End), timeline.SoundAt(new Point((int)box.Right - 1, y)));
+            Assert.Equal((0, VideoTextEdge.None), timeline.SoundAt(new Point((int)timeline.XOf(S(4)), y)));
+            Assert.Null(timeline.SoundAt(new Point((int)timeline.XOf(S(8)), y)));
+        });
+    }
+
+    [Fact]
     public void ShowFrame_ShowsTheImage_AndExportingShowsCancel()
     {
         StaThread.Run(() =>

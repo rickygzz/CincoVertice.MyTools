@@ -1,6 +1,6 @@
 ﻿# Video Editor
 
-A window to cut a video and put text over it: keep the parts you want, take out the rest, speed up the slow parts, add titles and notes, and save the result as a new MP4 or GIF. It suits a screen recording made with **Ctrl+Alt+R** (see [Recording the screen](04-snipping.md#recording-a-video)), where a pause, a wrong click or a long wait should go. Open it from the tray menu, **Video editor**; each time opens another window. It has no hotkey at first: to give it one, add a line to `hotkeys.cfg`, as `OpenVideoEditor = Ctrl+Alt+Shift+V` (see [Hotkeys](02-hotkeys.md)).
+A window to cut a video and put text over it: keep the parts you want, take out the rest, speed up the slow parts, add titles and notes, music or a voice, and save the result as a new MP4 or GIF. It suits a screen recording made with **Ctrl+Alt+R** (see [Recording the screen](04-snipping.md#recording-a-video)), where a pause, a wrong click or a long wait should go. Open it from the tray menu, **Video editor**; each time opens another window. It has no hotkey at first: to give it one, add a line to `hotkeys.cfg`, as `OpenVideoEditor = Ctrl+Alt+Shift+V` (see [Hotkeys](02-hotkeys.md)).
 
 The video you open is never changed: **Save as...** always writes a new file.
 
@@ -15,15 +15,15 @@ The window shows the frame at the playhead, the timeline under it, and the statu
 The timeline shows the parts kept, one after the other, across its whole width, each as a strip of pictures from the video. The ruler above it gives the time, and the red line is the playhead.
 
 - **Move the playhead:** click on the timeline, or drag along it to look through the video. **Left** and **Right** move one frame, **Shift+Left** and **Shift+Right** one second, and **Home** and **End** go to the start and the end.
-- **Play:** **Play** (**Space**) plays from the playhead, only the parts kept, and stops at the end; again to pause. The picture is updated several times a second, so playing is meant to find a place, not to watch smoothly. The editor plays no sound.
+- **Play:** **Play** (**Space**) plays from the playhead, only the parts kept, and stops at the end; again to pause. The picture is updated several times a second, so playing is meant to find a place, not to watch smoothly. The editor plays no sound, neither the video's nor the sounds added: you hear them in the video saved.
 - **Select a part:** click it. The part selected has a yellow border.
 
 ## Cutting
 
 - **Split** (**S**) cuts the part at the playhead in two, there. Put the playhead on the first frame you want to cut away, split, then put it on the first frame you want to keep and split again: the part between is now a part of its own.
-- **Delete** (**Delete**) takes out the part selected, or, with none selected, the part at the playhead. The last part can't be deleted. With a text selected, it deletes the text instead.
+- **Delete** (**Delete**) takes out the part selected, or, with none selected, the part at the playhead. The last part can't be deleted. With a text or a sound selected, it deletes that instead.
 - **Trim:** drag the edge of a part (the pointer becomes a double arrow, and grips mark the edges) to make it start later or end earlier. While you drag, the window shows the frame the part now starts or ends with. An edge can be dragged back over what you cut, up to the start or end of the video.
-- **Undo** (**Ctrl+Z**) and **Redo** (**Ctrl+Y**) go back and forth over every split, delete, trim and change of speed, and every change to a text; a drag is one step.
+- **Undo** (**Ctrl+Z**) and **Redo** (**Ctrl+Y**) go back and forth over every split, delete, trim and change of speed, and every change to a text or a sound; a drag is one step.
 
 A part is never shorter than a tenth of a second, so a split very near the edge of a part does nothing.
 
@@ -47,12 +47,23 @@ Texts go on a layer of their own, over the picture: a title at the start, a note
 
 A text's times are those of the result, as the timeline shows them: cutting or trimming a part doesn't move the texts, which stay at the same time. A text past the end of what's kept isn't saved, and one going past it is shortened.
 
+## Sound
+
+Music, or a voice explaining what happens, goes in a row of its own at the bottom of the timeline, under the texts.
+
+- **Add sound...** asks for a sound file (MP3, WAV, M4A, WMA, AAC or FLAC: what Windows plays) and puts it at the playhead, until the end of the file or of the video, the sooner. Each sound is a green bar with its file's name.
+- **When it plays:** drag the bar to move it in time. Drag its end to make it stop sooner; drag its start to start later in the file, so a song's quiet first seconds go. Neither goes past the file's start or end.
+- **Volume** sets how loud the sound selected is: 100%, 75%, 50%, 25% or Off. With no sound selected, it sets the video's own sound: turn it down under music, or off to take out a recording's noise. The button says whose volume it is.
+- **Delete it:** click it to select it, then **Delete**.
+
+As texts, sounds keep their times in the result: cutting a part doesn't move them. The sound file must still be there when you save.
+
 ## Saving
 
 **Save as...** (**Ctrl+S**) asks where to save the parts kept, one after the other at their speeds, with the texts over them. It suggests the video's name with "(edited)" in its folder; choose **MP4 video** or **GIF animation** as the type. You can't save over the video you're editing.
 
-- **MP4:** H.264, at the video's own size, made with the encoder built into Windows, which uses the graphics card when it can. Sound in the video is kept with its parts, but for parts at another speed.
-- **GIF:** saved as an MP4 first, then made a GIF as a recording is, with `GifFramesPerSecond` and `GifMaxWidth` from [recording.cfg](04-snipping.md#recordingcfg).
+- **MP4:** H.264, at the video's own size, made with the encoder built into Windows, which uses the graphics card when it can. The video's own sound is kept with its parts (but for parts at another speed), at its volume, with the sounds added over it.
+- **GIF:** saved as an MP4 first, then made a GIF as a recording is, with `GifFramesPerSecond` and `GifMaxWidth` from [recording.cfg](04-snipping.md#recordingcfg). A GIF has no sound.
 
 Saving takes a while for a long video: the toolbar shows how far it got, and **Cancel** (or **Esc**) stops it without leaving a file. The title bar shows `*` after the name while there are changes not saved; closing the window, or opening another video, then asks first.
 

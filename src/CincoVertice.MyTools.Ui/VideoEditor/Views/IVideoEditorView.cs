@@ -39,6 +39,21 @@ public interface IVideoEditorView
     /// <summary>Raised while a text is dragged, and once more when it's let go.</summary>
     event EventHandler<VideoTextDragModel>? TextDragged;
 
+    /// <summary>Raised for Add sound: the presenter asks which file, and puts it at the playhead.</summary>
+    event EventHandler? AddSoundRequested;
+
+    /// <summary>Raised with the sound clicked on the timeline; null for none.</summary>
+    event EventHandler<int?>? SoundSelected;
+
+    /// <summary>Raised while a sound is dragged, and once more when it's let go.</summary>
+    event EventHandler<VideoSoundDragModel>? SoundDragged;
+
+    /// <summary>
+    ///     Raised with a volume of <see cref="Services.VideoSounds.Volumes"/>, for the sound selected, or else the video's
+    ///     own sound.
+    /// </summary>
+    event EventHandler<double>? VolumeRequested;
+
     /// <summary>
     ///     Raised with a speed of <see cref="Services.VideoCuts.Speeds"/>, for the part selected, or else the part at the
     ///     playhead.
@@ -79,6 +94,9 @@ public interface IVideoEditorView
     /// </summary>
     void ShowTexts(IReadOnlyList<VideoTextModel> texts, int? selected);
 
+    /// <summary>The sounds played with the video, on the timeline, and the one selected, if any.</summary>
+    void ShowSounds(IReadOnlyList<VideoSoundModel> sounds, int? selected);
+
     void ShowPlayhead(TimeSpan time);
 
     /// <summary>The frame at the playhead, as image file bytes; null for none.</summary>
@@ -113,6 +131,9 @@ public interface IVideoEditorView
 
     /// <returns>The video to open; null when the user cancels.</returns>
     string? AskOpenPath(string folder);
+
+    /// <returns>The sound file to add; null when the user cancels.</returns>
+    string? AskSoundPath(string folder);
 
     /// <param name="suggestedFileName">The name offered first; its extension picks MP4 or GIF.</param>
     /// <param name="folder">Where the dialog starts.</param>

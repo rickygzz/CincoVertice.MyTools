@@ -156,6 +156,32 @@ public static class VideoCuts
         return result;
     }
 
+    /// <summary>
+    ///     A row of the timeline for each of these times, as of texts or sounds, so those at the same time are side by
+    ///     side: the first row free when each starts, in the order they start.
+    /// </summary>
+    public static IReadOnlyList<int> Rows(IReadOnlyList<(TimeSpan Start, TimeSpan End)> spans)
+    {
+        int[] rows = new int[spans.Count];
+        var rowEnds = new List<TimeSpan>();
+
+        foreach (int index in Enumerable.Range(0, spans.Count).OrderBy(index => spans[index].Start))
+        {
+            int row = rowEnds.FindIndex(end => end <= spans[index].Start);
+
+            if (row < 0)
+            {
+                row = rowEnds.Count;
+                rowEnds.Add(TimeSpan.Zero);
+            }
+
+            rowEnds[row] = spans[index].End;
+            rows[index] = row;
+        }
+
+        return rows;
+    }
+
     /// <summary>A speed as the editor writes it: 2×, 1.5×, 0.25×.</summary>
     public static string FormatSpeed(double speed) =>
         speed.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "×";

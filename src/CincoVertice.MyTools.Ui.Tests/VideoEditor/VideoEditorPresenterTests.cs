@@ -600,6 +600,148 @@ public sealed class VideoEditorPresenterTests
         Assert.Equal([new VideoSegmentModel(S(0), S(10), 8)], _source.Exported!.Value.Edit.Segments);
     }
 
+    [Fact]
+    public async Task AddSound_PutsTheFileAtThePlayhead_ForWhatsLeftOfTheVideo_Selected_AndUndoes()
+    {
+        // Arrange: a 30 s sound at 4 s of a 10 s video
+        await OpenTenSeconds();
+        _view.MovePlayhead(S(4));
+
+        // Act
+        _view.RaiseAddSoundRequested();
+
+        // Assert
+        VideoSoundModel sound = new(@"C:\Music\beach.mp3", S(4), S(10), S(0), S(30));
+        Assert.Equal([sound], _view.Sounds);
+        Assert.Equal(0, _view.SelectedSound);
+        Assert.Equal(@"C:\Videos", _view.SoundAsked);
+        Assert.True(_view.Commands!.IsSoundVolume);
+        Assert.Equal(1, _view.Commands.Volume);
+        Assert.Contains("beach.mp3 from 0:04.0 to 0:10.0, volume 100%", _view.Status);
+        Assert.Equal("trip.mp4 * - Video editor", _view.Title);
+
+        _view.RaiseUndoRequested();
+        Assert.Empty(_view.Sounds);
+        Assert.Null(_view.SelectedSound);
+    }
+
+    [Fact]
+    public async Task AddSound_Cancelled_OrAFileWindowsCantPlay_AddsNothing()
+    {
+        // Arrange
+        await OpenTenSeconds();
+        _view.SoundPath = null;
+
+        // Act
+        _view.RaiseAddSoundRequested();
+        _view.SoundPath = @"C:\Music\notes.txt";
+        _source.SoundProblem = "it isn't a sound Windows plays.";
+        _view.RaiseAddSoundRequested();
+
+        // Assert
+        Assert.Empty(_view.Sounds);
+        Assert.Equal("notes.txt can't be added: it isn't a sound Windows plays.", _view.Problems.Single());
+        Assert.False(_view.Commands!.CanUndo);
+    }
+
+    [Fact]
+    public async Task DragSound_KeepsItInTheVideo_AsOneStepToUndo()
+    {
+        // Arrange
+        await OpenTenSeconds();
+        _view.RaiseAddSoundRequested();
+        VideoSoundModel sound = _view.Sounds[0];
+
+        // Act: its start dragged 2 s later, a step of the way first
+        _view.DragSound(new VideoSoundDragModel(0, sound with { Start = S(1), FileStart = S(1) }, VideoTextEdge.Start, false));
+        _view.DragSound(new VideoSoundDragModel(0, sound with { Start = S(2), FileStart = S(2) }, VideoTextEdge.Start, true));
+
+        // Assert: from 2 s, 2 s into the file
+        Assert.Equal(sound with { Start = S(2), FileStart = S(2) }, _view.Sounds[0]);
+        _view.RaiseUndoRequested();
+        Assert.Equal(sound, _view.Sounds[0]);
+        _view.RaiseUndoRequested();
+        Assert.Empty(_view.Sounds);
+    }
+
+    [Fact]
+    public async Task Volume_ChangesTheSoundSelected_OrElseTheVideosOwnSound()
+    {
+        // Arrange
+        await OpenTenSeconds();
+        _view.RaiseAddSoundRequested();
+
+        // Act
+        _view.ChooseVolume(0.5);
+        _view.SelectSound(null);
+        _view.ChooseVolume(0);
+
+        // Assert
+        Assert.Equal(0.5, _view.Sounds[0].Volume);
+        Assert.False(_view.Commands!.IsSoundVolume);
+        Assert.Equal(0, _view.Commands.Volume);
+        Assert.Contains("Video's sound Off", _view.Status);
+
+        _view.RaiseUndoRequested();
+        Assert.Equal(1, _view.Commands!.Volume);
+    }
+
+    [Fact]
+    public async Task Delete_WithASoundSelected_DeletesTheSound()
+    {
+        // Arrange
+        await OpenTenSeconds();
+        _view.RaiseAddSoundRequested();
+        Assert.True(_view.Commands!.CanDelete);
+
+        // Act
+        _view.RaiseDeleteRequested();
+
+        // Assert: the sound, not the part
+        Assert.Empty(_view.Sounds);
+        Assert.Equal([Part(0, 10)], _view.Segments);
+        Assert.False(_view.Commands!.CanDelete);
+    }
+
+    [Fact]
+    public async Task SelectingASound_UnselectsATextAndAPart_AndTheOtherWayRound()
+    {
+        // Arrange
+        await OpenTenSeconds();
+        _view.RaiseAddTextRequested();
+        _view.RaiseAddSoundRequested();
+
+        // Act & Assert
+        Assert.Equal(0, _view.SelectedSound);
+        Assert.Null(_view.SelectedText);
+        _view.SelectText(0);
+        Assert.Null(_view.SelectedSound);
+        _view.SelectSound(0);
+        Assert.Null(_view.SelectedText);
+        _view.SelectSegment(0);
+        Assert.Null(_view.SelectedSound);
+    }
+
+    [Fact]
+    public async Task Export_SavesTheSoundsAndTheVideosVolume()
+    {
+        // Arrange
+        await OpenTenSeconds();
+        _view.RaiseAddSoundRequested();
+        _view.SelectSound(null);
+        _view.ChooseVolume(0.25);
+        _view.ExportPath = @"C:\Videos\music.mp4";
+
+        // Act
+        _view.RaiseExportRequested();
+
+        // Assert
+        VideoEditModel edit = _source.Exported!.Value.Edit;
+        Assert.Equal([new VideoSoundModel(@"C:\Music\beach.mp3", S(0), S(10), S(0), S(30))], edit.Sounds);
+        Assert.Equal(0.25, edit.VideoVolume);
+        Assert.Equal("trip.mp4 - Video editor", _view.Title);
+    }
+
     private static VideoTextModel Text(string text, double start, double end) =>
         new(text, S(start), S(end), 0.5, 0.85, VideoTexts.DefaultSize, VideoTexts.DefaultColor, true);
 
@@ -628,6 +770,13 @@ public sealed class VideoEditorPresenterTests
             OpenProblem is string problem
                 ? Task.FromException<VideoInfoModel>(new VideoException(problem))
                 : Task.FromResult(new VideoInfoModel(path, TimeSpan.FromSeconds(10), 640, 360, 25));
+
+        public string? SoundProblem { get; set; }
+
+        public Task<TimeSpan> SoundLengthAsync(string path) =>
+            SoundProblem is string problem
+                ? Task.FromException<TimeSpan>(new VideoException(problem))
+                : Task.FromResult(TimeSpan.FromSeconds(30));
 
         public Task<byte[]> FrameAtAsync(TimeSpan time, int maxWidth, int maxHeight)
         {
@@ -690,6 +839,14 @@ public sealed class VideoEditorPresenterTests
 
         public event EventHandler<VideoTextDragModel>? TextDragged;
 
+        public event EventHandler? AddSoundRequested;
+
+        public event EventHandler<int?>? SoundSelected;
+
+        public event EventHandler<VideoSoundDragModel>? SoundDragged;
+
+        public event EventHandler<double>? VolumeRequested;
+
         public event EventHandler<double>? SpeedRequested;
 
         public event EventHandler? SplitRequested;
@@ -721,6 +878,14 @@ public sealed class VideoEditorPresenterTests
         public IReadOnlyList<VideoTextModel> Texts { get; private set; } = [];
 
         public int? SelectedText { get; private set; }
+
+        public IReadOnlyList<VideoSoundModel> Sounds { get; private set; } = [];
+
+        public int? SelectedSound { get; private set; }
+
+        public string? SoundPath { get; set; } = @"C:\Music\beach.mp3";
+
+        public string? SoundAsked { get; private set; }
 
         /// <summary>What AskText answers: given the text asked about, the text the user leaves; null cancels.</summary>
         public Func<VideoTextModel, VideoTextModel?> TextAnswer { get; set; } = text => text with { Text = "Day one" };
@@ -795,6 +960,14 @@ public sealed class VideoEditorPresenterTests
 
         public void DragText(VideoTextDragModel drag) => TextDragged?.Invoke(this, drag);
 
+        public void RaiseAddSoundRequested() => AddSoundRequested?.Invoke(this, EventArgs.Empty);
+
+        public void SelectSound(int? index) => SoundSelected?.Invoke(this, index);
+
+        public void DragSound(VideoSoundDragModel drag) => SoundDragged?.Invoke(this, drag);
+
+        public void ChooseVolume(double volume) => VolumeRequested?.Invoke(this, volume);
+
         /// <returns>True when the close was cancelled.</returns>
         public bool Close()
         {
@@ -818,6 +991,12 @@ public sealed class VideoEditorPresenterTests
         {
             Texts = texts;
             SelectedText = selected;
+        }
+
+        public void ShowSounds(IReadOnlyList<VideoSoundModel> sounds, int? selected)
+        {
+            Sounds = sounds;
+            SelectedSound = selected;
         }
 
         public void ShowPlayhead(TimeSpan time) => Playhead = time;
@@ -850,6 +1029,13 @@ public sealed class VideoEditorPresenterTests
             TextsAsked.Add((text, isNew));
 
             return TextAnswer(text);
+        }
+
+        public string? AskSoundPath(string folder)
+        {
+            SoundAsked = folder;
+
+            return SoundPath;
         }
 
         public string? AskOpenPath(string folder)

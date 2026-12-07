@@ -298,6 +298,69 @@ public sealed class WindowsVideoSourceTests : IDisposable
     }
 
     [Fact]
+    public async Task SoundLength_IsHowLongTheFilePlays_AndAFileThatIsntASound_SaysSo()
+    {
+        // Arrange
+        string wav = Path.Combine(_folder, "tone.wav");
+        WriteTone(wav, 3);
+        string text = Path.Combine(_folder, "notes.mp3");
+        await File.WriteAllTextAsync(text, "not a sound", TestContext.Current.CancellationToken);
+        using var source = new WindowsVideoSource(() => RecordingSettingsModel.Default);
+
+        // Act & Assert
+        Assert.InRange((await source.SoundLengthAsync(wav)).TotalSeconds, 2.9, 3.1);
+        await Assert.ThrowsAsync<VideoException>(() => source.SoundLengthAsync(text));
+    }
+
+    [Fact]
+    public async Task Export_WithASound_GivesASilentVideoASoundTrack_AndKeepsItsLength()
+    {
+        // Arrange: 2 s of a 3 s tone, from 1 s into it, at 3 s of the video
+        await WriteColorsAsync(Input);
+        string wav = Path.Combine(_folder, "tone.wav");
+        WriteTone(wav, 3);
+        using var source = new WindowsVideoSource(() => RecordingSettingsModel.Default);
+        await source.OpenAsync(Input);
+        string output = Path.Combine(_folder, "music.mp4");
+        var edit = new VideoEditModel([new(S(0), S(6))], [])
+        {
+            Sounds = [new VideoSoundModel(wav, S(3), S(5), S(1), S(3), 0.5)],
+        };
+
+        // Act
+        await source.ExportAsync(edit, output, new Progress([]), TestContext.Current.CancellationToken);
+
+        // Assert
+        MediaClip saved = await MediaClip.CreateFromFileAsync(await StorageFile.GetFileFromPathAsync(output));
+        Assert.NotEmpty(saved.EmbeddedAudioTracks);
+        Assert.InRange(saved.OriginalDuration.TotalSeconds, 5.8, 6.2);
+    }
+
+    [Fact]
+    public async Task Export_WithTheVideosSoundOff_AndNoSounds_HasNoSoundTrack()
+    {
+        // Arrange
+        string silent = Path.Combine(_folder, "silent.mp4");
+        await WriteColorsAsync(silent);
+        await WriteWithToneAsync(silent, Input);
+        using var source = new WindowsVideoSource(() => RecordingSettingsModel.Default);
+        await source.OpenAsync(Input);
+        string output = Path.Combine(_folder, "quiet.mp4");
+
+        // Act
+        await source.ExportAsync(
+            new VideoEditModel([new(S(0), S(6))], []) { VideoVolume = 0 },
+            output,
+            new Progress([]),
+            TestContext.Current.CancellationToken);
+
+        // Assert
+        MediaClip saved = await MediaClip.CreateFromFileAsync(await StorageFile.GetFileFromPathAsync(output));
+        Assert.Empty(saved.EmbeddedAudioTracks);
+        Assert.InRange(saved.OriginalDuration.TotalSeconds, 5.8, 6.2);
+    }
+
+    [Fact]
     public void FileTimes_OfAPartAtAnotherSpeed_StepThroughTheFileAtItsSpeed_InsideThePart()
     {
         // 1 s of the file twice as fast at 10 frames a second: 5 frames, 0.2 s of the file apart
@@ -351,33 +414,37 @@ public sealed class WindowsVideoSourceTests : IDisposable
         await composition.RenderToFileAsync(file, MediaTrimmingPreference.Precise, profile);
     }
 
+    // A WAV file of a 440 Hz tone, this many seconds long
+    private static void WriteTone(string wav, int seconds)
+    {
+        const int rate = 44100;
+        short[] samples = [.. Enumerable.Range(0, rate * seconds).Select(index => (short)(8000 * Math.Sin(2 * Math.PI * 440 * index / rate)))];
+
+        using var writer = new BinaryWriter(File.Create(wav));
+        writer.Write("RIFF"u8);
+        writer.Write(36 + samples.Length * 2);
+        writer.Write("WAVEfmt "u8);
+        writer.Write(16);
+        writer.Write((short)1);
+        writer.Write((short)1);
+        writer.Write(rate);
+        writer.Write(rate * 2);
+        writer.Write((short)2);
+        writer.Write((short)16);
+        writer.Write("data"u8);
+        writer.Write(samples.Length * 2);
+
+        foreach (short sample in samples)
+        {
+            writer.Write(sample);
+        }
+    }
+
     // A video with sound: the one given, with a second of a 440 Hz tone over and over under it
     private async Task WriteWithToneAsync(string videoPath, string path)
     {
         string wav = Path.Combine(_folder, "tone.wav");
-        const int rate = 44100;
-        short[] samples = [.. Enumerable.Range(0, rate).Select(index => (short)(8000 * Math.Sin(2 * Math.PI * 440 * index / rate)))];
-
-        using (var writer = new BinaryWriter(File.Create(wav)))
-        {
-            writer.Write("RIFF"u8);
-            writer.Write(36 + samples.Length * 2);
-            writer.Write("WAVEfmt "u8);
-            writer.Write(16);
-            writer.Write((short)1);
-            writer.Write((short)1);
-            writer.Write(rate);
-            writer.Write(rate * 2);
-            writer.Write((short)2);
-            writer.Write((short)16);
-            writer.Write("data"u8);
-            writer.Write(samples.Length * 2);
-
-            foreach (short sample in samples)
-            {
-                writer.Write(sample);
-            }
-        }
+        WriteTone(wav, 1);
 
         var composition = new MediaComposition();
         composition.Clips.Add(await MediaClip.CreateFromFileAsync(await StorageFile.GetFileFromPathAsync(videoPath)));

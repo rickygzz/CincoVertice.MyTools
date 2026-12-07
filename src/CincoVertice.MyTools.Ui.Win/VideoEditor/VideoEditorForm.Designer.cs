@@ -39,6 +39,8 @@ partial class VideoEditorForm
         DeleteButton = new ToolStripButton();
         SpeedButton = new ToolStripDropDownButton();
         AddTextButton = new ToolStripButton();
+        AddSoundButton = new ToolStripButton();
+        VolumeButton = new ToolStripDropDownButton();
         EditSeparator = new ToolStripSeparator();
         UndoButton = new ToolStripButton();
         RedoButton = new ToolStripButton();
@@ -61,7 +63,7 @@ partial class VideoEditorForm
         // Tools
         //
         Tools.GripStyle = ToolStripGripStyle.Hidden;
-        Tools.Items.AddRange(new ToolStripItem[] { OpenButton, OpenSeparator, PlayButton, PlaySeparator, SplitButton, DeleteButton, SpeedButton, AddTextButton, EditSeparator, UndoButton, RedoButton, UndoSeparator, ExportButton, ExportProgress, CancelExportButton });
+        Tools.Items.AddRange(new ToolStripItem[] { OpenButton, OpenSeparator, PlayButton, PlaySeparator, SplitButton, DeleteButton, SpeedButton, AddTextButton, AddSoundButton, VolumeButton, EditSeparator, UndoButton, RedoButton, UndoSeparator, ExportButton, ExportProgress, CancelExportButton });
         Tools.Location = new Point(0, 0);
         Tools.Name = "Tools";
         Tools.Padding = new Padding(6, 2, 6, 2);
@@ -124,6 +126,22 @@ partial class VideoEditorForm
         AddTextButton.ToolTipText = "Add a text over the video at the playhead (T); drag it on the picture to place it";
         AddTextButton.Click += AddTextButton_Click;
         //
+        // AddSoundButton
+        //
+        AddSoundButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
+        AddSoundButton.Name = "AddSoundButton";
+        AddSoundButton.Text = "Add sound...";
+        AddSoundButton.ToolTipText = "Add music or a voice from a sound file at the playhead; drag it on the timeline";
+        AddSoundButton.Click += AddSoundButton_Click;
+        //
+        // VolumeButton
+        //
+        VolumeButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
+        VolumeButton.Name = "VolumeButton";
+        VolumeButton.Text = "Volume";
+        VolumeButton.ToolTipText = "How loud the sound selected is, or else the video's own sound";
+        VolumeButton.DropDownItemClicked += VolumeButton_DropDownItemClicked;
+        //
         // EditSeparator
         //
         EditSeparator.Name = "EditSeparator";
@@ -177,7 +195,7 @@ partial class VideoEditorForm
         FrameBox.Dock = DockStyle.Fill;
         FrameBox.Location = new Point(0, 29);
         FrameBox.Name = "FrameBox";
-        FrameBox.Size = new Size(1000, 419);
+        FrameBox.Size = new Size(1000, 389);
         FrameBox.SizeMode = PictureBoxSizeMode.Zoom;
         FrameBox.TabIndex = 1;
         FrameBox.TabStop = false;
@@ -191,9 +209,9 @@ partial class VideoEditorForm
         // Timeline
         //
         Timeline.Dock = DockStyle.Bottom;
-        Timeline.Location = new Point(0, 448);
+        Timeline.Location = new Point(0, 418);
         Timeline.Name = "Timeline";
-        Timeline.Size = new Size(1000, 150);
+        Timeline.Size = new Size(1000, 180);
         Timeline.TabIndex = 2;
         Timeline.PlayheadMoved += Timeline_PlayheadMoved;
         Timeline.SegmentSelected += Timeline_SegmentSelected;
@@ -201,6 +219,8 @@ partial class VideoEditorForm
         Timeline.TextDragged += Timeline_TextDragged;
         Timeline.TextEditRequested += Timeline_TextEditRequested;
         Timeline.TextSelected += Timeline_TextSelected;
+        Timeline.SoundSelected += Timeline_SoundSelected;
+        Timeline.SoundDragged += Timeline_SoundDragged;
         //
         // StatusBar
         //
@@ -268,6 +288,8 @@ partial class VideoEditorForm
     private ToolStripButton DeleteButton;
     private ToolStripDropDownButton SpeedButton;
     private ToolStripButton AddTextButton;
+    private ToolStripButton AddSoundButton;
+    private ToolStripDropDownButton VolumeButton;
     private ToolStripSeparator EditSeparator;
     private ToolStripButton UndoButton;
     private ToolStripButton RedoButton;
