@@ -27,6 +27,7 @@ public partial class VideoEditorForm : Form, IVideoEditorView
     private bool _hasVideo;
     private double _framesPerSecond = 30;
     private VideoMarkersModel _markers = new(TimeSpan.Zero, TimeSpan.Zero);
+    private VideoItemTimesModel? _itemTimes;
     private bool _canPlay;
     private bool _isExporting;
     private bool _canAddText;
@@ -166,6 +167,12 @@ public partial class VideoEditorForm : Form, IVideoEditorView
 
     internal ToolStripMenuItem TimeBarMenuItem => TimeBarItem;
 
+    internal VideoTimeBox ItemStartTimeBox => ItemStartBox;
+
+    internal VideoTimeBox ItemEndTimeBox => ItemEndBox;
+
+    internal Label ItemTimesLabel => ItemLabel;
+
     /// <summary>A drag with the left button over the picture; for the tests.</summary>
     internal void DragOnPicture(Point from, Point to)
     {
@@ -199,7 +206,7 @@ public partial class VideoEditorForm : Form, IVideoEditorView
         // The time boxes go up to the end, a frame per step
         TimeSpan length = VideoCuts.LengthOf(segments);
 
-        foreach (VideoTimeBox box in (VideoTimeBox[])[StartBox, PlayheadBox, EndBox])
+        foreach (VideoTimeBox box in (VideoTimeBox[])[StartBox, PlayheadBox, EndBox, ItemStartBox, ItemEndBox])
         {
             box.ShowLimits(length, _framesPerSecond);
         }
@@ -208,6 +215,20 @@ public partial class VideoEditorForm : Form, IVideoEditorView
         StartBox.ShowTime(_markers.Start);
         PlayheadBox.ShowTime(_playhead);
         EndBox.ShowTime(_markers.End);
+        ShowSelectedTimes(_itemTimes);
+    }
+
+    public void ShowSelectedTimes(VideoItemTimesModel? times)
+    {
+        _itemTimes = times;
+        ItemLabel.Visible = ItemStartBox.Visible = ItemToLabel.Visible = ItemEndBox.Visible = times is not null;
+
+        if (times is not null)
+        {
+            ItemLabel.Text = $"{times.Kind} fro&m:";
+            ItemStartBox.ShowTime(times.Start);
+            ItemEndBox.ShowTime(times.End);
+        }
     }
 
     public void ShowTexts(IReadOnlyList<VideoTextModel> texts, int? selected)
@@ -660,6 +681,12 @@ public partial class VideoEditorForm : Form, IVideoEditorView
 
     private void EndBox_TimeEntered(object? sender, TimeSpan time) =>
         TimeEntered?.Invoke(this, new VideoTimeEntryModel(VideoTimeField.End, time));
+
+    private void ItemStartBox_TimeEntered(object? sender, TimeSpan time) =>
+        TimeEntered?.Invoke(this, new VideoTimeEntryModel(VideoTimeField.ItemStart, time));
+
+    private void ItemEndBox_TimeEntered(object? sender, TimeSpan time) =>
+        TimeEntered?.Invoke(this, new VideoTimeEntryModel(VideoTimeField.ItemEnd, time));
 
     private void TimeBarItem_CheckedChanged(object? sender, EventArgs e) => TimeBar.Visible = TimeBarItem.Checked;
 

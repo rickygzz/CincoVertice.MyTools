@@ -10,4 +10,10 @@ public enum VideoTimeField
 
     /// <summary>The end marker.</summary>
     End,
+
+    /// <summary>When the drawing, text or sound selected starts.</summary>
+    ItemStart,
+
+    /// <summary>When the drawing, text or sound selected ends.</summary>
+    ItemEnd,
 }

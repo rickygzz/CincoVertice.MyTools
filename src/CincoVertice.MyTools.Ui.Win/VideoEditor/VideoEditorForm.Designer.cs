@@ -66,11 +66,17 @@ partial class VideoEditorForm
         PlayheadBox = new VideoTimeBox();
         EndLabel = new Label();
         EndBox = new VideoTimeBox();
+        ItemLabel = new Label();
+        ItemStartBox = new VideoTimeBox();
+        ItemToLabel = new Label();
+        ItemEndBox = new VideoTimeBox();
         MainMenu.SuspendLayout();
         TimeBar.SuspendLayout();
         ((System.ComponentModel.ISupportInitialize)StartBox).BeginInit();
         ((System.ComponentModel.ISupportInitialize)PlayheadBox).BeginInit();
         ((System.ComponentModel.ISupportInitialize)EndBox).BeginInit();
+        ((System.ComponentModel.ISupportInitialize)ItemStartBox).BeginInit();
+        ((System.ComponentModel.ISupportInitialize)ItemEndBox).BeginInit();
         Tools.SuspendLayout();
         ((System.ComponentModel.ISupportInitialize)FrameBox).BeginInit();
         StatusBar.SuspendLayout();
@@ -108,6 +114,10 @@ partial class VideoEditorForm
         TimeBar.Controls.Add(PlayheadBox);
         TimeBar.Controls.Add(EndLabel);
         TimeBar.Controls.Add(EndBox);
+        TimeBar.Controls.Add(ItemLabel);
+        TimeBar.Controls.Add(ItemStartBox);
+        TimeBar.Controls.Add(ItemToLabel);
+        TimeBar.Controls.Add(ItemEndBox);
         TimeBar.Dock = DockStyle.Bottom;
         TimeBar.ForeColor = Color.Gainsboro;
         TimeBar.Name = "TimeBar";
@@ -161,6 +171,42 @@ partial class VideoEditorForm
         EndBox.Size = new Size(96, 23);
         EndBox.TabIndex = 2;
         EndBox.TimeEntered += EndBox_TimeEntered;
+        //
+        // ItemLabel: shown with the two boxes only while a drawing, text or sound is selected
+        //
+        ItemLabel.Anchor = AnchorStyles.Left;
+        ItemLabel.AutoSize = true;
+        ItemLabel.ForeColor = Color.FromArgb(255, 196, 0);
+        ItemLabel.Margin = new Padding(30, 0, 3, 0);
+        ItemLabel.Name = "ItemLabel";
+        ItemLabel.Text = "Drawing fro&m:";
+        ItemLabel.Visible = false;
+        //
+        // ItemStartBox
+        //
+        ItemStartBox.Anchor = AnchorStyles.Left;
+        ItemStartBox.Name = "ItemStartBox";
+        ItemStartBox.Size = new Size(96, 23);
+        ItemStartBox.TabIndex = 3;
+        ItemStartBox.Visible = false;
+        ItemStartBox.TimeEntered += ItemStartBox_TimeEntered;
+        //
+        // ItemToLabel
+        //
+        ItemToLabel.Anchor = AnchorStyles.Left;
+        ItemToLabel.AutoSize = true;
+        ItemToLabel.Name = "ItemToLabel";
+        ItemToLabel.Text = "&to:";
+        ItemToLabel.Visible = false;
+        //
+        // ItemEndBox
+        //
+        ItemEndBox.Anchor = AnchorStyles.Left;
+        ItemEndBox.Name = "ItemEndBox";
+        ItemEndBox.Size = new Size(96, 23);
+        ItemEndBox.TabIndex = 4;
+        ItemEndBox.Visible = false;
+        ItemEndBox.TimeEntered += ItemEndBox_TimeEntered;
         //
         // Tools
         //
@@ -396,6 +442,8 @@ partial class VideoEditorForm
         ((System.ComponentModel.ISupportInitialize)StartBox).EndInit();
         ((System.ComponentModel.ISupportInitialize)PlayheadBox).EndInit();
         ((System.ComponentModel.ISupportInitialize)EndBox).EndInit();
+        ((System.ComponentModel.ISupportInitialize)ItemStartBox).EndInit();
+        ((System.ComponentModel.ISupportInitialize)ItemEndBox).EndInit();
         TimeBar.ResumeLayout(false);
         TimeBar.PerformLayout();
         Tools.ResumeLayout(false);
@@ -445,4 +493,8 @@ partial class VideoEditorForm
     private VideoTimeBox PlayheadBox;
     private Label EndLabel;
     private VideoTimeBox EndBox;
+    private Label ItemLabel;
+    private VideoTimeBox ItemStartBox;
+    private Label ItemToLabel;
+    private VideoTimeBox ItemEndBox;
 }

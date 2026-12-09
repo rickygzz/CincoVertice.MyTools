@@ -138,6 +138,12 @@ public interface IVideoEditorView
 
     void ShowPlayhead(TimeSpan time);
 
+    /// <summary>
+    ///     When the drawing, text or sound selected starts and ends, for the time bar to change; null when none is
+    ///     selected.
+    /// </summary>
+    void ShowSelectedTimes(VideoItemTimesModel? times);
+
     /// <summary>The start and end markers: the timeline shades what's outside them.</summary>
     void ShowMarkers(VideoMarkersModel markers);
 

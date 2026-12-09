@@ -451,15 +451,56 @@ public sealed class VideoEditorPresenter : IDisposable
     // A marker typed in goes there as if dragged; the playhead, as if clicked
     private void OnTimeEntered(object? sender, VideoTimeEntryModel entry)
     {
-        if (entry.Field == VideoTimeField.Playhead)
+        switch (entry.Field)
         {
-            MoveTo(entry.Time);
-        }
-        else
-        {
-            OnMarkerMoved(sender, new VideoMarkerDragModel(entry.Field == VideoTimeField.Start, entry.Time, IsDone: true));
+            case VideoTimeField.Playhead:
+                MoveTo(entry.Time);
+                break;
+            case VideoTimeField.Start or VideoTimeField.End:
+                OnMarkerMoved(sender, new VideoMarkerDragModel(entry.Field == VideoTimeField.Start, entry.Time, IsDone: true));
+                break;
+            default:
+                MoveSelectedEnd(entry.Field == VideoTimeField.ItemStart, entry.Time);
+                break;
         }
     }
+
+    // An end of the drawing, text or sound selected moved there, as a drag of that end would: one step to undo
+    private void MoveSelectedEnd(bool isStart, TimeSpan time)
+    {
+        VideoTextEdge edge = isStart ? VideoTextEdge.Start : VideoTextEdge.End;
+
+        if (_selectedDrawing is int drawing)
+        {
+            VideoDrawingModel shown = _drawings[drawing];
+            OnDrawingDragged(this, new VideoDrawingDragModel(
+                drawing, isStart ? shown with { Start = time } : shown with { End = time }, edge, IsDone: true));
+        }
+        else if (_selectedText is int text)
+        {
+            VideoTextModel shown = _texts[text];
+            OnTextDragged(this, new VideoTextDragModel(
+                text, isStart ? shown with { Start = time } : shown with { End = time }, edge, IsDone: true));
+        }
+        else if (_selectedSound is int sound)
+        {
+            // Its start moves where in its file it starts with it, as dragging it does, so what plays at its end stays
+            VideoSoundModel played = _sounds[sound];
+            OnSoundDragged(this, new VideoSoundDragModel(
+                sound,
+                isStart
+                    ? played with { Start = time, FileStart = played.FileStart + (time - played.Start) }
+                    : played with { End = time },
+                edge,
+                IsDone: true));
+        }
+    }
+
+    private VideoItemTimesModel? SelectedTimes() =>
+        _selectedDrawing is int drawing ? new VideoItemTimesModel("Drawing", _drawings[drawing].Start, _drawings[drawing].End)
+        : _selectedText is int text ? new VideoItemTimesModel("Text", _texts[text].Start, _texts[text].End)
+        : _selectedSound is int sound ? new VideoItemTimesModel("Sound", _sounds[sound].Start, _sounds[sound].End)
+        : null;
 
     private void OnSectionDragged(object? sender, VideoSectionDragModel drag)
     {
@@ -1083,6 +1124,7 @@ public sealed class VideoEditorPresenter : IDisposable
         _view.ShowTexts(_texts, _selectedText);
         _view.ShowSounds(_sounds, _selectedSound);
         _view.ShowDrawings(_drawings, _selectedDrawing);
+        _view.ShowSelectedTimes(SelectedTimes());
     }
 
     private void AfterChange()

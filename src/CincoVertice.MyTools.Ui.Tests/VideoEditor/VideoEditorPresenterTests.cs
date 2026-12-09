@@ -327,6 +327,76 @@ public sealed class VideoEditorPresenterTests
     }
 
     [Fact]
+    public async Task SelectedTimes_AreTheDrawingsTextsOrSounds_OnlyWhileOneIsSelected()
+    {
+        // Arrange: a drawing from 4 s to 7 s, selected
+        await OpenTenSeconds();
+        _view.MovePlayhead(S(4));
+        _view.RaiseAddDrawingRequested();
+        Assert.Equal(new VideoItemTimesModel("Drawing", S(4), S(7)), _view.SelectedTimes);
+
+        // Act and assert: a text, then nothing
+        _view.MovePlayhead(S(1));
+        _view.RaiseAddTextRequested();
+        Assert.Equal("Text", _view.SelectedTimes!.Kind);
+        _view.SelectText(null);
+        Assert.Null(_view.SelectedTimes);
+        _view.SelectDrawing(0);
+        Assert.Equal(new VideoItemTimesModel("Drawing", S(4), S(7)), _view.SelectedTimes);
+    }
+
+    [Fact]
+    public async Task ItemTimes_Entered_MoveTheSelectedDrawingsEnds_InsideTheVideo_EachOneStepToUndo()
+    {
+        // Arrange
+        await OpenTenSeconds();
+        _view.MovePlayhead(S(4));
+        _view.RaiseAddDrawingRequested();
+
+        // Act
+        _view.EnterTime(VideoTimeField.ItemStart, S(2.5));
+        _view.EnterTime(VideoTimeField.ItemEnd, S(99));
+
+        // Assert
+        VideoDrawingModel drawing = _view.Drawings.Single();
+        Assert.Equal((S(2.5), S(10)), (drawing.Start, drawing.End));
+        Assert.Equal(new VideoItemTimesModel("Drawing", S(2.5), S(10)), _view.SelectedTimes);
+        Assert.Equal(0, _view.SelectedDrawing);
+
+        _view.RaiseUndoRequested();
+        Assert.Equal((S(2.5), S(7)), (_view.Drawings.Single().Start, _view.Drawings.Single().End));
+    }
+
+    [Fact]
+    public async Task ItemTimes_TheSoundsStart_MovesWhereInItsFileItStarts_AsDraggingDoes()
+    {
+        // Arrange: a 30 s sound from 4 s, so its file plays from 0
+        await OpenTenSeconds();
+        _view.MovePlayhead(S(4));
+        _view.RaiseAddSoundRequested();
+
+        // Act
+        _view.EnterTime(VideoTimeField.ItemStart, S(6));
+
+        // Assert: what plays at its end stays
+        VideoSoundModel sound = _view.Sounds.Single();
+        Assert.Equal((S(6), S(10), S(2)), (sound.Start, sound.End, sound.FileStart));
+    }
+
+    [Fact]
+    public async Task ItemTimes_WithNothingSelected_ChangeNothing()
+    {
+        // Arrange
+        await OpenTenSeconds();
+
+        // Act
+        _view.EnterTime(VideoTimeField.ItemStart, S(2));
+
+        // Assert
+        Assert.False(_view.Commands!.CanUndo);
+    }
+
+    [Fact]
     public async Task TimeEntered_PastTheOtherMarkerOrTheEnd_IsBroughtBack()
     {
         // Arrange
@@ -1367,6 +1437,10 @@ public sealed class VideoEditorPresenterTests
         public event EventHandler? SplitSectionRequested;
 
         public event EventHandler<VideoTimeEntryModel>? TimeEntered;
+
+        public VideoItemTimesModel? SelectedTimes { get; private set; }
+
+        public void ShowSelectedTimes(VideoItemTimesModel? times) => SelectedTimes = times;
 
         public void EnterTime(VideoTimeField field, TimeSpan time) =>
             TimeEntered?.Invoke(this, new VideoTimeEntryModel(field, time));

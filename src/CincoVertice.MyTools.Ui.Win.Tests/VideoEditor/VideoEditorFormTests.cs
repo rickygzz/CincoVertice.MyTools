@@ -145,6 +145,35 @@ public sealed class VideoEditorFormTests
     }
 
     [Fact]
+    public void TimeBar_ShowsTheSelectedItemsTimes_OnlyWhileOneIsSelected_AndRaisesThemTyped()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange
+            using var form = new VideoEditorForm { Size = new Size(1000, 700) };
+            form.Show();
+            var entered = new List<VideoTimeEntryModel>();
+            form.TimeEntered += (_, entry) => entered.Add(entry);
+            form.ShowVideo(_video);
+            form.ShowSegments([new(S(0), S(10))], null);
+            Assert.False(form.ItemStartTimeBox.Visible);
+
+            // Act
+            form.ShowSelectedTimes(new VideoItemTimesModel("Drawing", S(4), S(7)));
+            form.ItemEndTimeBox.Type("8.5");
+
+            // Assert
+            Assert.True(form.ItemStartTimeBox.Visible && form.ItemEndTimeBox.Visible);
+            Assert.Equal("Drawing fro&m:", form.ItemTimesLabel.Text);
+            Assert.Equal("0:04.00", form.ItemStartTimeBox.Text);
+            Assert.Equal([new VideoTimeEntryModel(VideoTimeField.ItemEnd, S(8.5))], entered);
+
+            form.ShowSelectedTimes(null);
+            Assert.False(form.ItemStartTimeBox.Visible || form.ItemTimesLabel.Visible);
+        });
+    }
+
+    [Fact]
     public void TimeBar_TheViewMenuHidesIt_AndTypingInItIsntAShortcut()
     {
         StaThread.Run(() =>
