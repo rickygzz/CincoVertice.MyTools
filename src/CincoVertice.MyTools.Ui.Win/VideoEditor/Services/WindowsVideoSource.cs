@@ -64,7 +64,12 @@ public sealed class WindowsVideoSource : IVideoSource
                 ? 30
                 : (double)properties.FrameRate.Numerator / properties.FrameRate.Denominator;
 
-            return new VideoInfoModel(path, clip.OriginalDuration, _size.Width, _size.Height, framesPerSecond);
+            // The composition can be shorter than the file (sound past the last picture): pictures stop there
+            TimeSpan duration = whole.Duration > TimeSpan.Zero && whole.Duration < clip.OriginalDuration
+                ? whole.Duration
+                : clip.OriginalDuration;
+
+            return new VideoInfoModel(path, duration, _size.Width, _size.Height, framesPerSecond);
         }
         catch (Exception ex) when (ex is COMException or IOException or UnauthorizedAccessException
             or ArgumentException)
@@ -131,14 +136,14 @@ public sealed class WindowsVideoSource : IVideoSource
         try
         {
             using ImageStream image = await whole.GetThumbnailAsync(
-                time,
+                Inside(whole, time),
                 maxWidth,
                 maxHeight,
                 VideoFramePrecision.NearestFrame);
 
             return await BytesOf(image);
         }
-        catch (COMException ex)
+        catch (Exception ex) when (ex is COMException or ArgumentException)
         {
             throw new VideoException(Reason(ex), ex);
         }
@@ -157,16 +162,29 @@ public sealed class WindowsVideoSource : IVideoSource
 
             foreach (TimeSpan time in times)
             {
-                using ImageStream image = await whole.GetThumbnailAsync(time, width, height, VideoFramePrecision.NearestFrame);
+                using ImageStream image = await whole.GetThumbnailAsync(
+                    Inside(whole, time),
+                    width,
+                    height,
+                    VideoFramePrecision.NearestFrame);
                 bytes.Add(await BytesOf(image));
             }
 
             return bytes;
         }
-        catch (COMException ex)
+        catch (Exception ex) when (ex is COMException or ArgumentException)
         {
             throw new VideoException(Reason(ex), ex);
         }
+    }
+
+    // A time Windows takes a picture at: it refuses one outside the composition (ArgumentException, "outside of the
+    // composition bounds"), whose length can be under the file's, as when its sound goes on after its pictures
+    private static TimeSpan Inside(MediaComposition composition, TimeSpan time)
+    {
+        TimeSpan last = composition.Duration - TimeSpan.FromMilliseconds(1);
+
+        return time < TimeSpan.Zero || last <= TimeSpan.Zero ? TimeSpan.Zero : time > last ? last : time;
     }
 
     public async Task ExportAsync(
