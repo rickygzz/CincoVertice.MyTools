@@ -66,12 +66,14 @@ partial class VideoEditorForm
         PlayheadBox = new VideoTimeBox();
         EndLabel = new Label();
         EndBox = new VideoTimeBox();
+        ItemTimesPanel = new FlowLayoutPanel();
         ItemLabel = new Label();
         ItemStartBox = new VideoTimeBox();
         ItemToLabel = new Label();
         ItemEndBox = new VideoTimeBox();
         MainMenu.SuspendLayout();
         TimeBar.SuspendLayout();
+        ItemTimesPanel.SuspendLayout();
         ((System.ComponentModel.ISupportInitialize)StartBox).BeginInit();
         ((System.ComponentModel.ISupportInitialize)PlayheadBox).BeginInit();
         ((System.ComponentModel.ISupportInitialize)EndBox).BeginInit();
@@ -114,10 +116,7 @@ partial class VideoEditorForm
         TimeBar.Controls.Add(PlayheadBox);
         TimeBar.Controls.Add(EndLabel);
         TimeBar.Controls.Add(EndBox);
-        TimeBar.Controls.Add(ItemLabel);
-        TimeBar.Controls.Add(ItemStartBox);
-        TimeBar.Controls.Add(ItemToLabel);
-        TimeBar.Controls.Add(ItemEndBox);
+        TimeBar.Controls.Add(ItemTimesPanel);
         TimeBar.Dock = DockStyle.Bottom;
         TimeBar.ForeColor = Color.Gainsboro;
         TimeBar.Name = "TimeBar";
@@ -172,23 +171,36 @@ partial class VideoEditorForm
         EndBox.TabIndex = 2;
         EndBox.TimeEntered += EndBox_TimeEntered;
         //
-        // ItemLabel: shown with the two boxes only while a drawing, text or sound is selected
+        // ItemTimesPanel: shown only while a drawing, text or sound is selected. Shown and hidden as a whole:
+        // controls of the time bar made visible one by one changed places (the labels swapped).
+        //
+        ItemTimesPanel.Anchor = AnchorStyles.Left;
+        ItemTimesPanel.AutoSize = true;
+        ItemTimesPanel.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        ItemTimesPanel.Controls.Add(ItemLabel);
+        ItemTimesPanel.Controls.Add(ItemStartBox);
+        ItemTimesPanel.Controls.Add(ItemToLabel);
+        ItemTimesPanel.Controls.Add(ItemEndBox);
+        ItemTimesPanel.Margin = new Padding(27, 0, 0, 0);
+        ItemTimesPanel.Name = "ItemTimesPanel";
+        ItemTimesPanel.TabIndex = 3;
+        ItemTimesPanel.Visible = false;
+        ItemTimesPanel.WrapContents = false;
+        //
+        // ItemLabel
         //
         ItemLabel.Anchor = AnchorStyles.Left;
         ItemLabel.AutoSize = true;
         ItemLabel.ForeColor = Color.FromArgb(255, 196, 0);
-        ItemLabel.Margin = new Padding(30, 0, 3, 0);
         ItemLabel.Name = "ItemLabel";
         ItemLabel.Text = "Drawing fro&m:";
-        ItemLabel.Visible = false;
         //
         // ItemStartBox
         //
         ItemStartBox.Anchor = AnchorStyles.Left;
         ItemStartBox.Name = "ItemStartBox";
         ItemStartBox.Size = new Size(96, 23);
-        ItemStartBox.TabIndex = 3;
-        ItemStartBox.Visible = false;
+        ItemStartBox.TabIndex = 0;
         ItemStartBox.TimeEntered += ItemStartBox_TimeEntered;
         //
         // ItemToLabel
@@ -197,15 +209,13 @@ partial class VideoEditorForm
         ItemToLabel.AutoSize = true;
         ItemToLabel.Name = "ItemToLabel";
         ItemToLabel.Text = "&to:";
-        ItemToLabel.Visible = false;
         //
         // ItemEndBox
         //
         ItemEndBox.Anchor = AnchorStyles.Left;
         ItemEndBox.Name = "ItemEndBox";
         ItemEndBox.Size = new Size(96, 23);
-        ItemEndBox.TabIndex = 4;
-        ItemEndBox.Visible = false;
+        ItemEndBox.TabIndex = 1;
         ItemEndBox.TimeEntered += ItemEndBox_TimeEntered;
         //
         // Tools
@@ -444,6 +454,8 @@ partial class VideoEditorForm
         ((System.ComponentModel.ISupportInitialize)EndBox).EndInit();
         ((System.ComponentModel.ISupportInitialize)ItemStartBox).EndInit();
         ((System.ComponentModel.ISupportInitialize)ItemEndBox).EndInit();
+        ItemTimesPanel.ResumeLayout(false);
+        ItemTimesPanel.PerformLayout();
         TimeBar.ResumeLayout(false);
         TimeBar.PerformLayout();
         Tools.ResumeLayout(false);
@@ -493,6 +505,7 @@ partial class VideoEditorForm
     private VideoTimeBox PlayheadBox;
     private Label EndLabel;
     private VideoTimeBox EndBox;
+    private FlowLayoutPanel ItemTimesPanel;
     private Label ItemLabel;
     private VideoTimeBox ItemStartBox;
     private Label ItemToLabel;

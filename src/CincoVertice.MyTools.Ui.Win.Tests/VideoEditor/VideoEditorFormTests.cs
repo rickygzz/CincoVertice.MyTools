@@ -162,10 +162,14 @@ public sealed class VideoEditorFormTests
             form.ShowSelectedTimes(new VideoItemTimesModel("Drawing", S(4), S(7)));
             form.ItemEndTimeBox.Type("8.5");
 
-            // Assert
+            // Assert: "Drawing from: [start] to: [end]", in that order
             Assert.True(form.ItemStartTimeBox.Visible && form.ItemEndTimeBox.Visible);
             Assert.Equal("Drawing fro&m:", form.ItemTimesLabel.Text);
             Assert.Equal("0:04.00", form.ItemStartTimeBox.Text);
+            Assert.True(form.ItemTimesLabel.PointToScreen(Point.Empty).X >= form.EndTimeBox.RectangleToScreen(form.EndTimeBox.ClientRectangle).Right);
+            Assert.True(form.ItemTimesLabel.Right <= form.ItemStartTimeBox.Left);
+            Assert.True(form.ItemStartTimeBox.Right <= form.ItemToTimesLabel.Left);
+            Assert.True(form.ItemToTimesLabel.Right <= form.ItemEndTimeBox.Left);
             Assert.Equal([new VideoTimeEntryModel(VideoTimeField.ItemEnd, S(8.5))], entered);
 
             form.ShowSelectedTimes(null);

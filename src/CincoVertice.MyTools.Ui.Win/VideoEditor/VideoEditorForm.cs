@@ -173,6 +173,8 @@ public partial class VideoEditorForm : Form, IVideoEditorView
 
     internal Label ItemTimesLabel => ItemLabel;
 
+    internal Label ItemToTimesLabel => ItemToLabel;
+
     /// <summary>A drag with the left button over the picture; for the tests.</summary>
     internal void DragOnPicture(Point from, Point to)
     {
@@ -221,7 +223,7 @@ public partial class VideoEditorForm : Form, IVideoEditorView
     public void ShowSelectedTimes(VideoItemTimesModel? times)
     {
         _itemTimes = times;
-        ItemLabel.Visible = ItemStartBox.Visible = ItemToLabel.Visible = ItemEndBox.Visible = times is not null;
+        ItemTimesPanel.Visible = times is not null;
 
         if (times is not null)
         {
