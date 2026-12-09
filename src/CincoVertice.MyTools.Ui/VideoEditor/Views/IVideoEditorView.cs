@@ -33,6 +33,12 @@ public interface IVideoEditorView
     /// <summary>Raised with true for the start marker, false for the end one: the part there is split at it.</summary>
     event EventHandler<bool>? SplitAtMarkerRequested;
 
+    /// <summary>Raised while a section is dragged across the pictures: the markers go to its ends.</summary>
+    event EventHandler<VideoSectionDragModel>? SectionDragged;
+
+    /// <summary>Raised to split at both markers, so what's between them is a part of its own.</summary>
+    event EventHandler? SplitSectionRequested;
+
     /// <summary>Raised to cut what the markers shade: only what's between them is kept.</summary>
     event EventHandler? CutShadedRequested;
 

@@ -229,6 +229,8 @@ partial class VideoEditorForm
         Timeline.SplitAtMarkerRequested += Timeline_SplitAtMarkerRequested;
         Timeline.CutShadedRequested += Timeline_CutShadedRequested;
         Timeline.MarkersReset += Timeline_MarkersReset;
+        Timeline.SectionDragged += Timeline_SectionDragged;
+        Timeline.SplitSectionRequested += Timeline_SplitSectionRequested;
         Timeline.SegmentDeleteRequested += Timeline_SegmentDeleteRequested;
         Timeline.TextDragged += Timeline_TextDragged;
         Timeline.TextEditRequested += Timeline_TextEditRequested;

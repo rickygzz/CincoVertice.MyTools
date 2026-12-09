@@ -61,6 +61,9 @@ public sealed class VideoTimelineControl : Control
     private VideoMarkersModel? _markers;
     private bool? _markerDrag;
 
+    // A press on the pictures: where, and whether it has moved far enough to be a section dragged
+    private (int X, TimeSpan From, bool IsDragging)? _section;
+
     // What a right-click was on, for its menu's commands
     private readonly ContextMenuStrip _markerMenu = new();
     private readonly ToolStripMenuItem _splitAtMarkerItem = new("&Split here");
@@ -68,6 +71,8 @@ public sealed class VideoTimelineControl : Control
     private readonly ToolStripMenuItem _resetMarkersItem = new("&Put the markers back at the ends");
     private readonly ContextMenuStrip _segmentMenu = new();
     private readonly ToolStripMenuItem _deleteSegmentItem = new("&Delete this part") { ShortcutKeyDisplayString = "Del" };
+    private readonly ToolStripMenuItem _splitSectionItem = new("Split at &both ends of the selection");
+    private readonly ToolStripMenuItem _markerSplitSectionItem = new("Split at &both markers");
     private bool _menuMarkerIsStart;
 
     public VideoTimelineControl()
@@ -80,11 +85,14 @@ public sealed class VideoTimelineControl : Control
         ForeColor = Color.Gainsboro;
 
         // The control's own menus, so their handlers are wired here
-        _markerMenu.Items.AddRange([_splitAtMarkerItem, _cutShadedItem, new ToolStripSeparator(), _resetMarkersItem]);
+        _markerMenu.Items.AddRange(
+            [_splitAtMarkerItem, _markerSplitSectionItem, _cutShadedItem, new ToolStripSeparator(), _resetMarkersItem]);
         _splitAtMarkerItem.Click += (_, _) => SplitAtMarkerRequested?.Invoke(this, _menuMarkerIsStart);
+        _markerSplitSectionItem.Click += (_, _) => SplitSectionRequested?.Invoke(this, EventArgs.Empty);
+        _splitSectionItem.Click += (_, _) => SplitSectionRequested?.Invoke(this, EventArgs.Empty);
         _cutShadedItem.Click += (_, _) => CutShadedRequested?.Invoke(this, EventArgs.Empty);
         _resetMarkersItem.Click += (_, _) => MarkersReset?.Invoke(this, EventArgs.Empty);
-        _segmentMenu.Items.Add(_deleteSegmentItem);
+        _segmentMenu.Items.AddRange([_splitSectionItem, _deleteSegmentItem]);
         _deleteSegmentItem.Click += (_, _) => SegmentDeleteRequested?.Invoke(this, EventArgs.Empty);
     }
 
@@ -97,6 +105,12 @@ public sealed class VideoTimelineControl : Control
     public event EventHandler? CutShadedRequested;
 
     public event EventHandler? MarkersReset;
+
+    /// <summary>Raised while a section is dragged across the pictures, and once more when it's let go.</summary>
+    public event EventHandler<VideoSectionDragModel>? SectionDragged;
+
+    /// <summary>Raised from a menu, to split at both markers.</summary>
+    public event EventHandler? SplitSectionRequested;
 
     /// <summary>Raised from a part's menu, after <see cref="SegmentSelected"/> selected it.</summary>
     public event EventHandler? SegmentDeleteRequested;
@@ -542,11 +556,40 @@ public sealed class VideoTimelineControl : Control
             return;
         }
 
-        _isScrubbing = true;
+        // On the ruler a drag scrubs; on the pictures it selects a section, once it moves past a click
         Capture = true;
         TimeSpan time = TimeAt(e.X);
+
+        if (e.Y >= Strip.Top)
+        {
+            _section = (e.X, time, false);
+        }
+        else
+        {
+            _isScrubbing = true;
+        }
+
         SegmentSelected?.Invoke(this, e.Y >= Strip.Top ? VideoCuts.At(_segments, time).Index : null);
         PlayheadMoved?.Invoke(this, time);
+    }
+
+    // The section from where the press was to this x, once it's a drag
+    private bool DragSection(int x, bool isDone)
+    {
+        if (_section is not { } section)
+        {
+            return false;
+        }
+
+        if (!section.IsDragging && Math.Abs(x - section.X) <= LogicalToDeviceUnits(EdgeReach))
+        {
+            return !isDone;
+        }
+
+        _section = isDone ? null : section with { IsDragging = true };
+        SectionDragged?.Invoke(this, new VideoSectionDragModel(section.From, TimeAt(x), isDone));
+
+        return true;
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
@@ -595,7 +638,12 @@ public sealed class VideoTimelineControl : Control
             return;
         }
 
-        Cursor = e.Y >= SoundRow.Top ? CursorOf(SoundAt(e.Location))
+        if (DragSection(e.X, isDone: false))
+        {
+            return;
+        }
+
+        Cursor =e.Y >= SoundRow.Top ? CursorOf(SoundAt(e.Location))
             : e.Y >= DrawingRow.Top ? CursorOf(DrawingAt(e.Location))
             : e.Y >= TextRow.Top ? CursorOf(TextAt(e.Location))
             : MarkerAt(e.Location) is not null ? Cursors.SizeWE
@@ -644,6 +692,8 @@ public sealed class VideoTimelineControl : Control
             MarkerMoved?.Invoke(this, new VideoMarkerDragModel(marker, TimeAt(e.X), IsDone: true));
         }
 
+        DragSection(e.X, isDone: true);
+        _section = null;
         _isScrubbing = false;
         Capture = false;
     }
@@ -683,6 +733,12 @@ public sealed class VideoTimelineControl : Control
             MarkerMoved?.Invoke(this, new VideoMarkerDragModel(marker, TimeAt(PointToClient(MousePosition).X), IsDone: true));
         }
 
+        if (!Capture && _section is not null)
+        {
+            DragSection(PointToClient(MousePosition).X, isDone: true);
+            _section = null;
+        }
+
         _isScrubbing = false;
     }
 
@@ -695,6 +751,7 @@ public sealed class VideoTimelineControl : Control
         {
             _menuMarkerIsStart = marker;
             _splitAtMarkerItem.Enabled = VideoCuts.CanSplit(_segments, marker ? markers.Start : markers.End);
+            _markerSplitSectionItem.Enabled = CanSplitSection();
             _cutShadedItem.Enabled = markers.IsShading(Length);
             _resetMarkersItem.Enabled = markers.IsShading(Length);
 
@@ -707,6 +764,7 @@ public sealed class VideoTimelineControl : Control
         }
 
         SegmentSelected?.Invoke(this, VideoCuts.At(_segments, TimeAt(point.X)).Index);
+        _splitSectionItem.Enabled = CanSplitSection();
 
         // A video needs a part
         _deleteSegmentItem.Enabled = _segments.Count > 1;
@@ -714,6 +772,11 @@ public sealed class VideoTimelineControl : Control
 
         return _segmentMenu;
     }
+
+    // A section is selected, and a split at one of its ends would make a part
+    private bool CanSplitSection() =>
+        _markers is { } markers && markers.IsShading(Length)
+        && (VideoCuts.CanSplit(_segments, markers.Start) || VideoCuts.CanSplit(_segments, markers.End));
 
     protected override void OnPaint(PaintEventArgs e)
     {

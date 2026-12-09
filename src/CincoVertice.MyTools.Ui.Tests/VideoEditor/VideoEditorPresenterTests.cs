@@ -243,6 +243,73 @@ public sealed class VideoEditorPresenterTests
     }
 
     [Fact]
+    public async Task DraggingASection_PutsTheMarkersAtItsEnds_EitherWay_AndShowsTheFrameUnderThePointer()
+    {
+        // Arrange
+        await OpenTenSeconds();
+
+        // Act: from 7 s back to 3 s
+        _view.DragSection(S(7), S(5), isDone: false);
+        _view.DragSection(S(7), S(3));
+
+        // Assert
+        Assert.Equal(new VideoMarkersModel(S(3), S(7)), _view.Markers);
+        Assert.Equal(S(3), _view.Playhead);
+        Assert.Equal([Part(0, 10)], _view.Segments);
+    }
+
+    [Fact]
+    public async Task DraggingASection_IsNeverShorterThanAPart()
+    {
+        // Arrange
+        await OpenTenSeconds();
+
+        // Act: none at the very end
+        _view.DragSection(S(10), S(10));
+
+        // Assert
+        Assert.Equal(new VideoMarkersModel(S(10) - VideoCuts.MinLength, S(10)), _view.Markers);
+    }
+
+    [Fact]
+    public async Task SplitSection_MakesTheSelectionAPartOfItsOwn_Selected_AsOneStepToUndo()
+    {
+        // Arrange
+        await OpenTenSeconds();
+        _view.DragSection(S(3), S(7));
+
+        // Act
+        _view.RaiseSplitSectionRequested();
+
+        // Assert: Delete then takes the section out
+        Assert.Equal([Part(0, 3), Part(3, 7), Part(7, 10)], _view.Segments);
+        Assert.Equal(1, _view.Selected);
+
+        _view.RaiseDeleteRequested();
+        Assert.Equal([Part(0, 3), Part(7, 10)], _view.Segments);
+        Assert.Equal(new VideoMarkersModel(S(0), S(6)), _view.Markers);
+
+        _view.RaiseUndoRequested();
+        _view.RaiseUndoRequested();
+        Assert.Equal([Part(0, 10)], _view.Segments);
+    }
+
+    [Fact]
+    public async Task SplitSection_AtAnEndOfTheVideo_SplitsOnlyAtTheOther()
+    {
+        // Arrange
+        await OpenTenSeconds();
+        _view.DragSection(S(6), S(10));
+
+        // Act
+        _view.RaiseSplitSectionRequested();
+
+        // Assert
+        Assert.Equal([Part(0, 6), Part(6, 10)], _view.Segments);
+        Assert.Equal(1, _view.Selected);
+    }
+
+    [Fact]
     public async Task MarkersReset_PutsThemBackAtTheEnds()
     {
         // Arrange
@@ -1215,6 +1282,15 @@ public sealed class VideoEditorPresenterTests
         public event EventHandler? CutShadedRequested;
 
         public event EventHandler? MarkersReset;
+
+        public event EventHandler<VideoSectionDragModel>? SectionDragged;
+
+        public event EventHandler? SplitSectionRequested;
+
+        public void DragSection(TimeSpan from, TimeSpan to, bool isDone = true) =>
+            SectionDragged?.Invoke(this, new VideoSectionDragModel(from, to, isDone));
+
+        public void RaiseSplitSectionRequested() => SplitSectionRequested?.Invoke(this, EventArgs.Empty);
 
         public event EventHandler? AddTextRequested;
 

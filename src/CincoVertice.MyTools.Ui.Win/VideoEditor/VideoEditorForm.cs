@@ -104,6 +104,10 @@ public partial class VideoEditorForm : Form, IVideoEditorView
 
     public event EventHandler? MarkersReset;
 
+    public event EventHandler<VideoSectionDragModel>? SectionDragged;
+
+    public event EventHandler? SplitSectionRequested;
+
     public event EventHandler? AddTextRequested;
 
     public event EventHandler<int?>? TextSelected;
@@ -605,6 +609,10 @@ public partial class VideoEditorForm : Form, IVideoEditorView
     private void Timeline_CutShadedRequested(object? sender, EventArgs e) => CutShadedRequested?.Invoke(this, EventArgs.Empty);
 
     private void Timeline_MarkersReset(object? sender, EventArgs e) => MarkersReset?.Invoke(this, EventArgs.Empty);
+
+    private void Timeline_SectionDragged(object? sender, VideoSectionDragModel drag) => SectionDragged?.Invoke(this, drag);
+
+    private void Timeline_SplitSectionRequested(object? sender, EventArgs e) => SplitSectionRequested?.Invoke(this, EventArgs.Empty);
 
     // The part right-clicked is selected already
     private void Timeline_SegmentDeleteRequested(object? sender, EventArgs e) => DeleteRequested?.Invoke(this, EventArgs.Empty);

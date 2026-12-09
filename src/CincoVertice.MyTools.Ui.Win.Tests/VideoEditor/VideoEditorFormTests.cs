@@ -1,6 +1,8 @@
 ﻿using System.Drawing;
 using System.Drawing.Imaging;
 using System.Windows.Forms;
+using CincoVertice.Common.WinApi.Libs;
+using CincoVertice.Common.WinApi.Libs.Enums;
 using CincoVertice.MyTools.Ui.VideoEditor.Models;
 using CincoVertice.MyTools.Ui.Win.Behaviors;
 using CincoVertice.MyTools.Ui.Win.Tests.JsonEditor;
@@ -106,6 +108,39 @@ public sealed class VideoEditorFormTests
     }
 
     [Fact]
+    public void Timeline_DraggingOnThePictures_SelectsASection_AndAClickDoesNot()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange
+            using var form = new VideoEditorForm { Size = new Size(1000, 600) };
+            form.Show();
+            VideoTimelineControl timeline = form.TimelineControl;
+            form.ShowSegments([new(S(0), S(10))], null);
+            form.ShowMarkers(new VideoMarkersModel(S(0), S(10)));
+            var sections = new List<VideoSectionDragModel>();
+            form.SectionDragged += (_, drag) => sections.Add(drag);
+            int strip = timeline.Strip.Top + timeline.Strip.Height / 2;
+            void Send(WM message, float x, nint buttons) =>
+                User32.SendMessage(timeline.Handle, (uint)message, buttons, (strip << 16) | ((int)x & 0xFFFF));
+
+            // Act: a click, then a drag from 2 s to 6 s
+            Send(WM.WM_LBUTTONDOWN, timeline.XOf(S(5)), 1);
+            Send(WM.WM_LBUTTONUP, timeline.XOf(S(5)), 0);
+            Send(WM.WM_LBUTTONDOWN, timeline.XOf(S(2)), 1);
+            Send(WM.WM_MOUSEMOVE, timeline.XOf(S(4)), 1);
+            Send(WM.WM_LBUTTONUP, timeline.XOf(S(6)), 0);
+
+            // Assert
+            Assert.Equal(2, sections.Count);
+            Assert.False(sections[0].IsDone);
+            Assert.True(sections[^1].IsDone);
+            Assert.InRange(sections[^1].From.TotalSeconds, 1.95, 2.05);
+            Assert.InRange(sections[^1].To.TotalSeconds, 5.95, 6.05);
+        });
+    }
+
+    [Fact]
     public void Timeline_RightClickMenus_SplitAtAMarker_AndDeleteThePartClicked()
     {
         StaThread.Run(() =>
@@ -119,6 +154,7 @@ public sealed class VideoEditorFormTests
             var raised = new List<string>();
             form.SplitAtMarkerRequested += (_, isStart) => raised.Add($"Split at {(isStart ? "start" : "end")}");
             form.CutShadedRequested += (_, _) => raised.Add("Cut");
+            form.SplitSectionRequested += (_, _) => raised.Add("Split both");
             form.SegmentSelected += (_, index) => raised.Add($"Select {index}");
             form.DeleteRequested += (_, _) => raised.Add("Delete");
             int strip = timeline.Strip.Top + timeline.Strip.Height / 2;
@@ -129,16 +165,20 @@ public sealed class VideoEditorFormTests
             markerItems.Single(item => item.Text == "&Split here").PerformClick();
             markerItems.Single(item => item.Text == "&Cut the shaded parts").PerformClick();
             ContextMenuStrip part = timeline.MenuAt(new Point((int)timeline.XOf(S(5)), strip))!;
-            part.Items[0].PerformClick();
+            ToolStripItem[] partItems = [.. part.Items.Cast<ToolStripItem>()];
+            partItems.Single(item => item.Text == "Split at &both ends of the selection").PerformClick();
+            partItems.Single(item => item.Text == "&Delete this part").PerformClick();
 
             // Assert
             Assert.NotSame(marker, part);
-            Assert.Equal(["Split at start", "Cut", "Select 1", "Delete"], raised);
+            Assert.Equal(["Split at start", "Cut", "Select 1", "Split both", "Delete"], raised);
 
-            // One part: nothing to delete, and nothing shaded to cut
+            // One part: nothing to delete, and nothing selected to split or cut
             form.ShowSegments([new(S(0), S(10))], null);
             form.ShowMarkers(new VideoMarkersModel(S(0), S(10)));
-            Assert.False(timeline.MenuAt(new Point((int)timeline.XOf(S(5)), strip))!.Items[0].Enabled);
+            Assert.All(
+                timeline.MenuAt(new Point((int)timeline.XOf(S(5)), strip))!.Items.Cast<ToolStripItem>(),
+                item => Assert.False(item.Enabled));
             ContextMenuStrip ends = timeline.MenuAt(new Point((int)timeline.XOf(S(0)) + 1, timeline.Strip.Top - 4))!;
             Assert.All(ends.Items.Cast<ToolStripItem>().Where(item => item is ToolStripMenuItem), item => Assert.False(item.Enabled));
         });

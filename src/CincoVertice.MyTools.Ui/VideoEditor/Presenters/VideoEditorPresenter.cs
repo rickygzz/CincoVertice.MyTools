@@ -101,6 +101,8 @@ public sealed class VideoEditorPresenter : IDisposable
         _view.SplitAtMarkerRequested += OnSplitAtMarkerRequested;
         _view.CutShadedRequested += OnCutShadedRequested;
         _view.MarkersReset += OnMarkersReset;
+        _view.SectionDragged += OnSectionDragged;
+        _view.SplitSectionRequested += OnSplitSectionRequested;
         _view.AddTextRequested += OnAddTextRequested;
         _view.TextSelected += OnTextSelected;
         _view.TextEditRequested += OnTextEditRequested;
@@ -415,6 +417,49 @@ public sealed class VideoEditorPresenter : IDisposable
             _selected = null;
             Commit(Edit with { Segments = VideoCuts.Split(_segments, time) });
         }
+    }
+
+    private void OnSectionDragged(object? sender, VideoSectionDragModel drag)
+    {
+        if (_video is null || IsExporting || Length < VideoCuts.MinLength)
+        {
+            return;
+        }
+
+        // Its ends in order, never shorter than a part can be
+        TimeSpan from = Clamp(drag.From < drag.To ? drag.From : drag.To, TimeSpan.Zero, Length);
+        TimeSpan to = Clamp(drag.From < drag.To ? drag.To : drag.From, TimeSpan.Zero, Length);
+
+        if (to - from < VideoCuts.MinLength)
+        {
+            to = from + VideoCuts.MinLength > Length ? Length : from + VideoCuts.MinLength;
+            from = to - VideoCuts.MinLength;
+        }
+
+        _markers = new VideoMarkersModel(from, to);
+        _view.ShowMarkers(_markers);
+
+        // The frame under the pointer
+        StopPlaying();
+        MoveTo(drag.To);
+    }
+
+    private void OnSplitSectionRequested(object? sender, EventArgs e)
+    {
+        if (_video is null || IsExporting || !_markers.IsShading(Length))
+        {
+            return;
+        }
+
+        // The end first: a split never moves the times before it
+        IReadOnlyList<VideoSegmentModel> split = VideoCuts.Split(VideoCuts.Split(_segments, _markers.End), _markers.Start);
+
+        // The section selected, so Delete or Speed takes it
+        _selected = VideoCuts.At(split, _markers.Start).Index;
+        _selectedText = null;
+        _selectedSound = null;
+        _selectedDrawing = null;
+        Commit(Edit with { Segments = split });
     }
 
     private void OnCutShadedRequested(object? sender, EventArgs e) => CutShaded();
