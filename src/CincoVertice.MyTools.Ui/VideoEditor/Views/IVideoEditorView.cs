@@ -33,6 +33,9 @@ public interface IVideoEditorView
     /// <summary>Raised with true for the start marker, false for the end one: the part there is split at it.</summary>
     event EventHandler<bool>? SplitAtMarkerRequested;
 
+    /// <summary>Raised with a time entered in the time bar: the start marker, the playhead or the end marker go there.</summary>
+    event EventHandler<VideoTimeEntryModel>? TimeEntered;
+
     /// <summary>Raised while a section is dragged across the pictures: the markers go to its ends.</summary>
     event EventHandler<VideoSectionDragModel>? SectionDragged;
 

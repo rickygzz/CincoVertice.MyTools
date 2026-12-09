@@ -6,7 +6,7 @@ The video you open is never changed: **Save as...** always writes a new file.
 
 ## Opening a video
 
-Click **Open...** (**Ctrl+O**), or drop a video file on the window. The editor opens what Windows plays: MP4 (H.264), MOV, WMV and AVI files usually work. Some formats, such as HEVC or WebM, need a video extension from the Microsoft Store; when a file can't be opened, a message says why.
+Click **Open...** (**Ctrl+O**), or drop a video file on the window. The Open dialog starts in the folder of the video opened last, in any editor window, even after a restart; **Add sound...** does the same for sounds. The editor opens what Windows plays: MP4 (H.264), MOV, WMV and AVI files usually work. Some formats, such as HEVC or WebM, need a video extension from the Microsoft Store; when a file can't be opened, a message says why.
 
 The window shows the frame at the playhead, the timeline under it, and the status bar at the bottom: the playhead's time, the length of what's kept and, once you've cut something, how many parts are left of how long a video.
 
@@ -17,6 +17,7 @@ The timeline shows the parts kept, one after the other, across its whole width, 
 - **Move the playhead:** click on the timeline, or drag along the ruler (the times above the pictures) to look through the video. **Left** and **Right** move one frame, **Shift+Left** and **Shift+Right** one second, and **Home** and **End** go to the start and the end.
 - **Play:** **Play** (**Space**) plays from the playhead, only the parts kept, and stops at the end; again to pause. It plays smoothly, with the sound: the video's own at its volume and the sounds added, and the texts over the picture. Clicking on the timeline or stepping while it plays goes on playing from there; a change, such as a split, goes on playing what is made now.
 - **Select a part:** click it. The part selected has a yellow border.
+- **Time bar:** above the timeline, three boxes give the times of the start marker, the playhead and the end marker. Type a time (seconds such as `65.5`, `1:05.25`, or `1:02:05`) and press **Enter**, or use the arrows or **Up** and **Down** to move it one frame at a time. What you type is brought inside the video and never past the other marker. While you type in a box, the editor's one-key shortcuts (such as **S** and **Space**) are the box's. **View > Time bar** hides it or shows it again.
 
 ## Cutting
 

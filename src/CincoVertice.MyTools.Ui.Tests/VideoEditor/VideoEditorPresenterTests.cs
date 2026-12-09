@@ -310,6 +310,39 @@ public sealed class VideoEditorPresenterTests
     }
 
     [Fact]
+    public async Task TimeEntered_MovesTheMarkerOrThePlayhead_AsIfDragged()
+    {
+        // Arrange
+        await OpenTenSeconds();
+
+        // Act
+        _view.EnterTime(VideoTimeField.Start, S(2.5));
+        _view.EnterTime(VideoTimeField.End, S(8));
+        _view.EnterTime(VideoTimeField.Playhead, S(4));
+
+        // Assert
+        Assert.Equal(new VideoMarkersModel(S(2.5), S(8)), _view.Markers);
+        Assert.Equal(S(4), _view.Playhead);
+        Assert.Equal(S(4), _source.Frames[^1]);
+    }
+
+    [Fact]
+    public async Task TimeEntered_PastTheOtherMarkerOrTheEnd_IsBroughtBack()
+    {
+        // Arrange
+        await OpenTenSeconds();
+        _view.EnterTime(VideoTimeField.End, S(5));
+
+        // Act
+        _view.EnterTime(VideoTimeField.Start, S(9));
+        _view.EnterTime(VideoTimeField.Playhead, S(99));
+
+        // Assert
+        Assert.Equal(new VideoMarkersModel(S(5) - VideoCuts.MinLength, S(5)), _view.Markers);
+        Assert.Equal(S(10), _view.Playhead);
+    }
+
+    [Fact]
     public async Task MarkersReset_PutsThemBackAtTheEnds()
     {
         // Arrange
@@ -615,6 +648,52 @@ public sealed class VideoEditorPresenterTests
         // Assert
         Assert.Equal(VideoPath, _view.Video!.Path);
         Assert.Equal(2, _view.Segments.Count);
+    }
+
+    [Fact]
+    public async Task Folders_AreKept_SoAnotherWindowStartsInTheFolderOfTheVideoOpenedLast()
+    {
+        // Arrange: a video and a sound opened in one window
+        var store = new MemorySettingsStore();
+        var first = new VideoEditorPresenter(_view, _source, store);
+        first.Start();
+        await first.OpenAsync(@"C:\Clips\b.mp4");
+        _view.RaiseAddSoundRequested();
+        await Task.Yield();
+
+        // Act: another window, as after a restart
+        var otherView = new FakeView { OpenPath = null, SoundPath = null };
+        var other = new VideoEditorPresenter(otherView, new FakeSource(), store);
+        other.Start();
+        otherView.RaiseOpenRequested();
+
+        // Assert
+        Assert.Equal(new VideoEditorSettingsModel(@"C:\Clips", @"C:\Music"), store.Saved);
+        Assert.Equal(@"C:\Clips", otherView.OpenAsked);
+    }
+
+    [Fact]
+    public async Task Folders_SavingOneKeepsTheOtherAsSavedByAnotherWindow()
+    {
+        // Arrange: a sound folder saved by another window
+        var store = new MemorySettingsStore { Saved = new VideoEditorSettingsModel(@"C:\Old", @"C:\Sounds") };
+        var presenter = new VideoEditorPresenter(_view, _source, store);
+        presenter.Start();
+
+        // Act
+        await presenter.OpenAsync(@"C:\Clips\b.mp4");
+
+        // Assert
+        Assert.Equal(new VideoEditorSettingsModel(@"C:\Clips", @"C:\Sounds"), store.Saved);
+    }
+
+    private sealed class MemorySettingsStore : IVideoEditorSettingsStore
+    {
+        public VideoEditorSettingsModel? Saved { get; set; }
+
+        public VideoEditorSettingsModel? Load() => Saved;
+
+        public void Save(VideoEditorSettingsModel settings) => Saved = settings;
     }
 
     [Fact]
@@ -1286,6 +1365,11 @@ public sealed class VideoEditorPresenterTests
         public event EventHandler<VideoSectionDragModel>? SectionDragged;
 
         public event EventHandler? SplitSectionRequested;
+
+        public event EventHandler<VideoTimeEntryModel>? TimeEntered;
+
+        public void EnterTime(VideoTimeField field, TimeSpan time) =>
+            TimeEntered?.Invoke(this, new VideoTimeEntryModel(field, time));
 
         public void DragSection(TimeSpan from, TimeSpan to, bool isDone = true) =>
             SectionDragged?.Invoke(this, new VideoSectionDragModel(from, to, isDone));

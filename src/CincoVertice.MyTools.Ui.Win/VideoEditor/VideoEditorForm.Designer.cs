@@ -56,10 +56,111 @@ partial class VideoEditorForm
         NoticeLabel = new ToolStripStatusLabel();
         PlaybackTimer = new System.Windows.Forms.Timer(components);
         NoticeTimer = new System.Windows.Forms.Timer(components);
+        MainMenu = new MenuStrip();
+        ViewMenu = new ToolStripMenuItem();
+        TimeBarItem = new ToolStripMenuItem();
+        TimeBar = new FlowLayoutPanel();
+        StartLabel = new Label();
+        StartBox = new VideoTimeBox();
+        PlayheadLabel = new Label();
+        PlayheadBox = new VideoTimeBox();
+        EndLabel = new Label();
+        EndBox = new VideoTimeBox();
+        MainMenu.SuspendLayout();
+        TimeBar.SuspendLayout();
+        ((System.ComponentModel.ISupportInitialize)StartBox).BeginInit();
+        ((System.ComponentModel.ISupportInitialize)PlayheadBox).BeginInit();
+        ((System.ComponentModel.ISupportInitialize)EndBox).BeginInit();
         Tools.SuspendLayout();
         ((System.ComponentModel.ISupportInitialize)FrameBox).BeginInit();
         StatusBar.SuspendLayout();
         SuspendLayout();
+        //
+        // MainMenu
+        //
+        MainMenu.Items.AddRange(new ToolStripItem[] { ViewMenu });
+        MainMenu.Name = "MainMenu";
+        MainMenu.TabIndex = 5;
+        //
+        // ViewMenu
+        //
+        ViewMenu.DropDownItems.AddRange(new ToolStripItem[] { TimeBarItem });
+        ViewMenu.Name = "ViewMenu";
+        ViewMenu.Text = "&View";
+        //
+        // TimeBarItem
+        //
+        TimeBarItem.Checked = true;
+        TimeBarItem.CheckOnClick = true;
+        TimeBarItem.CheckState = CheckState.Checked;
+        TimeBarItem.Name = "TimeBarItem";
+        TimeBarItem.Text = "&Time bar (start, playhead and end)";
+        TimeBarItem.CheckedChanged += TimeBarItem_CheckedChanged;
+        //
+        // TimeBar: the markers and the playhead as times, above the timeline
+        //
+        TimeBar.AutoSize = true;
+        TimeBar.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        TimeBar.BackColor = Color.FromArgb(32, 32, 32);
+        TimeBar.Controls.Add(StartLabel);
+        TimeBar.Controls.Add(StartBox);
+        TimeBar.Controls.Add(PlayheadLabel);
+        TimeBar.Controls.Add(PlayheadBox);
+        TimeBar.Controls.Add(EndLabel);
+        TimeBar.Controls.Add(EndBox);
+        TimeBar.Dock = DockStyle.Bottom;
+        TimeBar.ForeColor = Color.Gainsboro;
+        TimeBar.Name = "TimeBar";
+        TimeBar.Padding = new Padding(9, 4, 9, 2);
+        TimeBar.TabIndex = 4;
+        TimeBar.WrapContents = false;
+        //
+        // StartLabel (anchored left only, so the row centers it)
+        //
+        StartLabel.Anchor = AnchorStyles.Left;
+        StartLabel.AutoSize = true;
+        StartLabel.Name = "StartLabel";
+        StartLabel.Text = "St&art:";
+        //
+        // StartBox
+        //
+        StartBox.Anchor = AnchorStyles.Left;
+        StartBox.Margin = new Padding(3, 3, 18, 3);
+        StartBox.Name = "StartBox";
+        StartBox.Size = new Size(96, 23);
+        StartBox.TabIndex = 0;
+        StartBox.TimeEntered += StartBox_TimeEntered;
+        //
+        // PlayheadLabel
+        //
+        PlayheadLabel.Anchor = AnchorStyles.Left;
+        PlayheadLabel.AutoSize = true;
+        PlayheadLabel.Name = "PlayheadLabel";
+        PlayheadLabel.Text = "&Playhead:";
+        //
+        // PlayheadBox
+        //
+        PlayheadBox.Anchor = AnchorStyles.Left;
+        PlayheadBox.Margin = new Padding(3, 3, 18, 3);
+        PlayheadBox.Name = "PlayheadBox";
+        PlayheadBox.Size = new Size(96, 23);
+        PlayheadBox.TabIndex = 1;
+        PlayheadBox.TimeEntered += PlayheadBox_TimeEntered;
+        //
+        // EndLabel
+        //
+        EndLabel.Anchor = AnchorStyles.Left;
+        EndLabel.AutoSize = true;
+        EndLabel.Name = "EndLabel";
+        EndLabel.Text = "&End:";
+        //
+        // EndBox
+        //
+        EndBox.Anchor = AnchorStyles.Left;
+        EndBox.Name = "EndBox";
+        EndBox.Size = new Size(96, 23);
+        EndBox.TabIndex = 2;
+        EndBox.TimeEntered += EndBox_TimeEntered;
         //
         // Tools
         //
@@ -273,12 +374,15 @@ partial class VideoEditorForm
         AllowDrop = true;
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(1000, 620);
+        ClientSize = new Size(1000, 680);
         Controls.Add(FrameBox);
+        Controls.Add(TimeBar);
         Controls.Add(Timeline);
         Controls.Add(StatusBar);
         Controls.Add(Tools);
+        Controls.Add(MainMenu);
         KeyPreview = true;
+        MainMenuStrip = MainMenu;
         MinimumSize = new Size(560, 400);
         Name = "VideoEditorForm";
         StartPosition = FormStartPosition.Manual;
@@ -287,6 +391,13 @@ partial class VideoEditorForm
         DragEnter += VideoEditorForm_DragEnter;
         FormClosing += VideoEditorForm_FormClosing;
         FormClosed += VideoEditorForm_FormClosed;
+        MainMenu.ResumeLayout(false);
+        MainMenu.PerformLayout();
+        ((System.ComponentModel.ISupportInitialize)StartBox).EndInit();
+        ((System.ComponentModel.ISupportInitialize)PlayheadBox).EndInit();
+        ((System.ComponentModel.ISupportInitialize)EndBox).EndInit();
+        TimeBar.ResumeLayout(false);
+        TimeBar.PerformLayout();
         Tools.ResumeLayout(false);
         Tools.PerformLayout();
         ((System.ComponentModel.ISupportInitialize)FrameBox).EndInit();
@@ -324,4 +435,14 @@ partial class VideoEditorForm
     private ToolStripStatusLabel NoticeLabel;
     private System.Windows.Forms.Timer PlaybackTimer;
     private System.Windows.Forms.Timer NoticeTimer;
+    private MenuStrip MainMenu;
+    private ToolStripMenuItem ViewMenu;
+    private ToolStripMenuItem TimeBarItem;
+    private FlowLayoutPanel TimeBar;
+    private Label StartLabel;
+    private VideoTimeBox StartBox;
+    private Label PlayheadLabel;
+    private VideoTimeBox PlayheadBox;
+    private Label EndLabel;
+    private VideoTimeBox EndBox;
 }

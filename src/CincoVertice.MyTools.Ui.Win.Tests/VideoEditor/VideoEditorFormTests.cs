@@ -108,6 +108,71 @@ public sealed class VideoEditorFormTests
     }
 
     [Fact]
+    public void TimeBar_ShowsTheMarkersAndPlayhead_AndRaisesWhatIsTypedOrStepped()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange: markers before the parts, as the presenter sends them when a video opens
+            using var form = new VideoEditorForm { Size = new Size(1000, 700) };
+            form.Show();
+            var entered = new List<VideoTimeEntryModel>();
+            form.TimeEntered += (_, entry) => entered.Add(entry);
+            form.ShowVideo(_video);
+            form.ShowMarkers(new VideoMarkersModel(S(0), S(10)));
+            form.ShowSegments([new(S(0), S(10))], null);
+            form.ShowPlayhead(S(3.5));
+
+            // Assert: shown, nothing raised for it
+            Assert.Equal("0:00.00", form.StartTimeBox.Text);
+            Assert.Equal("0:03.50", form.PlayheadTimeBox.Text);
+            Assert.Equal("0:10.00", form.EndTimeBox.Text);
+            Assert.Empty(entered);
+
+            // Act: typed, then a frame up (25 a second), then over the end
+            form.StartTimeBox.Type("0:02");
+            form.PlayheadTimeBox.UpButton();
+            form.EndTimeBox.Type("75");
+
+            // Assert
+            Assert.Equal(
+                [
+                    new VideoTimeEntryModel(VideoTimeField.Start, S(2)),
+                    new VideoTimeEntryModel(VideoTimeField.Playhead, S(3.54)),
+                    new VideoTimeEntryModel(VideoTimeField.End, S(10)),
+                ],
+                entered);
+        });
+    }
+
+    [Fact]
+    public void TimeBar_TheViewMenuHidesIt_AndTypingInItIsntAShortcut()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange
+            using var form = new VideoEditorForm { Size = new Size(1000, 700) };
+            form.Show();
+            form.ShowVideo(_video);
+            form.ShowSegments([new(S(0), S(10))], null);
+            var raised = new List<string>();
+            form.SplitRequested += (_, _) => raised.Add("Split");
+
+            // Act: S typed in a time box, then in the window
+            form.EndTimeBox.Focus();
+            form.Press(Keys.S);
+            form.TimelineControl.Focus();
+            form.Press(Keys.S);
+            form.TimeBarMenuItem.PerformClick();
+
+            // Assert
+            Assert.Equal(["Split"], raised);
+            Assert.False(form.EndTimeBox.Parent!.Visible);
+            form.TimeBarMenuItem.PerformClick();
+            Assert.True(form.EndTimeBox.Parent!.Visible);
+        });
+    }
+
+    [Fact]
     public void Timeline_DraggingOnThePictures_SelectsASection_AndAClickDoesNot()
     {
         StaThread.Run(() =>

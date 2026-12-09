@@ -288,6 +288,54 @@ public static class VideoCuts
             : $"{seconds / 60}:{seconds % 60:00}.{tenths % 10}";
     }
 
+    /// <summary>A time to the hundredth, as the time boxes write it: 1:05.25, or 1:02:05.25 from an hour.</summary>
+    public static string FormatPrecise(TimeSpan time)
+    {
+        long hundredths = (long)Math.Round(Math.Max(0, time.Ticks) / (double)(TimeSpan.TicksPerSecond / 100));
+        long seconds = hundredths / 100;
+
+        return seconds >= 3600
+            ? $"{seconds / 3600}:{seconds / 60 % 60:00}:{seconds % 60:00}.{hundredths % 100:00}"
+            : $"{seconds / 60}:{seconds % 60:00}.{hundredths % 100:00}";
+    }
+
+    /// <summary>
+    ///     Reads a time as typed: seconds (65.5), minutes and seconds (1:05.5) or hours too (1:02:05); a comma for the
+    ///     point too. False for anything else, or a time below zero.
+    /// </summary>
+    public static bool TryParse(string? text, out TimeSpan time)
+    {
+        time = TimeSpan.Zero;
+        string[] parts = (text ?? string.Empty).Trim().Replace(',', '.').Split(':');
+
+        if (parts.Length > 3 || parts.Any(part => part.Length == 0))
+        {
+            return false;
+        }
+
+        double total = 0;
+
+        for (int index = 0; index < parts.Length; index++)
+        {
+            bool isLast = index == parts.Length - 1;
+            System.Globalization.NumberStyles style = isLast
+                ? System.Globalization.NumberStyles.AllowDecimalPoint
+                : System.Globalization.NumberStyles.None;
+
+            if (!double.TryParse(parts[index], style, System.Globalization.CultureInfo.InvariantCulture, out double value)
+                || (index > 0 && value >= 60))
+            {
+                return false;
+            }
+
+            total = total * 60 + value;
+        }
+
+        time = TimeSpan.FromSeconds(total);
+
+        return true;
+    }
+
     private static TimeSpan Max(TimeSpan first, TimeSpan second) => first > second ? first : second;
 
     private static TimeSpan Min(TimeSpan first, TimeSpan second) => first < second ? first : second;

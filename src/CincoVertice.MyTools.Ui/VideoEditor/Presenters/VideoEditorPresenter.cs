@@ -30,6 +30,7 @@ public sealed class VideoEditorPresenter : IDisposable
 
     private readonly IVideoEditorView _view;
     private readonly IVideoSource _source;
+    private readonly IVideoEditorSettingsStore? _settings;
     private readonly Stack<VideoEditModel> _undo = new();
     private readonly Stack<VideoEditModel> _redo = new();
     private readonly List<VideoThumbnailModel> _thumbnails = [];
@@ -70,10 +71,12 @@ public sealed class VideoEditorPresenter : IDisposable
     private string _openFolder = string.Empty;
     private string _soundFolder = string.Empty;
 
-    public VideoEditorPresenter(IVideoEditorView view, IVideoSource source)
+    /// <param name="settings">Keeps the folders opened from last, across windows and restarts; none in tests by default.</param>
+    public VideoEditorPresenter(IVideoEditorView view, IVideoSource source, IVideoEditorSettingsStore? settings = null)
     {
         _view = view;
         _source = source;
+        _settings = settings;
     }
 
     private TimeSpan Length => VideoCuts.LengthOf(_segments);
@@ -102,6 +105,7 @@ public sealed class VideoEditorPresenter : IDisposable
         _view.CutShadedRequested += OnCutShadedRequested;
         _view.MarkersReset += OnMarkersReset;
         _view.SectionDragged += OnSectionDragged;
+        _view.TimeEntered += OnTimeEntered;
         _view.SplitSectionRequested += OnSplitSectionRequested;
         _view.AddTextRequested += OnAddTextRequested;
         _view.TextSelected += OnTextSelected;
@@ -162,6 +166,7 @@ public sealed class VideoEditorPresenter : IDisposable
         int opened = ++_opened;
         _video = video;
         _openFolder = Path.GetDirectoryName(path) ?? string.Empty;
+        SaveFolders(openFolder: _openFolder);
         _segments = VideoCuts.Whole(video.Duration);
         _texts = [];
         _sounds = [];
@@ -230,8 +235,32 @@ public sealed class VideoEditorPresenter : IDisposable
         }
     }
 
+    // The folders saved last, by this window or another: the dialogs start there
+    private void ReadFolders()
+    {
+        if (_settings?.Load() is VideoEditorSettingsModel saved)
+        {
+            _openFolder = saved.OpenFolder.Length > 0 ? saved.OpenFolder : _openFolder;
+            _soundFolder = saved.SoundFolder.Length > 0 ? saved.SoundFolder : _soundFolder;
+        }
+    }
+
+    // One folder saved, the other as saved last, so a window never puts back another's older one
+    private void SaveFolders(string? openFolder = null, string? soundFolder = null)
+    {
+        if (_settings is null)
+        {
+            return;
+        }
+
+        VideoEditorSettingsModel saved = _settings.Load() ?? new VideoEditorSettingsModel(string.Empty, string.Empty);
+        _settings.Save(new VideoEditorSettingsModel(openFolder ?? saved.OpenFolder, soundFolder ?? saved.SoundFolder));
+    }
+
     private async void OnOpenRequested(object? sender, EventArgs e)
     {
+        ReadFolders();
+
         if (_view.AskOpenPath(_openFolder) is string path)
         {
             await OpenAsync(path);
@@ -419,6 +448,19 @@ public sealed class VideoEditorPresenter : IDisposable
         }
     }
 
+    // A marker typed in goes there as if dragged; the playhead, as if clicked
+    private void OnTimeEntered(object? sender, VideoTimeEntryModel entry)
+    {
+        if (entry.Field == VideoTimeField.Playhead)
+        {
+            MoveTo(entry.Time);
+        }
+        else
+        {
+            OnMarkerMoved(sender, new VideoMarkerDragModel(entry.Field == VideoTimeField.Start, entry.Time, IsDone: true));
+        }
+    }
+
     private void OnSectionDragged(object? sender, VideoSectionDragModel drag)
     {
         if (_video is null || IsExporting || Length < VideoCuts.MinLength)
@@ -516,6 +558,7 @@ public sealed class VideoEditorPresenter : IDisposable
         }
 
         StopPlaying();
+        ReadFolders();
 
         if (_view.AskSoundPath(_soundFolder.Length > 0 ? _soundFolder : _openFolder) is not string path)
         {
@@ -542,6 +585,7 @@ public sealed class VideoEditorPresenter : IDisposable
         }
 
         _soundFolder = Path.GetDirectoryName(path) ?? string.Empty;
+        SaveFolders(soundFolder: _soundFolder);
         _selected = null;
         _selectedText = null;
         _selectedSound = _sounds.Count;

@@ -23,6 +23,41 @@ public sealed class VideoCutsTests
         Assert.Equal([Part(7, 9)], VideoCuts.Between(_twoParts, S(5), S(7)));
     }
 
+    [Theory]
+    [InlineData(0, "0:00.00")]
+    [InlineData(65.25, "1:05.25")]
+    [InlineData(3725.5, "1:02:05.50")]
+    [InlineData(1.996, "0:02.00")]
+    public void FormatPrecise_WritesHundredths(double seconds, string expected)
+    {
+        Assert.Equal(expected, VideoCuts.FormatPrecise(S(seconds)));
+    }
+
+    [Theory]
+    [InlineData("65.5", 65.5)]
+    [InlineData("1:05.25", 65.25)]
+    [InlineData(" 1:05,25 ", 65.25)]
+    [InlineData("1:02:05", 3725)]
+    [InlineData("0:07", 7)]
+    public void TryParse_ReadsSecondsMinutesAndHours(string text, double seconds)
+    {
+        Assert.True(VideoCuts.TryParse(text, out TimeSpan time));
+        Assert.Equal(S(seconds), time);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("abc")]
+    [InlineData("-3")]
+    [InlineData("1:75")]
+    [InlineData("1:2:3:4")]
+    [InlineData("1.5:00")]
+    [InlineData("1::05")]
+    public void TryParse_RefusesWhatIsntATime(string text)
+    {
+        Assert.False(VideoCuts.TryParse(text, out _));
+    }
+
     [Fact]
     public void Between_TheWholeLength_IsTheSameList()
     {

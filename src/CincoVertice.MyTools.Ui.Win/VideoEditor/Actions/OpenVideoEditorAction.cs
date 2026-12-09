@@ -1,5 +1,6 @@
 ﻿using CincoVertice.MyTools.Ui.Help.Services;
 using CincoVertice.MyTools.Ui.VideoEditor.Presenters;
+using CincoVertice.MyTools.Ui.VideoEditor.Services;
 using CincoVertice.MyTools.Ui.Win.Behaviors;
 using CincoVertice.MyTools.Ui.Win.Help.Services;
 using CincoVertice.MyTools.Ui.Win.Shell.Actions;
@@ -20,6 +21,8 @@ public sealed class OpenVideoEditorAction : IAppAction
     private readonly HelpWindowService _help;
     private readonly RecordingSettingsService _recordingSettings;
     private readonly VideoDrawingEditor _drawingEditor;
+    private readonly JsonFileVideoEditorSettingsStore _settings =
+        new(Path.Combine(AppContext.BaseDirectory, "config", "videoeditor.json"));
 
     public OpenVideoEditorAction(
         AppIconService appIcon,
@@ -45,7 +48,8 @@ public sealed class OpenVideoEditorAction : IAppAction
         var form = new VideoEditorForm(_drawingEditor) { Icon = _appIcon.Current };
         var presenter = new VideoEditorPresenter(
             form,
-            new WindowsVideoSource(() => _recordingSettings.Load().Settings));
+            new WindowsVideoSource(() => _recordingSettings.Load().Settings),
+            _settings);
 
         form.FormClosed += (_, _) => presenter.Dispose();
         _help.OpenOnF1(form, () => HelpTopics.VideoEditor);

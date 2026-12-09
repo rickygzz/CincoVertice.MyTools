@@ -25,6 +25,8 @@ public partial class VideoEditorForm : Form, IVideoEditorView
     private static readonly object _playbackTag = new();
 
     private bool _hasVideo;
+    private double _framesPerSecond = 30;
+    private VideoMarkersModel _markers = new(TimeSpan.Zero, TimeSpan.Zero);
     private bool _canPlay;
     private bool _isExporting;
     private bool _canAddText;
@@ -108,6 +110,8 @@ public partial class VideoEditorForm : Form, IVideoEditorView
 
     public event EventHandler? SplitSectionRequested;
 
+    public event EventHandler<VideoTimeEntryModel>? TimeEntered;
+
     public event EventHandler? AddTextRequested;
 
     public event EventHandler<int?>? TextSelected;
@@ -153,6 +157,15 @@ public partial class VideoEditorForm : Form, IVideoEditorView
         return ProcessCmdKey(ref message, keyData);
     }
 
+    /// <summary>The time bar's boxes and its View menu item; for the tests.</summary>
+    internal VideoTimeBox StartTimeBox => StartBox;
+
+    internal VideoTimeBox PlayheadTimeBox => PlayheadBox;
+
+    internal VideoTimeBox EndTimeBox => EndBox;
+
+    internal ToolStripMenuItem TimeBarMenuItem => TimeBarItem;
+
     /// <summary>A drag with the left button over the picture; for the tests.</summary>
     internal void DragOnPicture(Point from, Point to)
     {
@@ -167,6 +180,8 @@ public partial class VideoEditorForm : Form, IVideoEditorView
     {
         _hasVideo = video is not null;
         _videoSize = video is null ? Size.Empty : new Size(video.Width, video.Height);
+        _framesPerSecond = video?.FramesPerSecond ?? 30;
+        StartBox.Enabled = PlayheadBox.Enabled = EndBox.Enabled = video is not null;
         Timeline.Aspect = video is null ? 16f / 9 : (float)video.Width / Math.Max(1, video.Height);
 
         if (video is null)
@@ -177,8 +192,23 @@ public partial class VideoEditorForm : Form, IVideoEditorView
         FrameBox.Invalidate();
     }
 
-    public void ShowSegments(IReadOnlyList<VideoSegmentModel> segments, int? selected) =>
+    public void ShowSegments(IReadOnlyList<VideoSegmentModel> segments, int? selected)
+    {
         Timeline.ShowSegments(segments, selected);
+
+        // The time boxes go up to the end, a frame per step
+        TimeSpan length = VideoCuts.LengthOf(segments);
+
+        foreach (VideoTimeBox box in (VideoTimeBox[])[StartBox, PlayheadBox, EndBox])
+        {
+            box.ShowLimits(length, _framesPerSecond);
+        }
+
+        // Shown again within the new limits: the markers may have come first
+        StartBox.ShowTime(_markers.Start);
+        PlayheadBox.ShowTime(_playhead);
+        EndBox.ShowTime(_markers.End);
+    }
 
     public void ShowTexts(IReadOnlyList<VideoTextModel> texts, int? selected)
     {
@@ -195,6 +225,7 @@ public partial class VideoEditorForm : Form, IVideoEditorView
             || !VideoDrawings.VisibleAt(_drawings, time).SequenceEqual(VideoDrawings.VisibleAt(_drawings, _playhead));
         _playhead = time;
         Timeline.ShowPlayhead(time);
+        PlayheadBox.ShowTime(time);
 
         if (isOther)
         {
@@ -284,7 +315,13 @@ public partial class VideoEditorForm : Form, IVideoEditorView
 
     public void ShowSounds(IReadOnlyList<VideoSoundModel> sounds, int? selected) => Timeline.ShowSounds(sounds, selected);
 
-    public void ShowMarkers(VideoMarkersModel markers) => Timeline.ShowMarkers(markers);
+    public void ShowMarkers(VideoMarkersModel markers)
+    {
+        Timeline.ShowMarkers(markers);
+        _markers = markers;
+        StartBox.ShowTime(markers.Start);
+        EndBox.ShowTime(markers.End);
+    }
 
     public void ShowDrawings(IReadOnlyList<VideoDrawingModel> drawings, int? selected)
     {
@@ -485,7 +522,8 @@ public partial class VideoEditorForm : Form, IVideoEditorView
                 return true;
         }
 
-        if (!_hasVideo)
+        // Typing in a time box: its keys are its own, Ctrl's still the window's
+        if (!_hasVideo || TimeBar.ContainsFocus || (ActiveControl is Control active && TimeBar.Contains(active)))
         {
             return base.ProcessCmdKey(ref msg, keyData);
         }
@@ -613,6 +651,17 @@ public partial class VideoEditorForm : Form, IVideoEditorView
     private void Timeline_SectionDragged(object? sender, VideoSectionDragModel drag) => SectionDragged?.Invoke(this, drag);
 
     private void Timeline_SplitSectionRequested(object? sender, EventArgs e) => SplitSectionRequested?.Invoke(this, EventArgs.Empty);
+
+    private void StartBox_TimeEntered(object? sender, TimeSpan time) =>
+        TimeEntered?.Invoke(this, new VideoTimeEntryModel(VideoTimeField.Start, time));
+
+    private void PlayheadBox_TimeEntered(object? sender, TimeSpan time) =>
+        TimeEntered?.Invoke(this, new VideoTimeEntryModel(VideoTimeField.Playhead, time));
+
+    private void EndBox_TimeEntered(object? sender, TimeSpan time) =>
+        TimeEntered?.Invoke(this, new VideoTimeEntryModel(VideoTimeField.End, time));
+
+    private void TimeBarItem_CheckedChanged(object? sender, EventArgs e) => TimeBar.Visible = TimeBarItem.Checked;
 
     // The part right-clicked is selected already
     private void Timeline_SegmentDeleteRequested(object? sender, EventArgs e) => DeleteRequested?.Invoke(this, EventArgs.Empty);
