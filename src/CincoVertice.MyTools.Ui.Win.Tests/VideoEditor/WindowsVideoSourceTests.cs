@@ -62,6 +62,24 @@ public sealed class WindowsVideoSourceTests : IDisposable
     }
 
     [Fact]
+    public async Task Frames_PastTheEnd_AreTheLastOne_NotAnError()
+    {
+        // Arrange: Windows refuses a picture outside the composition with an ArgumentException
+        await WriteColorsAsync(Input);
+        using var source = new WindowsVideoSource(() => RecordingSettingsModel.Default);
+        VideoInfoModel video = await source.OpenAsync(Input);
+
+        // Act
+        IReadOnlyList<byte[]> pictures = await source.FramesAtAsync([video.Duration + TimeSpan.FromSeconds(30)], 60);
+        using Bitmap last = ImageOf(await source.FrameAtAsync(video.Duration + TimeSpan.FromSeconds(30), 320, 240));
+
+        // Assert: the last color, blue
+        using Bitmap small = ImageOf(pictures.Single());
+        AssertNear(Color.Blue, small.GetPixel(small.Width / 2, 30));
+        AssertNear(Color.Blue, last.GetPixel(160, 120));
+    }
+
+    [Fact]
     public async Task Open_AFileThatIsntAVideo_SaysSo()
     {
         // Arrange

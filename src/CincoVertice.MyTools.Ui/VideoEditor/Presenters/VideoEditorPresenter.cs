@@ -771,10 +771,10 @@ public sealed class VideoEditorPresenter : IDisposable
             return;
         }
 
-        // From the start again once at the end
-        if (_playhead >= Length)
+        // Only between the markers: from the start marker when the playhead is outside them or at the end one
+        if (_playhead < _markers.Start || _playhead >= _markers.End)
         {
-            _playhead = TimeSpan.Zero;
+            _playhead = _markers.Start;
         }
 
         StartPlaying();
@@ -794,6 +794,16 @@ public sealed class VideoEditorPresenter : IDisposable
         if (playback.TakeFrame() is VideoFrameModel frame)
         {
             _view.ShowPlaybackFrame(frame);
+        }
+
+        // Stops at the end marker, on its frame
+        if (_playhead >= _markers.End && playback.Problem is null)
+        {
+            StopPlaying();
+            _playhead = _markers.End;
+            ShowAll();
+
+            return;
         }
 
         if (playback.IsEnded)
@@ -1013,7 +1023,12 @@ public sealed class VideoEditorPresenter : IDisposable
 
         _playhead = time < TimeSpan.Zero ? TimeSpan.Zero : time > Length ? Length : time;
 
-        // Playing goes on from the playhead, wherever it was put
+        // Playing goes on from the playhead, between the markers; put outside them, it stops there
+        if (IsPlaying && (_playhead < _markers.Start || _playhead >= _markers.End))
+        {
+            StopPlaying();
+        }
+
         _playback?.Seek(_playhead);
         ShowAll();
     }

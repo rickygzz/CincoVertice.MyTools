@@ -22,7 +22,7 @@ The timeline shows the parts kept, one after the other, across its whole width, 
 
 - **Split** (**S**) cuts the part at the playhead in two, there. Put the playhead on the first frame you want to cut away, split, then put it on the first frame you want to keep and split again: the part between is now a part of its own.
 - **Delete** (**Delete**) takes out the part selected, or, with none selected, the part at the playhead. The last part can't be deleted. With a text, a drawing or a sound selected, it deletes that instead. You can also right-click a part and choose **Delete this part**.
-- **Start and end markers:** the two blue markers, at the start and the end of the timeline, mark what you keep. Drag one in by its flag on the ruler, or by its line once it's moved in: what's outside the markers is shaded, and the window shows the frame the marker is on. Nothing is cut yet. Right-click a marker for:
+- **Start and end markers:** the two blue markers, at the start and the end of the timeline, mark what you keep. Drag one in by its flag on the ruler, or by its line once it's moved in: what's outside the markers is shaded, and the window shows the frame the marker is on. Nothing is cut yet, but **Play** plays only between the markers: from the start marker (or from the playhead, when it's between them), stopping at the end marker. Clicking outside them while it plays stops there. Right-click a marker for:
   - **Split here**, which splits the part at the marker, so the shaded piece becomes a part of its own that you can right-click and delete. The other marker stays where it was.
   - **Cut the shaded parts**, which keeps only what's between the markers, as one step to undo.
   - **Put the markers back at the ends**.

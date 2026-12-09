@@ -200,6 +200,42 @@ public sealed class VideoEditorFormTests
         });
     }
 
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(1.25f)]
+    [InlineData(1.5f)]
+    public void TextWindow_ScaledForAMonitor_HasNoRowOverAnother(float scale)
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange: as WinForms rescales it on a monitor at this scaling
+            VideoTextModel text = new("Hola", S(1), S(4), 0.3, 0.2, 0.07, "#FFFFFF", true);
+            using var form = new VideoTextForm(text, isNew: true);
+            form.Show();
+            form.Scale(new SizeF(scale, scale));
+            form.PerformLayout();
+            Rectangle BoundsOf(string name) =>
+                form.RectangleToClient(form.Controls.Find(name, true).Single().RectangleToScreen(
+                    form.Controls.Find(name, true).Single().ClientRectangle));
+
+            // Act
+            Rectangle[] rows =
+            [
+                BoundsOf("TextLabel"), BoundsOf("WordsBox"), BoundsOf("StylePanel"), BoundsOf("BackgroundBox"),
+                BoundsOf("ButtonsPanel"),
+            ];
+
+            // Assert: each below the one before, all inside the window
+            for (int index = 1; index < rows.Length; index++)
+            {
+                Assert.True(rows[index].Top >= rows[index - 1].Bottom, $"Row {index} overlaps row {index - 1} at {scale}");
+            }
+
+            Assert.True(rows[^1].Bottom <= form.ClientSize.Height);
+            Assert.True(BoundsOf("WordsBox").Height > 40);
+        });
+    }
+
     [Fact]
     public void TextWindow_GivesWhatItSaysAndHowItLooks_AndCtrlEnterIsOk()
     {

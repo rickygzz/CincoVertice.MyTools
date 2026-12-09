@@ -326,6 +326,50 @@ public sealed class VideoEditorPresenterTests
     }
 
     [Fact]
+    public async Task Play_WithTheMarkersMovedIn_PlaysFromTheStartMarker_AndStopsAtTheEndOne()
+    {
+        // Arrange: 2 s to 6 s kept, the playhead last on the end marker
+        await OpenTenSeconds();
+        _view.MoveMarker(isStart: true, S(2));
+        _view.MoveMarker(isStart: false, S(6));
+
+        // Act
+        _view.RaisePlayToggled();
+        FakePlayback playback = _source.Playbacks.Single();
+        playback.Position = S(6.03);
+        _view.RaisePlaybackTicked();
+
+        // Assert: from the start marker, stopped on the end one
+        Assert.Equal(S(2), playback.From);
+        Assert.False(_view.IsPlaying);
+        Assert.True(playback.IsDisposed);
+        Assert.Equal(S(6), _view.Playhead);
+
+        // From inside, it starts where the playhead is
+        _view.MovePlayhead(S(4));
+        _view.RaisePlayToggled();
+        Assert.Equal(S(4), _source.Playbacks[^1].From);
+    }
+
+    [Fact]
+    public async Task Play_PuttingThePlayheadOutsideTheMarkers_StopsThere()
+    {
+        // Arrange
+        await OpenTenSeconds();
+        _view.MoveMarker(isStart: false, S(6));
+        _view.MovePlayhead(S(1));
+        _view.RaisePlayToggled();
+
+        // Act
+        _view.MovePlayhead(S(8));
+
+        // Assert
+        Assert.False(_view.IsPlaying);
+        Assert.Equal(S(8), _view.Playhead);
+        Assert.Equal(S(8), _source.Frames[^1]);
+    }
+
+    [Fact]
     public async Task Play_Paused_StopsThePlayer_AndShowsTheStillAtThePlayhead()
     {
         // Arrange
