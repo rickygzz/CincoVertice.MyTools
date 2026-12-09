@@ -49,6 +49,10 @@ public sealed class VideoEditorPresenter : IDisposable
     private int? _selectedDrawing;
     private TimeSpan _playhead;
 
+    // The start and end markers, and the length they were put on: when it changes, they go back to the ends
+    private VideoMarkersModel _markers = new(TimeSpan.Zero, TimeSpan.Zero);
+    private TimeSpan _markedLength;
+
     // What was made as it was when an edge or a text started being dragged, for its one undo step
     private VideoEditModel? _beforeDrag;
 
@@ -93,6 +97,10 @@ public sealed class VideoEditorPresenter : IDisposable
         _view.StepRequested += OnStepRequested;
         _view.SegmentSelected += OnSegmentSelected;
         _view.TrimRequested += OnTrimRequested;
+        _view.MarkerMoved += OnMarkerMoved;
+        _view.SplitAtMarkerRequested += OnSplitAtMarkerRequested;
+        _view.CutShadedRequested += OnCutShadedRequested;
+        _view.MarkersReset += OnMarkersReset;
         _view.AddTextRequested += OnAddTextRequested;
         _view.TextSelected += OnTextSelected;
         _view.TextEditRequested += OnTextEditRequested;
@@ -122,6 +130,7 @@ public sealed class VideoEditorPresenter : IDisposable
         _view.ShowTexts(_texts, null);
         _view.ShowSounds(_sounds, null);
         _view.ShowDrawings(_drawings, null);
+        _view.ShowMarkers(_markers);
         _view.ShowExporting(null);
         ShowAll();
     }
@@ -165,6 +174,7 @@ public sealed class VideoEditorPresenter : IDisposable
         _selectedDrawing = null;
         _playhead = TimeSpan.Zero;
         _thumbnails.Clear();
+        ResetMarkers();
 
         _view.ShowVideo(video);
         _view.ShowThumbnails([]);
@@ -377,6 +387,67 @@ public sealed class VideoEditorPresenter : IDisposable
         ShowEdit();
         ShowAll();
     }
+
+    private void OnMarkerMoved(object? sender, VideoMarkerDragModel drag)
+    {
+        if (_video is null || IsExporting)
+        {
+            return;
+        }
+
+        // Never past the other marker, so something is always kept
+        _markers = drag.IsStart
+            ? _markers with { Start = Clamp(drag.Time, TimeSpan.Zero, _markers.End - VideoCuts.MinLength) }
+            : _markers with { End = Clamp(drag.Time, _markers.Start + VideoCuts.MinLength, Length) };
+        _view.ShowMarkers(_markers);
+
+        // The frame shown is the one the marker is on
+        StopPlaying();
+        MoveTo(drag.IsStart ? _markers.Start : _markers.End);
+    }
+
+    private void OnSplitAtMarkerRequested(object? sender, bool isStart)
+    {
+        TimeSpan time = isStart ? _markers.Start : _markers.End;
+
+        if (_video is not null && !IsExporting && VideoCuts.CanSplit(_segments, time))
+        {
+            _selected = null;
+            Commit(Edit with { Segments = VideoCuts.Split(_segments, time) });
+        }
+    }
+
+    private void OnCutShadedRequested(object? sender, EventArgs e) => CutShaded();
+
+    private void OnMarkersReset(object? sender, EventArgs e)
+    {
+        ResetMarkers();
+        ShowAll();
+    }
+
+    // Keeps only what's between the markers, which then go back to the ends
+    private void CutShaded()
+    {
+        if (_video is null || IsExporting || !_markers.IsShading(Length))
+        {
+            return;
+        }
+
+        TimeSpan playhead = _playhead - _markers.Start;
+        _selected = null;
+        Commit(Edit with { Segments = VideoCuts.Between(_segments, _markers.Start, _markers.End) });
+        MoveTo(playhead);
+    }
+
+    private void ResetMarkers()
+    {
+        _markers = new VideoMarkersModel(TimeSpan.Zero, Length);
+        _markedLength = Length;
+        _view.ShowMarkers(_markers);
+    }
+
+    private static TimeSpan Clamp(TimeSpan value, TimeSpan min, TimeSpan max) =>
+        value > max ? max : value < min ? min : value;
 
     private void OnSpeedRequested(object? sender, double speed)
     {
@@ -648,6 +719,20 @@ public sealed class VideoEditorPresenter : IDisposable
         int index = _selected ?? VideoCuts.At(_segments, _playhead).Index;
         IReadOnlyList<VideoSegmentModel> kept = VideoCuts.Delete(_segments, index);
 
+        // The markers stay on the same frames: a part split off at one and deleted leaves the other where it was
+        TimeSpan from = VideoCuts.StartOf(_segments, index);
+        TimeSpan gone = _segments[index].Duration;
+        TimeSpan Kept(TimeSpan time) => time <= from ? time : time >= from + gone ? time - gone : from;
+        _markers = new VideoMarkersModel(Kept(_markers.Start), Kept(_markers.End));
+        _markedLength = VideoCuts.LengthOf(kept);
+
+        if (_markers.End - _markers.Start < VideoCuts.MinLength)
+        {
+            _markers = new VideoMarkersModel(TimeSpan.Zero, _markedLength);
+        }
+
+        _view.ShowMarkers(_markers);
+
         _selected = null;
         Commit(Edit with { Segments = kept });
         MoveTo(VideoCuts.StartOf(_segments, Math.Min(index, _segments.Count - 1)));
@@ -761,7 +846,14 @@ public sealed class VideoEditorPresenter : IDisposable
         }
 
         StopPlaying();
-        string suggested = $"{Path.GetFileNameWithoutExtension(_video.Path)} (edited).mp4";
+
+        // What's shaded isn't cut yet: the user says which they meant
+        if (_markers.IsShading(Length) && _view.Confirm("Cut the shaded parts before saving? No saves them too."))
+        {
+            CutShaded();
+        }
+
+        string suggested =$"{Path.GetFileNameWithoutExtension(_video.Path)} (edited).mp4";
 
         if (_view.AskExportPath(suggested, Path.GetDirectoryName(_video.Path) ?? string.Empty) is not string path)
         {
@@ -882,6 +974,12 @@ public sealed class VideoEditorPresenter : IDisposable
 
     private void ShowEdit()
     {
+        // Markers on a video that's now longer or shorter go back to its ends
+        if (_markedLength != Length)
+        {
+            ResetMarkers();
+        }
+
         _view.ShowSegments(_segments, _selected);
         _view.ShowTexts(_texts, _selectedText);
         _view.ShowSounds(_sounds, _selectedSound);
@@ -977,6 +1075,12 @@ public sealed class VideoEditorPresenter : IDisposable
         {
             status += $"   {_segments.Count} {(_segments.Count == 1 ? "part" : "parts")} kept of"
                 + $" {VideoCuts.Format(_video.Duration)}";
+        }
+
+        if (_markers.IsShading(Length))
+        {
+            status += $"   Markers keep {VideoCuts.Format(_markers.Start)} to {VideoCuts.Format(_markers.End)}"
+                + " (right-click one to split there or cut the shaded parts)";
         }
 
         if (SpeedTarget() is int part && _segments[part].Speed != 1)

@@ -140,6 +140,61 @@ public static class VideoCuts
     }
 
     /// <summary>
+    ///     Only what plays from <paramref name="start"/> to <paramref name="end"/>: the parts outside go, those across
+    ///     either time are cut there. A piece left shorter than <see cref="MinLength"/> in the file goes too, unless it's
+    ///     all there is; the same list when nothing is outside.
+    /// </summary>
+    public static IReadOnlyList<VideoSegmentModel> Between(
+        IReadOnlyList<VideoSegmentModel> segments,
+        TimeSpan start,
+        TimeSpan end)
+    {
+        if (start <= TimeSpan.Zero && end >= LengthOf(segments))
+        {
+            return segments;
+        }
+
+        var kept = new List<VideoSegmentModel>();
+        VideoSegmentModel? longest = null;
+        TimeSpan partStart = TimeSpan.Zero;
+
+        foreach (VideoSegmentModel segment in segments)
+        {
+            TimeSpan partEnd = partStart + segment.Duration;
+            TimeSpan from = Max(start, partStart);
+            TimeSpan to = Min(end, partEnd);
+
+            if (to > from)
+            {
+                VideoSegmentModel piece = segment with
+                {
+                    Start = segment.Start + segment.FileOffsetOf(from - partStart),
+                    End = Min(segment.Start + segment.FileOffsetOf(to - partStart), segment.End),
+                };
+
+                if (piece.FileLength >= MinLength)
+                {
+                    kept.Add(piece);
+                }
+                else if (longest is null || piece.FileLength > longest.FileLength)
+                {
+                    longest = piece;
+                }
+            }
+
+            partStart = partEnd;
+        }
+
+        // A video needs a part: the sliver, then, or nothing changed
+        if (kept.Count == 0)
+        {
+            return longest is { } sliver && sliver.FileLength > TimeSpan.Zero ? [sliver] : segments;
+        }
+
+        return kept;
+    }
+
+    /// <summary>
     ///     A part with an edge moved to this time of the file: anywhere in the file, back over what was cut too, but
     ///     never past its other edge less <see cref="MinLength"/>.
     /// </summary>

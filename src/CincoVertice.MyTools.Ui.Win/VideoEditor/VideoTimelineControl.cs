@@ -11,8 +11,9 @@ namespace CincoVertice.MyTools.Ui.Win.VideoEditor;
 ///     above, the texts in a row below, and the playhead over them. A click moves the playhead (and selects the part
 ///     under it), a drag scrubs, and a drag on a part's edge trims it. A text is selected by a click, moved by a drag,
 ///     its ends dragged to change when it shows, and double-clicked to change it; a drawing, in the row under them, the
-///     same; a sound, in the row under those, the same but for the double-click. Only draws and reports: the
-///     presenter decides.
+///     same; a sound, in the row under those, the same but for the double-click. The start and end markers are dragged
+///     by their tabs on the ruler (or their lines, once moved in), and what's outside them is shaded. A right-click on a
+///     marker or a part gives its menu. Only draws and reports: the presenter decides.
 /// </summary>
 public sealed class VideoTimelineControl : Control
 {
@@ -56,6 +57,19 @@ public sealed class VideoTimelineControl : Control
     // A drawing being dragged: which, how, as it was and where the mouse went down
     private (int Index, VideoTextEdge Edge, VideoDrawingModel Drawing, int X, double TicksPerPixel)? _drawingDrag;
 
+    // The start and end markers, and the one being dragged (true for the start)
+    private VideoMarkersModel? _markers;
+    private bool? _markerDrag;
+
+    // What a right-click was on, for its menu's commands
+    private readonly ContextMenuStrip _markerMenu = new();
+    private readonly ToolStripMenuItem _splitAtMarkerItem = new("&Split here");
+    private readonly ToolStripMenuItem _cutShadedItem = new("&Cut the shaded parts");
+    private readonly ToolStripMenuItem _resetMarkersItem = new("&Put the markers back at the ends");
+    private readonly ContextMenuStrip _segmentMenu = new();
+    private readonly ToolStripMenuItem _deleteSegmentItem = new("&Delete this part") { ShortcutKeyDisplayString = "Del" };
+    private bool _menuMarkerIsStart;
+
     public VideoTimelineControl()
     {
         SetStyle(
@@ -64,7 +78,28 @@ public sealed class VideoTimelineControl : Control
             true);
         BackColor = Color.FromArgb(32, 32, 32);
         ForeColor = Color.Gainsboro;
+
+        // The control's own menus, so their handlers are wired here
+        _markerMenu.Items.AddRange([_splitAtMarkerItem, _cutShadedItem, new ToolStripSeparator(), _resetMarkersItem]);
+        _splitAtMarkerItem.Click += (_, _) => SplitAtMarkerRequested?.Invoke(this, _menuMarkerIsStart);
+        _cutShadedItem.Click += (_, _) => CutShadedRequested?.Invoke(this, EventArgs.Empty);
+        _resetMarkersItem.Click += (_, _) => MarkersReset?.Invoke(this, EventArgs.Empty);
+        _segmentMenu.Items.Add(_deleteSegmentItem);
+        _deleteSegmentItem.Click += (_, _) => SegmentDeleteRequested?.Invoke(this, EventArgs.Empty);
     }
+
+    /// <summary>Raised while the start or end marker is dragged, and once more when it's let go.</summary>
+    public event EventHandler<VideoMarkerDragModel>? MarkerMoved;
+
+    /// <summary>Raised from a marker's menu, with true for the start marker.</summary>
+    public event EventHandler<bool>? SplitAtMarkerRequested;
+
+    public event EventHandler? CutShadedRequested;
+
+    public event EventHandler? MarkersReset;
+
+    /// <summary>Raised from a part's menu, after <see cref="SegmentSelected"/> selected it.</summary>
+    public event EventHandler? SegmentDeleteRequested;
 
     /// <summary>Raised with the time the playhead is put at.</summary>
     public event EventHandler<TimeSpan>? PlayheadMoved;
@@ -102,7 +137,7 @@ public sealed class VideoTimelineControl : Control
         Math.Max(1, ClientSize.Width - LogicalToDeviceUnits(24)),
         LogicalToDeviceUnits(22));
 
-    private Rectangle Strip
+    internal Rectangle Strip
     {
         get
         {
@@ -225,6 +260,42 @@ public sealed class VideoTimelineControl : Control
     /// <summary>The sound at this point of the sounds' row, if any, and which end of it is near, if one.</summary>
     internal (int Index, VideoTextEdge Edge)? SoundAt(Point point) =>
         ItemAt(point, _sounds.Count, SoundBoxOf);
+
+    public void ShowMarkers(VideoMarkersModel markers)
+    {
+        if (markers == _markers)
+        {
+            return;
+        }
+
+        _markers = markers;
+        Invalidate();
+    }
+
+    /// <summary>
+    ///     The marker at this point, true for the start: near its line on the ruler, or on the strip once it's moved in
+    ///     (at an end, the strip's edge there trims the part, as before).
+    /// </summary>
+    internal bool? MarkerAt(Point point)
+    {
+        if (_markers is not { } markers || _segments.Count == 0 || point.Y >= Strip.Bottom)
+        {
+            return null;
+        }
+
+        int reach = LogicalToDeviceUnits(EdgeReach);
+        bool onRuler = point.Y < Strip.Top;
+        float start = XOf(markers.Start);
+        float end = XOf(markers.End);
+        bool nearStart = Math.Abs(point.X - start) <= reach && (onRuler || markers.Start > TimeSpan.Zero);
+        bool nearEnd = Math.Abs(point.X - end) <= reach && (onRuler || markers.End < Length);
+
+        // Both near: the one on the pointer's side
+        return nearStart && nearEnd ? point.X <= (start + end) / 2
+            : nearStart ? true
+            : nearEnd ? false
+            : null;
+    }
 
     public void ShowPlayhead(TimeSpan time)
     {
@@ -362,6 +433,8 @@ public sealed class VideoTimelineControl : Control
         if (disposing)
         {
             ShowThumbnails([]);
+            _markerMenu.Dispose();
+            _segmentMenu.Dispose();
         }
 
         base.Dispose(disposing);
@@ -371,6 +444,13 @@ public sealed class VideoTimelineControl : Control
     {
         base.OnMouseDown(e);
         Focus();
+
+        if (e.Button == MouseButtons.Right && _segments.Count > 0)
+        {
+            MenuAt(e.Location)?.Show(this, e.Location);
+
+            return;
+        }
 
         if (e.Button != MouseButtons.Left || _segments.Count == 0)
         {
@@ -442,6 +522,15 @@ public sealed class VideoTimelineControl : Control
             return;
         }
 
+        if (MarkerAt(e.Location) is bool marker)
+        {
+            _markerDrag = marker;
+            Capture = true;
+            MarkerMoved?.Invoke(this, new VideoMarkerDragModel(marker, TimeAt(e.X), IsDone: false));
+
+            return;
+        }
+
         if (e.Y >= Strip.Top && EdgeAt(e.X) is (int index, bool isStart))
         {
             VideoSegmentModel segment = _segments[index];
@@ -492,6 +581,13 @@ public sealed class VideoTimelineControl : Control
             return;
         }
 
+        if (_markerDrag is bool marker)
+        {
+            MarkerMoved?.Invoke(this, new VideoMarkerDragModel(marker, TimeAt(e.X), IsDone: false));
+
+            return;
+        }
+
         if (_isScrubbing)
         {
             PlayheadMoved?.Invoke(this, TimeAt(e.X));
@@ -502,6 +598,7 @@ public sealed class VideoTimelineControl : Control
         Cursor = e.Y >= SoundRow.Top ? CursorOf(SoundAt(e.Location))
             : e.Y >= DrawingRow.Top ? CursorOf(DrawingAt(e.Location))
             : e.Y >= TextRow.Top ? CursorOf(TextAt(e.Location))
+            : MarkerAt(e.Location) is not null ? Cursors.SizeWE
             : e.Y >= Strip.Top && EdgeAt(e.X) is not null ? Cursors.SizeWE : Cursors.Default;
     }
 
@@ -541,6 +638,12 @@ public sealed class VideoTimelineControl : Control
             TrimRequested?.Invoke(this, TrimOf(trim, e.X, isDone: true));
         }
 
+        if (_markerDrag is bool marker)
+        {
+            _markerDrag = null;
+            MarkerMoved?.Invoke(this, new VideoMarkerDragModel(marker, TimeAt(e.X), IsDone: true));
+        }
+
         _isScrubbing = false;
         Capture = false;
     }
@@ -574,7 +677,42 @@ public sealed class VideoTimelineControl : Control
             DrawingDragged?.Invoke(this, DrawingDragOf(drawingDrag, PointToClient(MousePosition).X, isDone: true));
         }
 
+        if (!Capture && _markerDrag is bool marker)
+        {
+            _markerDrag = null;
+            MarkerMoved?.Invoke(this, new VideoMarkerDragModel(marker, TimeAt(PointToClient(MousePosition).X), IsDone: true));
+        }
+
         _isScrubbing = false;
+    }
+
+    /// <summary>
+    ///     The menu a right-click here shows, ready: a marker's, or a part's, which is selected first; null for none.
+    /// </summary>
+    internal ContextMenuStrip? MenuAt(Point point)
+    {
+        if (MarkerAt(point) is bool marker && _markers is { } markers)
+        {
+            _menuMarkerIsStart = marker;
+            _splitAtMarkerItem.Enabled = VideoCuts.CanSplit(_segments, marker ? markers.Start : markers.End);
+            _cutShadedItem.Enabled = markers.IsShading(Length);
+            _resetMarkersItem.Enabled = markers.IsShading(Length);
+
+            return _markerMenu;
+        }
+
+        if (point.Y < Strip.Top || point.Y >= Strip.Bottom)
+        {
+            return null;
+        }
+
+        SegmentSelected?.Invoke(this, VideoCuts.At(_segments, TimeAt(point.X)).Index);
+
+        // A video needs a part
+        _deleteSegmentItem.Enabled = _segments.Count > 1;
+        _deleteSegmentItem.Text = _segments.Count > 1 ? "&Delete this part" : "&Delete this part (the only one)";
+
+        return _segmentMenu;
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -599,7 +737,60 @@ public sealed class VideoTimelineControl : Control
         DrawDrawings(graphics);
         DrawSounds(graphics);
 
+        DrawMarkers(graphics);
         DrawPlayhead(graphics);
+    }
+
+    // What the markers leave out darkened, under each marker's line, with its tab on the ruler pointing inward
+    private void DrawMarkers(Graphics graphics)
+    {
+        if (_markers is not { } markers)
+        {
+            return;
+        }
+
+        Rectangle strip = Strip;
+        float top = strip.Top;
+        float bottom = SoundRow.Bottom;
+        float start = XOf(markers.Start);
+        float end = XOf(markers.End);
+
+        using (var shade = new HatchBrush(HatchStyle.WideDownwardDiagonal, Color.FromArgb(150, 0, 0, 0), Color.FromArgb(190, 0, 0, 0)))
+        {
+            if (start > strip.Left)
+            {
+                graphics.FillRectangle(shade, RectangleF.FromLTRB(strip.Left, top, start, bottom));
+            }
+
+            if (end < strip.Right)
+            {
+                graphics.FillRectangle(shade, RectangleF.FromLTRB(end, top, strip.Right, bottom));
+            }
+        }
+
+        var color = Color.FromArgb(64, 196, 255);
+        using var pen = new Pen(color, LogicalToDeviceUnits(2));
+        using var brush = new SolidBrush(color);
+        int tab = LogicalToDeviceUnits(9);
+        Rectangle ruler = Ruler;
+        float tabTop = ruler.Top + LogicalToDeviceUnits(4);
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+
+        foreach ((float x, int inward) in new[] { (start, 1), (end, -1) })
+        {
+            graphics.DrawLine(pen, x, tabTop, x, bottom);
+
+            // A flag: square on the line's side, pointed inward
+            graphics.FillPolygon(brush, [
+                new PointF(x, tabTop),
+                new PointF(x + inward * tab, tabTop),
+                new PointF(x + inward * tab * 1.5f, tabTop + tab / 2f),
+                new PointF(x + inward * tab, tabTop + tab),
+                new PointF(x, tabTop + tab),
+            ]);
+        }
+
+        graphics.SmoothingMode = SmoothingMode.Default;
     }
 
     private static VideoTrimModel TrimOf(

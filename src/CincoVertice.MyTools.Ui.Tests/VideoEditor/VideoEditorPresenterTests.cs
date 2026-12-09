@@ -169,6 +169,128 @@ public sealed class VideoEditorPresenterTests
     }
 
     [Fact]
+    public async Task Markers_StartAtTheEnds_AndMovingOneShowsItsFrame_ShadesWithoutCutting()
+    {
+        // Arrange
+        await OpenTenSeconds();
+        Assert.Equal(new VideoMarkersModel(S(0), S(10)), _view.Markers);
+
+        // Act: the start marker dragged in to 2 s
+        _view.MoveMarker(isStart: true, S(1), isDone: false);
+        _view.MoveMarker(isStart: true, S(2));
+
+        // Assert: shaded, nothing cut, the playhead on the marker
+        Assert.Equal(new VideoMarkersModel(S(2), S(10)), _view.Markers);
+        Assert.Equal([Part(0, 10)], _view.Segments);
+        Assert.Equal(S(2), _view.Playhead);
+        Assert.Equal(S(2), _source.Frames[^1]);
+        Assert.False(_view.Commands!.CanUndo);
+        Assert.Contains("Markers keep 0:02.0 to 0:10.0", _view.Status);
+    }
+
+    [Fact]
+    public async Task Markers_NeverCrossEachOther()
+    {
+        // Arrange
+        await OpenTenSeconds();
+        _view.MoveMarker(isStart: false, S(4));
+
+        // Act
+        _view.MoveMarker(isStart: true, S(9));
+
+        // Assert
+        Assert.Equal(new VideoMarkersModel(S(4) - VideoCuts.MinLength, S(4)), _view.Markers);
+    }
+
+    [Fact]
+    public async Task CutShaded_KeepsOnlyBetweenTheMarkers_AsOneStepToUndo_AndPutsThemBackAtTheEnds()
+    {
+        // Arrange
+        await OpenTenSeconds();
+        _view.MoveMarker(isStart: true, S(2));
+        _view.MoveMarker(isStart: false, S(7));
+
+        // Act
+        _view.RaiseCutShadedRequested();
+
+        // Assert: the playhead stays on its frame, now 2 s sooner
+        Assert.Equal([Part(2, 7)], _view.Segments);
+        Assert.Equal(new VideoMarkersModel(S(0), S(5)), _view.Markers);
+        Assert.Equal(S(5), _view.Playhead);
+
+        _view.RaiseUndoRequested();
+        Assert.Equal([Part(0, 10)], _view.Segments);
+        Assert.Equal(new VideoMarkersModel(S(0), S(10)), _view.Markers);
+    }
+
+    [Fact]
+    public async Task SplitAtMarker_ThenDeletingTheShadedPart_LeavesTheOtherMarkerWhereItWas()
+    {
+        // Arrange: both markers in
+        await OpenTenSeconds();
+        _view.MoveMarker(isStart: true, S(2));
+        _view.MoveMarker(isStart: false, S(8));
+
+        // Act: split at the start marker, then the part before it right-clicked and deleted
+        _view.SplitAtMarker(isStart: true);
+        Assert.Equal([Part(0, 2), Part(2, 10)], _view.Segments);
+        _view.SelectSegment(0);
+        _view.RaiseDeleteRequested();
+
+        // Assert: the end marker is still on the same frame (8 s of the file), now 2 s sooner
+        Assert.Equal([Part(2, 10)], _view.Segments);
+        Assert.Equal(new VideoMarkersModel(S(0), S(6)), _view.Markers);
+    }
+
+    [Fact]
+    public async Task MarkersReset_PutsThemBackAtTheEnds()
+    {
+        // Arrange
+        await OpenTenSeconds();
+        _view.MoveMarker(isStart: false, S(5));
+
+        // Act
+        _view.RaiseMarkersReset();
+
+        // Assert
+        Assert.Equal(new VideoMarkersModel(S(0), S(10)), _view.Markers);
+        Assert.DoesNotContain("Markers keep", _view.Status);
+    }
+
+    [Fact]
+    public async Task Save_WithShadedParts_AsksWhetherToCutThemFirst()
+    {
+        // Arrange
+        await OpenTenSeconds();
+        _view.MoveMarker(isStart: true, S(3));
+        _view.ExportPath = null;
+
+        // Act: yes, then the save dialog is cancelled
+        _view.RaiseExportRequested();
+
+        // Assert: cut all the same, which Undo takes back
+        Assert.Equal("Cut the shaded parts before saving? No saves them too.", _view.Questions.Single());
+        Assert.Equal([Part(3, 10)], _view.Segments);
+    }
+
+    [Fact]
+    public async Task Save_WithShadedParts_SavesThemToo_WhenTheUserSaysNo()
+    {
+        // Arrange
+        await OpenTenSeconds();
+        _view.MoveMarker(isStart: true, S(3));
+        _view.ExportPath = null;
+        _view.ConfirmAnswer = false;
+
+        // Act
+        _view.RaiseExportRequested();
+
+        // Assert
+        Assert.Single(_view.Questions);
+        Assert.Equal([Part(0, 10)], _view.Segments);
+    }
+
+    [Fact]
     public async Task Play_PlaysTheEditFromThePlayhead_FollowsThePlayer_AndStopsAtTheEnd()
     {
         // Arrange
@@ -1042,6 +1164,14 @@ public sealed class VideoEditorPresenterTests
 
         public event EventHandler<VideoTrimModel>? TrimRequested;
 
+        public event EventHandler<VideoMarkerDragModel>? MarkerMoved;
+
+        public event EventHandler<bool>? SplitAtMarkerRequested;
+
+        public event EventHandler? CutShadedRequested;
+
+        public event EventHandler? MarkersReset;
+
         public event EventHandler? AddTextRequested;
 
         public event EventHandler<int?>? TextSelected;
@@ -1204,6 +1334,19 @@ public sealed class VideoEditorPresenterTests
         public void EditDrawing(int index) => DrawingEditRequested?.Invoke(this, index);
 
         public void DragDrawing(VideoDrawingDragModel drag) => DrawingDragged?.Invoke(this, drag);
+
+        public VideoMarkersModel? Markers { get; private set; }
+
+        public void ShowMarkers(VideoMarkersModel markers) => Markers = markers;
+
+        public void MoveMarker(bool isStart, TimeSpan time, bool isDone = true) =>
+            MarkerMoved?.Invoke(this, new VideoMarkerDragModel(isStart, time, isDone));
+
+        public void SplitAtMarker(bool isStart) => SplitAtMarkerRequested?.Invoke(this, isStart);
+
+        public void RaiseCutShadedRequested() => CutShadedRequested?.Invoke(this, EventArgs.Empty);
+
+        public void RaiseMarkersReset() => MarkersReset?.Invoke(this, EventArgs.Empty);
 
         /// <returns>True when the close was cancelled.</returns>
         public bool Close()

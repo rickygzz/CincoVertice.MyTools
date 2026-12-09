@@ -27,6 +27,18 @@ public interface IVideoEditorView
     /// <summary>Raised while an edge of a part is dragged, and once more when it's let go.</summary>
     event EventHandler<VideoTrimModel>? TrimRequested;
 
+    /// <summary>Raised while the start or end marker is dragged, and once more when it's let go.</summary>
+    event EventHandler<VideoMarkerDragModel>? MarkerMoved;
+
+    /// <summary>Raised with true for the start marker, false for the end one: the part there is split at it.</summary>
+    event EventHandler<bool>? SplitAtMarkerRequested;
+
+    /// <summary>Raised to cut what the markers shade: only what's between them is kept.</summary>
+    event EventHandler? CutShadedRequested;
+
+    /// <summary>Raised to put the markers back at the start and the end.</summary>
+    event EventHandler? MarkersReset;
+
     /// <summary>Raised for Add text: the presenter asks what it says, and puts it at the playhead.</summary>
     event EventHandler? AddTextRequested;
 
@@ -116,6 +128,9 @@ public interface IVideoEditorView
     void ShowSounds(IReadOnlyList<VideoSoundModel> sounds, int? selected);
 
     void ShowPlayhead(TimeSpan time);
+
+    /// <summary>The start and end markers: the timeline shades what's outside them.</summary>
+    void ShowMarkers(VideoMarkersModel markers);
 
     /// <summary>The frame at the playhead, as image file bytes; null for none.</summary>
     void ShowFrame(byte[]? image);

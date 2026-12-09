@@ -14,6 +14,39 @@ public sealed class VideoCutsTests
     private static readonly IReadOnlyList<VideoSegmentModel> _twoParts = [Part(0, 4), Part(6, 10)];
 
     [Fact]
+    public void Between_CutsThePartsAcrossEitherTime_AndDropsThoseOutside()
+    {
+        // 1 s to 5 s of the result: 1-4 of the first part, 6-7 of the second
+        Assert.Equal([Part(1, 4), Part(6, 7)], VideoCuts.Between(_twoParts, S(1), S(5)));
+
+        // Only inside the second part
+        Assert.Equal([Part(7, 9)], VideoCuts.Between(_twoParts, S(5), S(7)));
+    }
+
+    [Fact]
+    public void Between_TheWholeLength_IsTheSameList()
+    {
+        Assert.Same(_twoParts, VideoCuts.Between(_twoParts, S(0), S(8)));
+    }
+
+    [Fact]
+    public void Between_DropsSliversShorterThanAPart_UnlessNothingElseIsLeft()
+    {
+        // 0.05 s of the first part, then 6-8 of the second
+        Assert.Equal([Part(6, 8)], VideoCuts.Between(_twoParts, S(3.95), S(6)));
+        Assert.Equal([Part(3, 3.05)], VideoCuts.Between(_twoParts, S(3), S(3.05)));
+    }
+
+    [Fact]
+    public void Between_ReadsAFasterPartsTimesInTheFile()
+    {
+        // 0-8 of the file at 2x plays 4 s: 1 s to 3 s of it is 2-6 of the file
+        IReadOnlyList<VideoSegmentModel> fast = [new VideoSegmentModel(S(0), S(8), 2)];
+
+        Assert.Equal([new VideoSegmentModel(S(2), S(6), 2)], VideoCuts.Between(fast, S(1), S(3)));
+    }
+
+    [Fact]
     public void LengthAndStarts_AreThePartsOneAfterTheOther()
     {
         Assert.Equal(S(8), VideoCuts.LengthOf(_twoParts));

@@ -77,6 +77,74 @@ public sealed class VideoEditorFormTests
     }
 
     [Fact]
+    public void Timeline_FindsTheMarkers_OnTheRuler_AndOnTheStripOnceMovedIn()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange: 0-4 and 6-10, 8 s, the markers at the ends
+            using var form = new VideoEditorForm { Size = new Size(1000, 600) };
+            form.Show();
+            VideoTimelineControl timeline = form.TimelineControl;
+            form.ShowSegments([new(S(0), S(4)), new(S(6), S(10))], null);
+            form.ShowMarkers(new VideoMarkersModel(S(0), S(8)));
+            int ruler = timeline.Strip.Top - 4;
+            int strip = timeline.Strip.Top + timeline.Strip.Height / 2;
+            int start = (int)timeline.XOf(S(0));
+            int end = (int)timeline.XOf(S(8));
+
+            // Assert: on the ruler; on the strip, at an end, the edge trims as before
+            Assert.Equal(true, timeline.MarkerAt(new Point(start + 1, ruler)));
+            Assert.Equal(false, timeline.MarkerAt(new Point(end - 1, ruler)));
+            Assert.Null(timeline.MarkerAt(new Point(start + 1, strip)));
+            Assert.Null(timeline.MarkerAt(new Point((int)timeline.XOf(S(3)), ruler)));
+
+            // Moved in, their lines on the strip too
+            form.ShowMarkers(new VideoMarkersModel(S(2), S(6)));
+            Assert.Equal(true, timeline.MarkerAt(new Point((int)timeline.XOf(S(2)), strip)));
+            Assert.Equal(false, timeline.MarkerAt(new Point((int)timeline.XOf(S(6)), strip)));
+        });
+    }
+
+    [Fact]
+    public void Timeline_RightClickMenus_SplitAtAMarker_AndDeleteThePartClicked()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange
+            using var form = new VideoEditorForm { Size = new Size(1000, 600) };
+            form.Show();
+            VideoTimelineControl timeline = form.TimelineControl;
+            form.ShowSegments([new(S(0), S(4)), new(S(6), S(10))], null);
+            form.ShowMarkers(new VideoMarkersModel(S(2), S(8)));
+            var raised = new List<string>();
+            form.SplitAtMarkerRequested += (_, isStart) => raised.Add($"Split at {(isStart ? "start" : "end")}");
+            form.CutShadedRequested += (_, _) => raised.Add("Cut");
+            form.SegmentSelected += (_, index) => raised.Add($"Select {index}");
+            form.DeleteRequested += (_, _) => raised.Add("Delete");
+            int strip = timeline.Strip.Top + timeline.Strip.Height / 2;
+
+            // Act: the start marker's menu, then the second part's
+            ContextMenuStrip marker = timeline.MenuAt(new Point((int)timeline.XOf(S(2)), strip))!;
+            ToolStripItem[] markerItems = [.. marker.Items.Cast<ToolStripItem>()];
+            markerItems.Single(item => item.Text == "&Split here").PerformClick();
+            markerItems.Single(item => item.Text == "&Cut the shaded parts").PerformClick();
+            ContextMenuStrip part = timeline.MenuAt(new Point((int)timeline.XOf(S(5)), strip))!;
+            part.Items[0].PerformClick();
+
+            // Assert
+            Assert.NotSame(marker, part);
+            Assert.Equal(["Split at start", "Cut", "Select 1", "Delete"], raised);
+
+            // One part: nothing to delete, and nothing shaded to cut
+            form.ShowSegments([new(S(0), S(10))], null);
+            form.ShowMarkers(new VideoMarkersModel(S(0), S(10)));
+            Assert.False(timeline.MenuAt(new Point((int)timeline.XOf(S(5)), strip))!.Items[0].Enabled);
+            ContextMenuStrip ends = timeline.MenuAt(new Point((int)timeline.XOf(S(0)) + 1, timeline.Strip.Top - 4))!;
+            Assert.All(ends.Items.Cast<ToolStripItem>().Where(item => item is ToolStripMenuItem), item => Assert.False(item.Enabled));
+        });
+    }
+
+    [Fact]
     public void Picture_FindsTheTextShowingUnderTheMouse_AndADragMovesIt()
     {
         StaThread.Run(() =>

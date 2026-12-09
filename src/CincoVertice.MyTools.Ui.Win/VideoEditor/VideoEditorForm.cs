@@ -96,6 +96,14 @@ public partial class VideoEditorForm : Form, IVideoEditorView
 
     public event EventHandler<VideoTrimModel>? TrimRequested;
 
+    public event EventHandler<VideoMarkerDragModel>? MarkerMoved;
+
+    public event EventHandler<bool>? SplitAtMarkerRequested;
+
+    public event EventHandler? CutShadedRequested;
+
+    public event EventHandler? MarkersReset;
+
     public event EventHandler? AddTextRequested;
 
     public event EventHandler<int?>? TextSelected;
@@ -271,6 +279,8 @@ public partial class VideoEditorForm : Form, IVideoEditorView
     }
 
     public void ShowSounds(IReadOnlyList<VideoSoundModel> sounds, int? selected) => Timeline.ShowSounds(sounds, selected);
+
+    public void ShowMarkers(VideoMarkersModel markers) => Timeline.ShowMarkers(markers);
 
     public void ShowDrawings(IReadOnlyList<VideoDrawingModel> drawings, int? selected)
     {
@@ -587,6 +597,17 @@ public partial class VideoEditorForm : Form, IVideoEditorView
     private void Timeline_SegmentSelected(object? sender, int? index) => SegmentSelected?.Invoke(this, index);
 
     private void Timeline_TrimRequested(object? sender, VideoTrimModel trim) => TrimRequested?.Invoke(this, trim);
+
+    private void Timeline_MarkerMoved(object? sender, VideoMarkerDragModel drag) => MarkerMoved?.Invoke(this, drag);
+
+    private void Timeline_SplitAtMarkerRequested(object? sender, bool isStart) => SplitAtMarkerRequested?.Invoke(this, isStart);
+
+    private void Timeline_CutShadedRequested(object? sender, EventArgs e) => CutShadedRequested?.Invoke(this, EventArgs.Empty);
+
+    private void Timeline_MarkersReset(object? sender, EventArgs e) => MarkersReset?.Invoke(this, EventArgs.Empty);
+
+    // The part right-clicked is selected already
+    private void Timeline_SegmentDeleteRequested(object? sender, EventArgs e) => DeleteRequested?.Invoke(this, EventArgs.Empty);
 
     private void Timeline_TextSelected(object? sender, int? index) => TextSelected?.Invoke(this, index);
 

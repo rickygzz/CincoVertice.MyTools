@@ -21,7 +21,13 @@ The timeline shows the parts kept, one after the other, across its whole width, 
 ## Cutting
 
 - **Split** (**S**) cuts the part at the playhead in two, there. Put the playhead on the first frame you want to cut away, split, then put it on the first frame you want to keep and split again: the part between is now a part of its own.
-- **Delete** (**Delete**) takes out the part selected, or, with none selected, the part at the playhead. The last part can't be deleted. With a text, a drawing or a sound selected, it deletes that instead.
+- **Delete** (**Delete**) takes out the part selected, or, with none selected, the part at the playhead. The last part can't be deleted. With a text, a drawing or a sound selected, it deletes that instead. You can also right-click a part and choose **Delete this part**.
+- **Start and end markers:** the two blue markers, at the start and the end of the timeline, mark what you keep. Drag one in by its flag on the ruler, or by its line once it's moved in: what's outside the markers is shaded, and the window shows the frame the marker is on. Nothing is cut yet. Right-click a marker for:
+  - **Split here**, which splits the part at the marker, so the shaded piece becomes a part of its own that you can right-click and delete. The other marker stays where it was.
+  - **Cut the shaded parts**, which keeps only what's between the markers, as one step to undo.
+  - **Put the markers back at the ends**.
+
+  When you save with something shaded, the editor asks whether to cut it first; **No** saves it too.
 - **Trim:** drag the edge of a part (the pointer becomes a double arrow, and grips mark the edges) to make it start later or end earlier. While you drag, the window shows the frame the part now starts or ends with. An edge can be dragged back over what you cut, up to the start or end of the video.
 - **Undo** (**Ctrl+Z**) and **Redo** (**Ctrl+Y**) go back and forth over every split, delete, trim and change of speed, and every change to a text, a drawing or a sound; a drag is one step.
 
