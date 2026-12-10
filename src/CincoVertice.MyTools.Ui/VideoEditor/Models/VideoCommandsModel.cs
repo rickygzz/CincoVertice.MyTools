@@ -16,7 +16,6 @@ public sealed record VideoCommandsModel(
     bool CanUndo,
     bool CanRedo,
     bool CanExport,
-    bool CanAddText = false,
     double? Speed = null,
     bool CanAddSound = false,
     double? Volume = null,

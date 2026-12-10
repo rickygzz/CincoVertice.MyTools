@@ -29,9 +29,8 @@ public interface IVideoSource : IDisposable
     Task<TimeSpan> SoundLengthAsync(string path);
 
     /// <summary>
-    ///     Writes the parts, one after the other, with the texts over them (<see cref="Services.VideoTexts.Kept"/>) and
-    ///     the sounds with them (<see cref="Services.VideoSounds.Kept"/>), as an MP4, or a GIF, which has no sound, for a
-    ///     path ending in .gif.
+    ///     Writes the parts, one after the other, with the drawings over them and the sounds with them
+    ///     (<see cref="Services.VideoSounds.Kept"/>), as an MP4, or a GIF, which has no sound, for a path ending in .gif.
     /// </summary>
     /// <param name="progress">How far it got, 0 to 100.</param>
     /// <exception cref="VideoException">It couldn't be written.</exception>

@@ -8,10 +8,10 @@ namespace CincoVertice.MyTools.Ui.Win.VideoEditor;
 
 /// <summary>
 ///     The parts kept, one after the other, across the whole width: each a strip of the file's pictures, with a ruler
-///     above, the texts in a row below, and the playhead over them. A click moves the playhead (and selects the part
-///     under it), a drag scrubs, and a drag on a part's edge trims it. A text is selected by a click, moved by a drag,
-///     its ends dragged to change when it shows, and double-clicked to change it; a drawing, in the row under them, the
-///     same; a sound, in the row under those, the same but for the double-click. The start and end markers are dragged
+///     above, the drawings and the sounds in rows below, and the playhead over them. A click moves the playhead (and
+///     selects the part under it), a drag scrubs, and a drag on a part's edge trims it. A drawing is selected by a
+///     click, moved by a drag, its ends dragged to change when it shows, and double-clicked to change it; a sound, in
+///     the row under them, the same but for the double-click. The start and end markers are dragged
 ///     by their tabs on the ruler (or their lines, once moved in), and what's outside them is shaded. A right-click on a
 ///     marker or a part gives its menu. Only draws and reports: the presenter decides.
 /// </summary>
@@ -20,9 +20,6 @@ public sealed class VideoTimelineControl : Control
     // How near an edge the pointer is to drag it, in pixels at 96 DPI
     private const int EdgeReach = 6;
 
-    // How high the texts' row is, in pixels at 96 DPI
-    private const int TextRowHeight = 34;
-
     // How high the sounds' row is, in pixels at 96 DPI
     private const int SoundRowHeight = 26;
 
@@ -30,9 +27,6 @@ public sealed class VideoTimelineControl : Control
     private const int DrawingRowHeight = 26;
 
     private IReadOnlyList<VideoSegmentModel> _segments = [];
-    private IReadOnlyList<VideoTextModel> _texts = [];
-    private IReadOnlyList<int> _textRows = [];
-    private int? _selectedText;
     private IReadOnlyList<VideoSoundModel> _sounds = [];
     private IReadOnlyList<int> _soundRows = [];
     private int? _selectedSound;
@@ -48,9 +42,6 @@ public sealed class VideoTimelineControl : Control
     // An edge being dragged: which, where it was in the file and where the mouse went down
     private (int Index, bool IsStart, TimeSpan Source, int X, double TicksPerPixel)? _trim;
     private bool _isScrubbing;
-
-    // A text being dragged: which, how, as it was and where the mouse went down
-    private (int Index, VideoTextEdge Edge, VideoTextModel Text, int X, double TicksPerPixel)? _textDrag;
 
     // A sound being dragged: which, how, as it was and where the mouse went down
     private (int Index, VideoTextEdge Edge, VideoSoundModel Sound, int X, double TicksPerPixel)? _soundDrag;
@@ -124,13 +115,6 @@ public sealed class VideoTimelineControl : Control
 
     public event EventHandler<VideoTrimModel>? TrimRequested;
 
-    /// <summary>Raised with the text clicked, or null for a click in the texts' row outside every text.</summary>
-    public event EventHandler<int?>? TextSelected;
-
-    public event EventHandler<int>? TextEditRequested;
-
-    public event EventHandler<VideoTextDragModel>? TextDragged;
-
     /// <summary>Raised with the sound clicked, or null for a click in the sounds' row outside every sound.</summary>
     public event EventHandler<int?>? SoundSelected;
 
@@ -159,31 +143,20 @@ public sealed class VideoTimelineControl : Control
             Rectangle ruler = Ruler;
             int top = ruler.Bottom + LogicalToDeviceUnits(4);
 
-            int bottom = ClientSize.Height - LogicalToDeviceUnits(TextRowHeight + DrawingRowHeight + SoundRowHeight + 18);
+            int bottom = ClientSize.Height - LogicalToDeviceUnits(DrawingRowHeight + SoundRowHeight + 14);
 
             return new Rectangle(ruler.Left, top, ruler.Width, Math.Max(1, bottom - top));
         }
     }
 
-    // The texts' row, under the parts
-    private Rectangle TextRow
+    // The drawings' row, under the parts
+    private Rectangle DrawingRow
     {
         get
         {
             Rectangle strip = Strip;
 
-            return new Rectangle(strip.Left, strip.Bottom + LogicalToDeviceUnits(4), strip.Width, LogicalToDeviceUnits(TextRowHeight));
-        }
-    }
-
-    // The drawings' row, under the texts
-    private Rectangle DrawingRow
-    {
-        get
-        {
-            Rectangle texts = TextRow;
-
-            return new Rectangle(texts.Left, texts.Bottom + LogicalToDeviceUnits(4), texts.Width, LogicalToDeviceUnits(DrawingRowHeight));
+            return new Rectangle(strip.Left, strip.Bottom + LogicalToDeviceUnits(4), strip.Width, LogicalToDeviceUnits(DrawingRowHeight));
         }
     }
 
@@ -221,14 +194,6 @@ public sealed class VideoTimelineControl : Control
     public void ShowGaps(IReadOnlyList<VideoGapModel> gaps)
     {
         _gaps = gaps;
-        Invalidate();
-    }
-
-    public void ShowTexts(IReadOnlyList<VideoTextModel> texts, int? selected)
-    {
-        _texts = texts;
-        _textRows = VideoTexts.Rows(texts);
-        _selectedText = selected;
         Invalidate();
     }
 
@@ -389,22 +354,7 @@ public sealed class VideoTimelineControl : Control
         return null;
     }
 
-    /// <summary>Where a text is drawn in the texts' row.</summary>
-    internal RectangleF TextBoxOf(int index)
-    {
-        Rectangle row = TextRow;
-        int rows = Math.Max(1, _textRows.Count == 0 ? 1 : _textRows.Max() + 1);
-        float height = row.Height / (float)rows;
-        float left = XOf(_texts[index].Start);
-        float right = Math.Max(left + LogicalToDeviceUnits(4), XOf(_texts[index].End < Length ? _texts[index].End : Length));
-
-        return new RectangleF(left, row.Top + _textRows[index] * height, right - left, height);
-    }
-
-    /// <summary>The text at this point of the texts' row, if any, and which end of it is near, if one.</summary>
-    internal (int Index, VideoTextEdge Edge)? TextAt(Point point) => ItemAt(point, _texts.Count, TextBoxOf);
-
-    // The text or the sound under a point, of a row with this many, and which end of it is near, if one
+    // The drawing or the sound under a point, of a row with this many, and which end of it is near, if one
     private (int Index, VideoTextEdge Edge)? ItemAt(Point point, int count, Func<int, RectangleF> boxOf)
     {
         int reach = LogicalToDeviceUnits(EdgeReach);
@@ -419,7 +369,7 @@ public sealed class VideoTimelineControl : Control
                 continue;
             }
 
-            // A short text is moved in its middle third, whatever its ends' reach
+            // A short one is moved in its middle third, whatever its ends' reach
             float edgeReach = Math.Min(reach, box.Width / 3);
 
             return (index, point.X <= box.Left + edgeReach ? VideoTextEdge.Start
@@ -439,11 +389,7 @@ public sealed class VideoTimelineControl : Control
             return;
         }
 
-        if (TextAt(e.Location) is (int index, _))
-        {
-            TextEditRequested?.Invoke(this, index);
-        }
-        else if (DrawingAt(e.Location) is (int drawing, _))
+        if (DrawingAt(e.Location) is (int drawing, _))
         {
             DrawingEditRequested?.Invoke(this, drawing);
         }
@@ -519,30 +465,6 @@ public sealed class VideoTimelineControl : Control
             return;
         }
 
-        if (e.Y >= TextRow.Top)
-        {
-            if (TextAt(e.Location) is (int text, VideoTextEdge edge))
-            {
-                TextSelected?.Invoke(this, text);
-
-                // Clicked inside, the playhead goes there, so the picture shows the text
-                if (edge == VideoTextEdge.None)
-                {
-                    PlayheadMoved?.Invoke(this, TimeAt(e.X));
-                }
-
-                _textDrag = (text, edge, _texts[text], e.X, Length.Ticks / (double)Math.Max(1, Strip.Width));
-                Capture = true;
-            }
-            else
-            {
-                TextSelected?.Invoke(this, null);
-                PlayheadMoved?.Invoke(this, TimeAt(e.X));
-            }
-
-            return;
-        }
-
         if (MarkerAt(e.Location) is bool marker)
         {
             _markerDrag = marker;
@@ -603,13 +525,6 @@ public sealed class VideoTimelineControl : Control
     {
         base.OnMouseMove(e);
 
-        if (_textDrag is { } textDrag)
-        {
-            TextDragged?.Invoke(this, TextDragOf(textDrag, e.X, isDone: false));
-
-            return;
-        }
-
         if (_soundDrag is { } soundDrag)
         {
             SoundDragged?.Invoke(this, SoundDragOf(soundDrag, e.X, isDone: false));
@@ -652,7 +567,6 @@ public sealed class VideoTimelineControl : Control
 
         Cursor =e.Y >= SoundRow.Top ? CursorOf(SoundAt(e.Location))
             : e.Y >= DrawingRow.Top ? CursorOf(DrawingAt(e.Location))
-            : e.Y >= TextRow.Top ? CursorOf(TextAt(e.Location))
             : MarkerAt(e.Location) is not null ? Cursors.SizeWE
             : e.Y >= Strip.Top && EdgeAt(e.X) is not null ? Cursors.SizeWE : Cursors.Default;
     }
@@ -668,12 +582,6 @@ public sealed class VideoTimelineControl : Control
     protected override void OnMouseUp(MouseEventArgs e)
     {
         base.OnMouseUp(e);
-
-        if (_textDrag is { } textDrag)
-        {
-            _textDrag = null;
-            TextDragged?.Invoke(this, TextDragOf(textDrag, e.X, isDone: true));
-        }
 
         if (_soundDrag is { } soundDrag)
         {
@@ -714,12 +622,6 @@ public sealed class VideoTimelineControl : Control
         {
             _trim = null;
             TrimRequested?.Invoke(this, TrimOf(trim, PointToClient(MousePosition).X, isDone: true));
-        }
-
-        if (!Capture && _textDrag is { } textDrag)
-        {
-            _textDrag = null;
-            TextDragged?.Invoke(this, TextDragOf(textDrag, PointToClient(MousePosition).X, isDone: true));
         }
 
         if (!Capture && _soundDrag is { } soundDrag)
@@ -805,7 +707,6 @@ public sealed class VideoTimelineControl : Control
 
         DrawGaps(graphics);
 
-        DrawTexts(graphics);
         DrawDrawings(graphics);
         DrawSounds(graphics);
 
@@ -874,22 +775,6 @@ public sealed class VideoTimelineControl : Control
         TimeSpan source = trim.Source + TimeSpan.FromTicks((long)((x - trim.X) * trim.TicksPerPixel));
 
         return new VideoTrimModel(trim.Index, trim.IsStart, source, isDone);
-    }
-
-    private static VideoTextDragModel TextDragOf(
-        (int Index, VideoTextEdge Edge, VideoTextModel Text, int X, double TicksPerPixel) drag,
-        int x,
-        bool isDone)
-    {
-        TimeSpan moved = TimeSpan.FromTicks((long)((x - drag.X) * drag.TicksPerPixel));
-        VideoTextModel text = drag.Edge switch
-        {
-            VideoTextEdge.Start => drag.Text with { Start = drag.Text.Start + moved },
-            VideoTextEdge.End => drag.Text with { End = drag.Text.End + moved },
-            _ => drag.Text with { Start = drag.Text.Start + moved, End = drag.Text.End + moved },
-        };
-
-        return new VideoTextDragModel(drag.Index, text, drag.Edge, isDone);
     }
 
     private static VideoDrawingDragModel DrawingDragOf(
@@ -1105,56 +990,6 @@ public sealed class VideoTimelineControl : Control
             using var ink = new SolidBrush(isDragged ? Color.FromArgb(20, 20, 20) : Color.White);
             graphics.FillRectangle(fill, label);
             graphics.DrawString(text, Font, ink, label.X + padding, label.Y);
-        }
-    }
-
-    private void DrawTexts(Graphics graphics)
-    {
-        Rectangle row = TextRow;
-
-        using (var fill = new SolidBrush(Color.FromArgb(40, 40, 40)))
-        {
-            graphics.FillRectangle(fill, row);
-        }
-
-        using var label = new SolidBrush(Color.FromArgb(120, 120, 120));
-        using var format = new StringFormat
-        {
-            LineAlignment = StringAlignment.Center,
-            Trimming = StringTrimming.EllipsisCharacter,
-            FormatFlags = StringFormatFlags.NoWrap,
-        };
-
-        if (_texts.Count == 0)
-        {
-            graphics.DrawString("Texts: Add text (T) puts one at the playhead", Font, label, row, format);
-
-            return;
-        }
-
-        using var bar = new SolidBrush(Color.FromArgb(52, 101, 164));
-        using var ink = new SolidBrush(Color.White);
-        using var selected = new Pen(Color.FromArgb(255, 196, 0), LogicalToDeviceUnits(2)) { Alignment = PenAlignment.Inset };
-        int gap = LogicalToDeviceUnits(1);
-
-        for (int index = 0; index < _texts.Count; index++)
-        {
-            RectangleF box = TextBoxOf(index);
-            box.Inflate(0, -gap);
-            graphics.FillRectangle(bar, box);
-
-            // The first line of what it says, as long as it fits
-            string first = _texts[index].Text.Split('\n')[0].TrimEnd('\r');
-            var inside = RectangleF.Inflate(box, -LogicalToDeviceUnits(4), 0);
-            if (inside.Width > LogicalToDeviceUnits(8))
-            {
-                graphics.DrawString(first, Font, ink, inside, format);
-            }
-
-            if (_selectedText == index)
-            {
-                graphics.DrawRectangle(selected, box.X, box.Y, Math.Max(1, box.Width - 1), box.Height - 1);
-            }
         }
     }
 

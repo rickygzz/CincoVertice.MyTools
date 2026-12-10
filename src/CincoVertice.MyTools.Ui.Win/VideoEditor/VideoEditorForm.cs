@@ -13,9 +13,9 @@ using CincoVertice.MyTools.Ui.Win.VideoEditor.Services;
 namespace CincoVertice.MyTools.Ui.Win.VideoEditor;
 
 /// <summary>
-///     The video editor's window: the frame at the playhead with the texts showing then, the timeline under it and the
-///     commands above. A text over the picture is selected by a click, moved by a drag and changed by a double-click. A
-///     new window each time; it disposes itself when closed. Passive (<see cref="IVideoEditorView"/>).
+///     The video editor's window: the frame at the playhead with the drawings showing then, the timeline under it and the
+///     commands above. A drawing over the picture is selected by a click, moved by a drag and changed by a
+///     double-click. A new window each time; it disposes itself when closed. Passive (<see cref="IVideoEditorView"/>).
 /// </summary>
 public partial class VideoEditorForm : Form, IVideoEditorView
 {
@@ -31,14 +31,9 @@ public partial class VideoEditorForm : Form, IVideoEditorView
     private VideoItemTimesModel? _itemTimes;
     private bool _canPlay;
     private bool _isExporting;
-    private bool _canAddText;
     private Size _videoSize;
     private TimeSpan _playhead;
-    private IReadOnlyList<VideoTextModel> _texts = [];
-    private int? _selectedText;
 
-    // A text dragged over the picture: which, as it was, and where the mouse went down
-    private (int Index, VideoTextModel Text, Point From)? _textDrag;
 
     // Draws over a frame with the snip editor; null without one, as in tests, where Draw does nothing
     private readonly VideoDrawingEditor? _drawingEditor;
@@ -113,14 +108,6 @@ public partial class VideoEditorForm : Form, IVideoEditorView
     public event EventHandler? SplitSectionRequested;
 
     public event EventHandler<VideoTimeEntryModel>? TimeEntered;
-
-    public event EventHandler? AddTextRequested;
-
-    public event EventHandler<int?>? TextSelected;
-
-    public event EventHandler<int>? TextEditRequested;
-
-    public event EventHandler<VideoTextDragModel>? TextDragged;
 
     public event EventHandler<double>? SpeedRequested;
 
@@ -234,19 +221,10 @@ public partial class VideoEditorForm : Form, IVideoEditorView
         }
     }
 
-    public void ShowTexts(IReadOnlyList<VideoTextModel> texts, int? selected)
-    {
-        _texts = texts;
-        _selectedText = selected;
-        Timeline.ShowTexts(texts, selected);
-        FrameBox.Invalidate();
-    }
-
     public void ShowPlayhead(TimeSpan time)
     {
-        // The picture again only when other texts or drawings show then
-        bool isOther = !VideoTexts.VisibleAt(_texts, time).SequenceEqual(VideoTexts.VisibleAt(_texts, _playhead))
-            || !VideoDrawings.VisibleAt(_drawings, time).SequenceEqual(VideoDrawings.VisibleAt(_drawings, _playhead));
+        // The picture again only when other drawings show then
+        bool isOther = !VideoDrawings.VisibleAt(_drawings, time).SequenceEqual(VideoDrawings.VisibleAt(_drawings, _playhead));
         _playhead = time;
         Timeline.ShowPlayhead(time);
         PlayheadBox.ShowTime(time);
@@ -308,8 +286,6 @@ public partial class VideoEditorForm : Form, IVideoEditorView
         PlayButton.Enabled = commands.CanPlay;
         SplitButton.Enabled = commands.CanSplit;
         DeleteButton.Enabled = commands.CanDelete;
-        _canAddText = commands.CanAddText;
-        AddTextButton.Enabled = commands.CanAddText;
         SpeedButton.Enabled = commands.Speed is not null;
         SpeedButton.Text = commands.Speed is double speed && speed != 1
             ? $"Speed {VideoCuts.FormatSpeed(speed)}"
@@ -498,13 +474,6 @@ public partial class VideoEditorForm : Form, IVideoEditorView
         MessageBox.Show(this, question, VideoEditorPresenter.Title, MessageBoxButtons.YesNo,
             MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
 
-    public VideoTextModel? AskText(VideoTextModel text, bool isNew)
-    {
-        using var form = new VideoTextForm(text, isNew);
-
-        return form.ShowDialog(this) == DialogResult.OK ? form.Result : null;
-    }
-
     public string? AskOpenPath(string folder)
     {
         using var dialog = new OpenFileDialog
@@ -574,9 +543,6 @@ public partial class VideoEditorForm : Form, IVideoEditorView
             case Keys.D when _canAddDrawing:
                 AddDrawingRequested?.Invoke(this, EventArgs.Empty);
                 return true;
-            case Keys.T when _canAddText:
-                AddTextRequested?.Invoke(this, EventArgs.Empty);
-                return true;
             case Keys.Delete:
                 DeleteRequested?.Invoke(this, EventArgs.Empty);
                 return true;
@@ -617,8 +583,6 @@ public partial class VideoEditorForm : Form, IVideoEditorView
     private void PlayButton_Click(object? sender, EventArgs e) => PlayToggled?.Invoke(this, EventArgs.Empty);
 
     private void SplitButton_Click(object? sender, EventArgs e) => SplitRequested?.Invoke(this, EventArgs.Empty);
-
-    private void AddTextButton_Click(object? sender, EventArgs e) => AddTextRequested?.Invoke(this, EventArgs.Empty);
 
     private void AddSoundButton_Click(object? sender, EventArgs e) => AddSoundRequested?.Invoke(this, EventArgs.Empty);
 
@@ -707,8 +671,6 @@ public partial class VideoEditorForm : Form, IVideoEditorView
     // The part right-clicked is selected already
     private void Timeline_SegmentDeleteRequested(object? sender, EventArgs e) => DeleteRequested?.Invoke(this, EventArgs.Empty);
 
-    private void Timeline_TextSelected(object? sender, int? index) => TextSelected?.Invoke(this, index);
-
 
     private void DrawButton_Click(object? sender, EventArgs e) => AddDrawingRequested?.Invoke(this, EventArgs.Empty);
 
@@ -720,10 +682,6 @@ public partial class VideoEditorForm : Form, IVideoEditorView
     private void Timeline_SoundSelected(object? sender, int? index) => SoundSelected?.Invoke(this, index);
 
     private void Timeline_SoundDragged(object? sender, VideoSoundDragModel drag) => SoundDragged?.Invoke(this, drag);
-
-    private void Timeline_TextEditRequested(object? sender, int index) => TextEditRequested?.Invoke(this, index);
-
-    private void Timeline_TextDragged(object? sender, VideoTextDragModel drag) => TextDragged?.Invoke(this, drag);
 
     private void PlaybackTimer_Tick(object? sender, EventArgs e) => PlaybackTicked?.Invoke(this, EventArgs.Empty);
 
@@ -745,7 +703,7 @@ public partial class VideoEditorForm : Form, IVideoEditorView
 
         RectangleF picture = PictureArea;
 
-        // The drawings under the texts, as the save puts them
+        // The drawings, as the save puts them
         foreach (int index in VideoDrawings.VisibleAt(_drawings, _playhead))
         {
             e.Graphics.DrawImage(DrawingImageOf(_drawings[index], picture), picture.Location);
@@ -761,20 +719,6 @@ public partial class VideoEditorForm : Form, IVideoEditorView
             }
         }
 
-        foreach (int index in VideoTexts.VisibleAt(_texts, _playhead))
-        {
-            VideoTextRenderer.Draw(e.Graphics, _texts[index], picture);
-
-            if (index == _selectedText)
-            {
-                RectangleF box = VideoTextRenderer.BoundsOf(_texts[index], picture);
-                using var pen = new Pen(Color.FromArgb(255, 196, 0), LogicalToDeviceUnits(2))
-                {
-                    DashStyle = System.Drawing.Drawing2D.DashStyle.Dash,
-                };
-                e.Graphics.DrawRectangle(pen, box.X, box.Y, box.Width, box.Height);
-            }
-        }
     }
 
     /// <summary>Where the picture is drawn in the frame box: as large as fits, in the middle, as Zoom puts it.</summary>
@@ -797,17 +741,6 @@ public partial class VideoEditorForm : Form, IVideoEditorView
         }
     }
 
-    /// <summary>The text showing at this point of the picture, the one on top; for the tests too.</summary>
-    internal int? TextAt(Point point)
-    {
-        RectangleF picture = PictureArea;
-
-        return VideoTexts.VisibleAt(_texts, _playhead)
-            .Reverse()
-            .Select(index => (int?)index)
-            .FirstOrDefault(index => VideoTextRenderer.BoundsOf(_texts[index!.Value], picture).Contains(point));
-    }
-
     private void FrameBox_MouseDown(object? sender, MouseEventArgs e)
     {
         if (e.Button != MouseButtons.Left || !_hasVideo)
@@ -815,11 +748,7 @@ public partial class VideoEditorForm : Form, IVideoEditorView
             return;
         }
 
-        // A text, on top, else a drawing
-        int? index = TextAt(e.Location);
-        int? drawing = index is null ? DrawingAt(e.Location) : null;
-
-        if (drawing is int picked)
+        if (DrawingAt(e.Location) is int picked)
         {
             DrawingSelected?.Invoke(this, picked);
             _drawingDrag = (picked, _drawings[picked], e.Location);
@@ -828,28 +757,11 @@ public partial class VideoEditorForm : Form, IVideoEditorView
             return;
         }
 
-        TextSelected?.Invoke(this, index);
-
-        if (index is int text)
-        {
-            _textDrag = (text, _texts[text], e.Location);
-            FrameBox.Capture = true;
-        }
-        else
-        {
-            DrawingSelected?.Invoke(this, null);
-        }
+        DrawingSelected?.Invoke(this, null);
     }
 
     private void FrameBox_MouseMove(object? sender, MouseEventArgs e)
     {
-        if (_textDrag is { } drag)
-        {
-            TextDragged?.Invoke(this, DragOf(drag, e.Location, isDone: false));
-
-            return;
-        }
-
         if (_drawingDrag is { } drawingDrag)
         {
             DrawingDragged?.Invoke(this, DrawingDragOf(drawingDrag, e.Location, isDone: false));
@@ -857,19 +769,13 @@ public partial class VideoEditorForm : Form, IVideoEditorView
             return;
         }
 
-        FrameBox.Cursor = TextAt(e.Location) is not null || DrawingAt(e.Location) is not null
+        FrameBox.Cursor = DrawingAt(e.Location) is not null
             ? Cursors.SizeAll
             : Cursors.Default;
     }
 
     private void FrameBox_MouseUp(object? sender, MouseEventArgs e)
     {
-        if (_textDrag is { } drag)
-        {
-            _textDrag = null;
-            TextDragged?.Invoke(this, DragOf(drag, e.Location, isDone: true));
-        }
-
         if (_drawingDrag is { } drawingDrag)
         {
             _drawingDrag = null;
@@ -882,12 +788,6 @@ public partial class VideoEditorForm : Form, IVideoEditorView
     private void FrameBox_MouseCaptureChanged(object? sender, EventArgs e)
     {
         // Lost to another window mid-drag: the drag ends where it got to
-        if (!FrameBox.Capture && _textDrag is { } drag)
-        {
-            _textDrag = null;
-            TextDragged?.Invoke(this, DragOf(drag, FrameBox.PointToClient(MousePosition), isDone: true));
-        }
-
         if (!FrameBox.Capture && _drawingDrag is { } drawingDrag)
         {
             _drawingDrag = null;
@@ -902,11 +802,7 @@ public partial class VideoEditorForm : Form, IVideoEditorView
             return;
         }
 
-        if (TextAt(e.Location) is int index)
-        {
-            TextEditRequested?.Invoke(this, index);
-        }
-        else if (DrawingAt(e.Location) is int drawing)
+        if (DrawingAt(e.Location) is int drawing)
         {
             DrawingEditRequested?.Invoke(this, drawing);
         }
@@ -925,23 +821,6 @@ public partial class VideoEditorForm : Form, IVideoEditorView
         float scale = picture.Width / Math.Max(1, _videoSize.Width);
 
         return new RectangleF(picture.X + box.X * scale, picture.Y + box.Y * scale, box.Width * scale, box.Height * scale);
-    }
-
-    // The text moved by as much of the picture as the mouse moved
-    private VideoTextDragModel DragOf((int Index, VideoTextModel Text, Point From) drag, Point to, bool isDone)
-    {
-        RectangleF picture = PictureArea;
-        double x = drag.Text.X + (to.X - drag.From.X) / Math.Max(1, picture.Width);
-        double y = drag.Text.Y + (to.Y - drag.From.Y) / Math.Max(1, picture.Height);
-
-        // No further than its box goes inside the picture, so it comes back as soon as the mouse does
-        RectangleF box = VideoTextRenderer.BoundsOf(drag.Text, picture);
-        double halfWidth = Math.Min(0.5, box.Width / 2 / Math.Max(1, picture.Width));
-        double halfHeight = Math.Min(0.5, box.Height / 2 / Math.Max(1, picture.Height));
-        x = Math.Clamp(x, halfWidth, 1 - halfWidth);
-        y = Math.Clamp(y, halfHeight, 1 - halfHeight);
-
-        return new VideoTextDragModel(drag.Index, drag.Text with { X = x, Y = y }, VideoTextEdge.None, isDone);
     }
 
     private void VideoEditorForm_DragEnter(object? sender, DragEventArgs e)

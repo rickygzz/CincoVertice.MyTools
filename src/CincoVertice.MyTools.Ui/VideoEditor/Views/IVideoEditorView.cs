@@ -48,19 +48,10 @@ public interface IVideoEditorView
     /// <summary>Raised to put the markers back at the start and the end.</summary>
     event EventHandler? MarkersReset;
 
-    /// <summary>Raised for Add text: the presenter asks what it says, and puts it at the playhead.</summary>
-    event EventHandler? AddTextRequested;
-
-    /// <summary>Raised with the text clicked, on the timeline or over the picture; null for none.</summary>
-    event EventHandler<int?>? TextSelected;
-
-    /// <summary>Raised with the text double-clicked, to change what it says and how it looks.</summary>
-    event EventHandler<int>? TextEditRequested;
-
-    /// <summary>Raised while a text is dragged, and once more when it's let go.</summary>
-    event EventHandler<VideoTextDragModel>? TextDragged;
-
-    /// <summary>Raised for Draw: the presenter asks what to draw over the frame at the playhead, and puts it there.</summary>
+    /// <summary>
+    ///     Raised for Draw: the presenter asks what to draw over the frame at the playhead (texts too, with its Text
+    ///     tool), and puts it there.
+    /// </summary>
     event EventHandler? AddDrawingRequested;
 
     /// <summary>Raised with the drawing clicked, on the timeline or over the picture; null for none.</summary>
@@ -125,12 +116,6 @@ public interface IVideoEditorView
     void ShowGaps(IReadOnlyList<VideoGapModel> gaps);
 
     /// <summary>
-    ///     The texts over the video, and the one selected, if any: on the timeline, and over the picture those showing
-    ///     at the playhead (<see cref="Services.VideoTexts.VisibleAt"/>).
-    /// </summary>
-    void ShowTexts(IReadOnlyList<VideoTextModel> texts, int? selected);
-
-    /// <summary>
     ///     The drawings over the video, and the one selected, if any: on the timeline, and over the picture those
     ///     showing at the playhead (<see cref="Services.VideoDrawings.VisibleAt"/>).
     /// </summary>
@@ -142,7 +127,7 @@ public interface IVideoEditorView
     void ShowPlayhead(TimeSpan time);
 
     /// <summary>
-    ///     When the drawing, text or sound selected starts and ends, for the time bar to change; null when none is
+    ///     When the drawing or sound selected starts and ends, for the time bar to change; null when none is
     ///     selected.
     /// </summary>
     void ShowSelectedTimes(VideoItemTimesModel? times);
@@ -176,12 +161,6 @@ public interface IVideoEditorView
 
     /// <returns>True when the user says yes to this question.</returns>
     bool Confirm(string question);
-
-    /// <summary>Asks what a text says and how it looks.</summary>
-    /// <param name="text">The text as it is; empty for a new one.</param>
-    /// <param name="isNew">True for a text being added.</param>
-    /// <returns>The text as the user left it; null when they cancel.</returns>
-    VideoTextModel? AskText(VideoTextModel text, bool isNew);
 
     /// <summary>Lets the user draw over a frame with the snip editor's tools.</summary>
     /// <param name="frame">The frame drawn over, at the video's size, as image file bytes.</param>

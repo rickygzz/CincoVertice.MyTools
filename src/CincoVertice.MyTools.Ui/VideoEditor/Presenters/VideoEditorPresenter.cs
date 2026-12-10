@@ -8,9 +8,9 @@ namespace CincoVertice.MyTools.Ui.VideoEditor.Presenters;
 
 /// <summary>
 ///     Cuts a video into the parts to keep: split at the playhead, delete a part, drag a part's edges to trim it, play
-///     a part faster or slower; puts texts and drawings over it, on a layer of their own, and sound files with it,
+///     a part faster or slower; puts drawings (texts among them) over it, on a layer of their own, and sound files with it,
 ///     each at a volume of its own, as the video's own sound is; all with undo. Then saves the parts, one after the other, with the
-///     texts, the drawings and the sounds, as an MP4 or a GIF. The file opened is never changed.
+///     drawings and the sounds, as an MP4 or a GIF. The file opened is never changed.
 /// </summary>
 public sealed class VideoEditorPresenter : IDisposable
 {
@@ -37,15 +37,13 @@ public sealed class VideoEditorPresenter : IDisposable
 
     private VideoInfoModel? _video;
     private IReadOnlyList<VideoSegmentModel> _segments = [];
-    private IReadOnlyList<VideoTextModel> _texts = [];
     private IReadOnlyList<VideoSoundModel> _sounds = [];
     private IReadOnlyList<VideoDrawingModel> _drawings = [];
     private double _videoVolume = 1;
 
     // What was saved last, or opened: anything else is a change the user is asked about before it's lost
-    private VideoEditModel _saved = new([], []);
+    private VideoEditModel _saved = new([]);
     private int? _selected;
-    private int? _selectedText;
     private int? _selectedSound;
     private int? _selectedDrawing;
     private TimeSpan _playhead;
@@ -54,7 +52,7 @@ public sealed class VideoEditorPresenter : IDisposable
     private VideoMarkersModel _markers = new(TimeSpan.Zero, TimeSpan.Zero);
     private TimeSpan _markedLength;
 
-    // What was made as it was when an edge or a text started being dragged, for its one undo step
+    // What was made as it was when an edge, a drawing or a sound started being dragged, for its one undo step
     private VideoEditModel? _beforeDrag;
 
     // What plays, while it plays
@@ -82,7 +80,7 @@ public sealed class VideoEditorPresenter : IDisposable
     private TimeSpan Length => VideoCuts.LengthOf(_segments);
 
     private VideoEditModel Edit =>
-        new(_segments, _texts) { Sounds = _sounds, Drawings = _drawings, VideoVolume = _videoVolume };
+        new(_segments) { Sounds = _sounds, Drawings = _drawings, VideoVolume = _videoVolume };
 
     private bool IsChanged => _video is not null && !Edit.IsSameAs(_saved);
 
@@ -107,10 +105,6 @@ public sealed class VideoEditorPresenter : IDisposable
         _view.SectionDragged += OnSectionDragged;
         _view.TimeEntered += OnTimeEntered;
         _view.SplitSectionRequested += OnSplitSectionRequested;
-        _view.AddTextRequested += OnAddTextRequested;
-        _view.TextSelected += OnTextSelected;
-        _view.TextEditRequested += OnTextEditRequested;
-        _view.TextDragged += OnTextDragged;
         _view.AddDrawingRequested += OnAddDrawingRequested;
         _view.DrawingSelected += OnDrawingSelected;
         _view.DrawingEditRequested += OnDrawingEditRequested;
@@ -133,7 +127,6 @@ public sealed class VideoEditorPresenter : IDisposable
         _view.ShowVideo(null);
         _view.ShowSegments(_segments, null);
         _view.ShowPlaying(false);
-        _view.ShowTexts(_texts, null);
         _view.ShowSounds(_sounds, null);
         _view.ShowDrawings(_drawings, null);
         _view.ShowMarkers(_markers);
@@ -168,7 +161,6 @@ public sealed class VideoEditorPresenter : IDisposable
         _openFolder = Path.GetDirectoryName(path) ?? string.Empty;
         SaveFolders(openFolder: _openFolder);
         _segments = VideoCuts.Whole(video.Duration);
-        _texts = [];
         _sounds = [];
         _drawings = [];
         _videoVolume = 1;
@@ -176,7 +168,6 @@ public sealed class VideoEditorPresenter : IDisposable
         _undo.Clear();
         _redo.Clear();
         _selected = null;
-        _selectedText = null;
         _selectedSound = null;
         _selectedDrawing = null;
         _playhead = TimeSpan.Zero;
@@ -295,97 +286,8 @@ public sealed class VideoEditorPresenter : IDisposable
     private void OnSegmentSelected(object? sender, int? index)
     {
         _selected = index is int chosen && chosen >= 0 && chosen < _segments.Count ? chosen : null;
-        _selectedText = null;
         _selectedSound = null;
         _selectedDrawing = null;
-        ShowEdit();
-        ShowAll();
-    }
-
-    private void OnAddTextRequested(object? sender, EventArgs e)
-    {
-        if (_video is null || IsExporting)
-        {
-            return;
-        }
-
-        StopPlaying();
-
-        if (_view.AskText(VideoTexts.New(_playhead, Length), isNew: true) is not VideoTextModel text
-            || text.Text.Trim().Length == 0)
-        {
-            return;
-        }
-
-        _selected = null;
-        _selectedText = _texts.Count;
-        _selectedSound = null;
-        _selectedDrawing = null;
-        Commit(Edit with { Texts = [.. _texts, VideoTexts.Fitted(text, VideoTextEdge.None, Length)] });
-    }
-
-    private void OnTextSelected(object? sender, int? index)
-    {
-        _selectedText = index is int chosen && chosen >= 0 && chosen < _texts.Count ? chosen : null;
-        _selectedSound = null;
-        _selectedDrawing = null;
-
-        if (_selectedText is not null)
-        {
-            _selected = null;
-        }
-
-        ShowEdit();
-        ShowAll();
-    }
-
-    private void OnTextEditRequested(object? sender, int index)
-    {
-        if (_video is null || IsExporting || index < 0 || index >= _texts.Count)
-        {
-            return;
-        }
-
-        StopPlaying();
-        _selected = null;
-        _selectedText = index;
-        _selectedSound = null;
-        _selectedDrawing = null;
-        ShowEdit();
-
-        if (_view.AskText(_texts[index], isNew: false) is not VideoTextModel text)
-        {
-            return;
-        }
-
-        // Emptied, it goes, as a text with nothing to say
-        if (text.Text.Trim().Length == 0)
-        {
-            _selectedText = null;
-            _selectedSound = null;
-            _selectedDrawing = null;
-            Commit(Edit with { Texts = [.. _texts.Where((_, other) => other != index)] });
-        }
-        else
-        {
-            Commit(Edit with { Texts = WithText(index, VideoTexts.Fitted(text, VideoTextEdge.None, Length)) });
-        }
-    }
-
-    private void OnTextDragged(object? sender, VideoTextDragModel drag)
-    {
-        if (_video is null || IsExporting || drag.Index < 0 || drag.Index >= _texts.Count)
-        {
-            return;
-        }
-
-        _beforeDrag ??= Edit;
-        _texts = WithText(drag.Index, VideoTexts.Fitted(drag.Text, drag.Edge, Length));
-        _selected = null;
-        _selectedText = drag.Index;
-        _selectedSound = null;
-        _selectedDrawing = null;
-        EndDrag(drag.IsDone);
         ShowEdit();
         ShowAll();
     }
@@ -408,7 +310,6 @@ public sealed class VideoEditorPresenter : IDisposable
                 ? VideoCuts.StartOf(_segments, trim.Index)
                 : VideoCuts.StartOf(_segments, trim.Index) + segment.Duration;
             _selected = trim.Index;
-            _selectedText = null;
             _selectedSound = null;
             _selectedDrawing = null;
         }
@@ -465,7 +366,7 @@ public sealed class VideoEditorPresenter : IDisposable
         }
     }
 
-    // An end of the drawing, text or sound selected moved there, as a drag of that end would: one step to undo
+    // An end of the drawing or sound selected moved there, as a drag of that end would: one step to undo
     private void MoveSelectedEnd(bool isStart, TimeSpan time)
     {
         VideoTextEdge edge = isStart ? VideoTextEdge.Start : VideoTextEdge.End;
@@ -475,12 +376,6 @@ public sealed class VideoEditorPresenter : IDisposable
             VideoDrawingModel shown = _drawings[drawing];
             OnDrawingDragged(this, new VideoDrawingDragModel(
                 drawing, isStart ? shown with { Start = time } : shown with { End = time }, edge, IsDone: true));
-        }
-        else if (_selectedText is int text)
-        {
-            VideoTextModel shown = _texts[text];
-            OnTextDragged(this, new VideoTextDragModel(
-                text, isStart ? shown with { Start = time } : shown with { End = time }, edge, IsDone: true));
         }
         else if (_selectedSound is int sound)
         {
@@ -498,7 +393,6 @@ public sealed class VideoEditorPresenter : IDisposable
 
     private VideoItemTimesModel? SelectedTimes() =>
         _selectedDrawing is int drawing ? new VideoItemTimesModel("Drawing", _drawings[drawing].Start, _drawings[drawing].End)
-        : _selectedText is int text ? new VideoItemTimesModel("Text", _texts[text].Start, _texts[text].End)
         : _selectedSound is int sound ? new VideoItemTimesModel("Sound", _sounds[sound].Start, _sounds[sound].End)
         : null;
 
@@ -539,7 +433,6 @@ public sealed class VideoEditorPresenter : IDisposable
 
         // The section selected, so Delete or Speed takes it
         _selected = VideoCuts.At(split, _markers.Start).Index;
-        _selectedText = null;
         _selectedSound = null;
         _selectedDrawing = null;
         Commit(Edit with { Segments = split });
@@ -628,7 +521,6 @@ public sealed class VideoEditorPresenter : IDisposable
         _soundFolder = Path.GetDirectoryName(path) ?? string.Empty;
         SaveFolders(soundFolder: _soundFolder);
         _selected = null;
-        _selectedText = null;
         _selectedSound = _sounds.Count;
         _selectedDrawing = null;
         Commit(Edit with { Sounds = [.. _sounds, VideoSounds.New(path, fileLength, _playhead, Length)] });
@@ -641,7 +533,6 @@ public sealed class VideoEditorPresenter : IDisposable
         if (_selectedSound is not null)
         {
             _selected = null;
-            _selectedText = null;
             _selectedDrawing = null;
         }
 
@@ -665,7 +556,6 @@ public sealed class VideoEditorPresenter : IDisposable
         }
 
         _selected = null;
-        _selectedText = null;
         _selectedSound = null;
         _selectedDrawing = _drawings.Count;
         Commit(Edit with { Drawings = [.. _drawings, VideoDrawings.New(annotations, playhead, Length)] });
@@ -758,7 +648,6 @@ public sealed class VideoEditorPresenter : IDisposable
         if (index is not null)
         {
             _selected = null;
-            _selectedText = null;
             _selectedSound = null;
         }
     }
@@ -776,7 +665,6 @@ public sealed class VideoEditorPresenter : IDisposable
         _beforeDrag ??= Edit;
         _sounds = [.. _sounds.Select((other, at) => at == drag.Index ? VideoSounds.Fitted(drag.Sound, drag.Edge, Length) : other)];
         _selected = null;
-        _selectedText = null;
         _selectedSound = drag.Index;
         _selectedDrawing = null;
         EndDrag(drag.IsDone);
@@ -813,17 +701,7 @@ public sealed class VideoEditorPresenter : IDisposable
             return;
         }
 
-        // The text or the sound selected, else the part selected, else the part at the playhead
-        if (_selectedText is int text)
-        {
-            _selectedText = null;
-            _selectedSound = null;
-            _selectedDrawing = null;
-            Commit(Edit with { Texts = [.. _texts.Where((_, other) => other != text)] });
-
-            return;
-        }
-
+        // The drawing or the sound selected, else the part selected, else the part at the playhead
         if (_selectedDrawing is int drawing)
         {
             _selectedDrawing = null;
@@ -1077,7 +955,6 @@ public sealed class VideoEditorPresenter : IDisposable
     {
         Apply(edit);
         _selected = null;
-        _selectedText = null;
         _selectedSound = null;
         _selectedDrawing = null;
         AfterChange();
@@ -1086,7 +963,6 @@ public sealed class VideoEditorPresenter : IDisposable
     private void Apply(VideoEditModel edit)
     {
         _segments = edit.Segments;
-        _texts = edit.Texts;
         _sounds = edit.Sounds;
         _drawings = edit.Drawings;
         _videoVolume = edit.VideoVolume;
@@ -1109,9 +985,6 @@ public sealed class VideoEditorPresenter : IDisposable
         }
     }
 
-    private IReadOnlyList<VideoTextModel> WithText(int index, VideoTextModel text) =>
-        [.. _texts.Select((other, at) => at == index ? text : other)];
-
     private void ShowEdit()
     {
         // Markers on a video that's now longer or shorter go back to its ends
@@ -1122,7 +995,6 @@ public sealed class VideoEditorPresenter : IDisposable
 
         _view.ShowSegments(_segments, _selected);
         _view.ShowGaps(_video is null ? [] : VideoCuts.Gaps(_segments, _video.Duration));
-        _view.ShowTexts(_texts, _selectedText);
         _view.ShowSounds(_sounds, _selectedSound);
         _view.ShowDrawings(_drawings, _selectedDrawing);
         _view.ShowSelectedTimes(SelectedTimes());
@@ -1183,12 +1055,11 @@ public sealed class VideoEditorPresenter : IDisposable
             CanPlay: _video is not null && !IsExporting,
             CanSplit: _video is not null && !IsExporting && VideoCuts.CanSplit(_segments, _playhead),
             CanDelete: _video is not null && !IsExporting
-                && (_selectedText is not null || _selectedSound is not null || _selectedDrawing is not null
+                && (_selectedSound is not null || _selectedDrawing is not null
                     || _segments.Count > 1),
             CanUndo: !IsExporting && _undo.Count > 0,
             CanRedo: !IsExporting && _redo.Count > 0,
             CanExport: _video is not null && !IsExporting,
-            CanAddText: _video is not null && !IsExporting,
             Speed: !IsExporting && SpeedTarget() is int index ? _segments[index].Speed : null,
             CanAddSound: _video is not null && !IsExporting,
             Volume: _video is null || IsExporting ? null
@@ -1263,13 +1134,6 @@ public sealed class VideoEditorPresenter : IDisposable
         if (SpeedTarget() is int part && _segments[part].Speed != 1)
         {
             status += $"   This part plays at {VideoCuts.FormatSpeed(_segments[part].Speed)}";
-        }
-
-        if (_selectedText is int index)
-        {
-            VideoTextModel text = _texts[index];
-            status += $"   Text from {VideoCuts.Format(text.Start)} to {VideoCuts.Format(text.End)}"
-                + " (double-click to change it)";
         }
 
         if (_selectedDrawing is int drawing)

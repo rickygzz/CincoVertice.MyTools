@@ -350,7 +350,7 @@ public sealed class VideoEditorPresenterTests
     }
 
     [Fact]
-    public async Task SelectedTimes_AreTheDrawingsTextsOrSounds_OnlyWhileOneIsSelected()
+    public async Task SelectedTimes_AreTheDrawingsOrSounds_OnlyWhileOneIsSelected()
     {
         // Arrange: a drawing from 4 s to 7 s, selected
         await OpenTenSeconds();
@@ -358,11 +358,11 @@ public sealed class VideoEditorPresenterTests
         _view.RaiseAddDrawingRequested();
         Assert.Equal(new VideoItemTimesModel("Drawing", S(4), S(7)), _view.SelectedTimes);
 
-        // Act and assert: a text, then nothing
+        // Act and assert: a sound, then nothing
         _view.MovePlayhead(S(1));
-        _view.RaiseAddTextRequested();
-        Assert.Equal("Text", _view.SelectedTimes!.Kind);
-        _view.SelectText(null);
+        _view.RaiseAddSoundRequested();
+        Assert.Equal("Sound", _view.SelectedTimes!.Kind);
+        _view.SelectSound(null);
         Assert.Null(_view.SelectedTimes);
         _view.SelectDrawing(0);
         Assert.Equal(new VideoItemTimesModel("Drawing", S(4), S(7)), _view.SelectedTimes);
@@ -815,156 +815,6 @@ public sealed class VideoEditorPresenterTests
     }
 
     [Fact]
-    public async Task AddText_AsksWhatItSays_AndPutsItAtThePlayhead_ForThreeSeconds_Selected()
-    {
-        // Arrange
-        await OpenTenSeconds();
-        _view.MovePlayhead(S(2));
-
-        // Act
-        _view.RaiseAddTextRequested();
-
-        // Assert
-        (VideoTextModel asked, bool isNew) = _view.TextsAsked.Single();
-        Assert.True(isNew);
-        Assert.Equal(string.Empty, asked.Text);
-        Assert.Equal([Text("Day one", 2, 5)], _view.Texts);
-        Assert.Equal(0, _view.SelectedText);
-        Assert.Equal("trip.mp4 * - Video editor", _view.Title);
-        Assert.True(_view.Commands!.CanDelete && _view.Commands.CanUndo && _view.Commands.CanAddText);
-        Assert.Contains("Text from 0:02.0 to 0:05.0", _view.Status);
-    }
-
-    [Fact]
-    public async Task AddText_NearTheEnd_StartsEarlier_SoItShowsItsThreeSeconds()
-    {
-        await OpenTenSeconds();
-        _view.MovePlayhead(S(9));
-
-        _view.RaiseAddTextRequested();
-
-        Assert.Equal([Text("Day one", 7, 10)], _view.Texts);
-    }
-
-    [Fact]
-    public async Task AddText_CancelledOrLeftEmpty_AddsNothing()
-    {
-        // Arrange
-        await OpenTenSeconds();
-
-        // Act
-        _view.TextAnswer = _ => null;
-        _view.RaiseAddTextRequested();
-        _view.TextAnswer = text => text with { Text = "  " };
-        _view.RaiseAddTextRequested();
-
-        // Assert
-        Assert.Empty(_view.Texts);
-        Assert.False(_view.Commands!.CanUndo);
-    }
-
-    [Fact]
-    public async Task EditText_ChangesIt_AndEmptyingItDeletesIt()
-    {
-        // Arrange
-        await OpenTenSeconds();
-        _view.RaiseAddTextRequested();
-
-        // Act: bigger and yellow, then nothing to say
-        _view.TextAnswer = text => text with { Size = 0.1, Color = "#FFFF00" };
-        _view.EditText(0);
-        IReadOnlyList<VideoTextModel> changed = _view.Texts;
-        _view.TextAnswer = text => text with { Text = string.Empty };
-        _view.EditText(0);
-
-        // Assert
-        Assert.Equal([Text("Day one", 0, 3) with { Size = 0.1, Color = "#FFFF00" }], changed);
-        Assert.False(_view.TextsAsked[1].IsNew);
-        Assert.Empty(_view.Texts);
-        Assert.Null(_view.SelectedText);
-    }
-
-    [Fact]
-    public async Task DragText_KeepsItInsideTheVideo_AndIsOneStepToUndo()
-    {
-        // Arrange
-        await OpenTenSeconds();
-        _view.RaiseAddTextRequested();
-        VideoTextModel added = _view.Texts[0];
-
-        // Act: moved later, past the end, and to the right of the picture
-        _view.DragText(new(0, added with { Start = S(4), End = S(7), X = 0.7 }, VideoTextEdge.None, false));
-        _view.DragText(new(0, added with { Start = S(9), End = S(12), X = 1.4 }, VideoTextEdge.None, true));
-        IReadOnlyList<VideoTextModel> dragged = _view.Texts;
-        _view.RaiseUndoRequested();
-
-        // Assert
-        Assert.Equal([added with { Start = S(7), End = S(10), X = 1 }], dragged);
-        Assert.Equal([added], _view.Texts);
-    }
-
-    [Fact]
-    public async Task DragText_AnEnd_KeepsTheOther_AndAtLeastTheShortestLength()
-    {
-        await OpenTenSeconds();
-        _view.RaiseAddTextRequested();
-        VideoTextModel added = _view.Texts[0];
-
-        _view.DragText(new(0, added with { End = S(-1) }, VideoTextEdge.End, true));
-
-        Assert.Equal([added with { End = S(0.1) }], _view.Texts);
-    }
-
-    [Fact]
-    public async Task Delete_WithATextSelected_DeletesTheText_AndNoPart()
-    {
-        // Arrange
-        await OpenTenSeconds();
-        _view.MovePlayhead(S(4));
-        _view.RaiseSplitRequested();
-        _view.RaiseAddTextRequested();
-
-        // Act
-        _view.RaiseDeleteRequested();
-
-        // Assert
-        Assert.Empty(_view.Texts);
-        Assert.Equal(2, _view.Segments.Count);
-    }
-
-    [Fact]
-    public async Task SelectingAPart_LeavesTheText_AndSelectingATextLeavesThePart()
-    {
-        // Arrange
-        await OpenTenSeconds();
-        _view.RaiseAddTextRequested();
-
-        // Act & Assert
-        _view.SelectSegment(0);
-        Assert.Equal((0, (int?)null), (_view.Selected, _view.SelectedText));
-        _view.SelectText(0);
-        Assert.Equal(((int?)null, 0), (_view.Selected, _view.SelectedText));
-        _view.SelectText(null);
-        Assert.Null(_view.SelectedText);
-    }
-
-    [Fact]
-    public async Task Export_SavesTheTexts_WithTheParts()
-    {
-        // Arrange
-        await OpenTenSeconds();
-        _view.RaiseAddTextRequested();
-        _view.ExportPath = @"C:\Videos\titled.mp4";
-
-        // Act
-        _view.RaiseExportRequested();
-
-        // Assert
-        Assert.Equal([Text("Day one", 0, 3)], _source.Exported!.Value.Edit.Texts);
-        Assert.Equal("trip.mp4 - Video editor", _view.Title);
-    }
-
-    [Fact]
     public async Task Speed_ChangesThePartAtThePlayhead_KeepsItsFrame_AndUndoes()
     {
         // Arrange: 0-4 and 4-10, the playhead 2 s into the second
@@ -1156,20 +1006,20 @@ public sealed class VideoEditorPresenterTests
     }
 
     [Fact]
-    public async Task SelectingASound_UnselectsATextAndAPart_AndTheOtherWayRound()
+    public async Task SelectingASound_UnselectsADrawingAndAPart_AndTheOtherWayRound()
     {
         // Arrange
         await OpenTenSeconds();
-        _view.RaiseAddTextRequested();
+        _view.RaiseAddDrawingRequested();
         _view.RaiseAddSoundRequested();
 
         // Act & Assert
         Assert.Equal(0, _view.SelectedSound);
-        Assert.Null(_view.SelectedText);
-        _view.SelectText(0);
+        Assert.Null(_view.SelectedDrawing);
+        _view.SelectDrawing(0);
         Assert.Null(_view.SelectedSound);
         _view.SelectSound(0);
-        Assert.Null(_view.SelectedText);
+        Assert.Null(_view.SelectedDrawing);
         _view.SelectSegment(0);
         Assert.Null(_view.SelectedSound);
     }
@@ -1286,18 +1136,18 @@ public sealed class VideoEditorPresenterTests
     {
         // Arrange
         await OpenTenSeconds();
-        _view.RaiseAddTextRequested();
+        _view.RaiseAddSoundRequested();
         _view.RaiseAddDrawingRequested();
-        Assert.Null(_view.SelectedText);
+        Assert.Null(_view.SelectedSound);
 
         // Act & Assert
-        _view.SelectText(0);
+        _view.SelectSound(0);
         Assert.Null(_view.SelectedDrawing);
         _view.SelectDrawing(0);
-        Assert.Null(_view.SelectedText);
+        Assert.Null(_view.SelectedSound);
         _view.RaiseDeleteRequested();
         Assert.Empty(_view.Drawings);
-        Assert.Single(_view.Texts);
+        Assert.Single(_view.Sounds);
         Assert.Equal([Part(0, 10)], _view.Segments);
     }
 
@@ -1316,9 +1166,6 @@ public sealed class VideoEditorPresenterTests
         Assert.Equal(_view.Drawings, _source.Exported!.Value.Edit.Drawings);
         Assert.Equal("trip.mp4 - Video editor", _view.Title);
     }
-
-    private static VideoTextModel Text(string text, double start, double end) =>
-        new(text, S(start), S(end), 0.5, 0.85, VideoTexts.DefaultSize, VideoTexts.DefaultColor, true);
 
     private sealed class FakePlayback(VideoEditModel edit, TimeSpan from) : IVideoPlayback
     {
@@ -1473,14 +1320,6 @@ public sealed class VideoEditorPresenterTests
 
         public void RaiseSplitSectionRequested() => SplitSectionRequested?.Invoke(this, EventArgs.Empty);
 
-        public event EventHandler? AddTextRequested;
-
-        public event EventHandler<int?>? TextSelected;
-
-        public event EventHandler<int>? TextEditRequested;
-
-        public event EventHandler<VideoTextDragModel>? TextDragged;
-
         public event EventHandler? AddDrawingRequested;
 
         public event EventHandler<int?>? DrawingSelected;
@@ -1527,10 +1366,6 @@ public sealed class VideoEditorPresenterTests
 
         public int? Selected { get; private set; }
 
-        public IReadOnlyList<VideoTextModel> Texts { get; private set; } = [];
-
-        public int? SelectedText { get; private set; }
-
         public IReadOnlyList<VideoSoundModel> Sounds { get; private set; } = [];
 
         public int? SelectedSound { get; private set; }
@@ -1548,11 +1383,6 @@ public sealed class VideoEditorPresenterTests
         public string? SoundPath { get; set; } = @"C:\Music\beach.mp3";
 
         public string? SoundAsked { get; private set; }
-
-        /// <summary>What AskText answers: given the text asked about, the text the user leaves; null cancels.</summary>
-        public Func<VideoTextModel, VideoTextModel?> TextAnswer { get; set; } = text => text with { Text = "Day one" };
-
-        public List<(VideoTextModel Text, bool IsNew)> TextsAsked { get; } = [];
 
         public TimeSpan Playhead { get; private set; }
 
@@ -1614,14 +1444,6 @@ public sealed class VideoEditorPresenterTests
 
         public void Drop(string path) => FileDropped?.Invoke(this, path);
 
-        public void RaiseAddTextRequested() => AddTextRequested?.Invoke(this, EventArgs.Empty);
-
-        public void SelectText(int? index) => TextSelected?.Invoke(this, index);
-
-        public void EditText(int index) => TextEditRequested?.Invoke(this, index);
-
-        public void DragText(VideoTextDragModel drag) => TextDragged?.Invoke(this, drag);
-
         public void RaiseAddSoundRequested() => AddSoundRequested?.Invoke(this, EventArgs.Empty);
 
         public void SelectSound(int? index) => SoundSelected?.Invoke(this, index);
@@ -1672,12 +1494,6 @@ public sealed class VideoEditorPresenterTests
 
         public void ShowGaps(IReadOnlyList<VideoGapModel> gaps) => Gaps = gaps;
 
-        public void ShowTexts(IReadOnlyList<VideoTextModel> texts, int? selected)
-        {
-            Texts = texts;
-            SelectedText = selected;
-        }
-
         public void ShowDrawings(IReadOnlyList<VideoDrawingModel> drawings, int? selected)
         {
             Drawings = drawings;
@@ -1724,13 +1540,6 @@ public sealed class VideoEditorPresenterTests
             Questions.Add(question);
 
             return ConfirmAnswer;
-        }
-
-        public VideoTextModel? AskText(VideoTextModel text, bool isNew)
-        {
-            TextsAsked.Add((text, isNew));
-
-            return TextAnswer(text);
         }
 
         public string? AskSoundPath(string folder)

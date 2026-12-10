@@ -103,7 +103,7 @@ public sealed class WindowsVideoSourceTests : IDisposable
 
         // Act
         await source.ExportAsync(
-            new VideoEditModel([new(TimeSpan.Zero, TimeSpan.FromSeconds(2)), new(TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(6))], []),
+            new VideoEditModel([new(TimeSpan.Zero, TimeSpan.FromSeconds(2)), new(TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(6))]),
             output,
             new Progress(reported),
             TestContext.Current.CancellationToken);
@@ -130,7 +130,7 @@ public sealed class WindowsVideoSourceTests : IDisposable
 
         // Act
         await source.ExportAsync(
-            new VideoEditModel([new(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4))], []),
+            new VideoEditModel([new(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4))]),
             gif,
             new Progress([]),
             TestContext.Current.CancellationToken);
@@ -152,7 +152,7 @@ public sealed class WindowsVideoSourceTests : IDisposable
 
         // Act
         await source.ExportAsync(
-            new VideoEditModel([new(S(0), S(6))], []),
+            new VideoEditModel([new(S(0), S(6))]),
             gif,
             new Progress([]),
             TestContext.Current.CancellationToken);
@@ -167,34 +167,24 @@ public sealed class WindowsVideoSourceTests : IDisposable
     }
 
     [Fact]
-    public async Task Export_WithATextOverTheVideo_WritesItOnlyWhileItShows_InTheMp4AndTheGif()
+    public async Task Export_AsAGif_HasTheDrawings_OnlyWhileTheyShow()
     {
-        // Arrange: a big white text without a box, at the top left, from 0.5 s to 1.5 s of the red
+        // Arrange: a thick white box from 0.5 s to 1.5 s of the red
         await WriteColorsAsync(Input);
         using var source = new WindowsVideoSource(() => RecordingSettingsModel.Default with { GifFramesPerSecond = 4 });
         await source.OpenAsync(Input);
-        VideoTextModel text = new("█████", TimeSpan.FromSeconds(0.5), TimeSpan.FromSeconds(1.5), 0.3, 0.2, 0.3, "#FFFFFF", false);
-        var edit = new VideoEditModel([new(TimeSpan.Zero, TimeSpan.FromSeconds(2))], [text]);
-        RectangleF box = VideoTextRenderer.BoundsOf(text, new RectangleF(0, 0, 320, 240));
-        var inside = Point.Round(new PointF(box.Left + box.Width / 2, box.Top + box.Height / 2));
-        string mp4 = Path.Combine(_folder, "titled.mp4");
-        string gif = Path.Combine(_folder, "titled.gif");
+        var box = new CincoVertice.MyTools.Ui.Snipping.Models.RectangleAnnotationModel(new Rectangle(40, 40, 200, 120), Color.White, 16, 0);
+        var edit = new VideoEditModel([new(TimeSpan.Zero, TimeSpan.FromSeconds(2))])
+        {
+            Drawings = [new VideoDrawingModel([box], S(0.5), S(1.5))],
+        };
+        var inside = new Point(48, 100);
+        string gif = Path.Combine(_folder, "drawn.gif");
 
         // Act
-        await source.ExportAsync(edit, mp4, new Progress([]), TestContext.Current.CancellationToken);
         await source.ExportAsync(edit, gif, new Progress([]), TestContext.Current.CancellationToken);
 
-        // Assert: white where the text is while it shows, red before and after, and red beside it
-        using var titled = new WindowsVideoSource(() => RecordingSettingsModel.Default);
-        await titled.OpenAsync(mp4);
-        using Bitmap before = ImageOf(await titled.FrameAtAsync(TimeSpan.FromSeconds(0.2), 320, 240));
-        using Bitmap during = ImageOf(await titled.FrameAtAsync(TimeSpan.FromSeconds(1), 320, 240));
-        using Bitmap after = ImageOf(await titled.FrameAtAsync(TimeSpan.FromSeconds(1.8), 320, 240));
-        AssertNear(Color.Red, before.GetPixel(inside.X, inside.Y));
-        AssertNear(Color.White, during.GetPixel(inside.X, inside.Y));
-        AssertNear(Color.Red, during.GetPixel(300, 220));
-        AssertNear(Color.Red, after.GetPixel(inside.X, inside.Y));
-
+        // Assert: white on the box's edge in some frames, red in the first
         using var animation = (Bitmap)Image.FromFile(gif);
         System.Drawing.Imaging.FrameDimension time = System.Drawing.Imaging.FrameDimension.Time;
         var colors = new List<Color>();
@@ -219,8 +209,7 @@ public sealed class WindowsVideoSourceTests : IDisposable
         string output = Path.Combine(_folder, "speeds.mp4");
         var reported = new List<double>();
         var edit = new VideoEditModel(
-            [new(S(0), S(2)), new(S(2), S(4), 4), new(S(4), S(6), 0.5)],
-            []);
+            [new(S(0), S(2)), new(S(2), S(4), 4), new(S(4), S(6), 0.5)]);
 
         // Act
         await source.ExportAsync(edit, output, new Progress(reported), TestContext.Current.CancellationToken);
@@ -248,7 +237,7 @@ public sealed class WindowsVideoSourceTests : IDisposable
 
         // Act
         await source.ExportAsync(
-            new VideoEditModel([new(S(0), S(6), 1.5)], []),
+            new VideoEditModel([new(S(0), S(6), 1.5)]),
             output,
             new Progress([]),
             TestContext.Current.CancellationToken);
@@ -274,7 +263,7 @@ public sealed class WindowsVideoSourceTests : IDisposable
 
         // Act
         await source.ExportAsync(
-            new VideoEditModel([new(S(0), S(6), 2)], []),
+            new VideoEditModel([new(S(0), S(6), 2)]),
             gif,
             new Progress([]),
             TestContext.Current.CancellationToken);
@@ -300,7 +289,7 @@ public sealed class WindowsVideoSourceTests : IDisposable
 
         // Act
         await source.ExportAsync(
-            new VideoEditModel([new(S(0), S(2)), new(S(2), S(4), 2), new(S(4), S(6))], []),
+            new VideoEditModel([new(S(0), S(2)), new(S(2), S(4), 2), new(S(4), S(6))]),
             output,
             new Progress([]),
             TestContext.Current.CancellationToken);
@@ -323,7 +312,7 @@ public sealed class WindowsVideoSourceTests : IDisposable
         await WriteColorsAsync(Input);
         using var source = new WindowsVideoSource(() => RecordingSettingsModel.Default);
         await source.OpenAsync(Input);
-        var edit = new VideoEditModel([new(S(0), S(2), 4), new(S(2), S(6))], []);
+        var edit = new VideoEditModel([new(S(0), S(2), 4), new(S(2), S(6))]);
         var seen = new List<(double Position, Color Color)>();
 
         // Act
@@ -361,7 +350,7 @@ public sealed class WindowsVideoSourceTests : IDisposable
         await source.OpenAsync(Input);
 
         // Act: from the blue, then back to the red
-        using IVideoPlayback playback = source.Play(new VideoEditModel([new(S(0), S(6))], []), S(4.5), 160, 120);
+        using IVideoPlayback playback = source.Play(new VideoEditModel([new(S(0), S(6))]), S(4.5), 160, 120);
         Color blue = await NextFrameColorAsync(playback);
         playback.Seek(S(0.2));
         await Task.Delay(300, TestContext.Current.CancellationToken);
@@ -383,7 +372,7 @@ public sealed class WindowsVideoSourceTests : IDisposable
         await source.OpenAsync(Input);
         var box = new CincoVertice.MyTools.Ui.Snipping.Models.RectangleAnnotationModel(new Rectangle(40, 40, 200, 120), Color.White, 16, 0);
         var blur = new CincoVertice.MyTools.Ui.Snipping.Models.BlurAnnotationModel(new Rectangle(120, 80, 80, 80));
-        var edit = new VideoEditModel([new(S(0), S(6))], [])
+        var edit = new VideoEditModel([new(S(0), S(6))])
         {
             Drawings = [new VideoDrawingModel([box], S(0.5), S(1.5)), new VideoDrawingModel([blur], S(2.5), S(3.5))],
         };
@@ -431,7 +420,7 @@ public sealed class WindowsVideoSourceTests : IDisposable
         using var source = new WindowsVideoSource(() => RecordingSettingsModel.Default);
         await source.OpenAsync(Input);
         string output = Path.Combine(_folder, "music.mp4");
-        var edit = new VideoEditModel([new(S(0), S(6))], [])
+        var edit = new VideoEditModel([new(S(0), S(6))])
         {
             Sounds = [new VideoSoundModel(wav, S(3), S(5), S(1), S(3), 0.5)],
         };
@@ -458,7 +447,7 @@ public sealed class WindowsVideoSourceTests : IDisposable
 
         // Act
         await source.ExportAsync(
-            new VideoEditModel([new(S(0), S(6))], []) { VideoVolume = 0 },
+            new VideoEditModel([new(S(0), S(6))]) { VideoVolume = 0 },
             output,
             new Progress([]),
             TestContext.Current.CancellationToken);
@@ -499,7 +488,7 @@ public sealed class WindowsVideoSourceTests : IDisposable
 
         // Act & Assert
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => source.ExportAsync(
-            new VideoEditModel([new(TimeSpan.Zero, TimeSpan.FromSeconds(6))], []),
+            new VideoEditModel([new(TimeSpan.Zero, TimeSpan.FromSeconds(6))]),
             output,
             new Progress([]),
             cancel.Token));

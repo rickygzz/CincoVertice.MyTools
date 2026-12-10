@@ -19,10 +19,9 @@ namespace CincoVertice.MyTools.Ui.Win.VideoEditor.Services;
 ///     A video read and saved with Windows' own editing (<see cref="MediaComposition"/>), which plays what Windows
 ///     plays and encodes H.264 with the graphics card when it can. Frames come from the file as one clip; a save is a
 ///     composition of a copy of that clip per part, each trimmed to it (a part at another speed is written as a
-///     video of its own first, without sound, by <see cref="VideoSpeedRenderer"/>), with each text over them as a
+///     video of its own first, without sound, by <see cref="VideoSpeedRenderer"/>), with each drawing over them as a
 ///     picture of the video's size on an overlay layer (a PNG's transparency is kept, measured), and each sound as a
-///     background audio track, delayed to its start and trimmed to the part of its file it plays; the drawings as the
-///     texts, on a layer under theirs. A GIF is made from
+///     background audio track, delayed to its start and trimmed to the part of its file it plays. A GIF is made from
 ///     that saved as an MP4 first, as a recording's is, with recording.cfg's rate and width.
 /// </summary>
 public sealed class WindowsVideoSource : IVideoSource
@@ -240,7 +239,6 @@ public sealed class WindowsVideoSource : IVideoSource
             TimeSpan length = VideoCuts.LengthOf(edit.Segments);
             MediaComposition composition = Composition(clip, edit.Segments, spedParts, edit.VideoVolume);
             await AddDrawingsAsync(composition, VideoDrawings.Kept(edit.Drawings, length), edit.Segments, workFolder);
-            await AddTextsAsync(composition, VideoTexts.Kept(edit.Texts, length), workFolder);
             IReadOnlyList<VideoSoundModel> sounds = isGif ? [] : VideoSounds.Kept(edit.Sounds, length);
             await AddSoundsAsync(composition, sounds);
 
@@ -252,7 +250,7 @@ public sealed class WindowsVideoSource : IVideoSource
                 if (isGif)
                 {
                     // From the video saved first: a composition's frames come right one at a time but without its
-                    // texts, and with them when asked for several at once, but all as the first one (measured)
+                    // overlays, and with them when asked for several at once, but all as the first one (measured)
                     string video = Path.Combine(workFolder, "video.mp4");
                     await RenderAsync(composition, video, withAudio: false, Report, cancellationToken);
                     step++;
@@ -391,39 +389,7 @@ public sealed class WindowsVideoSource : IVideoSource
 
     private static TimeSpan Max(TimeSpan first, TimeSpan second) => first > second ? first : second;
 
-    // Each text as a picture of the whole frame, shown from its start for as long as it lasts, on one layer
-    private async Task AddTextsAsync(MediaComposition composition, IReadOnlyList<VideoTextModel> texts, string folder)
-    {
-        if (texts.Count == 0)
-        {
-            return;
-        }
-
-        Directory.CreateDirectory(folder);
-        var layer = new MediaOverlayLayer();
-
-        for (int index = 0; index < texts.Count; index++)
-        {
-            VideoTextModel text = texts[index];
-            string png = Path.Combine(folder, $"text{index}.png");
-
-            using (Bitmap image = VideoTextRenderer.Render(text, _size))
-            {
-                image.Save(png, System.Drawing.Imaging.ImageFormat.Png);
-            }
-
-            StorageFile file = await StorageFile.GetFileFromPathAsync(png);
-            MediaClip clip = await MediaClip.CreateFromImageFileAsync(file, text.End - text.Start);
-            layer.Overlays.Add(new MediaOverlay(clip, new Windows.Foundation.Rect(0, 0, _size.Width, _size.Height), 1)
-            {
-                Delay = text.Start,
-            });
-        }
-
-        composition.OverlayLayers.Add(layer);
-    }
-
-    // Each drawing as a picture of the whole frame, as the snip editor draws it, on a layer under the texts' one. A blur
+    // Each drawing as a picture of the whole frame, as the snip editor draws it, on a layer of their own. A blur
     // takes its color from the frame where its drawing starts
     private async Task AddDrawingsAsync(
         MediaComposition composition,

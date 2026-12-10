@@ -38,7 +38,6 @@ partial class VideoEditorForm
         SplitButton = new ToolStripButton();
         DeleteButton = new ToolStripButton();
         SpeedButton = new ToolStripDropDownButton();
-        AddTextButton = new ToolStripButton();
         DrawButton = new ToolStripButton();
         AddSoundButton = new ToolStripButton();
         VolumeButton = new ToolStripDropDownButton();
@@ -230,7 +229,7 @@ partial class VideoEditorForm
         // Tools
         //
         Tools.GripStyle = ToolStripGripStyle.Hidden;
-        Tools.Items.AddRange(new ToolStripItem[] { OpenButton, OpenSeparator, PlayButton, PlaySeparator, SplitButton, DeleteButton, SpeedButton, AddTextButton, DrawButton, AddSoundButton, VolumeButton, EditSeparator, UndoButton, RedoButton, UndoSeparator, ExportButton, ExportProgress, CancelExportButton });
+        Tools.Items.AddRange(new ToolStripItem[] { OpenButton, OpenSeparator, PlayButton, PlaySeparator, SplitButton, DeleteButton, SpeedButton, DrawButton, AddSoundButton, VolumeButton, EditSeparator, UndoButton, RedoButton, UndoSeparator, ExportButton, ExportProgress, CancelExportButton });
         Tools.Location = new Point(0, 0);
         Tools.Name = "Tools";
         Tools.Padding = new Padding(6, 2, 6, 2);
@@ -285,20 +284,12 @@ partial class VideoEditorForm
         SpeedButton.ToolTipText = "Play the part selected, or else the part at the playhead, faster or slower";
         SpeedButton.DropDownItemClicked += SpeedButton_DropDownItemClicked;
         //
-        // AddTextButton
-        //
-        AddTextButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
-        AddTextButton.Name = "AddTextButton";
-        AddTextButton.Text = "Add text";
-        AddTextButton.ToolTipText = "Add a text over the video at the playhead (T); drag it on the picture to place it";
-        AddTextButton.Click += AddTextButton_Click;
-        //
         // DrawButton
         //
         DrawButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
         DrawButton.Name = "DrawButton";
         DrawButton.Text = "Draw...";
-        DrawButton.ToolTipText = "Draw over the frame at the playhead with the snip editor's tools: arrows, boxes, pens, steps, emoji, blur (D)";
+        DrawButton.ToolTipText = "Draw over the frame at the playhead with the snip editor's tools: text, arrows, boxes, pens, steps, emoji, blur (D)";
         DrawButton.Click += DrawButton_Click;
         //
         // AddSoundButton
@@ -398,9 +389,6 @@ partial class VideoEditorForm
         Timeline.SectionDragged += Timeline_SectionDragged;
         Timeline.SplitSectionRequested += Timeline_SplitSectionRequested;
         Timeline.SegmentDeleteRequested += Timeline_SegmentDeleteRequested;
-        Timeline.TextDragged += Timeline_TextDragged;
-        Timeline.TextEditRequested += Timeline_TextEditRequested;
-        Timeline.TextSelected += Timeline_TextSelected;
         Timeline.DrawingSelected += Timeline_DrawingSelected;
         Timeline.DrawingEditRequested += Timeline_DrawingEditRequested;
         Timeline.DrawingDragged += Timeline_DrawingDragged;
@@ -486,7 +474,6 @@ partial class VideoEditorForm
     private ToolStripButton SplitButton;
     private ToolStripButton DeleteButton;
     private ToolStripDropDownButton SpeedButton;
-    private ToolStripButton AddTextButton;
     private ToolStripButton DrawButton;
     private ToolStripButton AddSoundButton;
     private ToolStripDropDownButton VolumeButton;
