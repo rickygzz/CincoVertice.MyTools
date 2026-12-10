@@ -121,6 +121,9 @@ public interface IVideoEditorView
     /// <summary>The parts kept, in the order they play, and the one selected, if any.</summary>
     void ShowSegments(IReadOnlyList<VideoSegmentModel> segments, int? selected);
 
+    /// <summary>What of the file the parts leave out, where (<see cref="Services.VideoCuts.Gaps"/>), shown on the timeline.</summary>
+    void ShowGaps(IReadOnlyList<VideoGapModel> gaps);
+
     /// <summary>
     ///     The texts over the video, and the one selected, if any: on the timeline, and over the picture those showing
     ///     at the playhead (<see cref="Services.VideoTexts.VisibleAt"/>).

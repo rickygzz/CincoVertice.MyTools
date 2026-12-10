@@ -155,6 +155,29 @@ public sealed class VideoEditorPresenterTests
     }
 
     [Fact]
+    public async Task Trim_FromASplit_ShowsHowMuchOfTheFileItLeavesOut_AsItGoes()
+    {
+        // Arrange: split at 4 s
+        await OpenTenSeconds();
+        _view.MovePlayhead(S(4));
+        _view.RaiseSplitRequested();
+        Assert.Empty(_view.Gaps);
+
+        // Act: the second part's start dragged from 4 s to 6.5 s, not let go yet
+        _view.Trim(new VideoTrimModel(1, true, S(6.5), false));
+
+        // Assert: 2.5 s of the file left out where the parts meet, at 4 s of the result
+        Assert.Equal([new VideoGapModel(S(4), S(2.5))], _view.Gaps);
+        Assert.Contains("This part plays 3.50 s, from 0:06.50 to 0:10.00 of the file, 2.50 s left out before it", _view.Status);
+
+        // And the first part's end trimmed back to 3 s: 3.5 s there now
+        _view.Trim(new VideoTrimModel(1, true, S(6.5), true));
+        _view.Trim(new VideoTrimModel(0, false, S(3), true));
+        Assert.Equal([new VideoGapModel(S(3), S(3.5))], _view.Gaps);
+        Assert.Contains("This part plays 3.00 s, from 0:00.00 to 0:03.00 of the file, 3.50 s left out after it", _view.Status);
+    }
+
+    [Fact]
     public async Task Trim_TheEnd_ShowsThePartsLastFrame()
     {
         // Arrange
@@ -185,7 +208,7 @@ public sealed class VideoEditorPresenterTests
         Assert.Equal(S(2), _view.Playhead);
         Assert.Equal(S(2), _source.Frames[^1]);
         Assert.False(_view.Commands!.CanUndo);
-        Assert.Contains("Markers keep 0:02.0 to 0:10.0", _view.Status);
+        Assert.Contains("Markers keep 0:02.0 to 0:10.0, 8.00 s", _view.Status);
     }
 
     [Fact]
@@ -1500,6 +1523,8 @@ public sealed class VideoEditorPresenterTests
 
         public IReadOnlyList<VideoSegmentModel> Segments { get; private set; } = [];
 
+        public IReadOnlyList<VideoGapModel> Gaps { get; private set; } = [];
+
         public int? Selected { get; private set; }
 
         public IReadOnlyList<VideoTextModel> Texts { get; private set; } = [];
@@ -1644,6 +1669,8 @@ public sealed class VideoEditorPresenterTests
             Segments = segments;
             Selected = selected;
         }
+
+        public void ShowGaps(IReadOnlyList<VideoGapModel> gaps) => Gaps = gaps;
 
         public void ShowTexts(IReadOnlyList<VideoTextModel> texts, int? selected)
         {

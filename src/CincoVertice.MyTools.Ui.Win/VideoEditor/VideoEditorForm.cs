@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel;
+using System.Globalization;
 using CincoVertice.MyTools.Ui.Snipping.Models;
 using CincoVertice.MyTools.Ui.Snipping.Services;
 using CincoVertice.MyTools.Ui.VideoEditor.Models;
@@ -338,13 +339,24 @@ public partial class VideoEditorForm : Form, IVideoEditorView
 
     public void ShowSounds(IReadOnlyList<VideoSoundModel> sounds, int? selected) => Timeline.ShowSounds(sounds, selected);
 
+    public void ShowGaps(IReadOnlyList<VideoGapModel> gaps) => Timeline.ShowGaps(gaps);
+
     public void ShowMarkers(VideoMarkersModel markers)
     {
         Timeline.ShowMarkers(markers);
         _markers = markers;
         StartBox.ShowTime(markers.Start);
         EndBox.ShowTime(markers.End);
+
+        // In seconds, however long, with minutes beside from one
+        TimeSpan length = markers.End - markers.Start;
+        string seconds = Math.Round(Math.Max(0, length.TotalSeconds), 2).ToString("0.00", CultureInfo.InvariantCulture);
+        SelectionLengthLabel.Text = length >= TimeSpan.FromMinutes(1)
+            ? $"Length: {seconds} s ({VideoCuts.FormatPrecise(length)})"
+            : $"Length: {seconds} s";
     }
+
+    internal Label SelectionLength => SelectionLengthLabel;
 
     public void ShowDrawings(IReadOnlyList<VideoDrawingModel> drawings, int? selected)
     {

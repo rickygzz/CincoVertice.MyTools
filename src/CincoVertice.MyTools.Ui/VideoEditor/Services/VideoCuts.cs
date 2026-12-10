@@ -140,6 +140,48 @@ public static class VideoCuts
     }
 
     /// <summary>
+    ///     What of the file is left out, place by place: before the first part, between two parts that follow each other
+    ///     in the file, and after the last, where at least a hundredth of a second is.
+    /// </summary>
+    public static IReadOnlyList<VideoGapModel> Gaps(IReadOnlyList<VideoSegmentModel> segments, TimeSpan duration)
+    {
+        var gaps = new List<VideoGapModel>();
+
+        if (segments.Count == 0)
+        {
+            return gaps;
+        }
+
+        TimeSpan least = TimeSpan.FromMilliseconds(10);
+        TimeSpan fileEnd = TimeSpan.Zero;
+        TimeSpan output = TimeSpan.Zero;
+
+        foreach (VideoSegmentModel segment in segments)
+        {
+            if (segment.Start - fileEnd >= least)
+            {
+                gaps.Add(new VideoGapModel(output, segment.Start - fileEnd));
+            }
+
+            fileEnd = segment.End;
+            output += segment.Duration;
+        }
+
+        if (duration - fileEnd >= least)
+        {
+            gaps.Add(new VideoGapModel(output, duration - fileEnd));
+        }
+
+        return gaps;
+    }
+
+    /// <summary>How long something is: 2.35 s under a minute, 1:05.25 from one.</summary>
+    public static string FormatLength(TimeSpan length) =>
+        length < TimeSpan.FromSeconds(59.995)
+            ? Math.Round(Math.Max(0, length.TotalSeconds), 2).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " s"
+            : FormatPrecise(length);
+
+    /// <summary>
     ///     Only what plays from <paramref name="start"/> to <paramref name="end"/>: the parts outside go, those across
     ///     either time are cut there. A piece left shorter than <see cref="MinLength"/> in the file goes too, unless it's
     ///     all there is; the same list when nothing is outside.

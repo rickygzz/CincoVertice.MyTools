@@ -23,6 +23,32 @@ public sealed class VideoCutsTests
         Assert.Equal([Part(7, 9)], VideoCuts.Between(_twoParts, S(5), S(7)));
     }
 
+    [Fact]
+    public void Gaps_AreWhatTheFileLeavesOut_BeforeBetweenAndAfterTheParts()
+    {
+        // 4-6 cut between the parts, at 4 s of the result
+        Assert.Equal([new VideoGapModel(S(4), S(2))], VideoCuts.Gaps(_twoParts, S(10)));
+
+        // 1 s before, 1.5 s between, 2 s after; a sped part's place is its time played
+        IReadOnlyList<VideoSegmentModel> trimmed = [Part(1, 3) with { Speed = 2 }, Part(4.5, 8)];
+        Assert.Equal(
+            [new VideoGapModel(S(0), S(1)), new VideoGapModel(S(1), S(1.5)), new VideoGapModel(S(4.5), S(2))],
+            VideoCuts.Gaps(trimmed, S(10)));
+
+        // The whole file leaves nothing out
+        Assert.Empty(VideoCuts.Gaps([Part(0, 10)], S(10)));
+    }
+
+    [Theory]
+    [InlineData(2.5, "2.50 s")]
+    [InlineData(0.004, "0.00 s")]
+    [InlineData(59.999, "1:00.00")]
+    [InlineData(65.25, "1:05.25")]
+    public void FormatLength_IsSecondsUnderAMinute(double seconds, string expected)
+    {
+        Assert.Equal(expected, VideoCuts.FormatLength(S(seconds)));
+    }
+
     [Theory]
     [InlineData(0, "0:00.00")]
     [InlineData(65.25, "1:05.25")]

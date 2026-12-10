@@ -41,6 +41,7 @@ public sealed class VideoTimelineControl : Control
     private int? _selectedDrawing;
     private IReadOnlyList<(TimeSpan Time, Image Image)> _thumbnails = [];
     private int? _selected;
+    private IReadOnlyList<VideoGapModel> _gaps = [];
     private TimeSpan _playhead;
     private float _aspect = 16f / 9;
 
@@ -214,6 +215,12 @@ public sealed class VideoTimelineControl : Control
     {
         _segments = segments;
         _selected = selected;
+        Invalidate();
+    }
+
+    public void ShowGaps(IReadOnlyList<VideoGapModel> gaps)
+    {
+        _gaps = gaps;
         Invalidate();
     }
 
@@ -796,6 +803,8 @@ public sealed class VideoTimelineControl : Control
             DrawSegment(graphics, index);
         }
 
+        DrawGaps(graphics);
+
         DrawTexts(graphics);
         DrawDrawings(graphics);
         DrawSounds(graphics);
@@ -1065,6 +1074,38 @@ public sealed class VideoTimelineControl : Control
         float gripTop = strip.Top + (strip.Height - gripHeight) / 2f;
         graphics.FillRectangle(grip, left + LogicalToDeviceUnits(2), gripTop, gripWidth, gripHeight);
         graphics.FillRectangle(grip, right - LogicalToDeviceUnits(2) - gripWidth, gripTop, gripWidth, gripHeight);
+    }
+
+    // How much of the file is left out at each place, in a label at the bottom of the strip there: the one at the edge
+    // being dragged in the accent color, so a trim says what it hides as it goes
+    private void DrawGaps(Graphics graphics)
+    {
+        if (_gaps.Count == 0)
+        {
+            return;
+        }
+
+        Rectangle strip = Strip;
+        int padding = LogicalToDeviceUnits(3);
+        float? dragged = _trim is { } trim && trim.Index < _segments.Count
+            ? XOf(VideoCuts.StartOf(_segments, trim.Index) + (trim.IsStart ? TimeSpan.Zero : _segments[trim.Index].Duration))
+            : null;
+
+        foreach (VideoGapModel gap in _gaps)
+        {
+            float x = XOf(gap.At);
+            bool isDragged = dragged is float at && Math.Abs(at - x) < 1.5f;
+            string text = $"{VideoCuts.FormatLength(gap.Length)} cut";
+            SizeF size = graphics.MeasureString(text, Font);
+            float width = size.Width + 2 * padding;
+            float left = Math.Clamp(x - width / 2, strip.Left, Math.Max(strip.Left, strip.Right - width));
+            var label = new RectangleF(left, strip.Bottom - size.Height - padding, width, size.Height);
+
+            using var fill = new SolidBrush(isDragged ? Color.FromArgb(255, 196, 0) : Color.FromArgb(215, 170, 40, 40));
+            using var ink = new SolidBrush(isDragged ? Color.FromArgb(20, 20, 20) : Color.White);
+            graphics.FillRectangle(fill, label);
+            graphics.DrawString(text, Font, ink, label.X + padding, label.Y);
+        }
     }
 
     private void DrawTexts(Graphics graphics)

@@ -1121,6 +1121,7 @@ public sealed class VideoEditorPresenter : IDisposable
         }
 
         _view.ShowSegments(_segments, _selected);
+        _view.ShowGaps(_video is null ? [] : VideoCuts.Gaps(_segments, _video.Duration));
         _view.ShowTexts(_texts, _selectedText);
         _view.ShowSounds(_sounds, _selectedSound);
         _view.ShowDrawings(_drawings, _selectedDrawing);
@@ -1205,6 +1206,29 @@ public sealed class VideoEditorPresenter : IDisposable
     }
 
     // The part Speed changes: the one selected, or else the one at the playhead
+    // "This part plays 8.00 s, from 0:12.00 to 0:20.00 of the file, 2.00 s left out before it": what a trim hides, as it's dragged
+    private string PartInFile(int index)
+    {
+        VideoSegmentModel segment = _segments[index];
+        TimeSpan before = segment.Start - (index > 0 ? _segments[index - 1].End : TimeSpan.Zero);
+        TimeSpan after = (index < _segments.Count - 1 ? _segments[index + 1].Start : _video!.Duration) - segment.End;
+        var left = new List<string>();
+
+        if (before >= TimeSpan.FromMilliseconds(10))
+        {
+            left.Add($"{VideoCuts.FormatLength(before)} left out before it");
+        }
+
+        if (after >= TimeSpan.FromMilliseconds(10))
+        {
+            left.Add($"{VideoCuts.FormatLength(after)} left out after it");
+        }
+
+        return $"This part plays {VideoCuts.FormatLength(segment.Duration)}, from {VideoCuts.FormatPrecise(segment.Start)}"
+            + $" to {VideoCuts.FormatPrecise(segment.End)} of the file"
+            + (left.Count > 0 ? ", " + string.Join(" and ", left) : "");
+    }
+
     private int? SpeedTarget() =>
         _video is null || _segments.Count == 0 ? null : _selected ?? VideoCuts.At(_segments, _playhead).Index;
 
@@ -1226,7 +1250,14 @@ public sealed class VideoEditorPresenter : IDisposable
         if (_markers.IsShading(Length))
         {
             status += $"   Markers keep {VideoCuts.Format(_markers.Start)} to {VideoCuts.Format(_markers.End)}"
+                + $", {VideoCuts.FormatLength(_markers.End - _markers.Start)}"
                 + " (right-click one to split there or cut the shaded parts)";
+        }
+
+        // The part selected (or trimmed) as times of the file, and what is left out on each side of it
+        if (_selected is int kept && kept < _segments.Count)
+        {
+            status += $"   {PartInFile(kept)}";
         }
 
         if (SpeedTarget() is int part && _segments[part].Speed != 1)

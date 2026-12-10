@@ -126,7 +126,15 @@ public sealed class VideoEditorFormTests
             Assert.Equal("0:00.00", form.StartTimeBox.Text);
             Assert.Equal("0:03.50", form.PlayheadTimeBox.Text);
             Assert.Equal("0:10.00", form.EndTimeBox.Text);
+            Assert.Equal("Length: 10.00 s", form.SelectionLength.Text);
             Assert.Empty(entered);
+
+            // A section selected: its length in seconds, with minutes beside from one
+            form.ShowMarkers(new VideoMarkersModel(S(2), S(6.5)));
+            Assert.Equal("Length: 4.50 s", form.SelectionLength.Text);
+            form.ShowMarkers(new VideoMarkersModel(S(0), S(75.25)));
+            Assert.Equal("Length: 75.25 s (1:15.25)", form.SelectionLength.Text);
+            form.ShowMarkers(new VideoMarkersModel(S(0), S(10)));
 
             // Act: typed, then a frame up (25 a second), then over the end
             form.StartTimeBox.Type("0:02");
@@ -141,6 +149,30 @@ public sealed class VideoEditorFormTests
                     new VideoTimeEntryModel(VideoTimeField.End, S(10)),
                 ],
                 entered);
+        });
+    }
+
+    [Fact]
+    public void Timeline_ShowsWhatTheFileLeavesOut_WhereThePartsMeet()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange: 0-4 and 6-10 of a 10 s file, 4-6 cut where they meet
+            using var timeline = new VideoTimelineControl { Size = new Size(800, 200) };
+            timeline.ShowSegments([new(S(0), S(4)), new(S(6), S(10))], null);
+            using var before = new Bitmap(timeline.Width, timeline.Height);
+            timeline.DrawToBitmap(before, timeline.ClientRectangle);
+
+            // Act
+            timeline.ShowGaps([new VideoGapModel(S(4), S(2))]);
+            using var after = new Bitmap(timeline.Width, timeline.Height);
+            timeline.DrawToBitmap(after, timeline.ClientRectangle);
+
+            // Assert: a red label at the bottom of the strip, over the joint
+            var at = new Point((int)timeline.XOf(S(4)) + 12, timeline.Strip.Bottom - timeline.LogicalToDeviceUnits(6));
+            Color label = after.GetPixel(at.X, at.Y);
+            Assert.NotEqual(before.GetPixel(at.X, at.Y), label);
+            Assert.True(label.R > 120 && label.G < 100, $"{label}");
         });
     }
 

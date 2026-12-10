@@ -66,6 +66,7 @@ partial class VideoEditorForm
         PlayheadBox = new VideoTimeBox();
         EndLabel = new Label();
         EndBox = new VideoTimeBox();
+        SelectionLengthLabel = new Label();
         ItemTimesPanel = new FlowLayoutPanel();
         ItemLabel = new Label();
         ItemStartBox = new VideoTimeBox();
@@ -116,6 +117,7 @@ partial class VideoEditorForm
         TimeBar.Controls.Add(PlayheadBox);
         TimeBar.Controls.Add(EndLabel);
         TimeBar.Controls.Add(EndBox);
+        TimeBar.Controls.Add(SelectionLengthLabel);
         TimeBar.Controls.Add(ItemTimesPanel);
         TimeBar.Dock = DockStyle.Bottom;
         TimeBar.ForeColor = Color.Gainsboro;
@@ -170,6 +172,13 @@ partial class VideoEditorForm
         EndBox.Size = new Size(96, 23);
         EndBox.TabIndex = 2;
         EndBox.TimeEntered += EndBox_TimeEntered;
+        //
+        // SelectionLengthLabel: how long what the markers keep plays
+        //
+        SelectionLengthLabel.Anchor = AnchorStyles.Left;
+        SelectionLengthLabel.AutoSize = true;
+        SelectionLengthLabel.Name = "SelectionLengthLabel";
+        SelectionLengthLabel.Text = "Length: 0.00 s";
         //
         // ItemTimesPanel: shown only while a drawing, text or sound is selected. Shown and hidden as a whole:
         // controls of the time bar made visible one by one changed places (the labels swapped).
@@ -505,6 +514,7 @@ partial class VideoEditorForm
     private VideoTimeBox PlayheadBox;
     private Label EndLabel;
     private VideoTimeBox EndBox;
+    private Label SelectionLengthLabel;
     private FlowLayoutPanel ItemTimesPanel;
     private Label ItemLabel;
     private VideoTimeBox ItemStartBox;
