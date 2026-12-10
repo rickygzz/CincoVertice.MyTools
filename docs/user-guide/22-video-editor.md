@@ -75,6 +75,19 @@ A video added of another shape keeps its proportions, with black bars at the sid
 
 Drawings and sounds keep their times when parts move between the tracks, and play over both.
 
+## Fades
+
+A part can fade in from black at its start and fade out to black at its end, with its sound.
+
+- Right-click a part, of either track, and choose **Fade in** or **Fade out**, then **0.5 s**, **1 s**, **2 s** or **3 s**, or **None** to take the fade away. The length it has is ticked; lengths longer than the part (less its other fade) are greyed out.
+- On the timeline, a fade shows as a shaded wedge at the part's end, with a line that goes up as the picture brightens. The status bar says how long a selected part fades.
+- **Two parts that meet dip to black between them:** fade out the first and fade in the next.
+- The picture in the window is as dark as the fade at the playhead, while stopped and while playing, and the video saved is the same.
+- The sound of the part fades with its picture. Sounds you added (music, a voice) fade only where the video itself starts or ends with a fade, so a dip between two parts leaves the music playing.
+- A fade cut by a split stays on the piece that keeps that end. Each change is one step to undo.
+
+A part of the second track fades only when it's over the whole picture: a part shown small in a corner doesn't. Where a part of the second track covers the whole picture, the first track's fade under it doesn't show. A part that plays over the first track with both sounds keeps its own sound at full volume during a fade.
+
 ## Drawing over the video
 
 Everything the snip editor draws can go over the video: arrows, rectangles, the pens and the highlighter, numbered steps, texts, emoji and blurs (see [Snipping](04-snipping.md)). Titles and notes are drawings too: use the snip editor's **Text** tool.

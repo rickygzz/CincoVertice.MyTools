@@ -112,6 +112,7 @@ public sealed class VideoEditorPresenter : IDisposable
         _view.OverlaySelected += OnOverlaySelected;
         _view.PartMoved += OnPartMoved;
         _view.OverlayLookChanged += OnOverlayLookChanged;
+        _view.FadeRequested += OnFadeRequested;
         _view.AddVideoRequested += OnAddVideoRequested;
         _view.FindWaitsRequested += OnFindWaitsRequested;
         _view.MarkerMoved += OnMarkerMoved;
@@ -328,6 +329,68 @@ public sealed class VideoEditorPresenter : IDisposable
         SelectOverlay(index < _overlays.Count ? index : null);
         ShowEdit();
         ShowAll();
+    }
+
+    // A part's fade in or out, as long as asked or as long as it can be, selected; one step to undo
+    private void OnFadeRequested(object? sender, VideoFadeRequestModel fade)
+    {
+        if (_video is null || IsExporting
+            || fade.Index < 0 || fade.Index >= (fade.OnSecondTrack ? _overlays.Count : _segments.Count))
+        {
+            return;
+        }
+
+        VideoSegmentModel part = fade.OnSecondTrack ? _overlays[fade.Index].Part : _segments[fade.Index];
+        TimeSpan length = fade.Length < TimeSpan.Zero ? TimeSpan.Zero : fade.Length;
+        TimeSpan longest = VideoFades.Longest(part, fade.IsIn);
+        length = length > longest ? longest : length;
+        VideoSegmentModel faded = fade.IsIn ? part with { FadeIn = length } : part with { FadeOut = length };
+
+        if (fade.OnSecondTrack)
+        {
+            SelectOverlay(fade.Index);
+        }
+        else
+        {
+            _selectedOverlay = null;
+            _selected = fade.Index;
+            _selectedSound = null;
+            _selectedDrawing = null;
+        }
+
+        if (faded == part)
+        {
+            ShowEdit();
+            ShowAll();
+
+            return;
+        }
+
+        if (fade.OnSecondTrack)
+        {
+            var overlays = _overlays.ToList();
+            overlays[fade.Index] = overlays[fade.Index] with { Part = faded };
+            Commit(Edit with { Overlays = overlays });
+        }
+        else
+        {
+            var segments = _segments.ToList();
+            segments[fade.Index] = faded;
+            Commit(Edit with { Segments = segments });
+        }
+    }
+
+    // A part's fades, for the status bar; nothing without
+    private static string FadesOf(VideoSegmentModel part)
+    {
+        (TimeSpan fadeIn, TimeSpan fadeOut) = VideoFades.LengthsOf(part);
+        string[] fades =
+        [
+            .. fadeIn > TimeSpan.Zero ? [$"fades in {VideoCuts.FormatLength(fadeIn)}"] : Array.Empty<string>(),
+            .. fadeOut > TimeSpan.Zero ? [$"fades out {VideoCuts.FormatLength(fadeOut)}"] : Array.Empty<string>(),
+        ];
+
+        return fades.Length > 0 ? ", " + string.Join(" and ", fades) : string.Empty;
     }
 
     // A part of the second track shown small or heard otherwise, as one step to undo
@@ -1517,7 +1580,7 @@ public sealed class VideoEditorPresenter : IDisposable
         // The part selected (or trimmed) as times of the file, and what is left out on each side of it
         if (_selected is int kept && kept < _segments.Count)
         {
-            status += $"   {PartInFile(kept)}";
+            status += $"   {PartInFile(kept)}{FadesOf(_segments[kept])}";
         }
 
         if (_selectedOverlay is int overlay && overlay < _overlays.Count)
@@ -1526,7 +1589,7 @@ public sealed class VideoEditorPresenter : IDisposable
             status += $"   On the second track from {VideoCuts.Format(shown.At)} to {VideoCuts.Format(shown.End)}:"
                 + $" {VideoCuts.FormatPrecise(shown.Part.Start)} to {VideoCuts.FormatPrecise(shown.Part.End)} of"
                 + $" {FileNameOf(shown.Part)}{(shown.Part.Speed != 1 ? $" at {VideoCuts.FormatSpeed(shown.Part.Speed)}" : string.Empty)}"
-                + LookOf(shown);
+                + LookOf(shown) + FadesOf(shown.Part);
         }
 
         if (_selectedOverlay is null && SpeedTarget() is int part && _segments[part].Speed != 1)
@@ -1563,7 +1626,12 @@ public sealed class VideoEditorPresenter : IDisposable
             ? new Shown(part.File, source)
             : new Shown(null, null);
 
-        return VideoTracks.InsetAt(_overlays, output, Length) is (VideoOverlayModel overlay, TimeSpan time)
+        // As dark as the fades make it; at the very end, as its last frame is
+        TimeSpan length = Length;
+        TimeSpan faded = output < length ? output : length - TimeSpan.FromTicks(1);
+        shown = shown with { Darkness = VideoFades.DarknessAt(VideoFades.Of(_segments, _overlays), faded) };
+
+        return VideoTracks.InsetAt(_overlays, output, length) is (VideoOverlayModel overlay, TimeSpan time)
             ? shown with { Inset = (overlay, time) }
             : shown;
     }
@@ -1592,7 +1660,7 @@ public sealed class VideoEditorPresenter : IDisposable
     {
         if (_video is null)
         {
-            _view.ShowFrame(null, null);
+            _view.ShowFrame(null, null, 0);
 
             return;
         }
@@ -1632,7 +1700,7 @@ public sealed class VideoEditorPresenter : IDisposable
 
                 if (opened == _opened)
                 {
-                    _view.ShowFrame(image, inset);
+                    _view.ShowFrame(image, inset, wanted.Darkness);
                 }
             }
         }
@@ -1654,6 +1722,9 @@ public sealed class VideoEditorPresenter : IDisposable
     private sealed record Shown(string? File, TimeSpan? Time)
     {
         public (VideoOverlayModel Overlay, TimeSpan Time)? Inset { get; init; }
+
+        /// <summary>How dark the fades make it, 0 to 1.</summary>
+        public double Darkness { get; init; }
     }
 
     // Straight to the view: the source reports on the thread that started the save

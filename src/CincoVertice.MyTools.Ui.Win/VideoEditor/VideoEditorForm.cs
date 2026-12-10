@@ -78,6 +78,8 @@ public partial class VideoEditorForm : Form, IVideoEditorView
 
     public event EventHandler<VideoOverlayLookModel>? OverlayLookChanged;
 
+    public event EventHandler<VideoFadeRequestModel>? FadeRequested;
+
     public event EventHandler? AddVideoRequested;
 
     public event EventHandler? FindWaitsRequested;
@@ -198,7 +200,7 @@ public partial class VideoEditorForm : Form, IVideoEditorView
 
         if (video is null)
         {
-            ShowFrame(null, null);
+            ShowFrame(null, null, 0);
         }
 
         FrameBox.Invalidate();
@@ -262,12 +264,12 @@ public partial class VideoEditorForm : Form, IVideoEditorView
         }
     }
 
-    public void ShowFrame(byte[]? image, VideoInsetFrameModel? inset)
+    public void ShowFrame(byte[]? image, VideoInsetFrameModel? inset, double darkness)
     {
         Image? old = FrameBox.Image;
         FrameBox.Image = image is null && inset is null ? null
             : _videoSize.IsEmpty && image is not null ? ImageOf(image)
-            : PictureOf(image, inset, StillSize);
+            : PictureOf(image, inset, StillSize, darkness);
         old?.Dispose();
     }
 
@@ -290,9 +292,9 @@ public partial class VideoEditorForm : Form, IVideoEditorView
     /// <summary>
     ///     A frame as the video shows it, this large: black, the frame in the middle as large as fits in its own
     ///     proportions (black bars, as a save gives a video added of another shape, measured), and the part shown small
-    ///     over it in its box.
+    ///     over it in its box; then black over all, from 0 (none) to 1 (all black), for a fade.
     /// </summary>
-    internal static Bitmap PictureOf(byte[]? image, VideoInsetFrameModel? inset, Size size)
+    internal static Bitmap PictureOf(byte[]? image, VideoInsetFrameModel? inset, Size size, double darkness = 0)
     {
         var picture = new Bitmap(size.Width, size.Height);
         using Graphics graphics = Graphics.FromImage(picture);
@@ -317,6 +319,12 @@ public partial class VideoEditorForm : Form, IVideoEditorView
                 (float)(inset.Y * size.Height),
                 (float)(inset.Width * size.Width),
                 (float)(inset.Height * size.Height)));
+        }
+
+        if (darkness > 0)
+        {
+            using var black = new SolidBrush(Color.FromArgb((int)Math.Round(Math.Clamp(darkness, 0, 1) * 255), Color.Black));
+            graphics.FillRectangle(black, 0, 0, size.Width, size.Height);
         }
 
         return picture;
@@ -806,6 +814,8 @@ public partial class VideoEditorForm : Form, IVideoEditorView
     private void Timeline_PartMoved(object? sender, VideoPartMoveModel move) => PartMoved?.Invoke(this, move);
 
     private void Timeline_OverlayLookChanged(object? sender, VideoOverlayLookModel look) => OverlayLookChanged?.Invoke(this, look);
+
+    private void Timeline_FadeRequested(object? sender, VideoFadeRequestModel fade) => FadeRequested?.Invoke(this, fade);
 
     private void PlaybackTimer_Tick(object? sender, EventArgs e) => PlaybackTicked?.Invoke(this, EventArgs.Empty);
 

@@ -119,8 +119,8 @@ public static class VideoCuts
 
         (int index, TimeSpan source) = At(segments, output);
         var split = segments.ToList();
-        split[index] = segments[index] with { End = source };
-        split.Insert(index + 1, segments[index] with { Start = source });
+        split[index] = segments[index].Piece(segments[index].Start, source);
+        split.Insert(index + 1, segments[index].Piece(source, segments[index].End));
 
         return split;
     }
@@ -211,11 +211,9 @@ public static class VideoCuts
 
             if (to > from)
             {
-                VideoSegmentModel piece = segment with
-                {
-                    Start = segment.Start + segment.FileOffsetOf(from - partStart),
-                    End = Min(segment.Start + segment.FileOffsetOf(to - partStart), segment.End),
-                };
+                VideoSegmentModel piece = segment.Piece(
+                    segment.Start + segment.FileOffsetOf(from - partStart),
+                    Min(segment.Start + segment.FileOffsetOf(to - partStart), segment.End));
 
                 if (piece.FileLength >= MinLength)
                 {

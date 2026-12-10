@@ -33,6 +33,9 @@ public interface IVideoEditorView
     /// <summary>Raised when a part of the second track is to be heard otherwise, or shown small or over the whole picture.</summary>
     event EventHandler<VideoOverlayLookModel>? OverlayLookChanged;
 
+    /// <summary>Raised from a part's menu: its fade in or out, as long as given (zero for none).</summary>
+    event EventHandler<VideoFadeRequestModel>? FadeRequested;
+
     /// <summary>Raised for Add video: the presenter asks for a file and puts it on the second track at the playhead.</summary>
     event EventHandler? AddVideoRequested;
 
@@ -172,7 +175,8 @@ public interface IVideoEditorView
     ///     The frame at the playhead, as image file bytes, shown in the video's proportions with black bars when it has
     ///     others; null for none (black). With the part of the second track shown small over it, if one.
     /// </summary>
-    void ShowFrame(byte[]? image, VideoInsetFrameModel? inset);
+    /// <param name="darkness">How dark the fades make it there, 0 as it is to 1 black.</param>
+    void ShowFrame(byte[]? image, VideoInsetFrameModel? inset, double darkness);
 
     /// <summary>A frame while playing, in place of the one shown.</summary>
     void ShowPlaybackFrame(VideoFrameModel frame);

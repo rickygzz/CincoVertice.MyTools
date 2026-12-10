@@ -1336,6 +1336,40 @@ public sealed class VideoEditorPresenterTests
     }
 
     [Fact]
+    public async Task Fade_TwoPartsThatMeet_DipToBlackInTheStill_EachFadeOneStepToUndo()
+    {
+        // Arrange: 0-4 and 4-10
+        await OpenTenSeconds();
+        _view.MovePlayhead(S(4));
+        _view.RaiseSplitRequested();
+
+        // Act: the first fades out for a second, the second in, and out for longer than it has room for
+        _view.Fade(false, 0, false, S(1));
+        _view.Fade(false, 1, true, S(1));
+        _view.Fade(false, 1, false, S(30));
+
+        // Assert: what they keep, the status, and how dark the still is
+        Assert.Equal(S(1), _view.Segments[0].FadeOut);
+        Assert.Equal((S(1), S(5)), (_view.Segments[1].FadeIn, _view.Segments[1].FadeOut));
+        Assert.Equal(1, _view.Selected);
+        Assert.Contains($"fades in {VideoCuts.FormatLength(S(1))} and fades out {VideoCuts.FormatLength(S(5))}", _view.Status);
+        _view.MovePlayhead(S(3.5));
+        Assert.Equal(0.5, _view.Darkness, 6);
+        _view.MovePlayhead(S(4));
+        Assert.Equal(1, _view.Darkness, 6);
+        _view.MovePlayhead(S(2));
+        Assert.Equal(0, _view.Darkness);
+
+        // The same again changes nothing; three steps back, none
+        _view.Fade(false, 0, false, S(1));
+        _view.RaiseUndoRequested();
+        Assert.Equal((S(1), TimeSpan.Zero), (_view.Segments[1].FadeIn, _view.Segments[1].FadeOut));
+        _view.RaiseUndoRequested();
+        _view.RaiseUndoRequested();
+        Assert.All(_view.Segments, part => Assert.Equal((TimeSpan.Zero, TimeSpan.Zero), (part.FadeIn, part.FadeOut)));
+    }
+
+    [Fact]
     public async Task PartMoved_AlongTheFirstTrack_PutsItAmongTheOthers_Selected_AsOneStepToUndo()
     {
         // Arrange: 0-3, 3-6 and 6-10
@@ -1564,6 +1598,8 @@ public sealed class VideoEditorPresenterTests
 
         public event EventHandler<VideoOverlayLookModel>? OverlayLookChanged;
 
+        public event EventHandler<VideoFadeRequestModel>? FadeRequested;
+
         public event EventHandler? AddVideoRequested;
 
         public event EventHandler? FindWaitsRequested;
@@ -1670,6 +1706,8 @@ public sealed class VideoEditorPresenterTests
 
         public VideoInsetFrameModel? Inset { get; private set; }
 
+        public double Darkness { get; private set; }
+
         public IReadOnlyList<VideoThumbnailModel> Thumbnails { get; private set; } = [];
 
         public VideoCommandsModel? Commands { get; private set; }
@@ -1729,6 +1767,9 @@ public sealed class VideoEditorPresenterTests
 
         public void ChangeLook(int index, VideoOverlaySound sound, VideoInsetModel? inset) =>
             OverlayLookChanged?.Invoke(this, new VideoOverlayLookModel(index, sound, inset));
+
+        public void Fade(bool onSecondTrack, int index, bool isIn, TimeSpan length) =>
+            FadeRequested?.Invoke(this, new VideoFadeRequestModel(onSecondTrack, index, isIn, length));
 
         public void RaiseAddVideoRequested() => AddVideoRequested?.Invoke(this, EventArgs.Empty);
 
@@ -1836,10 +1877,11 @@ public sealed class VideoEditorPresenterTests
 
         public void ShowPlayhead(TimeSpan time) => Playhead = time;
 
-        public void ShowFrame(byte[]? image, VideoInsetFrameModel? inset)
+        public void ShowFrame(byte[]? image, VideoInsetFrameModel? inset, double darkness)
         {
             Frame = image;
             Inset = inset;
+            Darkness = darkness;
         }
 
         public List<VideoFrameModel> PlaybackFrames { get; } = [];

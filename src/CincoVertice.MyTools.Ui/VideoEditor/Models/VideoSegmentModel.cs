@@ -21,6 +21,24 @@ public sealed record VideoSegmentModel(TimeSpan Start, TimeSpan End, double Spee
     /// </summary>
     public bool IsMuted { get; init; }
 
+    /// <summary>How long it fades in from black at its start, its sound with it, in played time; zero for none.</summary>
+    public TimeSpan FadeIn { get; init; }
+
+    /// <summary>How long it fades out to black at its end, its sound with it, in played time; zero for none.</summary>
+    public TimeSpan FadeOut { get; init; }
+
+    /// <summary>
+    ///     The piece of it from <paramref name="start"/> to <paramref name="end"/> of its file: with its fade in only when
+    ///     it starts where it does, and its fade out only when it ends where it does, so a part cut in two fades as before.
+    /// </summary>
+    public VideoSegmentModel Piece(TimeSpan start, TimeSpan end) => this with
+    {
+        Start = start,
+        End = end,
+        FadeIn = start == Start ? FadeIn : TimeSpan.Zero,
+        FadeOut = end == End ? FadeOut : TimeSpan.Zero,
+    };
+
     /// <summary>How long it is in the file.</summary>
     public TimeSpan FileLength => End - Start;
 

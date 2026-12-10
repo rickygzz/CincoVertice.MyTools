@@ -119,6 +119,11 @@ public sealed class VideoTimelineControl : Control
         new("&Medium (a third)") { Tag = VideoInsetModel.Medium },
         new("&Large (half)") { Tag = VideoInsetModel.Large },
     ];
+    // How long a part fades in and out, on either track's menu (an item has one menu)
+    private readonly ToolStripMenuItem _fadeInItem = FadeItem("Fade &in");
+    private readonly ToolStripMenuItem _fadeOutItem = FadeItem("Fade &out");
+    private readonly ToolStripMenuItem _overlayFadeInItem = FadeItem("Fade &in");
+    private readonly ToolStripMenuItem _overlayFadeOutItem = FadeItem("Fade &out");
     private bool _menuMarkerIsStart;
     private int _menuIndex;
 
@@ -139,10 +144,16 @@ public sealed class VideoTimelineControl : Control
         _splitSectionItem.Click += (_, _) => SplitSectionRequested?.Invoke(this, EventArgs.Empty);
         _cutShadedItem.Click += (_, _) => CutShadedRequested?.Invoke(this, EventArgs.Empty);
         _resetMarkersItem.Click += (_, _) => MarkersReset?.Invoke(this, EventArgs.Empty);
-        _segmentMenu.Items.AddRange([_splitSectionItem, _moveUpItem, _deleteSegmentItem]);
+        _segmentMenu.Items.AddRange(
+            [_splitSectionItem, _moveUpItem, new ToolStripSeparator(), _fadeInItem, _fadeOutItem, new ToolStripSeparator(), _deleteSegmentItem]);
         _deleteSegmentItem.Click += (_, _) => SegmentDeleteRequested?.Invoke(this, EventArgs.Empty);
         _moveUpItem.Click += (_, _) => MoveFromMenu(fromSecondTrack: false);
-        _overlayMenu.Items.AddRange([_pictureItem, _soundItem, new ToolStripSeparator(), _moveDownItem, _deleteOverlayItem]);
+        _overlayMenu.Items.AddRange(
+            [_pictureItem, _soundItem, _overlayFadeInItem, _overlayFadeOutItem, new ToolStripSeparator(), _moveDownItem, _deleteOverlayItem]);
+        WireFade(_fadeInItem, onSecondTrack: false, isIn: true);
+        WireFade(_fadeOutItem, onSecondTrack: false, isIn: false);
+        WireFade(_overlayFadeInItem, onSecondTrack: true, isIn: true);
+        WireFade(_overlayFadeOutItem, onSecondTrack: true, isIn: false);
         _moveDownItem.Click += (_, _) => MoveFromMenu(fromSecondTrack: true);
         _deleteOverlayItem.Click += (_, _) => SegmentDeleteRequested?.Invoke(this, EventArgs.Empty);
         _soundItem.DropDownItems.AddRange([_ownSoundItem, _bothSoundsItem, _firstSoundItem]);
@@ -207,6 +218,52 @@ public sealed class VideoTimelineControl : Control
             size.Checked = overlay.Inset is { } inset && Math.Abs(inset.Size - (double)size.Tag!) < 0.001;
         }
     }
+
+    // None, then each length offered
+    private static ToolStripMenuItem FadeItem(string text)
+    {
+        var item = new ToolStripMenuItem(text);
+        item.DropDownItems.Add(new ToolStripMenuItem("&None") { Tag = TimeSpan.Zero });
+
+        foreach (TimeSpan length in VideoFades.Lengths)
+        {
+            item.DropDownItems.Add(new ToolStripMenuItem($"{length.TotalSeconds:0.#} s") { Tag = length });
+        }
+
+        return item;
+    }
+
+    private void WireFade(ToolStripMenuItem item, bool onSecondTrack, bool isIn)
+    {
+        foreach (ToolStripMenuItem length in item.DropDownItems.OfType<ToolStripMenuItem>())
+        {
+            length.Click += (_, _) => FadeRequested?.Invoke(
+                this, new VideoFadeRequestModel(onSecondTrack, _menuIndex, isIn, (TimeSpan)length.Tag!));
+        }
+    }
+
+    // The fade menus' ticks, as the part fades, and only the lengths it has room for; none for a part that doesn't
+    // fade: a blank, or a part shown small
+    private static void ShowFades(ToolStripMenuItem fadeIn, ToolStripMenuItem fadeOut, VideoSegmentModel part, bool canFade)
+    {
+        (TimeSpan inLength, TimeSpan outLength) = VideoFades.LengthsOf(part);
+        fadeIn.Enabled = fadeOut.Enabled = canFade;
+        ShowLengths(fadeIn, inLength, VideoFades.Longest(part, isIn: true));
+        ShowLengths(fadeOut, outLength, VideoFades.Longest(part, isIn: false));
+    }
+
+    private static void ShowLengths(ToolStripMenuItem item, TimeSpan current, TimeSpan longest)
+    {
+        foreach (ToolStripMenuItem length in item.DropDownItems.OfType<ToolStripMenuItem>())
+        {
+            var wanted = (TimeSpan)length.Tag!;
+            length.Checked = wanted == current;
+            length.Enabled = wanted <= longest;
+        }
+    }
+
+    /// <summary>Raised from a part's menu, to fade it in or out this long (zero for none).</summary>
+    public event EventHandler<VideoFadeRequestModel>? FadeRequested;
 
     /// <summary>Raised from a part of the second track's menu, to hear or see it otherwise.</summary>
     public event EventHandler<VideoOverlayLookModel>? OverlayLookChanged;
@@ -1149,6 +1206,7 @@ public sealed class VideoTimelineControl : Control
             OverlaySelected?.Invoke(this, overlay);
             _menuIndex = overlay;
             ShowLook(_overlays[overlay]);
+            ShowFades(_overlayFadeInItem, _overlayFadeOutItem, _overlays[overlay].Part, _overlays[overlay].Inset is null);
 
             return _overlayMenu;
         }
@@ -1166,6 +1224,7 @@ public sealed class VideoTimelineControl : Control
         SegmentSelected?.Invoke(this, index);
         _menuIndex = index;
         _moveUpItem.Enabled = !_segments[index].IsBlank;
+        ShowFades(_fadeInItem, _fadeOutItem, _segments[index], !_segments[index].IsBlank);
         _splitSectionItem.Enabled = CanSplitSection();
 
         // A video needs a part
@@ -1556,6 +1615,37 @@ public sealed class VideoTimelineControl : Control
         }
     }
 
+    // A part's fades as shaded wedges at its ends, dark at the edge, with the line the picture's brightness follows
+    private void DrawFades(Graphics graphics, VideoSegmentModel segment, RectangleF box)
+    {
+        (TimeSpan fadeIn, TimeSpan fadeOut) = VideoFades.LengthsOf(segment);
+
+        if (segment.Duration <= TimeSpan.Zero || (fadeIn <= TimeSpan.Zero && fadeOut <= TimeSpan.Zero))
+        {
+            return;
+        }
+
+        using var shade = new SolidBrush(Color.FromArgb(150, 0, 0, 0));
+        using var line = new Pen(Color.FromArgb(230, 230, 230), LogicalToDeviceUnits(1));
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+
+        if (fadeIn > TimeSpan.Zero)
+        {
+            float x = box.Left + (float)(box.Width * fadeIn.Ticks / segment.Duration.Ticks);
+            graphics.FillPolygon(shade, [new PointF(box.Left, box.Top), new PointF(x, box.Top), new PointF(box.Left, box.Bottom)]);
+            graphics.DrawLine(line, box.Left, box.Bottom, x, box.Top);
+        }
+
+        if (fadeOut > TimeSpan.Zero)
+        {
+            float x = box.Right - (float)(box.Width * fadeOut.Ticks / segment.Duration.Ticks);
+            graphics.FillPolygon(shade, [new PointF(box.Right, box.Top), new PointF(x, box.Top), new PointF(box.Right, box.Bottom)]);
+            graphics.DrawLine(line, x, box.Top, box.Right, box.Bottom);
+        }
+
+        graphics.SmoothingMode = SmoothingMode.Default;
+    }
+
     // A part, of either track, in its box: its file's pictures (black for a blank), its file's name when it isn't the
     // video opened, its speed when it isn't its own, and grips on its edges
     private void DrawPart(Graphics graphics, VideoSegmentModel segment, RectangleF box, bool isSelected, string? look = null)
@@ -1589,6 +1679,8 @@ public sealed class VideoTimelineControl : Control
                 graphics.DrawImage(Nearest(pictures, source), new RectangleF(x, box.Top, tile, box.Height));
             }
         }
+
+        DrawFades(graphics, segment, box);
 
         // What it is, when it isn't the video opened at its own speed, in a dark label at the top left
         string[] labels =

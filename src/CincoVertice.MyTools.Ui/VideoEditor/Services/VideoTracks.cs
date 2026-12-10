@@ -257,11 +257,9 @@ public static class VideoTracks
             }
 
             VideoSegmentModel part = overlay.Part;
-            VideoSegmentModel piece = part with
-            {
-                Start = part.Start + part.FileOffsetOf(from - overlay.At),
-                End = Min(part.Start + part.FileOffsetOf(to - overlay.At), part.End),
-            };
+            VideoSegmentModel piece = part.Piece(
+                part.Start + part.FileOffsetOf(from - overlay.At),
+                Min(part.Start + part.FileOffsetOf(to - overlay.At), part.End));
 
             if (piece.FileLength >= VideoCuts.MinLength)
             {

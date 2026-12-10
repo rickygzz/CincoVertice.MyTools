@@ -729,6 +729,42 @@ public sealed class WindowsVideoSourceTests : IDisposable
     }
 
     [Fact]
+    public async Task Export_WithFades_DarkensThePictureAndQuietsTheSound_AlongEachFade()
+    {
+        // Arrange: the colors with a tone under them; 0-3 fading in and out for a second, then 3-6 fading in
+        string silent = Path.Combine(_folder, "silent.mp4");
+        await WriteColorsAsync(silent);
+        await WriteWithToneAsync(silent, Input);
+        using var source = new WindowsVideoSource(() => RecordingSettingsModel.Default);
+        await source.OpenAsync(Input);
+        string output = Path.Combine(_folder, "faded.mp4");
+        VideoEditModel edit = new(
+        [
+            new(S(0), S(3)) { FadeIn = S(1), FadeOut = S(1) },
+            new(S(3), S(6)) { FadeIn = S(1) },
+        ]);
+
+        // Act
+        await source.ExportAsync(edit, output, new Progress([]), TestContext.Current.CancellationToken);
+
+        // Assert: the picture as dark as the fade, at its middle and outside it (red, green and blue, 2 s each)
+        using var saved = new WindowsVideoSource(() => RecordingSettingsModel.Default);
+        await saved.OpenAsync(output);
+        AssertNear(Color.FromArgb(128, 0, 0), await PixelAtAsync(saved, S(0.5)));
+        AssertNear(Color.Red, await PixelAtAsync(saved, S(1.5)));
+        AssertNear(Color.FromArgb(0, 128, 0), await PixelAtAsync(saved, S(2.5)));
+        AssertNear(Color.FromArgb(0, 128, 0), await PixelAtAsync(saved, S(3.5)));
+        AssertNear(Color.Blue, await PixelAtAsync(saved, S(5)));
+
+        // The loudest sample of each half second: the tone peaks at 8000, half as loud halfway through a fade
+        IReadOnlyList<int> peaks = Peaks(output);
+        Assert.InRange(peaks[0], 0, 5500);
+        Assert.All(peaks.Skip(2).Take(2), peak => Assert.InRange(peak, 7000, 32767));
+        Assert.All(peaks.Skip(5).Take(2), peak => Assert.InRange(peak, 2500, 5500));
+        Assert.All(peaks.Skip(8).Take(3), peak => Assert.InRange(peak, 7000, 32767));
+    }
+
+    [Fact]
     public async Task FrameAt_OfAVideoAddedOfAnotherShape_KeepsItsProportions()
     {
         // Arrange

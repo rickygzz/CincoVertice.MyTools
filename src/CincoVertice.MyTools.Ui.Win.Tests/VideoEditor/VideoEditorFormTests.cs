@@ -301,12 +301,12 @@ public sealed class VideoEditorFormTests
             Assert.NotSame(marker, part);
             Assert.Equal(["Split at start", "Cut", "Select 1", "Split both", "Delete"], raised);
 
-            // One part: nothing to delete, and nothing selected to split or cut; it can still go up a track
+            // One part: nothing to delete, and nothing selected to split or cut; it can still go up a track, and fade
             form.ShowSegments([new(S(0), S(10))], null);
             form.ShowMarkers(new VideoMarkersModel(S(0), S(10)));
             Assert.All(
                 timeline.MenuAt(new Point((int)timeline.XOf(S(5)), strip))!.Items.Cast<ToolStripItem>()
-                    .Where(item => item.Text != "&Move to the second track"),
+                    .Where(item => item is ToolStripMenuItem && item.Text is not ("&Move to the second track" or "Fade &in" or "Fade &out")),
                 item => Assert.False(item.Enabled));
             ContextMenuStrip ends = timeline.MenuAt(new Point((int)timeline.XOf(S(0)) + 1, timeline.SecondTrack.Top - 6))!;
             Assert.All(ends.Items.Cast<ToolStripItem>().Where(item => item is ToolStripMenuItem), item => Assert.False(item.Enabled));
@@ -691,14 +691,14 @@ public sealed class VideoEditorFormTests
             form.ExportCancelled += (_, _) => cancelled = true;
 
             // Act
-            form.ShowFrame(png.ToArray(), null);
+            form.ShowFrame(png.ToArray(), null, 0);
             form.ShowExporting(40);
             form.Press(Keys.Escape);
 
             // Assert
             Assert.Equal(new Size(64, 36), form.Frame!.Size);
             Assert.True(cancelled);
-            form.ShowFrame(null, null);
+            form.ShowFrame(null, null, 0);
             Assert.Null(form.Frame);
         });
     }
@@ -814,6 +814,61 @@ public sealed class VideoEditorFormTests
                 new VideoOverlayLookModel(0, VideoOverlaySound.Both, new VideoInsetModel(VideoCorner.TopLeft, VideoInsetModel.Small)),
                 new VideoOverlayLookModel(0, VideoOverlaySound.Own, null),
             ], looks);
+        });
+    }
+
+    [Fact]
+    public void PictureOf_InAFade_IsAsDarkAsAsked()
+    {
+        using var red = new Bitmap(16, 9);
+
+        using (Graphics graphics = Graphics.FromImage(red))
+        {
+            graphics.Clear(Color.Red);
+        }
+
+        using Bitmap half = VideoEditorForm.PictureOf(Png(red), null, new Size(16, 9), 0.5);
+        using Bitmap black = VideoEditorForm.PictureOf(Png(red), null, new Size(16, 9), 1);
+
+        Assert.InRange(half.GetPixel(8, 4).R, 120, 135);
+        Assert.Equal(Color.Black.ToArgb(), black.GetPixel(8, 4).ToArgb());
+    }
+
+    [Fact]
+    public void Timeline_FadeMenus_TickHowAPartFades_OfferWhatFits_AndNothingForABlankOrASmallPart()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange: a 1.5 s part fading in for half a second, a blank, and a small part of the second track
+            using var form = new VideoEditorForm { Size = new Size(1000, 600) };
+            form.Show();
+            VideoTimelineControl timeline = form.TimelineControl;
+            form.ShowSegments([new(S(0), S(1.5)) { FadeIn = S(0.5) }, VideoSegmentModel.Blank(S(8.5))], null);
+            form.ShowOverlays(
+                [new VideoOverlayModel(new VideoSegmentModel(S(0), S(2)), S(5)) { Inset = VideoInsetModel.Default }], null);
+            var fades = new List<VideoFadeRequestModel>();
+            form.FadeRequested += (_, fade) => fades.Add(fade);
+            int strip = timeline.Strip.Top + timeline.Strip.Height / 2;
+            ToolStripMenuItem Menu(Point point, string menu) =>
+                timeline.MenuAt(point)!.Items.OfType<ToolStripMenuItem>().Single(item => item.Text == menu);
+            ToolStripMenuItem Item(string menu, string text) =>
+                Menu(new Point((int)timeline.XOf(S(1)), strip), menu).DropDownItems.OfType<ToolStripMenuItem>().Single(item => item.Text == text);
+
+            // Assert: half a second in ticked; out, only what's left of its 1.5 s
+            Assert.True(Item("Fade &in", "0.5 s").Checked);
+            Assert.True(Item("Fade &out", "&None").Checked);
+            Assert.True(Item("Fade &out", "1 s").Enabled);
+            Assert.False(Item("Fade &out", "2 s").Enabled);
+            Assert.False(Menu(new Point((int)timeline.XOf(S(3)), strip), "Fade &in").Enabled);
+            var small = new Point((int)timeline.XOf(S(6)), timeline.SecondTrack.Top + timeline.SecondTrack.Height / 2);
+            Assert.False(Menu(small, "Fade &out").Enabled);
+
+            // Act
+            Item("Fade &out", "1 s").PerformClick();
+            Item("Fade &in", "&None").PerformClick();
+
+            // Assert
+            Assert.Equal([new VideoFadeRequestModel(false, 0, false, S(1)), new VideoFadeRequestModel(false, 0, true, TimeSpan.Zero)], fades);
         });
     }
 

@@ -34,6 +34,9 @@ public sealed class WindowsVideoSource : IVideoSource
     private Size _size;
     private (uint Numerator, uint Denominator) _frameRate = (30, 1);
 
+    // The folders of the faded sounds playing has written, each play its own: an older player may still read its own
+    private readonly List<string> _playFolders = [];
+
     // The videos added to the one opened, by path: each a clip, and a whole composition of its own for its frames
     private readonly Dictionary<string, (MediaClip Clip, MediaComposition Whole, Size Size)> _added = new(StringComparer.OrdinalIgnoreCase);
 
@@ -132,23 +135,16 @@ public sealed class WindowsVideoSource : IVideoSource
 
         _ = playback.StartAsync(async () =>
         {
-            // Every piece at its own speed, which the player changes; the sounds placed in that composition's times
-            MediaComposition composition = Composition(pieces, new Dictionary<int, MediaClip>(), edit.VideoVolume);
-            AddLayered(
-                composition,
-                edit.Overlays,
-                new Dictionary<int, MediaClip>(),
-                time => VideoCuts.UnspedOf(pieces, time),
-                edit.VideoVolume);
-            IReadOnlyList<VideoSoundModel> sounds =
-            [
-                .. VideoSounds.Kept(edit.Sounds, VideoCuts.LengthOf(pieces)).Select(sound => sound with
-                {
-                    Start = VideoCuts.UnspedOf(pieces, sound.Start),
-                    End = VideoCuts.UnspedOf(pieces, sound.End),
-                }),
-            ];
-            await AddSoundsAsync(composition, sounds);
+            // Every piece at its own speed, which the player changes; the rest placed in that composition's times
+            TimeSpan TimeOf(TimeSpan time) => VideoCuts.UnspedOf(pieces, time);
+            IReadOnlyList<VideoFadeModel> fades = VideoFades.Of(edit);
+            var faded = new List<FadedSound>();
+            MediaComposition composition = Composition(
+                pieces, new Dictionary<int, MediaClip>(), edit.VideoVolume, fades, isUnsped: true, faded);
+            AddLayered(composition, edit.Overlays, new Dictionary<int, MediaClip>(), TimeOf, edit.VideoVolume);
+            await AddSoundsAsync(composition, VideoSounds.Kept(edit.Sounds, VideoCuts.LengthOf(pieces)), TimeOf, fades, faded);
+            await AddFadedAsync(composition, faded, NewPlayFolder());
+            AddFades(composition, fades, TimeOf);
 
             return composition;
         });
@@ -355,11 +351,21 @@ public sealed class WindowsVideoSource : IVideoSource
             }
 
             TimeSpan length = VideoCuts.LengthOf(pieces);
-            MediaComposition composition = Composition(pieces, spedParts, edit.VideoVolume);
+            IReadOnlyList<VideoFadeModel> fades = VideoFades.Of(edit);
+            var faded = new List<FadedSound>();
+            MediaComposition composition = Composition(pieces, spedParts, edit.VideoVolume, fades, isUnsped: false, faded);
             AddLayered(composition, edit.Overlays, spedLayered, time => time, edit.VideoVolume);
             await AddDrawingsAsync(composition, VideoDrawings.Kept(edit.Drawings, length), edit, workFolder);
             IReadOnlyList<VideoSoundModel> sounds = isGif ? [] : VideoSounds.Kept(edit.Sounds, length);
-            await AddSoundsAsync(composition, sounds);
+            await AddSoundsAsync(composition, sounds, time => time, fades, faded);
+
+            if (!isGif)
+            {
+                await AddFadedAsync(composition, faded, workFolder);
+            }
+
+            // Over everything, the drawings too
+            AddFades(composition, fades, time => time);
 
             // Without audio when nothing is heard: an empty audio track is refused by some players
             bool withAudio = (edit.VideoVolume > 0
@@ -411,6 +417,12 @@ public sealed class WindowsVideoSource : IVideoSource
         // Windows' objects hold the file until they're collected; nothing of ours to free
         _clip = null;
         _whole = null;
+
+        lock (_playFolders)
+        {
+            _playFolders.ForEach(DeleteFolder);
+            _playFolders.Clear();
+        }
     }
 
     // Encodes the composition as an MP4 at the video's own size and rate
@@ -454,42 +466,138 @@ public sealed class WindowsVideoSource : IVideoSource
 
     /// <summary>
     ///     A copy of its file's clip for each piece, trimmed to it, one after the other, and black for a blank; a piece at
-    ///     another speed is its own video, written before.
+    ///     another speed is its own video, written before. Where a fade darkens a piece at its own speed that has sound,
+    ///     the clip is cut there and silent, and its sound is put in <paramref name="faded"/>, to play faded instead
+    ///     (<see cref="AddFadedAsync"/>). <paramref name="isUnsped"/> when every piece plays at its own speed in the
+    ///     composition, as the player's does; else at its speed, as a save's.
     /// </summary>
     private MediaComposition Composition(
         IReadOnlyList<VideoSegmentModel> segments,
         IReadOnlyDictionary<int, MediaClip> spedParts,
-        double volume)
+        double volume,
+        IReadOnlyList<VideoFadeModel> fades,
+        bool isUnsped,
+        List<FadedSound> faded)
     {
         var composition = new MediaComposition();
+        TimeSpan resultStart = TimeSpan.Zero;
+        TimeSpan compositionStart = TimeSpan.Zero;
 
         for (int index = 0; index < segments.Count; index++)
         {
+            VideoSegmentModel segment = segments[index];
+            TimeSpan resultEnd = resultStart + segment.Duration;
+
             if (spedParts.TryGetValue(index, out MediaClip? sped))
             {
                 composition.Clips.Add(sped);
-
-                continue;
             }
-
-            VideoSegmentModel segment = segments[index];
-
-            if (segment.IsBlank)
+            else if (segment.IsBlank)
             {
                 composition.Clips.Add(MediaClip.CreateFromColor(Windows.UI.Color.FromArgb(255, 0, 0, 0), segment.Duration));
+            }
+            else
+            {
+                MediaClip clip = ClipOf(segment.File).Clip;
+                bool fadesSound = segment.Speed == 1 && !segment.IsMuted && volume > 0 && clip.EmbeddedAudioTracks.Count > 0;
+                TimeSpan[] bounds = fadesSound ? BoundsIn(fades, resultStart, resultEnd) : [resultStart, resultEnd];
 
-                continue;
+                for (int piece = 0; piece + 1 < bounds.Length; piece++)
+                {
+                    // At its own speed, its time in the composition and in its file go as the result's
+                    TimeSpan from = segment.Start + (bounds[piece] - resultStart);
+                    TimeSpan to = piece + 2 == bounds.Length ? segment.End : segment.Start + (bounds[piece + 1] - resultStart);
+                    bool isFaded = fadesSound && VideoFades.DarknessAt(fades, bounds[piece] + (bounds[piece + 1] - bounds[piece]) / 2) > 0;
+                    MediaClip part = clip.Clone();
+                    part.TrimTimeFromStart = from;
+                    part.TrimTimeFromEnd = clip.OriginalDuration - to;
+                    part.Volume = segment.IsMuted || isFaded ? 0 : volume;
+                    composition.Clips.Add(part);
+
+                    if (isFaded)
+                    {
+                        TimeSpan offset = resultStart - segment.Start;
+                        faded.Add(new FadedSound(
+                            segment.File ?? _path!,
+                            from,
+                            to,
+                            compositionStart + (bounds[piece] - resultStart),
+                            fileTime => volume * (1 - VideoFades.DarknessAt(fades, fileTime + offset))));
+                    }
+                }
             }
 
-            MediaClip clip = ClipOf(segment.File).Clip;
-            MediaClip part = clip.Clone();
-            part.TrimTimeFromStart = segment.Start;
-            part.TrimTimeFromEnd = clip.OriginalDuration - segment.End;
-            part.Volume = segment.IsMuted ? 0 : volume;
-            composition.Clips.Add(part);
+            resultStart = resultEnd;
+            compositionStart += isUnsped ? segment.FileLength : segment.Duration;
         }
 
         return composition;
+    }
+
+    // The times from one to another where fades start and end, both included, in order
+    private static TimeSpan[] BoundsIn(IReadOnlyList<VideoFadeModel> fades, TimeSpan from, TimeSpan to) =>
+    [
+        .. fades
+            .SelectMany(fade => new[] { fade.Start, fade.End })
+            .Where(time => time > from && time < to)
+            .Append(from)
+            .Append(to)
+            .Distinct()
+            .Order(),
+    ];
+
+    /// <summary>
+    ///     Each faded sound written as a WAV in <paramref name="folder"/>, as loud as its gain says along it, and played
+    ///     at its time in the composition, where its clip or track is silent.
+    /// </summary>
+    private static async Task AddFadedAsync(MediaComposition composition, IReadOnlyList<FadedSound> faded, string folder)
+    {
+        for (int index = 0; index < faded.Count; index++)
+        {
+            FadedSound sound = faded[index];
+            Directory.CreateDirectory(folder);
+            string wav = Path.Combine(folder, $"fade{index}.wav");
+
+            if (!await Task.Run(() => AudioFader.Write(sound.Path, sound.From, sound.To, sound.Gain, wav)))
+            {
+                continue;
+            }
+
+            BackgroundAudioTrack track = await BackgroundAudioTrack.CreateFromFileAsync(await StorageFile.GetFileFromPathAsync(wav));
+            track.Delay = sound.At;
+            composition.BackgroundAudioTracks.Add(track);
+        }
+    }
+
+    /// <summary>
+    ///     The picture's fades as black over everything, a step at a time (<see cref="VideoFades.Steps"/>), each as
+    ///     opaque as dark; <paramref name="timeOf"/> places them in the composition's times.
+    /// </summary>
+    private void AddFades(MediaComposition composition, IReadOnlyList<VideoFadeModel> fades, Func<TimeSpan, TimeSpan> timeOf)
+    {
+        var layer = new MediaOverlayLayer();
+
+        foreach ((TimeSpan start, TimeSpan end, double darkness) in VideoFades.Steps(fades))
+        {
+            TimeSpan from = timeOf(start);
+            TimeSpan length = timeOf(end) - from;
+
+            if (length <= TimeSpan.Zero)
+            {
+                continue;
+            }
+
+            MediaClip black = MediaClip.CreateFromColor(Windows.UI.Color.FromArgb(255, 0, 0, 0), length);
+            layer.Overlays.Add(new MediaOverlay(black, new Windows.Foundation.Rect(0, 0, _size.Width, _size.Height), darkness)
+            {
+                Delay = from,
+            });
+        }
+
+        if (layer.Overlays.Count > 0)
+        {
+            composition.OverlayLayers.Add(layer);
+        }
     }
 
     /// <summary>
@@ -549,9 +657,21 @@ public sealed class WindowsVideoSource : IVideoSource
         }
     }
 
-    // Each sound as a track of its own, from its start in the result, trimmed to the part of its file it plays
-    private static async Task AddSoundsAsync(MediaComposition composition, IReadOnlyList<VideoSoundModel> sounds)
+    /// <summary>
+    ///     Each sound as a track of its own, from its start in the result, trimmed to the part of its file it plays;
+    ///     <paramref name="timeOf"/> places its times of the result in the composition's. Where a fade at the video's
+    ///     start or end darkens it (<see cref="VideoFadeModel.FadesSounds"/>), that stretch is put in
+    ///     <paramref name="faded"/> instead, to play faded.
+    /// </summary>
+    private static async Task AddSoundsAsync(
+        MediaComposition composition,
+        IReadOnlyList<VideoSoundModel> sounds,
+        Func<TimeSpan, TimeSpan> timeOf,
+        IReadOnlyList<VideoFadeModel> fades,
+        List<FadedSound> faded)
     {
+        IReadOnlyList<VideoFadeModel> soundFades = [.. fades.Where(fade => fade.FadesSounds)];
+
         foreach (VideoSoundModel sound in sounds)
         {
             StorageFile file;
@@ -565,15 +685,46 @@ public sealed class WindowsVideoSource : IVideoSource
                 throw new VideoException($"the sound {sound.Name} isn't there any more.", ex);
             }
 
-            BackgroundAudioTrack track = await BackgroundAudioTrack.CreateFromFileAsync(file);
-            TimeSpan played = sound.End - sound.Start;
-            track.Delay = sound.Start;
-            track.TrimTimeFromStart = sound.FileStart;
-            track.TrimTimeFromEnd = Max(TimeSpan.Zero, track.OriginalDuration - sound.FileStart - played);
-            track.Volume = sound.Volume;
-            composition.BackgroundAudioTracks.Add(track);
+            TimeSpan first = timeOf(sound.Start);
+            TimeSpan[] bounds = BoundsIn(soundFades, sound.Start, sound.End);
+
+            for (int piece = 0; piece + 1 < bounds.Length; piece++)
+            {
+                TimeSpan start = bounds[piece];
+                TimeSpan end = bounds[piece + 1];
+                TimeSpan at = timeOf(start);
+                TimeSpan played = timeOf(end) - at;
+                TimeSpan from = sound.FileStart + (at - first);
+
+                if (played <= TimeSpan.Zero)
+                {
+                    continue;
+                }
+
+                if (VideoFades.DarknessAt(soundFades, start + (end - start) / 2) > 0)
+                {
+                    // Its time in the file back to the result's, along the stretch
+                    double volume = sound.Volume;
+                    faded.Add(new FadedSound(sound.Path, from, from + played, at, fileTime =>
+                        volume * (1 - VideoFades.DarknessAt(
+                            soundFades,
+                            start + TimeSpan.FromTicks((long)((end - start).Ticks * ((fileTime - from).Ticks / (double)played.Ticks)))))));
+
+                    continue;
+                }
+
+                BackgroundAudioTrack track = await BackgroundAudioTrack.CreateFromFileAsync(file);
+                track.Delay = at;
+                track.TrimTimeFromStart = from;
+                track.TrimTimeFromEnd = Max(TimeSpan.Zero, track.OriginalDuration - from - played);
+                track.Volume = sound.Volume;
+                composition.BackgroundAudioTracks.Add(track);
+            }
         }
     }
+
+    // A stretch of a file's sound to play faded, at a time of the composition, as loud as the gain at each time of the file
+    private sealed record FadedSound(string Path, TimeSpan From, TimeSpan To, TimeSpan At, Func<TimeSpan, double> Gain);
 
     private static TimeSpan Max(TimeSpan first, TimeSpan second) => first > second ? first : second;
 
@@ -642,6 +793,19 @@ public sealed class WindowsVideoSource : IVideoSource
         using Image decoded = Image.FromStream(stream);
 
         return new Bitmap(decoded, _size);
+    }
+
+    // A temporary folder for a play's faded sounds, deleted with the source
+    private string NewPlayFolder()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "MyTools-video-" + Guid.NewGuid().ToString("N"));
+
+        lock (_playFolders)
+        {
+            _playFolders.Add(folder);
+        }
+
+        return folder;
     }
 
     // Windows may still hold a picture until its objects are collected: the temporary folder is cleaned up anyway

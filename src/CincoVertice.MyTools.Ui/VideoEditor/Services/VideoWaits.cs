@@ -154,17 +154,17 @@ public static class VideoWaits
 
             if (from > segment.Start)
             {
-                pieces.Add(segment with { End = from });
+                pieces.Add(segment.Piece(segment.Start, from));
             }
 
             if (!options.Cut)
             {
-                pieces.Add(segment with { Start = from, End = to, Speed = options.Speed });
+                pieces.Add(segment.Piece(from, to) with { Speed = options.Speed });
             }
 
             if (to < segment.End)
             {
-                pieces.Add(segment with { Start = to });
+                pieces.Add(segment.Piece(to, segment.End));
             }
 
             result.RemoveAt(wait.Segment);
