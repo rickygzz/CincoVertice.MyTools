@@ -31,6 +31,16 @@ public sealed class VideoTimelineControl : Control
     // How high the second track is, in pixels at 96 DPI
     private const int SecondTrackHeight = 44;
 
+    // How near a time a drag snaps to it, in pixels at 96 DPI
+    private const int SnapReach = 8;
+
+    // What the timeline shows, zoomed in or all of it; read through View, which keeps it inside the video
+    private VideoTimelineViewModel _view = VideoTimelineViewModel.Whole;
+
+    // The times a drag snaps to, gathered when it starts, and the one it's snapped to now, drawn as a line
+    private IReadOnlyList<TimeSpan> _snapTargets = [];
+    private TimeSpan? _snapLine;
+
     private IReadOnlyList<VideoSegmentModel> _segments = [];
     private IReadOnlyList<VideoSoundModel> _sounds = [];
     private IReadOnlyList<int> _soundRows = [];
@@ -49,14 +59,16 @@ public sealed class VideoTimelineControl : Control
     private TimeSpan _playhead;
     private float _aspect = 16f / 9;
 
-    // An edge being dragged: which, of which track, where it was in the file and where the mouse went down
-    private (int Index, bool IsStart, TimeSpan Source, int X, double TicksPerPixel, bool OnSecondTrack)? _trim;
+    // An edge being dragged: which, of which track, where it was in the file, where the mouse went down, the time a
+    // pixel was then and the part's speed, where the edge was on the timeline, and whether it snaps (a first track's
+    // start doesn't: the parts after it move, not the edge)
+    private (int Index, bool IsStart, TimeSpan Source, int X, double PixelTicks, double Speed, bool OnSecondTrack, TimeSpan EdgeAt, bool Snaps)? _trim;
     private bool _isScrubbing;
 
     // A part pressed, which a drag moves: from which track, which, where it started, where the mouse went down, and
-    // whether it's moving yet (a part of the first track only once the pointer goes up out of it); then where it is
+    // whether it's moving yet (a part of the first track only once the pointer goes up out of it); then where it'd go
     private (bool FromSecondTrack, int Index, TimeSpan Start, Point Down, double TicksPerPixel, bool IsMoving)? _move;
-    private Point _movePoint;
+    private (bool ToSecondTrack, TimeSpan At) _moveDrop;
 
     // A sound being dragged: which, how, as it was and where the mouse went down
     private (int Index, VideoTextEdge Edge, VideoSoundModel Sound, int X, double TicksPerPixel)? _soundDrag;
@@ -368,6 +380,17 @@ public sealed class VideoTimelineControl : Control
             return;
         }
 
+        // Zoomed in, the view follows it when it goes out of sight, as when playing
+        VideoTimelineViewModel view = VideoTimelineZoom.Showing(View, Length, time);
+
+        if (view != View)
+        {
+            _playhead = time;
+            ShowView(view);
+
+            return;
+        }
+
         // Only the strips under the old and the new playhead
         InvalidatePlayhead();
         _playhead = time;
@@ -395,22 +418,162 @@ public sealed class VideoTimelineControl : Control
         Invalidate();
     }
 
-    /// <summary>Where a time is drawn.</summary>
+    /// <summary>What the timeline shows, kept inside the video as its length changes.</summary>
+    internal VideoTimelineViewModel View => _view = VideoTimelineZoom.Fitted(_view, Length);
+
+    /// <summary>True while it shows less than the whole video.</summary>
+    [Browsable(false)]
+    public bool IsZoomed => View.Zoom > 1;
+
+    /// <summary>Whether drags snap to the times things start and end at (Shift held, they don't either way).</summary>
+    [Browsable(false)]
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public bool SnapEnabled { get; set; } = true;
+
+    // How long a time a pixel is, at the zoom now
+    private double PixelTicks => View.VisibleOf(Length).Ticks / (double)Math.Max(1, Strip.Width);
+
+    /// <summary>Where a time is drawn: outside the strip for a time not shown.</summary>
     internal float XOf(TimeSpan time)
     {
         Rectangle strip = Strip;
-        double length = Math.Max(1, Length.Ticks);
+        VideoTimelineViewModel view = View;
+        double visible = Math.Max(1, view.VisibleOf(Length).Ticks);
 
-        return strip.Left + (float)(strip.Width * time.Ticks / length);
+        return strip.Left + (float)(strip.Width * (time - view.Start).Ticks / visible);
     }
 
-    /// <summary>The time drawn at this x, brought inside the timeline.</summary>
+    /// <summary>The time drawn at this x, brought inside the video.</summary>
     internal TimeSpan TimeAt(int x)
     {
         Rectangle strip = Strip;
-        double part = Math.Clamp((x - strip.Left) / (double)Math.Max(1, strip.Width), 0, 1);
+        VideoTimelineViewModel view = View;
+        double part = (x - strip.Left) / (double)Math.Max(1, strip.Width);
+        var time = TimeSpan.FromTicks(view.Start.Ticks + (long)(view.VisibleOf(Length).Ticks * part));
 
-        return TimeSpan.FromTicks((long)(Length.Ticks * part));
+        return time < TimeSpan.Zero ? TimeSpan.Zero : time > Length ? Length : time;
+    }
+
+    /// <summary>Zoomed in a step, around the playhead when it shows, else the middle.</summary>
+    public void ZoomIn() => ZoomBy(VideoTimelineZoom.Step, KeyZoomAnchor());
+
+    /// <summary>Zoomed out a step.</summary>
+    public void ZoomOut() => ZoomBy(1 / VideoTimelineZoom.Step, KeyZoomAnchor());
+
+    /// <summary>The whole video shown.</summary>
+    public void ZoomToFit() => ShowView(VideoTimelineViewModel.Whole);
+
+    private TimeSpan KeyZoomAnchor()
+    {
+        float x = XOf(_playhead);
+
+        return x >= Strip.Left && x <= Strip.Right ? _playhead : TimeAt(Strip.Left + Strip.Width / 2);
+    }
+
+    private void ZoomBy(double factor, TimeSpan anchor) =>
+        ShowView(VideoTimelineZoom.ZoomedAt(View, Length, factor, anchor));
+
+    private void ShowView(VideoTimelineViewModel view)
+    {
+        view = VideoTimelineZoom.Fitted(view, Length);
+
+        if (view == View)
+        {
+            return;
+        }
+
+        _view = view;
+        Invalidate();
+    }
+
+    // Ctrl and the wheel zoom around the pointer; the wheel alone scrolls, once zoomed in
+    protected override void OnMouseWheel(MouseEventArgs e)
+    {
+        base.OnMouseWheel(e);
+        double notches = e.Delta / 120.0;
+
+        if ((ModifierKeys & Keys.Control) != 0)
+        {
+            ZoomBy(Math.Pow(VideoTimelineZoom.Step, notches), TimeAt(e.X));
+        }
+        else if (IsZoomed)
+        {
+            TimeSpan visible = View.VisibleOf(Length);
+            ShowView(VideoTimelineZoom.ScrolledBy(View, Length, TimeSpan.FromTicks((long)(-notches * visible.Ticks / 8))));
+        }
+
+        if (e is HandledMouseEventArgs handled)
+        {
+            handled.Handled = true;
+        }
+    }
+
+    // The times a drag snaps to, but those given (what's dragged); a part of the first track's end dragged snaps only
+    // to the first track's edges before it, as those after it move with it
+    private void StartSnapping(IReadOnlyCollection<TimeSpan> except, TimeSpan? firstTrackBefore = null)
+    {
+        var targets = new List<TimeSpan> { TimeSpan.Zero, _playhead };
+        TimeSpan edge = TimeSpan.Zero;
+
+        foreach (VideoSegmentModel segment in _segments)
+        {
+            edge += segment.Duration;
+
+            if (firstTrackBefore is not TimeSpan before || edge < before)
+            {
+                targets.Add(edge);
+            }
+        }
+
+        if (firstTrackBefore is null)
+        {
+            targets.Add(Length);
+        }
+
+        targets.AddRange(_overlays.SelectMany(overlay => new[] { overlay.At, overlay.End }));
+        targets.AddRange(_drawings.SelectMany(drawing => new[] { drawing.Start, drawing.End }));
+        targets.AddRange(_sounds.SelectMany(sound => new[] { sound.Start, sound.End }));
+
+        if (_markers is { } markers)
+        {
+            targets.Add(markers.Start);
+            targets.Add(markers.End);
+        }
+
+        _snapTargets = [.. targets.Where(target => !except.Contains(target)).Distinct()];
+        _snapLine = null;
+    }
+
+    // Snapping now: on, and Shift not held
+    private bool IsSnapping => SnapEnabled && (ModifierKeys & Keys.Shift) == 0;
+
+    private TimeSpan SnapReachTime => TimeSpan.FromTicks((long)(LogicalToDeviceUnits(SnapReach) * PixelTicks));
+
+    // A time dragged, snapped to the target in reach, if one; the line shows where
+    private TimeSpan Snapped(TimeSpan time)
+    {
+        TimeSpan? at = IsSnapping ? VideoSnap.Nearest(time, _snapTargets, SnapReachTime) : null;
+        ShowSnapLine(at);
+
+        return at ?? time;
+    }
+
+    // How far to move something dragged so one of its ends meets a target in reach, if one
+    private TimeSpan SnappedBy(TimeSpan start, TimeSpan end)
+    {
+        (TimeSpan By, TimeSpan At)? snap = IsSnapping ? VideoSnap.SpanSnap(start, end, _snapTargets, SnapReachTime) : null;
+        ShowSnapLine(snap?.At);
+
+        return snap?.By ?? TimeSpan.Zero;
+    }
+
+    private void ShowSnapLine(TimeSpan? at)
+    {
+        if (at != _snapLine)
+        {
+            _snapLine = at;
+            Invalidate();
+        }
     }
 
     /// <summary>The edge near this x, if any: the start of a part, or the end of the last.</summary>
@@ -514,7 +677,8 @@ public sealed class VideoTimelineControl : Control
             if (SoundAt(e.Location) is (int sound, VideoTextEdge soundEdge))
             {
                 SoundSelected?.Invoke(this, sound);
-                _soundDrag = (sound, soundEdge, _sounds[sound], e.X, Length.Ticks / (double)Math.Max(1, Strip.Width));
+                StartSnapping([_sounds[sound].Start, _sounds[sound].End]);
+                _soundDrag = (sound, soundEdge, _sounds[sound], e.X, PixelTicks);
                 Capture = true;
             }
             else
@@ -538,7 +702,8 @@ public sealed class VideoTimelineControl : Control
                     PlayheadMoved?.Invoke(this, TimeAt(e.X));
                 }
 
-                _drawingDrag = (drawing, drawingEdge, _drawings[drawing], e.X, Length.Ticks / (double)Math.Max(1, Strip.Width));
+                StartSnapping([_drawings[drawing].Start, _drawings[drawing].End, _playhead]);
+                _drawingDrag = (drawing, drawingEdge, _drawings[drawing], e.X, PixelTicks);
                 Capture = true;
             }
             else
@@ -550,16 +715,17 @@ public sealed class VideoTimelineControl : Control
             return;
         }
 
-        if (MarkerAt(e.Location) is bool marker)
+        if (MarkerAt(e.Location) is bool marker && _markers is { } markers)
         {
             _markerDrag = marker;
             Capture = true;
-            MarkerMoved?.Invoke(this, new VideoMarkerDragModel(marker, TimeAt(e.X), IsDone: false));
+            StartSnapping([marker ? markers.Start : markers.End]);
+            MarkerMoved?.Invoke(this, new VideoMarkerDragModel(marker, Snapped(TimeAt(e.X)), IsDone: false));
 
             return;
         }
 
-        double pixelTicks = Length.Ticks / (double)Math.Max(1, Strip.Width);
+        double pixelTicks = PixelTicks;
 
         if (e.Y >= Ruler.Bottom && e.Y < Strip.Top)
         {
@@ -571,8 +737,9 @@ public sealed class VideoTimelineControl : Control
         if (e.Y >= Strip.Top && EdgeAt(e.X) is (int index, bool isStart))
         {
             VideoSegmentModel segment = _segments[index];
-            // A pixel is time played: more of the file for a faster part
-            _trim = (index, isStart, isStart ? segment.Start : segment.End, e.X, pixelTicks * segment.Speed, false);
+            TimeSpan edgeAt = VideoCuts.StartOf(_segments, index) + (isStart ? TimeSpan.Zero : segment.Duration);
+            StartSnapping([edgeAt], firstTrackBefore: edgeAt);
+            _trim = (index, isStart, isStart ? segment.Start : segment.End, e.X, pixelTicks, segment.Speed, false, edgeAt, !isStart);
             Capture = true;
 
             return;
@@ -587,7 +754,9 @@ public sealed class VideoTimelineControl : Control
 
         if (e.Y >= Strip.Top)
         {
-            _section = (e.X, time, false);
+            StartSnapping([]);
+            _section = (e.X, Snapped(time), false);
+            ShowSnapLine(null);
 
             if (pressed is int part && !_segments[part].IsBlank)
             {
@@ -622,6 +791,8 @@ public sealed class VideoTimelineControl : Control
         OverlaySelected?.Invoke(this, index);
         Capture = true;
 
+        StartSnapping([overlay.At, overlay.End]);
+
         if (edge == VideoTextEdge.None)
         {
             _move = (true, index, overlay.At, point, pixelTicks, false);
@@ -630,7 +801,8 @@ public sealed class VideoTimelineControl : Control
         else
         {
             bool isStart = edge == VideoTextEdge.Start;
-            _trim = (index, isStart, isStart ? overlay.Part.Start : overlay.Part.End, point.X, pixelTicks * overlay.Part.Speed, true);
+            _trim = (index, isStart, isStart ? overlay.Part.Start : overlay.Part.End, point.X, pixelTicks,
+                overlay.Part.Speed, true, isStart ? overlay.At : overlay.End, true);
         }
     }
 
@@ -657,21 +829,29 @@ public sealed class VideoTimelineControl : Control
 
             _move = move with { IsMoving = true };
             _section = null;
+
+            // A part of the first track snaps to anything; its own edges stay, as a blank's
+            if (!move.FromSecondTrack)
+            {
+                StartSnapping([]);
+            }
         }
 
-        _movePoint = point;
+        _moveDrop = DropOf(move, point);
         Cursor = Cursors.SizeAll;
         Invalidate();
 
         return true;
     }
 
-    // Where a part moved is let go: on which track, and where its start goes
+    // Where a part moved is let go: on which track, and where its start goes, its start or end snapped
     private (bool ToSecondTrack, TimeSpan At) DropOf(
         (bool FromSecondTrack, int Index, TimeSpan Start, Point Down, double TicksPerPixel, bool IsMoving) move,
         Point point)
     {
         TimeSpan at = move.Start + TimeSpan.FromTicks((long)((point.X - move.Down.X) * move.TicksPerPixel));
+        TimeSpan length = move.FromSecondTrack ? _overlays[move.Index].Part.Duration : _segments[move.Index].Duration;
+        at += SnappedBy(at, at + length);
 
         return (point.Y < Strip.Top, at < TimeSpan.Zero ? TimeSpan.Zero : at);
     }
@@ -690,7 +870,7 @@ public sealed class VideoTimelineControl : Control
         }
 
         _section = isDone ? null : section with { IsDragging = true };
-        SectionDragged?.Invoke(this, new VideoSectionDragModel(section.From, TimeAt(x), isDone));
+        SectionDragged?.Invoke(this, new VideoSectionDragModel(section.From, Snapped(TimeAt(x)), isDone));
 
         return true;
     }
@@ -722,7 +902,7 @@ public sealed class VideoTimelineControl : Control
 
         if (_markerDrag is bool marker)
         {
-            MarkerMoved?.Invoke(this, new VideoMarkerDragModel(marker, TimeAt(e.X), IsDone: false));
+            MarkerMoved?.Invoke(this, new VideoMarkerDragModel(marker, Snapped(TimeAt(e.X)), IsDone: false));
 
             return;
         }
@@ -779,13 +959,13 @@ public sealed class VideoTimelineControl : Control
         if (_markerDrag is bool marker)
         {
             _markerDrag = null;
-            MarkerMoved?.Invoke(this, new VideoMarkerDragModel(marker, TimeAt(e.X), IsDone: true));
+            MarkerMoved?.Invoke(this, new VideoMarkerDragModel(marker, Snapped(TimeAt(e.X)), IsDone: true));
         }
 
         if (_move is { IsMoving: true } move)
         {
-            _move = null;
             (bool toSecondTrack, TimeSpan at) = DropOf(move, e.Location);
+            _move = null;
             Invalidate();
             PartMoved?.Invoke(this, new VideoPartMoveModel(move.FromSecondTrack, move.Index, toSecondTrack, at));
         }
@@ -794,6 +974,7 @@ public sealed class VideoTimelineControl : Control
         DragSection(e.X, isDone: true);
         _section = null;
         _isScrubbing = false;
+        ShowSnapLine(null);
         Capture = false;
     }
 
@@ -837,6 +1018,11 @@ public sealed class VideoTimelineControl : Control
         {
             _move = null;
             Invalidate();
+        }
+
+        if (!Capture)
+        {
+            ShowSnapLine(null);
         }
 
         _isScrubbing = false;
@@ -910,6 +1096,11 @@ public sealed class VideoTimelineControl : Control
         }
 
         DrawRuler(graphics);
+
+        // Zoomed in, what's past the strip's sides isn't drawn; the markers' flags reach a little further
+        Rectangle strip = Strip;
+        int margin = LogicalToDeviceUnits(12);
+        graphics.SetClip(new Rectangle(strip.Left, 0, strip.Width, ClientSize.Height));
         DrawSecondTrack(graphics);
 
         for (int index = 0; index < _segments.Count; index++)
@@ -922,9 +1113,25 @@ public sealed class VideoTimelineControl : Control
 
         DrawDrawings(graphics);
         DrawSounds(graphics);
+        DrawSnapLine(graphics);
 
+        graphics.SetClip(new Rectangle(strip.Left - margin, 0, strip.Width + 2 * margin, ClientSize.Height));
         DrawMarkers(graphics);
         DrawPlayhead(graphics);
+        graphics.ResetClip();
+    }
+
+    // Where a drag snapped, across the rows
+    private void DrawSnapLine(Graphics graphics)
+    {
+        if (_snapLine is not TimeSpan at)
+        {
+            return;
+        }
+
+        float x = XOf(at);
+        using var pen = new Pen(Color.FromArgb(255, 196, 0), LogicalToDeviceUnits(1)) { DashStyle = DashStyle.Dash };
+        graphics.DrawLine(pen, x, SecondTrack.Top, x, SoundRow.Bottom);
     }
 
     // What the markers leave out darkened, under each marker's line, with its tab on the ruler pointing inward
@@ -979,23 +1186,39 @@ public sealed class VideoTimelineControl : Control
         graphics.SmoothingMode = SmoothingMode.Default;
     }
 
-    private static VideoTrimModel TrimOf(
-        (int Index, bool IsStart, TimeSpan Source, int X, double TicksPerPixel, bool OnSecondTrack) trim,
+    private VideoTrimModel TrimOf(
+        (int Index, bool IsStart, TimeSpan Source, int X, double PixelTicks, double Speed, bool OnSecondTrack, TimeSpan EdgeAt, bool Snaps) trim,
         int x,
         bool isDone)
     {
-        // At the timeline's scale when the drag started: it changes as the part grows or shrinks
-        TimeSpan source = trim.Source + TimeSpan.FromTicks((long)((x - trim.X) * trim.TicksPerPixel));
+        // At the timeline's scale when the drag started: it changes as the part grows or shrinks. Where the edge goes
+        // on the timeline, snapped, then that far in the file at its speed
+        TimeSpan edge = trim.EdgeAt + TimeSpan.FromTicks((long)((x - trim.X) * trim.PixelTicks));
+        edge = trim.Snaps ? Snapped(edge) : edge;
+        TimeSpan source = trim.Source + TimeSpan.FromTicks((long)((edge - trim.EdgeAt).Ticks * trim.Speed));
 
         return new VideoTrimModel(trim.Index, trim.IsStart, source, isDone) { OnSecondTrack = trim.OnSecondTrack };
     }
 
-    private static VideoDrawingDragModel DrawingDragOf(
+    // How far a drawing or a sound dragged moves: its ends snapped, the one dragged or the nearer of both
+    private TimeSpan MovedBy(VideoTextEdge edge, TimeSpan start, TimeSpan end, int fromX, double ticksPerPixel, int x)
+    {
+        TimeSpan moved = TimeSpan.FromTicks((long)((x - fromX) * ticksPerPixel));
+
+        return edge switch
+        {
+            VideoTextEdge.Start => Snapped(start + moved) - start,
+            VideoTextEdge.End => Snapped(end + moved) - end,
+            _ => moved + SnappedBy(start + moved, end + moved),
+        };
+    }
+
+    private VideoDrawingDragModel DrawingDragOf(
         (int Index, VideoTextEdge Edge, VideoDrawingModel Drawing, int X, double TicksPerPixel) drag,
         int x,
         bool isDone)
     {
-        TimeSpan moved = TimeSpan.FromTicks((long)((x - drag.X) * drag.TicksPerPixel));
+        TimeSpan moved = MovedBy(drag.Edge, drag.Drawing.Start, drag.Drawing.End, drag.X, drag.TicksPerPixel, x);
         VideoDrawingModel drawing = drag.Edge switch
         {
             VideoTextEdge.Start => drag.Drawing with { Start = drag.Drawing.Start + moved },
@@ -1071,12 +1294,12 @@ public sealed class VideoTimelineControl : Control
     }
 
     // A sound's start dragged moves where in its file it starts with it, so what plays at its end stays
-    private static VideoSoundDragModel SoundDragOf(
+    private VideoSoundDragModel SoundDragOf(
         (int Index, VideoTextEdge Edge, VideoSoundModel Sound, int X, double TicksPerPixel) drag,
         int x,
         bool isDone)
     {
-        TimeSpan moved = TimeSpan.FromTicks((long)((x - drag.X) * drag.TicksPerPixel));
+        TimeSpan moved = MovedBy(drag.Edge, drag.Sound.Start, drag.Sound.End, drag.X, drag.TicksPerPixel, x);
         VideoSoundModel sound = drag.Edge switch
         {
             VideoTextEdge.Start => drag.Sound with { Start = drag.Sound.Start + moved, FileStart = drag.Sound.FileStart + moved },
@@ -1090,24 +1313,43 @@ public sealed class VideoTimelineControl : Control
     private void DrawRuler(Graphics graphics)
     {
         Rectangle ruler = Ruler;
-        double seconds = Length.TotalSeconds;
+        VideoTimelineViewModel view = View;
+        double from = view.Start.TotalSeconds;
+        double seconds = view.VisibleOf(Length).TotalSeconds;
 
-        // A mark every 1, 2, 5, 10... seconds, at least 70 pixels apart, with its time
-        double[] steps = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600];
+        // A mark every 1, 2, 5, 10... seconds of what shows, at least 70 pixels apart, with its time
+        double[] steps = [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600];
         double minimum = seconds * LogicalToDeviceUnits(70) / Math.Max(1, ruler.Width);
         double step = steps.FirstOrDefault(candidate => candidate >= minimum, steps[^1]);
         using var pen = new Pen(Color.FromArgb(110, 110, 110));
         using var brush = new SolidBrush(ForeColor);
+        GraphicsState state = graphics.Save();
+        graphics.SetClip(new Rectangle(ruler.Left, ruler.Top, ruler.Width + LogicalToDeviceUnits(12), ruler.Height));
 
-        for (double time = 0; time <= seconds; time += step)
+        for (long mark = (long)Math.Floor(from / step); mark * step <= Math.Min(from + seconds, Length.TotalSeconds); mark++)
         {
-            float x = XOf(TimeSpan.FromSeconds(time));
+            TimeSpan time = TimeSpan.FromSeconds(Math.Round(mark * step, 1));
+            float x = XOf(time);
             graphics.DrawLine(pen, x, ruler.Bottom - LogicalToDeviceUnits(6), x, ruler.Bottom);
-            string text = VideoCuts.Format(TimeSpan.FromSeconds(time));
+            string text = VideoCuts.Format(time);
 
             // Tenths only for steps under a second
             text = step < 1 ? text : text[..^2];
             graphics.DrawString(text, Font, brush, x + LogicalToDeviceUnits(2), ruler.Top + LogicalToDeviceUnits(2));
+        }
+
+        graphics.Restore(state);
+
+        // Zoomed in, a bar along the ruler's bottom says which part of the video shows
+        if (view.Zoom > 1)
+        {
+            int height = LogicalToDeviceUnits(3);
+            var track = new RectangleF(ruler.Left, ruler.Bottom - height, ruler.Width, height);
+            float left = ruler.Left + (float)(ruler.Width * view.Start.Ticks / Math.Max(1.0, Length.Ticks));
+            using var back = new SolidBrush(Color.FromArgb(60, 60, 60));
+            using var thumb = new SolidBrush(Color.FromArgb(64, 196, 255));
+            graphics.FillRectangle(back, track);
+            graphics.FillRectangle(thumb, left, track.Top, Math.Max(height, (float)(ruler.Width / view.Zoom)), height);
         }
     }
 
@@ -1160,7 +1402,7 @@ public sealed class VideoTimelineControl : Control
         }
 
         VideoSegmentModel part = move.FromSecondTrack ? _overlays[move.Index].Part : _segments[move.Index];
-        (bool toSecondTrack, TimeSpan at) = DropOf(move, _movePoint);
+        (bool toSecondTrack, TimeSpan at) = _moveDrop;
         Rectangle row = toSecondTrack ? SecondTrack : Strip;
         var box = RectangleF.FromLTRB(XOf(at), row.Top, XOf(at + part.Duration), row.Bottom);
         using var fill = new SolidBrush(Color.FromArgb(110, 255, 196, 0));
@@ -1190,7 +1432,11 @@ public sealed class VideoTimelineControl : Control
         if (!segment.IsBlank && _thumbnailsByFile.TryGetValue(segment.File ?? string.Empty, out List<(TimeSpan Time, Image Image)>? pictures)
             && pictures.Count > 0)
         {
-            for (float x = left; x < right; x += tile)
+            // Only the tiles that show, which zoomed in are a few of many
+            float first = left + MathF.Floor(Math.Max(0, Strip.Left - left) / tile) * tile;
+            float last = Math.Min(right, Strip.Right);
+
+            for (float x = first; x < last; x += tile)
             {
                 float middle = Math.Min(x + tile / 2, right);
                 TimeSpan source = segment.Start + TimeSpan.FromTicks(

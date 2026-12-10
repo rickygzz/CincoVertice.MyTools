@@ -319,6 +319,84 @@ public sealed class VideoEditorFormTests
     }
 
     [Fact]
+    public void Timeline_Zooms_FollowsThePlayhead_ScrollsWithTheWheel_AndShowsAllAgain()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange: 10 s
+            using var form = new VideoEditorForm { Size = new Size(1000, 600) };
+            form.Show();
+            VideoTimelineControl timeline = form.TimelineControl;
+            form.ShowSegments([new(S(0), S(10))], null);
+            form.ShowPlayhead(S(1));
+            float playhead = timeline.XOf(S(1));
+
+            // Act: in twice (10 / 2.25 s shown), around the playhead
+            timeline.ZoomIn();
+            timeline.ZoomIn();
+
+            // Assert: the playhead stays where it was on the screen, a tenth across, so 0.56 s to 5 s shows
+            Assert.True(timeline.IsZoomed);
+            Assert.InRange(timeline.View.VisibleOf(S(10)).TotalSeconds, 4.4, 4.5);
+            Assert.InRange(timeline.XOf(S(1)), playhead - 1, playhead + 1);
+            Assert.InRange(timeline.TimeAt(timeline.Strip.Right).TotalSeconds, 4.95, 5.05);
+
+            // The playhead past what shows: the view turns the page to it
+            form.ShowPlayhead(S(8));
+            Assert.InRange(timeline.XOf(S(8)), timeline.Strip.Left, timeline.Strip.Right);
+
+            // The wheel scrolls back an eighth of what shows
+            TimeSpan before = timeline.View.Start;
+            Point screen = timeline.PointToScreen(new Point(timeline.Strip.Left + 50, timeline.Strip.Top + 5));
+            User32.SendMessage(timeline.Handle, (uint)WM.WM_MOUSEWHEEL, 120 << 16, (screen.Y << 16) | (screen.X & 0xFFFF));
+            Assert.InRange((before - timeline.View.Start).TotalSeconds, 0.5, 0.6);
+
+            // Whole video shows all of it
+            timeline.ZoomToFit();
+            Assert.False(timeline.IsZoomed);
+            Assert.Equal(S(0), timeline.TimeAt(timeline.Strip.Left));
+        });
+    }
+
+    [Fact]
+    public void Timeline_DraggingAMarker_SnapsToAnEdgeInReach_UnlessSnappingIsOff()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange: 0-4 and 6-10, so the parts meet at 4 s
+            using var form = new VideoEditorForm { Size = new Size(1000, 600) };
+            form.Show();
+            VideoTimelineControl timeline = form.TimelineControl;
+            form.ShowSegments([new(S(0), S(4)), new(S(6), S(10))], null);
+            form.ShowMarkers(new VideoMarkersModel(S(0), S(8)));
+            form.ShowPlayhead(S(7));
+            var moved = new List<TimeSpan>();
+            form.MarkerMoved += (_, drag) => moved.Add(drag.Time);
+            int ruler = timeline.SecondTrack.Top - 6;
+            void Drag(float to)
+            {
+                void Send(WM message, float x, nint buttons) =>
+                    User32.SendMessage(timeline.Handle, (uint)message, buttons, (ruler << 16) | ((int)x & 0xFFFF));
+                Send(WM.WM_LBUTTONDOWN, timeline.XOf(S(0)) + 1, 1);
+                Send(WM.WM_MOUSEMOVE, to, 1);
+                Send(WM.WM_LBUTTONUP, to, 0);
+            }
+
+            // Act & Assert: 4 pixels past where the parts meet, the start marker lands on it; near the playhead, on it
+            Drag(timeline.XOf(S(4)) + 4);
+            Assert.Equal(S(4), moved[^1]);
+            Drag(timeline.XOf(S(7)) - 5);
+            Assert.Equal(S(7), moved[^1]);
+
+            // Snapping off: where it's let go
+            timeline.SnapEnabled = false;
+            Drag(timeline.XOf(S(4)) + 4);
+            Assert.NotEqual(S(4), moved[^1]);
+            Assert.InRange(moved[^1].TotalSeconds, 4.01, 4.1);
+        });
+    }
+
+    [Fact]
     public void Timeline_SecondTrack_SelectsItsParts_DragsThemBetweenTracks_AndTrimsTheirEdges()
     {
         StaThread.Run(() =>

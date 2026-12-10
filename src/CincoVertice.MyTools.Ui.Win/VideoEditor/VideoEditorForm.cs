@@ -541,6 +541,19 @@ public partial class VideoEditorForm : Form, IVideoEditorView
             case Keys.Control | Keys.Shift | Keys.Z:
                 RedoRequested?.Invoke(this, EventArgs.Empty);
                 return true;
+            case Keys.Control | Keys.Oemplus:
+            case Keys.Control | Keys.Shift | Keys.Oemplus:
+            case Keys.Control | Keys.Add:
+                Timeline.ZoomIn();
+                return true;
+            case Keys.Control | Keys.OemMinus:
+            case Keys.Control | Keys.Subtract:
+                Timeline.ZoomOut();
+                return true;
+            case Keys.Control | Keys.D0:
+            case Keys.Control | Keys.NumPad0:
+                Timeline.ZoomToFit();
+                return true;
             case Keys.Escape when _isExporting:
                 ExportCancelled?.Invoke(this, EventArgs.Empty);
                 return true;
@@ -687,6 +700,14 @@ public partial class VideoEditorForm : Form, IVideoEditorView
         TimeEntered?.Invoke(this, new VideoTimeEntryModel(VideoTimeField.ItemEnd, time));
 
     private void TimeBarItem_CheckedChanged(object? sender, EventArgs e) => TimeBar.Visible = TimeBarItem.Checked;
+
+    private void ZoomInItem_Click(object? sender, EventArgs e) => Timeline.ZoomIn();
+
+    private void ZoomOutItem_Click(object? sender, EventArgs e) => Timeline.ZoomOut();
+
+    private void ZoomToFitItem_Click(object? sender, EventArgs e) => Timeline.ZoomToFit();
+
+    private void SnapItem_CheckedChanged(object? sender, EventArgs e) => Timeline.SnapEnabled = SnapItem.Checked;
 
     // The part right-clicked is selected already
     private void Timeline_SegmentDeleteRequested(object? sender, EventArgs e) => DeleteRequested?.Invoke(this, EventArgs.Empty);

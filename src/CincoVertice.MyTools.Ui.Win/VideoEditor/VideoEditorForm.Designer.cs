@@ -59,6 +59,11 @@ partial class VideoEditorForm
         MainMenu = new MenuStrip();
         ViewMenu = new ToolStripMenuItem();
         TimeBarItem = new ToolStripMenuItem();
+        ViewSeparator = new ToolStripSeparator();
+        ZoomInItem = new ToolStripMenuItem();
+        ZoomOutItem = new ToolStripMenuItem();
+        ZoomToFitItem = new ToolStripMenuItem();
+        SnapItem = new ToolStripMenuItem();
         TimeBar = new FlowLayoutPanel();
         StartLabel = new Label();
         StartBox = new VideoTimeBox();
@@ -93,7 +98,7 @@ partial class VideoEditorForm
         //
         // ViewMenu
         //
-        ViewMenu.DropDownItems.AddRange(new ToolStripItem[] { TimeBarItem });
+        ViewMenu.DropDownItems.AddRange(new ToolStripItem[] { TimeBarItem, ViewSeparator, ZoomInItem, ZoomOutItem, ZoomToFitItem, SnapItem });
         ViewMenu.Name = "ViewMenu";
         ViewMenu.Text = "&View";
         //
@@ -105,6 +110,36 @@ partial class VideoEditorForm
         TimeBarItem.Name = "TimeBarItem";
         TimeBarItem.Text = "&Time bar (start, playhead and end)";
         TimeBarItem.CheckedChanged += TimeBarItem_CheckedChanged;
+        //
+        // ZoomInItem
+        //
+        ZoomInItem.Name = "ZoomInItem";
+        ZoomInItem.ShortcutKeyDisplayString = "Ctrl++";
+        ZoomInItem.Text = "Zoom &in (Ctrl+wheel)";
+        ZoomInItem.Click += ZoomInItem_Click;
+        //
+        // ZoomOutItem
+        //
+        ZoomOutItem.Name = "ZoomOutItem";
+        ZoomOutItem.ShortcutKeyDisplayString = "Ctrl+-";
+        ZoomOutItem.Text = "Zoom &out";
+        ZoomOutItem.Click += ZoomOutItem_Click;
+        //
+        // ZoomToFitItem
+        //
+        ZoomToFitItem.Name = "ZoomToFitItem";
+        ZoomToFitItem.ShortcutKeyDisplayString = "Ctrl+0";
+        ZoomToFitItem.Text = "&Whole video";
+        ZoomToFitItem.Click += ZoomToFitItem_Click;
+        //
+        // SnapItem
+        //
+        SnapItem.Checked = true;
+        SnapItem.CheckOnClick = true;
+        SnapItem.CheckState = CheckState.Checked;
+        SnapItem.Name = "SnapItem";
+        SnapItem.Text = "&Snap to edges, markers and the playhead (Shift while dragging: not)";
+        SnapItem.CheckedChanged += SnapItem_CheckedChanged;
         //
         // TimeBar: the markers and the playhead as times, above the timeline
         //
@@ -506,6 +541,11 @@ partial class VideoEditorForm
     private MenuStrip MainMenu;
     private ToolStripMenuItem ViewMenu;
     private ToolStripMenuItem TimeBarItem;
+    private ToolStripSeparator ViewSeparator;
+    private ToolStripMenuItem ZoomInItem;
+    private ToolStripMenuItem ZoomOutItem;
+    private ToolStripMenuItem ZoomToFitItem;
+    private ToolStripMenuItem SnapItem;
     private FlowLayoutPanel TimeBar;
     private Label StartLabel;
     private VideoTimeBox StartBox;
