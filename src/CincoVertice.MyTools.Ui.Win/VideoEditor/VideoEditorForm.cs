@@ -20,6 +20,10 @@ namespace CincoVertice.MyTools.Ui.Win.VideoEditor;
 public partial class VideoEditorForm : Form, IVideoEditorView
 {
     private const int NoticeMilliseconds = 6000;
+
+    // The longest side of a still, as the presenter asks frames for
+    private const int MaxStillSize = 1280;
+
     private const string Hint = "Open a video (Ctrl+O), or drop one here";
 
     // Marks the picture frames are copied into while playing
@@ -71,6 +75,8 @@ public partial class VideoEditorForm : Form, IVideoEditorView
     public event EventHandler<int?>? OverlaySelected;
 
     public event EventHandler<VideoPartMoveModel>? PartMoved;
+
+    public event EventHandler<VideoOverlayLookModel>? OverlayLookChanged;
 
     public event EventHandler? AddVideoRequested;
 
@@ -192,7 +198,7 @@ public partial class VideoEditorForm : Form, IVideoEditorView
 
         if (video is null)
         {
-            ShowFrame(null);
+            ShowFrame(null, null);
         }
 
         FrameBox.Invalidate();
@@ -256,11 +262,64 @@ public partial class VideoEditorForm : Form, IVideoEditorView
         }
     }
 
-    public void ShowFrame(byte[]? image)
+    public void ShowFrame(byte[]? image, VideoInsetFrameModel? inset)
     {
         Image? old = FrameBox.Image;
-        FrameBox.Image = image is null ? null : ImageOf(image);
+        FrameBox.Image = image is null && inset is null ? null
+            : _videoSize.IsEmpty && image is not null ? ImageOf(image)
+            : PictureOf(image, inset, StillSize);
         old?.Dispose();
+    }
+
+    // The size a still is shown at: the video's, at most as large as the presenter asks frames for
+    private Size StillSize
+    {
+        get
+        {
+            if (_videoSize.Width <= 0 || _videoSize.Height <= 0)
+            {
+                return new Size(1, 1);
+            }
+
+            double scale = Math.Min(1, (double)MaxStillSize / Math.Max(_videoSize.Width, _videoSize.Height));
+
+            return new Size(Math.Max(1, (int)(_videoSize.Width * scale)), Math.Max(1, (int)(_videoSize.Height * scale)));
+        }
+    }
+
+    /// <summary>
+    ///     A frame as the video shows it, this large: black, the frame in the middle as large as fits in its own
+    ///     proportions (black bars, as a save gives a video added of another shape, measured), and the part shown small
+    ///     over it in its box.
+    /// </summary>
+    internal static Bitmap PictureOf(byte[]? image, VideoInsetFrameModel? inset, Size size)
+    {
+        var picture = new Bitmap(size.Width, size.Height);
+        using Graphics graphics = Graphics.FromImage(picture);
+        graphics.Clear(Color.Black);
+        graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+        graphics.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
+
+        if (image is not null)
+        {
+            using Bitmap frame = ImageOf(image);
+            double scale = Math.Min((double)size.Width / frame.Width, (double)size.Height / frame.Height);
+            float width = (float)(frame.Width * scale);
+            float height = (float)(frame.Height * scale);
+            graphics.DrawImage(frame, (size.Width - width) / 2, (size.Height - height) / 2, width, height);
+        }
+
+        if (inset is not null)
+        {
+            using Bitmap small = ImageOf(inset.Image);
+            graphics.DrawImage(small, new RectangleF(
+                (float)(inset.X * size.Width),
+                (float)(inset.Y * size.Height),
+                (float)(inset.Width * size.Width),
+                (float)(inset.Height * size.Height)));
+        }
+
+        return picture;
     }
 
     public void ShowPlaybackFrame(VideoFrameModel frame)
@@ -367,18 +426,15 @@ public partial class VideoEditorForm : Form, IVideoEditorView
         FrameBox.Invalidate();
     }
 
-    public IReadOnlyList<AnnotationModel> AskDrawing(byte[]? frame, IReadOnlyList<AnnotationModel> annotations) =>
-        _drawingEditor?.Edit(this, frame is null ? BlackFrame() : ImageOf(frame), annotations) ?? annotations;
-
-    // What a blank shows, at the video's size, to draw over
-    private Bitmap BlackFrame()
-    {
-        var black = new Bitmap(Math.Max(1, _videoSize.Width), Math.Max(1, _videoSize.Height));
-        using Graphics graphics = Graphics.FromImage(black);
-        graphics.Clear(Color.Black);
-
-        return black;
-    }
+    // At the video's size, black over a blank, as the video shows it
+    public IReadOnlyList<AnnotationModel> AskDrawing(
+        byte[]? frame,
+        VideoInsetFrameModel? inset,
+        IReadOnlyList<AnnotationModel> annotations) =>
+        _drawingEditor?.Edit(
+            this,
+            PictureOf(frame, inset, new Size(Math.Max(1, _videoSize.Width), Math.Max(1, _videoSize.Height))),
+            annotations) ?? annotations;
 
     /// <summary>The drawing showing at this point of the picture, the one on top; for the tests too.</summary>
     internal int? DrawingAt(Point point)
@@ -748,6 +804,8 @@ public partial class VideoEditorForm : Form, IVideoEditorView
     private void Timeline_OverlaySelected(object? sender, int? index) => OverlaySelected?.Invoke(this, index);
 
     private void Timeline_PartMoved(object? sender, VideoPartMoveModel move) => PartMoved?.Invoke(this, move);
+
+    private void Timeline_OverlayLookChanged(object? sender, VideoOverlayLookModel look) => OverlayLookChanged?.Invoke(this, look);
 
     private void PlaybackTimer_Tick(object? sender, EventArgs e) => PlaybackTicked?.Invoke(this, EventArgs.Empty);
 

@@ -66,9 +66,10 @@ public sealed class VideoTimelineControl : Control
     private (int Index, bool IsStart, TimeSpan Source, int X, double PixelTicks, double Speed, bool OnSecondTrack, TimeSpan EdgeAt, bool Snaps)? _trim;
     private bool _isScrubbing;
 
-    // A part pressed, which a drag moves: from which track, which, where it started, where the mouse went down, and
-    // whether it's moving yet (a part of the first track only once the pointer goes up out of it); then where it'd go
-    private (bool FromSecondTrack, int Index, TimeSpan Start, Point Down, double TicksPerPixel, bool IsMoving)? _move;
+    // A part pressed, which a drag moves: from which track, which, where it started, where the mouse went down,
+    // whether it's moving yet, and whether it moves along its track (one of the first only when it was selected before
+    // the press; else once the pointer goes up out of it); then where it'd go
+    private (bool FromSecondTrack, int Index, TimeSpan Start, Point Down, double TicksPerPixel, bool IsMoving, bool Along)? _move;
     private (bool ToSecondTrack, TimeSpan At) _moveDrop;
 
     // A sound being dragged: which, how, as it was and where the mouse went down
@@ -97,6 +98,27 @@ public sealed class VideoTimelineControl : Control
     private readonly ContextMenuStrip _overlayMenu = new();
     private readonly ToolStripMenuItem _moveDownItem = new("&Move to the first track");
     private readonly ToolStripMenuItem _deleteOverlayItem = new("&Delete this part") { ShortcutKeyDisplayString = "Del" };
+
+    // How a part of the second track is heard, and seen: over the whole picture, or small in a corner at a size
+    private readonly ToolStripMenuItem _soundItem = new("&Sound");
+    private readonly ToolStripMenuItem _ownSoundItem = new("&Its own sound only");
+    private readonly ToolStripMenuItem _bothSoundsItem = new("Its sound &and the first track's");
+    private readonly ToolStripMenuItem _firstSoundItem = new("The &first track's sound only");
+    private readonly ToolStripMenuItem _pictureItem = new("&Picture");
+    private readonly ToolStripMenuItem _wholePictureItem = new("&Whole picture");
+    private readonly ToolStripMenuItem[] _cornerItems =
+    [
+        new("Small at the &top left") { Tag = VideoCorner.TopLeft },
+        new("Small at the top &right") { Tag = VideoCorner.TopRight },
+        new("Small at the &bottom left") { Tag = VideoCorner.BottomLeft },
+        new("Small at the bottom ri&ght") { Tag = VideoCorner.BottomRight },
+    ];
+    private readonly ToolStripMenuItem[] _sizeItems =
+    [
+        new("&Small (a quarter of the width)") { Tag = VideoInsetModel.Small },
+        new("&Medium (a third)") { Tag = VideoInsetModel.Medium },
+        new("&Large (half)") { Tag = VideoInsetModel.Large },
+    ];
     private bool _menuMarkerIsStart;
     private int _menuIndex;
 
@@ -120,10 +142,74 @@ public sealed class VideoTimelineControl : Control
         _segmentMenu.Items.AddRange([_splitSectionItem, _moveUpItem, _deleteSegmentItem]);
         _deleteSegmentItem.Click += (_, _) => SegmentDeleteRequested?.Invoke(this, EventArgs.Empty);
         _moveUpItem.Click += (_, _) => MoveFromMenu(fromSecondTrack: false);
-        _overlayMenu.Items.AddRange([_moveDownItem, _deleteOverlayItem]);
+        _overlayMenu.Items.AddRange([_pictureItem, _soundItem, new ToolStripSeparator(), _moveDownItem, _deleteOverlayItem]);
         _moveDownItem.Click += (_, _) => MoveFromMenu(fromSecondTrack: true);
         _deleteOverlayItem.Click += (_, _) => SegmentDeleteRequested?.Invoke(this, EventArgs.Empty);
+        _soundItem.DropDownItems.AddRange([_ownSoundItem, _bothSoundsItem, _firstSoundItem]);
+        _ownSoundItem.Click += (_, _) => ChangeLook(VideoOverlaySound.Own, null);
+        _bothSoundsItem.Click += (_, _) => ChangeLook(VideoOverlaySound.Both, null);
+        _firstSoundItem.Click += (_, _) => ChangeLook(VideoOverlaySound.FirstTrack, null);
+        _pictureItem.DropDownItems.Add(_wholePictureItem);
+        _pictureItem.DropDownItems.Add(new ToolStripSeparator());
+        _pictureItem.DropDownItems.AddRange(_cornerItems);
+        _pictureItem.DropDownItems.Add(new ToolStripSeparator());
+        _pictureItem.DropDownItems.AddRange(_sizeItems);
+        _wholePictureItem.Click += (_, _) => ChangeLook(null, inset => null);
+
+        foreach (ToolStripMenuItem corner in _cornerItems)
+        {
+            corner.Click += (_, _) => ChangeLook(null, inset => (inset ?? VideoInsetModel.Default) with
+            {
+                Corner = (VideoCorner)corner.Tag!,
+            });
+        }
+
+        foreach (ToolStripMenuItem size in _sizeItems)
+        {
+            size.Click += (_, _) => ChangeLook(null, inset => (inset ?? VideoInsetModel.Default) with
+            {
+                Size = (double)size.Tag!,
+            });
+        }
     }
+
+    // The part of the second track a menu was opened on, heard or seen otherwise: a sound given replaces its own, a
+    // change of its corner or size (null for the whole picture) its inset
+    private void ChangeLook(VideoOverlaySound? sound, Func<VideoInsetModel?, VideoInsetModel?>? inset)
+    {
+        if (_menuIndex >= _overlays.Count)
+        {
+            return;
+        }
+
+        VideoOverlayModel overlay = _overlays[_menuIndex];
+        OverlayLookChanged?.Invoke(this, new VideoOverlayLookModel(
+            _menuIndex,
+            sound ?? overlay.Sound,
+            inset is null ? overlay.Inset : inset(overlay.Inset)));
+    }
+
+    // The menu's ticks, as the part is heard and seen
+    private void ShowLook(VideoOverlayModel overlay)
+    {
+        _ownSoundItem.Checked = overlay.Sound == VideoOverlaySound.Own;
+        _bothSoundsItem.Checked = overlay.Sound == VideoOverlaySound.Both;
+        _firstSoundItem.Checked = overlay.Sound == VideoOverlaySound.FirstTrack;
+        _wholePictureItem.Checked = overlay.Inset is null;
+
+        foreach (ToolStripMenuItem corner in _cornerItems)
+        {
+            corner.Checked = overlay.Inset?.Corner == (VideoCorner)corner.Tag!;
+        }
+
+        foreach (ToolStripMenuItem size in _sizeItems)
+        {
+            size.Checked = overlay.Inset is { } inset && Math.Abs(inset.Size - (double)size.Tag!) < 0.001;
+        }
+    }
+
+    /// <summary>Raised from a part of the second track's menu, to hear or see it otherwise.</summary>
+    public event EventHandler<VideoOverlayLookModel>? OverlayLookChanged;
 
     // The part a menu was opened on, to the other track where it plays now
     private void MoveFromMenu(bool fromSecondTrack)
@@ -754,8 +840,8 @@ public sealed class VideoTimelineControl : Control
             return;
         }
 
-        // On the ruler a drag scrubs; on the pictures it selects a section, once it moves past a click, or moves the
-        // part up to the second track, once it goes up there
+        // On the ruler a drag scrubs; on the pictures it moves the part along the track when it was selected already, else
+        // selects a section once it moves past a click, or moves the part up to the second track once it goes up there
         Capture = true;
         TimeSpan time = TimeAt(e.X);
 
@@ -769,7 +855,7 @@ public sealed class VideoTimelineControl : Control
 
             if (pressed is int part && !_segments[part].IsBlank)
             {
-                _move = (false, part, VideoCuts.StartOf(_segments, part), e.Location, pixelTicks, false);
+                _move = (false, part, VideoCuts.StartOf(_segments, part), e.Location, pixelTicks, false, part == _selected);
             }
         }
         else
@@ -804,7 +890,7 @@ public sealed class VideoTimelineControl : Control
 
         if (edge == VideoTextEdge.None)
         {
-            _move = (true, index, overlay.At, point, pixelTicks, false);
+            _move = (true, index, overlay.At, point, pixelTicks, false, true);
             PlayheadMoved?.Invoke(this, TimeAt(point.X));
         }
         else
@@ -815,8 +901,8 @@ public sealed class VideoTimelineControl : Control
         }
     }
 
-    // The part pressed moving, once it has gone far enough: a part of the second track any way, one of the first only
-    // up out of it, before a section is dragged; true while it moves
+    // The part pressed moving, once it has gone far enough: a part of the second track, or of the first selected before,
+    // any way; another of the first only up out of it, before a section is dragged; true while it moves
     private bool DragPart(Point point)
     {
         if (_move is not { } move)
@@ -827,7 +913,7 @@ public sealed class VideoTimelineControl : Control
         if (!move.IsMoving)
         {
             int reach = LogicalToDeviceUnits(EdgeReach);
-            bool starts = move.FromSecondTrack
+            bool starts = move.Along
                 ? Math.Abs(point.X - move.Down.X) > reach || Math.Abs(point.Y - move.Down.Y) > reach
                 : point.Y < Strip.Top && _section is not { IsDragging: true };
 
@@ -855,7 +941,7 @@ public sealed class VideoTimelineControl : Control
 
     // Where a part moved is let go: on which track, and where its start goes, its start or end snapped
     private (bool ToSecondTrack, TimeSpan At) DropOf(
-        (bool FromSecondTrack, int Index, TimeSpan Start, Point Down, double TicksPerPixel, bool IsMoving) move,
+        (bool FromSecondTrack, int Index, TimeSpan Start, Point Down, double TicksPerPixel, bool IsMoving, bool Along) move,
         Point point)
     {
         TimeSpan at = move.Start + TimeSpan.FromTicks((long)((point.X - move.Down.X) * move.TicksPerPixel));
@@ -1062,6 +1148,7 @@ public sealed class VideoTimelineControl : Control
 
             OverlaySelected?.Invoke(this, overlay);
             _menuIndex = overlay;
+            ShowLook(_overlays[overlay]);
 
             return _overlayMenu;
         }
@@ -1419,8 +1506,28 @@ public sealed class VideoTimelineControl : Control
 
         for (int index = 0; index < _overlays.Count; index++)
         {
-            DrawPart(graphics, _overlays[index].Part, OverlayBoxOf(index), _selectedOverlay == index);
+            DrawPart(graphics, _overlays[index].Part, OverlayBoxOf(index), _selectedOverlay == index, LookOf(_overlays[index]));
         }
+    }
+
+    /// <summary>True while a part is dragged, shown where it would go; for the tests.</summary>
+    internal bool IsMovingPart => _move is { IsMoving: true };
+
+    // A part of the second track's label for how it's seen and heard, when not over the whole of the first; null then
+    private static string? LookOf(VideoOverlayModel overlay)
+    {
+        string[] looks =
+        [
+            .. overlay.Inset is VideoInsetModel inset ? [$"Small, {VideoInsets.NameOf(inset.Corner)}"] : Array.Empty<string>(),
+            .. overlay.Sound switch
+            {
+                VideoOverlaySound.Both => ["Both sounds"],
+                VideoOverlaySound.FirstTrack => ["Muted"],
+                _ => Array.Empty<string>(),
+            },
+        ];
+
+        return looks.Length > 0 ? string.Join(", ", looks) : null;
     }
 
     // The part being moved, see-through where it would go if let go now
@@ -1439,11 +1546,19 @@ public sealed class VideoTimelineControl : Control
         using var border = new Pen(Color.FromArgb(255, 196, 0), LogicalToDeviceUnits(2)) { DashStyle = DashStyle.Dash };
         graphics.FillRectangle(fill, box);
         graphics.DrawRectangle(border, box.X, box.Y, Math.Max(1, box.Width - 1), box.Height - 1);
+
+        // Along the first track, a line where it goes among the others
+        if (!move.FromSecondTrack && !toSecondTrack)
+        {
+            float x = XOf(VideoTracks.ReorderPlace(_segments, move.Index, at).Line);
+            using var line = new Pen(Color.FromArgb(255, 196, 0), LogicalToDeviceUnits(3));
+            graphics.DrawLine(line, x, Strip.Top - LogicalToDeviceUnits(4), x, Strip.Bottom);
+        }
     }
 
     // A part, of either track, in its box: its file's pictures (black for a blank), its file's name when it isn't the
     // video opened, its speed when it isn't its own, and grips on its edges
-    private void DrawPart(Graphics graphics, VideoSegmentModel segment, RectangleF box, bool isSelected)
+    private void DrawPart(Graphics graphics, VideoSegmentModel segment, RectangleF box, bool isSelected, string? look = null)
     {
         float left = box.Left;
         float right = box.Right;
@@ -1480,6 +1595,7 @@ public sealed class VideoTimelineControl : Control
         [
             .. segment.IsBlank ? ["Blank"] : segment.File is string file ? [Path.GetFileName(file)] : Array.Empty<string>(),
             .. segment.Speed != 1 ? [VideoCuts.FormatSpeed(segment.Speed)] : Array.Empty<string>(),
+            .. look is null ? Array.Empty<string>() : [look],
         ];
 
         if (labels.Length > 0)

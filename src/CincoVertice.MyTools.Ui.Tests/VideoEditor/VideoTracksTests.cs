@@ -170,4 +170,88 @@ public sealed class VideoTracksTests
     {
         Assert.Equal([Part(0, 1), Blank(3), Part(1, 2)], VideoTracks.Merged([Part(0, 1), Blank(1), Blank(2), Blank(0), Part(1, 2)]));
     }
+
+    [Fact]
+    public void Reordered_PutsThePartBeforeTheFirstWhoseMiddleIsPastItsOwn_AndShowsWhere()
+    {
+        // The first part, its start let go at 7 s (its middle at 8.5 s): past the others' middles, so last
+        Assert.Equal((2, S(10)), VideoTracks.ReorderPlace(_threeParts, 0, S(7)));
+        AssertReordered([Part(3, 6), Part(6, 10), Part(0, 3)], 2, VideoTracks.Reordered(_threeParts, 0, S(7)));
+
+        // The last part at the start (its middle at 2 s): after the first, whose middle is at 1.5 s
+        Assert.Equal((1, S(3)), VideoTracks.ReorderPlace(_threeParts, 2, S(0)));
+        AssertReordered([Part(0, 3), Part(6, 10), Part(3, 6)], 1, VideoTracks.Reordered(_threeParts, 2, S(0)));
+
+        // Not far enough to pass a middle: the same list
+        Assert.Same(_threeParts, VideoTracks.Reordered(_threeParts, 1, S(2)).Segments);
+
+        // Blanks that meet once it's gone are one, and it's found after them
+        IReadOnlyList<VideoSegmentModel> withBlanks = [Blank(2), Part(0, 3), Blank(1), Part(3, 6)];
+        AssertReordered([Blank(3), Part(0, 3), Part(3, 6)], 1, VideoTracks.Reordered(withBlanks, 1, S(5)));
+
+        // A blank doesn't move
+        Assert.Same(withBlanks, VideoTracks.Reordered(withBlanks, 0, S(8)).Segments);
+    }
+
+    [Fact]
+    public void Flattened_LeavesTheFirstTrackUnderAPartPlayedOverIt_MutedWhenThePartHasItsOwnSoundOnly()
+    {
+        VideoSegmentModel Other(double start, double end) => new(S(start), S(end)) { File = @"C:\b.mp4" };
+        var small = new VideoOverlayModel(Other(0, 2), S(4)) { Inset = VideoInsetModel.Default };
+
+        // Small with its own sound: the first track plays on, silent under it
+        Assert.Equal(
+            [Part(0, 4), Part(4, 6) with { IsMuted = true }, Part(6, 10)],
+            VideoTracks.Flattened(_threeParts, [small]));
+
+        // Small with both sounds, or over the whole picture with the first track's: the first track as it is (its parts
+        // going on in the file are one)
+        Assert.Equal([Part(0, 10)], VideoTracks.Flattened(_threeParts, [small with { Sound = VideoOverlaySound.Both }]));
+        Assert.Equal(
+            [Part(0, 10)],
+            VideoTracks.Flattened(_threeParts, [new VideoOverlayModel(Other(0, 2), S(4)) { Sound = VideoOverlaySound.FirstTrack }]));
+
+        // Past the first track's end: black under it
+        Assert.Equal([Part(0, 2), Blank(4)], VideoTracks.Flattened([Part(0, 2)], [small]));
+    }
+
+    [Fact]
+    public void ShownAt_GivesTheFirstTrackUnderAPartShownSmall_WhichInsetAtGives()
+    {
+        var small = new VideoOverlayModel(Part(20, 22), S(4)) { Inset = VideoInsetModel.Default };
+
+        Assert.Equal((Part(3, 6), S(5)), VideoTracks.ShownAt(_threeParts, [small], S(5)));
+        Assert.Equal((small, S(21)), VideoTracks.InsetAt([small], S(5), S(10)));
+        Assert.Null(VideoTracks.InsetAt([small], S(7), S(10)));
+
+        // Over the whole picture, it's what is shown, and nothing is small
+        VideoOverlayModel whole = small with { Inset = null };
+        Assert.Equal((whole.Part, S(21)), VideoTracks.ShownAt(_threeParts, [whole], S(5)));
+        Assert.Null(VideoTracks.InsetAt([whole], S(5), S(10)));
+    }
+
+    [Fact]
+    public void EditsOfAPartOfTheSecondTrack_KeepHowItIsSeenAndHeard()
+    {
+        var small = new VideoOverlayModel(Part(0, 4), S(2))
+        {
+            Inset = new VideoInsetModel(VideoCorner.TopLeft, VideoInsetModel.Large),
+            Sound = VideoOverlaySound.Both,
+        };
+
+        Assert.All(VideoTracks.Split([small], 0, S(3)), part => Assert.Equal((small.Inset, small.Sound), (part.Inset, part.Sound)));
+        Assert.Equal(small.Inset, VideoTracks.Trimmed([small], 0, true, S(1), S(10))[0].Inset);
+        Assert.Equal(small.Inset, VideoTracks.Moved([small], 0, S(8)).Overlays[0].Inset);
+        Assert.Equal(small.Sound, VideoTracks.Between([small], S(1), S(5))[0].Sound);
+        Assert.Equal(small.Inset, VideoTracks.WithSpeed([small], 0, 2)[0].Inset);
+    }
+
+    private static void AssertReordered(
+        IReadOnlyList<VideoSegmentModel> segments,
+        int index,
+        (IReadOnlyList<VideoSegmentModel> Segments, int Index) reordered)
+    {
+        Assert.Equal(segments, reordered.Segments);
+        Assert.Equal(index, reordered.Index);
+    }
 }

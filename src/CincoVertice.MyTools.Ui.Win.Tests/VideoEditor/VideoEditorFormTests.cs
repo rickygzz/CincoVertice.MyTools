@@ -691,15 +691,137 @@ public sealed class VideoEditorFormTests
             form.ExportCancelled += (_, _) => cancelled = true;
 
             // Act
-            form.ShowFrame(png.ToArray());
+            form.ShowFrame(png.ToArray(), null);
             form.ShowExporting(40);
             form.Press(Keys.Escape);
 
             // Assert
             Assert.Equal(new Size(64, 36), form.Frame!.Size);
             Assert.True(cancelled);
-            form.ShowFrame(null);
+            form.ShowFrame(null, null);
             Assert.Null(form.Frame);
         });
+    }
+
+    [Fact]
+    public void PictureOf_PutsAFrameOfAnotherShapeBetweenBlackBars_AndAPartShownSmallInItsBox()
+    {
+        // Arrange: a red 4:3 frame and a yellow one, in a 16:9 still, the yellow in the bottom right quarter
+        using var red = new Bitmap(64, 48);
+        using var yellow = new Bitmap(16, 9);
+
+        using (Graphics graphics = Graphics.FromImage(red))
+        {
+            graphics.Clear(Color.Red);
+        }
+
+        using (Graphics graphics = Graphics.FromImage(yellow))
+        {
+            graphics.Clear(Color.Yellow);
+        }
+
+        // Act
+        using Bitmap picture = VideoEditorForm.PictureOf(
+            Png(red),
+            new VideoInsetFrameModel(Png(yellow), 0.5, 0.5, 0.25, 0.25),
+            new Size(160, 90));
+
+        // Assert: 120 by 90 of red in the middle, black at the sides
+        Assert.Equal(new Size(160, 90), picture.Size);
+        Assert.Equal(Color.Black.ToArgb(), picture.GetPixel(5, 45).ToArgb());
+        Assert.Equal(Color.Red.ToArgb(), picture.GetPixel(40, 20).ToArgb());
+        Assert.Equal(Color.Yellow.ToArgb(), picture.GetPixel(100, 56).ToArgb());
+        Assert.Equal(Color.Red.ToArgb(), picture.GetPixel(100, 75).ToArgb());
+    }
+
+    [Fact]
+    public void Timeline_DraggingThePartSelected_MovesItAlongTheFirstTrack_WithALineWhereItGoes()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange: 0-3, 3-6 and 6-10, the first selected
+            using var form = new VideoEditorForm { Size = new Size(1000, 600) };
+            form.Show();
+            VideoTimelineControl timeline = form.TimelineControl;
+            form.ShowSegments([new(S(0), S(3)), new(S(3), S(6)), new(S(6), S(10))], 0);
+            var raised = new List<string>();
+            form.SegmentSelected += (_, index) => raised.Add($"Part {index}");
+            form.PartMoved += (_, move) => raised.Add(
+                $"Move {(move.FromSecondTrack ? 2 : 1)}:{move.Index} to {(move.ToSecondTrack ? 2 : 1)} at {Math.Round(move.At.TotalSeconds)}");
+            form.SectionDragged += (_, drag) => raised.Add(drag.IsDone ? "Section done" : "Section");
+            int first = timeline.Strip.Top + timeline.Strip.Height / 2;
+            void Send(WM message, float x, int y, nint buttons) =>
+                User32.SendMessage(timeline.Handle, (uint)message, buttons, (y << 16) | ((int)x & 0xFFFF));
+
+            // Act: the selected part dragged 7 s later
+            Send(WM.WM_LBUTTONDOWN, timeline.XOf(S(1.5)), first, 1);
+            Send(WM.WM_MOUSEMOVE, timeline.XOf(S(8.5)), first, 1);
+            bool showsWhere = timeline.IsMovingPart;
+            Send(WM.WM_LBUTTONUP, timeline.XOf(S(8.5)), first, 0);
+
+            // A part not selected: dragged along, it selects a section instead
+            Send(WM.WM_LBUTTONDOWN, timeline.XOf(S(4)), first, 1);
+            Send(WM.WM_MOUSEMOVE, timeline.XOf(S(5)), first, 1);
+            Send(WM.WM_LBUTTONUP, timeline.XOf(S(5)), first, 0);
+
+            // Assert
+            Assert.True(showsWhere);
+            Assert.Equal(["Part 0", "Move 1:0 to 1 at 7", "Part 1", "Section", "Section done"], raised);
+        });
+    }
+
+    [Fact]
+    public void Timeline_SecondTracksMenu_ShowsAPartSmallInACorner_AndChoosesWhatIsHeard()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange: a part of the second track, small at the top left
+            using var form = new VideoEditorForm { Size = new Size(1000, 600) };
+            form.Show();
+            VideoTimelineControl timeline = form.TimelineControl;
+            form.ShowSegments([new(S(0), S(10))], null);
+            form.ShowOverlays(
+            [
+                new VideoOverlayModel(new VideoSegmentModel(S(0), S(2)) { File = @"C:\Videos\b.mp4" }, S(5))
+                {
+                    Inset = new VideoInsetModel(VideoCorner.TopLeft, VideoInsetModel.Small),
+                },
+            ], null);
+            var looks = new List<VideoOverlayLookModel>();
+            form.OverlayLookChanged += (_, look) => looks.Add(look);
+            var point = new Point((int)timeline.XOf(S(6)), timeline.SecondTrack.Top + timeline.SecondTrack.Height / 2);
+            ToolStripMenuItem Item(string menu, string text) =>
+                timeline.MenuAt(point)!.Items.OfType<ToolStripMenuItem>().Single(item => item.Text == menu)
+                    .DropDownItems.OfType<ToolStripMenuItem>().Single(item => item.Text == text);
+
+            // Assert: its corner, size and sound ticked
+            Assert.True(Item("&Picture", "Small at the &top left").Checked);
+            Assert.True(Item("&Picture", "&Small (a quarter of the width)").Checked);
+            Assert.False(Item("&Picture", "&Whole picture").Checked);
+            Assert.True(Item("&Sound", "&Its own sound only").Checked);
+
+            // Act: another corner, a larger size, both sounds, the whole picture
+            Item("&Picture", "Small at the bottom ri&ght").PerformClick();
+            Item("&Picture", "&Large (half)").PerformClick();
+            Item("&Sound", "Its sound &and the first track's").PerformClick();
+            Item("&Picture", "&Whole picture").PerformClick();
+
+            // Assert
+            Assert.Equal(
+            [
+                new VideoOverlayLookModel(0, VideoOverlaySound.Own, new VideoInsetModel(VideoCorner.BottomRight, VideoInsetModel.Small)),
+                new VideoOverlayLookModel(0, VideoOverlaySound.Own, new VideoInsetModel(VideoCorner.TopLeft, VideoInsetModel.Large)),
+                new VideoOverlayLookModel(0, VideoOverlaySound.Both, new VideoInsetModel(VideoCorner.TopLeft, VideoInsetModel.Small)),
+                new VideoOverlayLookModel(0, VideoOverlaySound.Own, null),
+            ], looks);
+        });
+    }
+
+    private static byte[] Png(Bitmap bitmap)
+    {
+        using var png = new MemoryStream();
+        bitmap.Save(png, ImageFormat.Png);
+
+        return png.ToArray();
     }
 }

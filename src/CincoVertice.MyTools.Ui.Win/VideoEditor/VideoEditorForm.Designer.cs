@@ -449,6 +449,7 @@ partial class VideoEditorForm
         Timeline.SoundDragged += Timeline_SoundDragged;
         Timeline.OverlaySelected += Timeline_OverlaySelected;
         Timeline.PartMoved += Timeline_PartMoved;
+        Timeline.OverlayLookChanged += Timeline_OverlayLookChanged;
         //
         // StatusBar
         //

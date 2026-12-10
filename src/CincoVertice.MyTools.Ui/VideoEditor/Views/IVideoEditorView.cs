@@ -30,6 +30,9 @@ public interface IVideoEditorView
     /// <summary>Raised when a part is dragged to a track and let go, on either track.</summary>
     event EventHandler<VideoPartMoveModel>? PartMoved;
 
+    /// <summary>Raised when a part of the second track is to be heard otherwise, or shown small or over the whole picture.</summary>
+    event EventHandler<VideoOverlayLookModel>? OverlayLookChanged;
+
     /// <summary>Raised for Add video: the presenter asks for a file and puts it on the second track at the playhead.</summary>
     event EventHandler? AddVideoRequested;
 
@@ -165,8 +168,11 @@ public interface IVideoEditorView
     /// <summary>The start and end markers: the timeline shades what's outside them.</summary>
     void ShowMarkers(VideoMarkersModel markers);
 
-    /// <summary>The frame at the playhead, as image file bytes; null for none.</summary>
-    void ShowFrame(byte[]? image);
+    /// <summary>
+    ///     The frame at the playhead, as image file bytes, shown in the video's proportions with black bars when it has
+    ///     others; null for none (black). With the part of the second track shown small over it, if one.
+    /// </summary>
+    void ShowFrame(byte[]? image, VideoInsetFrameModel? inset);
 
     /// <summary>A frame while playing, in place of the one shown.</summary>
     void ShowPlaybackFrame(VideoFrameModel frame);
@@ -196,10 +202,12 @@ public interface IVideoEditorView
     /// <param name="frame">
     ///     The frame drawn over, at the video's size, as image file bytes; null over a blank, which is drawn over black.
     /// </param>
+    /// <param name="inset">The part of the second track shown small over the frame, if one.</param>
     /// <param name="annotations">What is drawn already, in the video's pixels; empty for a new drawing.</param>
     /// <returns>What is drawn when the user is done; empty when they took it all away.</returns>
     IReadOnlyList<Snipping.Models.AnnotationModel> AskDrawing(
         byte[]? frame,
+        VideoInsetFrameModel? inset,
         IReadOnlyList<Snipping.Models.AnnotationModel> annotations);
 
     /// <returns>The video to open, or to add; null when the user cancels.</returns>

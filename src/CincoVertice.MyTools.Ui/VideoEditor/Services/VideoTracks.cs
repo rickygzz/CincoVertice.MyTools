@@ -32,17 +32,17 @@ public static class VideoTracks
     }
 
     /// <summary>
-    ///     What is seen at this time of the result: the part of the second track playing then, else the first track's;
-    ///     null where nothing plays (a blank, or past the first track's end). Its time in its file is inside it, at
-    ///     least a millisecond before its end, since its end is past its last frame; at the first track's end, its last
-    ///     frame.
+    ///     What is seen at this time of the result, over the whole picture: the part of the second track playing then,
+    ///     unless it's shown small (<see cref="InsetAt"/>), else the first track's; null where nothing plays (a blank,
+    ///     or past the first track's end). Its time in its file is inside it, at least a millisecond before its end,
+    ///     since its end is past its last frame; at the first track's end, its last frame.
     /// </summary>
     public static (VideoSegmentModel Part, TimeSpan Source)? ShownAt(
         IReadOnlyList<VideoSegmentModel> segments,
         IReadOnlyList<VideoOverlayModel> overlays,
         TimeSpan time)
     {
-        if (OverlayAt(overlays, time) is int index)
+        if (OverlayAt(overlays, time) is int index && overlays[index].Inset is null)
         {
             VideoOverlayModel overlay = overlays[index];
             VideoSegmentModel part = overlay.Part;
@@ -53,7 +53,7 @@ public static class VideoTracks
         // Past the first track: nothing, but at the end of a part of the second track that ends there, its last frame
         if (segments.Count == 0 || time > VideoCuts.LengthOf(segments))
         {
-            VideoOverlayModel? ending = overlays.FirstOrDefault(overlay => overlay.End == time);
+            VideoOverlayModel? ending = overlays.FirstOrDefault(overlay => overlay.End == time && overlay.Inset is null);
 
             return ending is null ? null : (ending.Part, Inside(ending.Part, ending.Part.End));
         }
@@ -62,6 +62,23 @@ public static class VideoTracks
         VideoSegmentModel segment = segments[at];
 
         return segment.IsBlank ? null : (segment, Inside(segment, source));
+    }
+
+    /// <summary>
+    ///     The part of the second track shown small at this time of the result, over what <see cref="ShownAt"/> gives,
+    ///     and its time in its file, as there; also at its end, when that's the result's end.
+    /// </summary>
+    public static (VideoOverlayModel Overlay, TimeSpan Source)? InsetAt(
+        IReadOnlyList<VideoOverlayModel> overlays,
+        TimeSpan time,
+        TimeSpan length)
+    {
+        VideoOverlayModel? overlay = overlays.FirstOrDefault(overlay => overlay.Inset is not null
+            && (overlay.Covers(time) || (overlay.End == time && time == length)));
+
+        return overlay is null
+            ? null
+            : (overlay, Inside(overlay.Part, overlay.Part.Start + overlay.Part.FileOffsetOf(time - overlay.At)));
     }
 
     /// <summary>
@@ -116,16 +133,23 @@ public static class VideoTracks
         var rest = overlays.ToList();
         rest.RemoveAt(index);
 
-        return Added(rest, overlays[index].Part, at);
+        return Placed(rest, overlays[index], at);
     }
 
     /// <summary>A part put on the second track at <paramref name="at"/>, or the nearest time where it fits.</summary>
     public static (IReadOnlyList<VideoOverlayModel> Overlays, int Index) Added(
         IReadOnlyList<VideoOverlayModel> overlays,
         VideoSegmentModel part,
+        TimeSpan at) =>
+        Placed(overlays, new VideoOverlayModel(part, at), at);
+
+    // A part of the second track, as it is seen and heard, put at a time or the nearest where it fits
+    private static (IReadOnlyList<VideoOverlayModel> Overlays, int Index) Placed(
+        IReadOnlyList<VideoOverlayModel> overlays,
+        VideoOverlayModel overlay,
         TimeSpan at)
     {
-        var added = new VideoOverlayModel(part, FreeTimeNear(overlays, part.Duration, at));
+        VideoOverlayModel added = overlay with { At = FreeTimeNear(overlays, overlay.Part.Duration, at) };
         var placed = overlays.ToList();
         placed.Add(added);
         placed.Sort((first, second) => first.At.CompareTo(second.At));
@@ -172,7 +196,7 @@ public static class VideoTracks
         VideoOverlayModel overlay = overlays[index];
         VideoSegmentModel part = VideoCuts.Trimmed([overlay.Part], 0, isStart, source, fileLength)[0];
         VideoOverlayModel trimmed = isStart
-            ? new VideoOverlayModel(part, overlay.End - part.Duration)
+            ? overlay with { Part = part, At = overlay.End - part.Duration }
             : overlay with { Part = part };
 
         return Replaced(overlays, index, trimmed);
@@ -208,7 +232,7 @@ public static class VideoTracks
         IReadOnlyList<VideoSegmentModel> parts = VideoCuts.Split([overlay.Part], time - overlay.At);
         var split = overlays.ToList();
         split[index] = overlay with { Part = parts[0] };
-        split.Insert(index + 1, new VideoOverlayModel(parts[1], overlay.At + parts[0].Duration));
+        split.Insert(index + 1, overlay with { Part = parts[1], At = overlay.At + parts[0].Duration });
 
         return split;
     }
@@ -241,7 +265,7 @@ public static class VideoTracks
 
             if (piece.FileLength >= VideoCuts.MinLength)
             {
-                kept.Add(new VideoOverlayModel(piece, from - start));
+                kept.Add(overlay with { Part = piece, At = from - start });
             }
         }
 
@@ -252,7 +276,9 @@ public static class VideoTracks
     ///     What plays, as one track of pieces one after the other: the second track's parts where they play, the
     ///     first's elsewhere (cut where those start and end), and blanks past the first's end up to a part of the second.
     ///     So a part of the second covers the first, its picture and its sound. Played and saved as this. Pieces that
-    ///     go on from each other (the same file at the same speed, or two blanks) are one.
+    ///     go on from each other (the same file at the same speed, or two blanks) are one. A part played over the first
+    ///     (<see cref="VideoOverlayModel.IsLayered"/>) leaves it in, cut where it starts and ends, and muted under it when
+    ///     it has its own sound only: the source plays it over this.
     /// </summary>
     public static IReadOnlyList<VideoSegmentModel> Flattened(
         IReadOnlyList<VideoSegmentModel> segments,
@@ -289,9 +315,10 @@ public static class VideoTracks
             TimeSpan to = times[index + 1];
             VideoSegmentModel piece;
 
-            if (OverlayAt(overlays, from) is int covering)
+            VideoOverlayModel? overlay = OverlayAt(overlays, from) is int covering ? overlays[covering] : null;
+
+            if (overlay is { IsLayered: false })
             {
-                VideoOverlayModel overlay = overlays[covering];
                 piece = Slice(overlay.Part, from - overlay.At, to - overlay.At);
             }
             else if (from < first)
@@ -299,6 +326,12 @@ public static class VideoTracks
                 int at = VideoCuts.At(segments, from).Index;
                 TimeSpan segmentStart = VideoCuts.StartOf(segments, at);
                 piece = Slice(segments[at], from - segmentStart, to - segmentStart);
+
+                // Under a part played over it with its own sound only
+                if (overlay is { MutesFirstTrack: true } && !piece.IsBlank)
+                {
+                    piece = piece with { IsMuted = true };
+                }
             }
             else
             {
@@ -339,6 +372,7 @@ public static class VideoTracks
             pieces[^1] = VideoSegmentModel.Blank(last.FileLength + piece.FileLength);
         }
         else if (last is { IsBlank: false } && !piece.IsBlank && last.File == piece.File && last.Speed == piece.Speed
+            && last.IsMuted == piece.IsMuted
             && last.End == piece.Start)
         {
             pieces[^1] = last with { End = piece.End };
@@ -352,6 +386,78 @@ public static class VideoTracks
     /// <summary>The list without this part.</summary>
     public static IReadOnlyList<VideoOverlayModel> Delete(IReadOnlyList<VideoOverlayModel> overlays, int index) =>
         [.. overlays.Where((_, other) => other != index)];
+
+    /// <summary>
+    ///     Where a part of the first track dragged along it goes when its start is let go at <paramref name="at"/>:
+    ///     before the first of the other parts whose middle is past its own middle (<paramref name="Position"/>, among
+    ///     the others), and the time of that place as the track is now, where the timeline shows a line.
+    /// </summary>
+    public static (int Position, TimeSpan Line) ReorderPlace(IReadOnlyList<VideoSegmentModel> segments, int index, TimeSpan at)
+    {
+        TimeSpan middle = at + segments[index].Duration / 2;
+        int position = 0;
+        TimeSpan line = TimeSpan.Zero;
+        TimeSpan start = TimeSpan.Zero;
+
+        for (int other = 0; other < segments.Count; other++)
+        {
+            TimeSpan end = start + segments[other].Duration;
+
+            if (other != index)
+            {
+                if (start + segments[other].Duration / 2 >= middle)
+                {
+                    return (position, start);
+                }
+
+                position++;
+                line = end;
+            }
+
+            start = end;
+        }
+
+        return (position, line);
+    }
+
+    /// <summary>
+    ///     A part of the first track moved along it (<see cref="ReorderPlace"/>), the parts between closing up behind it,
+    ///     and where it is now; unchanged, with its index, for a blank or a place it's already at.
+    /// </summary>
+    public static (IReadOnlyList<VideoSegmentModel> Segments, int Index) Reordered(
+        IReadOnlyList<VideoSegmentModel> segments,
+        int index,
+        TimeSpan at)
+    {
+        if (index < 0 || index >= segments.Count || segments[index].IsBlank)
+        {
+            return (segments, index);
+        }
+
+        int position = ReorderPlace(segments, index, at).Position;
+
+        if (position == index)
+        {
+            return (segments, index);
+        }
+
+        VideoSegmentModel part = segments[index];
+        var result = segments.ToList();
+        result.RemoveAt(index);
+        result.Insert(position, part);
+        IReadOnlyList<VideoSegmentModel> merged = Merged(result);
+
+        // Blanks made one before it move it back; the part is the same object, never a blank
+        for (int found = 0; found < merged.Count; found++)
+        {
+            if (ReferenceEquals(merged[found], part))
+            {
+                return (merged, found);
+            }
+        }
+
+        return (merged, position);
+    }
 
     /// <summary>Blanks side by side made one, and none of no length.</summary>
     public static IReadOnlyList<VideoSegmentModel> Merged(IReadOnlyList<VideoSegmentModel> segments)

@@ -1304,6 +1304,58 @@ public sealed class VideoEditorPresenterTests
     }
 
     [Fact]
+    public async Task OverlayLook_ShowsAPartSmallInItsCorner_OverTheFirstTrack_AsOneStepToUndo()
+    {
+        // Arrange: a 1280 by 720 video added at 2 s over the 640 by 360 one opened
+        await OpenTenSeconds();
+        _view.MovePlayhead(S(2));
+        _view.OpenPath = @"C:\Clips\intro.mp4";
+        _view.RaiseAddVideoRequested();
+
+        // Act: small at the bottom right, with both sounds
+        _view.ChangeLook(0, VideoOverlaySound.Both, VideoInsetModel.Default);
+        _view.MovePlayhead(S(3));
+
+        // Assert: the first track's frame, with the part's over it in a box a third as wide, 10.8 pixels from the edges
+        VideoOverlayModel small = Assert.Single(_view.Overlays);
+        Assert.Equal((VideoOverlaySound.Both, VideoInsetModel.Default), (small.Sound, small.Inset));
+        Assert.Equal(0, _view.SelectedOverlay);
+        Assert.Contains("small at the bottom right, with the first track's sound", _view.Status);
+        Assert.Equal((null, S(3)), (_source.FrameFiles[^2], _source.Frames[^2]));
+        Assert.Equal((@"C:\Clips\intro.mp4", S(1)), (_source.FrameFiles[^1], _source.Frames[^1]));
+        Assert.Equal((214, 120), _source.FrameSizes[^1]);
+        VideoInsetFrameModel inset = Assert.IsType<VideoInsetFrameModel>(_view.Inset);
+        Assert.Equal((640 - 10.8 - 640 / 3.0) / 640, inset.X, 6);
+        Assert.Equal((360 - 10.8 - 120) / 360, inset.Y, 6);
+        Assert.Equal(1 / 3.0, inset.Width, 6);
+
+        // One step back: over the whole picture again, and nothing small
+        _view.RaiseUndoRequested();
+        Assert.Equal((VideoOverlaySound.Own, null), (_view.Overlays[0].Sound, _view.Overlays[0].Inset));
+        Assert.Null(_view.Inset);
+    }
+
+    [Fact]
+    public async Task PartMoved_AlongTheFirstTrack_PutsItAmongTheOthers_Selected_AsOneStepToUndo()
+    {
+        // Arrange: 0-3, 3-6 and 6-10
+        await OpenTenSeconds();
+        _view.MovePlayhead(S(3));
+        _view.RaiseSplitRequested();
+        _view.MovePlayhead(S(6));
+        _view.RaiseSplitRequested();
+
+        // Act: the first part let go with its start at 7 s
+        _view.MovePart(false, 0, false, S(7));
+
+        // Assert
+        Assert.Equal([new(S(3), S(6)), new(S(6), S(10)), new(S(0), S(3))], _view.Segments);
+        Assert.Equal(2, _view.Selected);
+        _view.RaiseUndoRequested();
+        Assert.Equal([new(S(0), S(3)), new(S(3), S(6)), new(S(6), S(10))], _view.Segments);
+    }
+
+    [Fact]
     public async Task SecondTrack_SplitDeleteAndSpeed_ActOnThePartSelected()
     {
         // Arrange: a video added at 0 s, 6 s long, selected
@@ -1425,6 +1477,8 @@ public sealed class VideoEditorPresenterTests
         /// <summary>The file each frame in <see cref="Frames"/> was asked of: null for the video opened.</summary>
         public List<string?> FrameFiles { get; } = [];
 
+        public List<(int Width, int Height)> FrameSizes { get; } = [];
+
         /// <summary>How long a video added is.</summary>
         public TimeSpan AddedLength { get; set; } = TimeSpan.FromSeconds(6);
 
@@ -1437,6 +1491,7 @@ public sealed class VideoEditorPresenterTests
         {
             Frames.Add(time);
             FrameFiles.Add(file);
+            FrameSizes.Add((maxWidth, maxHeight));
 
             return Task.FromResult(new byte[] { 1 });
         }
@@ -1506,6 +1561,8 @@ public sealed class VideoEditorPresenterTests
         public event EventHandler<int?>? OverlaySelected;
 
         public event EventHandler<VideoPartMoveModel>? PartMoved;
+
+        public event EventHandler<VideoOverlayLookModel>? OverlayLookChanged;
 
         public event EventHandler? AddVideoRequested;
 
@@ -1601,6 +1658,8 @@ public sealed class VideoEditorPresenterTests
 
         public List<(byte[]? Frame, IReadOnlyList<AnnotationModel> Annotations)> DrawingsAsked { get; } = [];
 
+        public List<VideoInsetFrameModel?> DrawingInsets { get; } = [];
+
         public string? SoundPath { get; set; } = @"C:\Music\beach.mp3";
 
         public string? SoundAsked { get; private set; }
@@ -1608,6 +1667,8 @@ public sealed class VideoEditorPresenterTests
         public TimeSpan Playhead { get; private set; }
 
         public byte[]? Frame { get; private set; }
+
+        public VideoInsetFrameModel? Inset { get; private set; }
 
         public IReadOnlyList<VideoThumbnailModel> Thumbnails { get; private set; } = [];
 
@@ -1665,6 +1726,9 @@ public sealed class VideoEditorPresenterTests
 
         public void MovePart(bool fromSecondTrack, int index, bool toSecondTrack, TimeSpan at) =>
             PartMoved?.Invoke(this, new VideoPartMoveModel(fromSecondTrack, index, toSecondTrack, at));
+
+        public void ChangeLook(int index, VideoOverlaySound sound, VideoInsetModel? inset) =>
+            OverlayLookChanged?.Invoke(this, new VideoOverlayLookModel(index, sound, inset));
 
         public void RaiseAddVideoRequested() => AddVideoRequested?.Invoke(this, EventArgs.Empty);
 
@@ -1753,9 +1817,13 @@ public sealed class VideoEditorPresenterTests
             SelectedDrawing = selected;
         }
 
-        public IReadOnlyList<AnnotationModel> AskDrawing(byte[]? frame, IReadOnlyList<AnnotationModel> annotations)
+        public IReadOnlyList<AnnotationModel> AskDrawing(
+            byte[]? frame,
+            VideoInsetFrameModel? inset,
+            IReadOnlyList<AnnotationModel> annotations)
         {
             DrawingsAsked.Add((frame, annotations));
+            DrawingInsets.Add(inset);
 
             return DrawingAnswer(annotations);
         }
@@ -1768,7 +1836,11 @@ public sealed class VideoEditorPresenterTests
 
         public void ShowPlayhead(TimeSpan time) => Playhead = time;
 
-        public void ShowFrame(byte[]? image) => Frame = image;
+        public void ShowFrame(byte[]? image, VideoInsetFrameModel? inset)
+        {
+            Frame = image;
+            Inset = inset;
+        }
 
         public List<VideoFrameModel> PlaybackFrames { get; } = [];
 

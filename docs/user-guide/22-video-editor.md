@@ -65,6 +65,13 @@ The second track, the row between the ruler and the parts, holds parts that play
 - **Move it along or back down:** drag a part of the second track left or right to play it at another time; it goes to the nearest time free if another part is there. Drag it down onto the first track, or right-click it and choose **Move to the first track**, to put it back between two parts: dropped on a blank it fills it, as much as it needs; dropped on a part it goes before it, or after it past the part's middle.
 - **Add video...** puts another video file on the second track at the playhead, all of it, with its own pictures on the timeline and its name on its part. Use it for an intro, a clip from another recording, or a close-up. A video of another size is fitted to this one's size when you save. You can then move it down to the first track like any other part.
 - A part of the second track is selected by a click, then split (**S**, at the playhead, while it's selected), trimmed by its edges, sped up (**Speed**) and deleted (**Delete**) as one of the first. Undo takes back every move.
+- **Change the order of the first track:** click a part to select it, then drag it left or right. A yellow line shows where it will go: before the first part whose middle is past its own. The parts between close up behind it. A drag on a part that isn't selected selects a section, as before.
+- **Picture in picture:** right-click a part of the second track and choose **Picture**, then a corner (**Small at the top left**, and so on) and a size: **Small** (a quarter of the video's width), **Medium** (a third) or **Large** (half). It keeps its own proportions, a little in from the edges, and the first track plays on around it. **Whole picture** puts it back over all of it. Use it for a webcam or a close-up over a screen recording.
+- **Sound:** right-click a part of the second track and choose **Sound**, then **Its own sound only** (at first: the first track is silent while it plays), **Its sound and the first track's**, for commentary over a clip, or **The first track's sound only**.
+
+A part of the second track that isn't over the whole picture, or doesn't have its own sound only, says so in its label on the timeline, and the status bar says so when it's selected. Each change is one step to undo.
+
+A video added of another shape keeps its proportions, with black bars at the sides or at the top and bottom, in the window and in the video saved.
 
 Drawings and sounds keep their times when parts move between the tracks, and play over both.
 

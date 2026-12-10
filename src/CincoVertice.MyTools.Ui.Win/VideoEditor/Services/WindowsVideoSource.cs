@@ -134,6 +134,12 @@ public sealed class WindowsVideoSource : IVideoSource
         {
             // Every piece at its own speed, which the player changes; the sounds placed in that composition's times
             MediaComposition composition = Composition(pieces, new Dictionary<int, MediaClip>(), edit.VideoVolume);
+            AddLayered(
+                composition,
+                edit.Overlays,
+                new Dictionary<int, MediaClip>(),
+                time => VideoCuts.UnspedOf(pieces, time),
+                edit.VideoVolume);
             IReadOnlyList<VideoSoundModel> sounds =
             [
                 .. VideoSounds.Kept(edit.Sounds, VideoCuts.LengthOf(pieces)).Select(sound => sound with
@@ -173,14 +179,17 @@ public sealed class WindowsVideoSource : IVideoSource
 
     public async Task<byte[]> FrameAtAsync(string? file, TimeSpan time, int maxWidth, int maxHeight)
     {
-        (MediaComposition whole, _) = WholeOf(file);
+        (MediaComposition whole, Size size) = WholeOf(file);
+
+        // In the file's own proportions, as large as fits: a video added may have others than the size asked
+        double scale = Math.Min((double)maxWidth / Math.Max(1, size.Width), (double)maxHeight / Math.Max(1, size.Height));
 
         try
         {
             using ImageStream image = await whole.GetThumbnailAsync(
                 Inside(whole, time),
-                maxWidth,
-                maxHeight,
+                Math.Max(1, (int)Math.Round(size.Width * scale)),
+                Math.Max(1, (int)Math.Round(size.Height * scale)),
                 VideoFramePrecision.NearestFrame);
 
             return await BytesOf(image);
@@ -286,7 +295,8 @@ public sealed class WindowsVideoSource : IVideoSource
 
         // Each step of the save, a piece at another speed, the video, then the GIF, an equal share of the progress;
         // reported where the save started, as IVideoSource says, whichever thread Windows reports on
-        int spedCount = pieces.Count(segment => segment.Speed != 1);
+        int spedCount = pieces.Count(segment => segment.Speed != 1)
+            + edit.Overlays.Count(overlay => overlay.IsLayered && overlay.Part.Speed != 1);
         int steps = spedCount + 1 + (isGif ? 1 : 0);
         int step = 0;
         SynchronizationContext? context = SynchronizationContext.Current;
@@ -325,15 +335,38 @@ public sealed class WindowsVideoSource : IVideoSource
                 step++;
             }
 
+            // The parts played over the first track at another speed too, without sound as the others
+            var spedLayered = new Dictionary<int, MediaClip>();
+
+            for (int index = 0; index < edit.Overlays.Count; index++)
+            {
+                VideoOverlayModel overlay = edit.Overlays[index];
+
+                if (!overlay.IsLayered || overlay.Part.Speed == 1)
+                {
+                    continue;
+                }
+
+                (MediaClip clip, Size size) = ClipOf(overlay.Part.File);
+                string partPath = Path.Combine(workFolder, $"over{index}.mp4");
+                await VideoSpeedRenderer.WriteAsync(clip, overlay.Part, size, _frameRate, partPath, Report, cancellationToken);
+                spedLayered[index] = await MediaClip.CreateFromFileAsync(await StorageFile.GetFileFromPathAsync(partPath));
+                step++;
+            }
+
             TimeSpan length = VideoCuts.LengthOf(pieces);
             MediaComposition composition = Composition(pieces, spedParts, edit.VideoVolume);
+            AddLayered(composition, edit.Overlays, spedLayered, time => time, edit.VideoVolume);
             await AddDrawingsAsync(composition, VideoDrawings.Kept(edit.Drawings, length), edit, workFolder);
             IReadOnlyList<VideoSoundModel> sounds = isGif ? [] : VideoSounds.Kept(edit.Sounds, length);
             await AddSoundsAsync(composition, sounds);
 
             // Without audio when nothing is heard: an empty audio track is refused by some players
-            bool withAudio = (edit.VideoVolume > 0 && pieces.Any(piece => !piece.IsBlank && piece.Speed == 1
-                    && ClipOf(piece.File).Clip.EmbeddedAudioTracks.Count > 0))
+            bool withAudio = (edit.VideoVolume > 0
+                    && (pieces.Any(piece => !piece.IsBlank && !piece.IsMuted && piece.Speed == 1
+                            && ClipOf(piece.File).Clip.EmbeddedAudioTracks.Count > 0)
+                        || edit.Overlays.Any(overlay => overlay.IsLayered && overlay.Sound != VideoOverlaySound.FirstTrack
+                            && overlay.Part.Speed == 1 && ClipOf(overlay.Part.File).Clip.EmbeddedAudioTracks.Count > 0)))
                 || sounds.Any(sound => sound.Volume > 0);
             await AtomicFile.WriteAsync(path, async temporaryPath =>
             {
@@ -452,11 +485,68 @@ public sealed class WindowsVideoSource : IVideoSource
             MediaClip part = clip.Clone();
             part.TrimTimeFromStart = segment.Start;
             part.TrimTimeFromEnd = clip.OriginalDuration - segment.End;
-            part.Volume = volume;
+            part.Volume = segment.IsMuted ? 0 : volume;
             composition.Clips.Add(part);
         }
 
         return composition;
+    }
+
+    /// <summary>
+    ///     The parts of the second track played over the first (<see cref="VideoOverlayModel.IsLayered"/>) on a layer of
+    ///     their own, under the drawings': each small in its corner (<see cref="VideoInsets.BoxOf"/>) or over the whole
+    ///     picture, with its sound unless only the first track's is heard. <paramref name="timeOf"/> places them in the
+    ///     composition's times; a part at another speed is its own video, written before.
+    /// </summary>
+    private void AddLayered(
+        MediaComposition composition,
+        IReadOnlyList<VideoOverlayModel> overlays,
+        IReadOnlyDictionary<int, MediaClip> spedParts,
+        Func<TimeSpan, TimeSpan> timeOf,
+        double volume)
+    {
+        var layer = new MediaOverlayLayer();
+
+        for (int index = 0; index < overlays.Count; index++)
+        {
+            VideoOverlayModel overlay = overlays[index];
+
+            if (!overlay.IsLayered)
+            {
+                continue;
+            }
+
+            (MediaClip clip, Size size) = ClipOf(overlay.Part.File);
+            MediaClip part;
+
+            if (spedParts.TryGetValue(index, out MediaClip? sped))
+            {
+                part = sped;
+            }
+            else
+            {
+                // Its piece of the file: in playing, at its own speed even when it has another, which only a save
+                // writes (Windows' editing has no speed)
+                part = clip.Clone();
+                part.TrimTimeFromStart = overlay.Part.Start;
+                part.TrimTimeFromEnd = clip.OriginalDuration - overlay.Part.End;
+                part.Volume = volume;
+            }
+
+            (double x, double y, double width, double height) = overlay.Inset is VideoInsetModel inset
+                ? VideoInsets.BoxOf(inset, _size.Width, _size.Height, size.Width, size.Height)
+                : (0, 0, _size.Width, _size.Height);
+            layer.Overlays.Add(new MediaOverlay(part, new Windows.Foundation.Rect(x, y, width, height), 1)
+            {
+                Delay = timeOf(overlay.At),
+                AudioEnabled = overlay.Sound != VideoOverlaySound.FirstTrack,
+            });
+        }
+
+        if (layer.Overlays.Count > 0)
+        {
+            composition.OverlayLayers.Add(layer);
+        }
     }
 
     // Each sound as a track of its own, from its start in the result, trimmed to the part of its file it plays

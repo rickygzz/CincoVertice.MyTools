@@ -111,6 +111,7 @@ public sealed class VideoEditorPresenter : IDisposable
         _view.TrimRequested += OnTrimRequested;
         _view.OverlaySelected += OnOverlaySelected;
         _view.PartMoved += OnPartMoved;
+        _view.OverlayLookChanged += OnOverlayLookChanged;
         _view.AddVideoRequested += OnAddVideoRequested;
         _view.FindWaitsRequested += OnFindWaitsRequested;
         _view.MarkerMoved += OnMarkerMoved;
@@ -329,6 +330,47 @@ public sealed class VideoEditorPresenter : IDisposable
         ShowAll();
     }
 
+    // A part of the second track shown small or heard otherwise, as one step to undo
+    private void OnOverlayLookChanged(object? sender, VideoOverlayLookModel look)
+    {
+        if (_video is null || IsExporting || look.Index < 0 || look.Index >= _overlays.Count)
+        {
+            return;
+        }
+
+        VideoOverlayModel overlay = _overlays[look.Index];
+        VideoOverlayModel changed = overlay with { Sound = look.Sound, Inset = look.Inset };
+        SelectOverlay(look.Index);
+
+        if (changed == overlay)
+        {
+            ShowEdit();
+            ShowAll();
+
+            return;
+        }
+
+        var overlays = _overlays.ToList();
+        overlays[look.Index] = changed;
+        Commit(Edit with { Overlays = overlays });
+    }
+
+    // How a part of the second track is seen and heard, for the status bar, when not over the whole of the first
+    private static string LookOf(VideoOverlayModel overlay)
+    {
+        string picture = overlay.Inset is VideoInsetModel inset
+            ? $", small at the {VideoInsets.NameOf(inset.Corner)}"
+            : string.Empty;
+        string sound = overlay.Sound switch
+        {
+            VideoOverlaySound.Both => ", with the first track's sound",
+            VideoOverlaySound.FirstTrack => ", the first track's sound only",
+            _ => string.Empty,
+        };
+
+        return picture + sound;
+    }
+
     // A part let go on a track: moved there, or along the second track; one step to undo
     private void OnPartMoved(object? sender, VideoPartMoveModel move)
     {
@@ -366,6 +408,25 @@ public sealed class VideoEditorPresenter : IDisposable
             (IReadOnlyList<VideoOverlayModel> overlays, int index) = VideoTracks.Moved(_overlays, move.Index, at);
             SelectOverlay(index);
             Commit(Edit with { Overlays = overlays });
+        }
+        else
+        {
+            // Along the first track: to its place among the others
+            (IReadOnlyList<VideoSegmentModel> segments, int index) = VideoTracks.Reordered(_segments, move.Index, at);
+            _selectedOverlay = null;
+            _selected = index;
+            _selectedSound = null;
+            _selectedDrawing = null;
+
+            if (ReferenceEquals(segments, _segments))
+            {
+                ShowEdit();
+                ShowAll();
+
+                return;
+            }
+
+            Commit(Edit with { Segments = segments });
         }
     }
 
@@ -792,14 +853,19 @@ public sealed class VideoEditorPresenter : IDisposable
 
         int opened = _opened;
         byte[]? frame = null;
+        VideoInsetFrameModel? inset;
 
         try
         {
             // Over a blank, the form gives a black frame
-            if (ShownAt(time) is { Time: TimeSpan at } shown)
+            Shown shown = ShownAt(time);
+
+            if (shown.Time is TimeSpan at)
             {
                 frame = await _source.FrameAtAsync(shown.File, at, video.Width, video.Height);
             }
+
+            inset = await InsetFrameAsync(shown, video.Width, video.Height);
         }
         catch (VideoException ex)
         {
@@ -809,7 +875,7 @@ public sealed class VideoEditorPresenter : IDisposable
         }
 
         // Another video opened meanwhile
-        return opened == _opened && !IsExporting ? _view.AskDrawing(frame, annotations) : null;
+        return opened == _opened && !IsExporting ? _view.AskDrawing(frame, inset, annotations) : null;
     }
 
     // A drawing selected, and nothing else; or none
@@ -1459,7 +1525,8 @@ public sealed class VideoEditorPresenter : IDisposable
             VideoOverlayModel shown = _overlays[overlay];
             status += $"   On the second track from {VideoCuts.Format(shown.At)} to {VideoCuts.Format(shown.End)}:"
                 + $" {VideoCuts.FormatPrecise(shown.Part.Start)} to {VideoCuts.FormatPrecise(shown.Part.End)} of"
-                + $" {FileNameOf(shown.Part)}{(shown.Part.Speed != 1 ? $" at {VideoCuts.FormatSpeed(shown.Part.Speed)}" : string.Empty)}";
+                + $" {FileNameOf(shown.Part)}{(shown.Part.Speed != 1 ? $" at {VideoCuts.FormatSpeed(shown.Part.Speed)}" : string.Empty)}"
+                + LookOf(shown);
         }
 
         if (_selectedOverlay is null && SpeedTarget() is int part && _segments[part].Speed != 1)
@@ -1489,17 +1556,43 @@ public sealed class VideoEditorPresenter : IDisposable
     }
 
     // The file and the time in it of the frame shown at this time of the result: the second track's part playing then,
-    // else the first's; no time for a blank, which is black
-    private Shown ShownAt(TimeSpan output) =>
-        VideoTracks.ShownAt(_segments, _overlays, output) is (VideoSegmentModel part, TimeSpan source)
+    // else the first's; no time for a blank, which is black. With the part of the second track shown small over it
+    private Shown ShownAt(TimeSpan output)
+    {
+        Shown shown = VideoTracks.ShownAt(_segments, _overlays, output) is (VideoSegmentModel part, TimeSpan source)
             ? new Shown(part.File, source)
             : new Shown(null, null);
+
+        return VideoTracks.InsetAt(_overlays, output, Length) is (VideoOverlayModel overlay, TimeSpan time)
+            ? shown with { Inset = (overlay, time) }
+            : shown;
+    }
+
+    // The picture of the part shown small, and where it goes in a frame this large; null when there's none
+    private async Task<VideoInsetFrameModel?> InsetFrameAsync(Shown shown, int width, int height)
+    {
+        if (shown.Inset is not (VideoOverlayModel overlay, TimeSpan time) || overlay.Inset is not VideoInsetModel inset)
+        {
+            return null;
+        }
+
+        VideoInfoModel? part = overlay.Part.File is string file ? _added.GetValueOrDefault(file) : _video;
+        (double x, double y, double boxWidth, double boxHeight) =
+            VideoInsets.BoxOf(inset, width, height, part?.Width ?? width, part?.Height ?? height);
+        byte[] image = await _source.FrameAtAsync(
+            overlay.Part.File,
+            time,
+            Math.Max(1, (int)Math.Ceiling(boxWidth)),
+            Math.Max(1, (int)Math.Ceiling(boxHeight)));
+
+        return new VideoInsetFrameModel(image, x / width, y / height, boxWidth / width, boxHeight / height);
+    }
 
     private async void ShowFrame()
     {
         if (_video is null)
         {
-            _view.ShowFrame(null);
+            _view.ShowFrame(null, null);
 
             return;
         }
@@ -1521,6 +1614,7 @@ public sealed class VideoEditorPresenter : IDisposable
                 int opened = _opened;
                 (int width, int height) = FrameSize(_video);
                 byte[]? image = null;
+                VideoInsetFrameModel? inset;
 
                 try
                 {
@@ -1528,6 +1622,8 @@ public sealed class VideoEditorPresenter : IDisposable
                     {
                         image = await _source.FrameAtAsync(wanted.File, time, width, height);
                     }
+
+                    inset = await InsetFrameAsync(wanted, width, height);
                 }
                 catch (VideoException)
                 {
@@ -1536,7 +1632,7 @@ public sealed class VideoEditorPresenter : IDisposable
 
                 if (opened == _opened)
                 {
-                    _view.ShowFrame(image);
+                    _view.ShowFrame(image, inset);
                 }
             }
         }
@@ -1553,8 +1649,12 @@ public sealed class VideoEditorPresenter : IDisposable
         return (Math.Max(1, (int)(video.Width * scale)), Math.Max(1, (int)(video.Height * scale)));
     }
 
-    // A frame of a file at a time; no time for nothing shown (black)
-    private sealed record Shown(string? File, TimeSpan? Time);
+    // A frame of a file at a time; no time for nothing shown (black); and the part of the second track shown small
+    // over it, with its time in its file
+    private sealed record Shown(string? File, TimeSpan? Time)
+    {
+        public (VideoOverlayModel Overlay, TimeSpan Time)? Inset { get; init; }
+    }
 
     // Straight to the view: the source reports on the thread that started the save
     private sealed class Reporter(IVideoEditorView view) : IProgress<double>

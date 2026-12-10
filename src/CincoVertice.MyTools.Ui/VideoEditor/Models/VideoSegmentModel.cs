@@ -15,6 +15,12 @@ public sealed record VideoSegmentModel(TimeSpan Start, TimeSpan End, double Spee
     /// </summary>
     public bool IsBlank { get; init; }
 
+    /// <summary>
+    ///     True for a piece played without its sound: only in what <see cref="Services.VideoTracks.Flattened"/> gives,
+    ///     under a part of the second track that has its own sound only (<see cref="VideoOverlayModel.MutesFirstTrack"/>).
+    /// </summary>
+    public bool IsMuted { get; init; }
+
     /// <summary>How long it is in the file.</summary>
     public TimeSpan FileLength => End - Start;
 

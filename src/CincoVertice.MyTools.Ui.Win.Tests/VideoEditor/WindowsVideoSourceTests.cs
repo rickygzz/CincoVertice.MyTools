@@ -625,6 +625,207 @@ public sealed class WindowsVideoSourceTests : IDisposable
         Assert.Empty(VideoWaits.Find(flickerSamples, flickerGreys));
     }
 
+    [Fact]
+    public async Task Export_WithAPartShownSmall_ShowsItInItsCorner_OverTheFirstTrack_AndPlayingShowsItToo()
+    {
+        // Arrange: a 16:9 yellow file a third as wide at the bottom right of the 320 by 240 colors, from 1 s for 2 s:
+        // its box from (206.1, 172.8), 106.7 by 60, 7.2 pixels from the edges
+        await WriteColorsAsync(Input);
+        string yellow = Path.Combine(_folder, "yellow.mp4");
+        await WriteColorAsync(yellow, Windows.UI.Color.FromArgb(255, 255, 255, 0), S(2), 640, 360);
+        using var source = new WindowsVideoSource(() => RecordingSettingsModel.Default);
+        await source.OpenAsync(Input);
+        await source.AddAsync(yellow);
+        string output = Path.Combine(_folder, "small.mp4");
+        var edit = new VideoEditModel([new(S(0), S(6))])
+        {
+            Overlays =
+            [
+                new VideoOverlayModel(new VideoSegmentModel(S(0), S(2)) { File = yellow }, S(1)) { Inset = VideoInsetModel.Default },
+            ],
+        };
+
+        // Act
+        await source.ExportAsync(edit, output, new Progress([]), TestContext.Current.CancellationToken);
+
+        // Assert: yellow in the box, the first track around it; then the first track alone
+        using var saved = new WindowsVideoSource(() => RecordingSettingsModel.Default);
+        VideoInfoModel video = await saved.OpenAsync(output);
+        Assert.InRange(video.Duration.TotalSeconds, 5.8, 6.2);
+        using (Bitmap during = ImageOf(await saved.FrameAtAsync(null, S(1.5), 320, 240)))
+        {
+            AssertNear(Color.Yellow, during.GetPixel(259, 203));
+            AssertNear(Color.Red, during.GetPixel(160, 120));
+            AssertNear(Color.Red, during.GetPixel(259, 150));
+        }
+
+        using (Bitmap later = ImageOf(await saved.FrameAtAsync(null, S(2.5), 320, 240)))
+        {
+            AssertNear(Color.Yellow, later.GetPixel(259, 203));
+            AssertNear(Color.Lime, later.GetPixel(160, 120));
+        }
+
+        AssertNear(Color.Blue, await PixelAtAsync(saved, S(5)));
+
+        // Playing from inside it: the same, at half the size (but the first frame, from before the jump, measured);
+        // the box shows the first track again once the part is over
+        using IVideoPlayback playback = source.Play(edit, S(1.4), 160, 120);
+        var seen = new List<(double Position, Color Box, Color Middle)>();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+
+        while (!playback.IsEnded && clock.Elapsed < TimeSpan.FromSeconds(10))
+        {
+            await Task.Delay(15, TestContext.Current.CancellationToken);
+            double position = playback.Position.TotalSeconds;
+
+            if (playback.TakeFrame() is VideoFrameModel frame)
+            {
+                seen.Add((position, PixelOf(frame, 129, 101), PixelOf(frame, 80, 60)));
+            }
+        }
+
+        Assert.Null(playback.Problem);
+        Assert.Contains(seen, frame => frame.Position is > 1.6 and < 1.9);
+        Assert.All(seen.Where(frame => frame.Position is > 1.6 and < 1.9), frame =>
+        {
+            AssertNear(Color.Yellow, frame.Box);
+            AssertNear(Color.Red, frame.Middle);
+        });
+        Assert.All(seen.Where(frame => frame.Position is > 4.3 and < 5.8), frame => AssertNear(Color.Blue, frame.Box));
+    }
+
+    [Fact]
+    public async Task Export_APartWithItsOwnSoundOnly_SilencesTheFirstTrackUnderIt_AndWithBothSounds_KeepsIt()
+    {
+        // Arrange: the colors with a tone all along, and a silent yellow file small over it from 2 s to 4 s
+        string silent = Path.Combine(_folder, "silent.mp4");
+        await WriteColorsAsync(silent);
+        await WriteWithToneAsync(silent, Input);
+        string yellow = Path.Combine(_folder, "yellow.mp4");
+        await WriteColorAsync(yellow, Windows.UI.Color.FromArgb(255, 255, 255, 0), S(2), 320, 240);
+        using var source = new WindowsVideoSource(() => RecordingSettingsModel.Default);
+        await source.OpenAsync(Input);
+        await source.AddAsync(yellow);
+        var small = new VideoOverlayModel(new VideoSegmentModel(S(0), S(2)) { File = yellow }, S(2)) { Inset = VideoInsetModel.Default };
+        string own = Path.Combine(_folder, "own.mp4");
+        string both = Path.Combine(_folder, "both.mp4");
+
+        // Act
+        await source.ExportAsync(
+            new VideoEditModel([new(S(0), S(6))]) { Overlays = [small] }, own, new Progress([]), TestContext.Current.CancellationToken);
+        await source.ExportAsync(
+            new VideoEditModel([new(S(0), S(6))]) { Overlays = [small with { Sound = VideoOverlaySound.Both }] },
+            both,
+            new Progress([]),
+            TestContext.Current.CancellationToken);
+
+        // Assert: the loudest sample of each half second; the tone peaks at 8000
+        IReadOnlyList<int> ownPeaks = Peaks(own);
+        IReadOnlyList<int> bothPeaks = Peaks(both);
+        Assert.All(ownPeaks.Take(3), peak => Assert.InRange(peak, 4000, 32767));
+        Assert.All(ownPeaks.Skip(5).Take(2), peak => Assert.InRange(peak, 0, 400));
+        Assert.All(ownPeaks.Skip(9).Take(2), peak => Assert.InRange(peak, 4000, 32767));
+        Assert.All(bothPeaks.Skip(5).Take(2), peak => Assert.InRange(peak, 4000, 32767));
+    }
+
+    [Fact]
+    public async Task FrameAt_OfAVideoAddedOfAnotherShape_KeepsItsProportions()
+    {
+        // Arrange
+        await WriteColorsAsync(Input);
+        string yellow = Path.Combine(_folder, "yellow.mp4");
+        await WriteColorAsync(yellow, Windows.UI.Color.FromArgb(255, 255, 255, 0), S(2), 640, 360);
+        using var source = new WindowsVideoSource(() => RecordingSettingsModel.Default);
+        await source.OpenAsync(Input);
+        await source.AddAsync(yellow);
+
+        // Act
+        using Bitmap frame = ImageOf(await source.FrameAtAsync(yellow, S(1), 320, 240));
+
+        // Assert: as wide as asked, as high as its 16:9 makes it
+        Assert.Equal(new Size(320, 180), frame.Size);
+    }
+
+    // The loudest sample of each half second of a video's sound, read as 16-bit samples by Media Foundation
+    private static IReadOnlyList<int> Peaks(string path)
+    {
+        var peaks = new SortedDictionary<long, int>();
+        Vortice.MediaFoundation.MediaFactory.MFStartup(false).CheckError();
+
+        try
+        {
+            using Vortice.MediaFoundation.IMFSourceReader reader =
+                Vortice.MediaFoundation.MediaFactory.MFCreateSourceReaderFromURL(path, null);
+
+            using (Vortice.MediaFoundation.IMFMediaType type = Vortice.MediaFoundation.MediaFactory.MFCreateMediaType())
+            {
+                type.Set(Vortice.MediaFoundation.MediaTypeAttributeKeys.MajorType, Vortice.MediaFoundation.MediaTypeGuids.Audio).CheckError();
+                type.Set(Vortice.MediaFoundation.MediaTypeAttributeKeys.Subtype, Vortice.MediaFoundation.AudioFormatGuids.Pcm).CheckError();
+                type.Set(Vortice.MediaFoundation.MediaTypeAttributeKeys.AudioBitsPerSample, 16u).CheckError();
+                reader.SetCurrentMediaType(Vortice.MediaFoundation.SourceReaderIndex.FirstAudioStream, type);
+            }
+
+            while (true)
+            {
+                using Vortice.MediaFoundation.IMFSample? sample = reader.ReadSample(
+                    Vortice.MediaFoundation.SourceReaderIndex.FirstAudioStream,
+                    Vortice.MediaFoundation.SourceReaderControlFlag.None,
+                    out _,
+                    out Vortice.MediaFoundation.SourceReaderFlag flags,
+                    out long time);
+
+                if (sample is null)
+                {
+                    if ((flags & Vortice.MediaFoundation.SourceReaderFlag.EndOfStream) != 0)
+                    {
+                        break;
+                    }
+
+                    continue;
+                }
+
+                using Vortice.MediaFoundation.IMFMediaBuffer buffer = sample.ConvertToContiguousBuffer();
+                buffer.Lock(out nint pointer, out _, out int length);
+                short[] samples = new short[length / 2];
+                System.Runtime.InteropServices.Marshal.Copy(pointer, samples, 0, samples.Length);
+                buffer.Unlock();
+                long half = time / TimeSpan.FromSeconds(0.5).Ticks;
+                peaks[half] = Math.Max(peaks.GetValueOrDefault(half), samples.Length == 0 ? 0 : samples.Max(value => Math.Abs((int)value)));
+            }
+        }
+        finally
+        {
+            Vortice.MediaFoundation.MediaFactory.MFShutdown();
+        }
+
+        return [.. peaks.Values];
+    }
+
+    // The next frame the player gives, within 5 s
+    private static async Task<VideoFrameModel> NextFrameAsync(IVideoPlayback playback)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+
+        while (clock.Elapsed < TimeSpan.FromSeconds(5))
+        {
+            if (playback.TakeFrame() is VideoFrameModel frame)
+            {
+                return frame;
+            }
+
+            await Task.Delay(15, TestContext.Current.CancellationToken);
+        }
+
+        throw new TimeoutException($"No frame; {playback.Problem}");
+    }
+
+    private static Color PixelOf(VideoFrameModel frame, int x, int y)
+    {
+        int at = (y * frame.Width + x) * 4;
+
+        return Color.FromArgb(frame.Pixels[at + 2], frame.Pixels[at + 1], frame.Pixels[at]);
+    }
+
     // One color, this long and this large, encoded as an MP4 by Windows
     private static async Task WriteColorAsync(string path, Windows.UI.Color color, TimeSpan length, int width, int height)
     {
