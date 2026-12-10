@@ -588,6 +588,58 @@ public sealed class VideoEditorFormTests
     }
 
     [Fact]
+    public void WaitsDialog_StartsFromTheOptionsGiven_AndSaysWhatEachChoiceDoes()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange: describe says what it's given
+            using var dialog = new VideoWaitsForm(
+                VideoWaitOptionsModel.Default with { Speed = 16 },
+                options => $"{(options.Cut ? "cut" : $"{options.Speed}x")} from {options.MinLength.TotalSeconds} s");
+            dialog.Show();
+
+            // Assert
+            Assert.Equal(VideoWaitOptionsModel.Default with { Speed = 16 }, dialog.Options);
+            Assert.Equal("16x from 2 s", dialog.Description);
+
+            // Act: cut, of 5 s or more
+            dialog.Cut.Checked = true;
+            dialog.MinLength.Value = 5;
+
+            // Assert
+            Assert.Equal("cut from 5 s", dialog.Description);
+            Assert.Equal(new VideoWaitOptionsModel(true, 16, TimeSpan.FromSeconds(0.5), TimeSpan.FromSeconds(5)), dialog.Options);
+        });
+    }
+
+    [Fact]
+    public void FindWaits_TheButtonAndW_RaiseItOnlyWhenItCanBeUsed()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange
+            using var form = new VideoEditorForm { Size = new Size(1000, 600) };
+            form.Show();
+            form.ShowVideo(_video);
+            int raised = 0;
+            form.FindWaitsRequested += (_, _) => raised++;
+            form.TimelineControl.Focus();
+
+            // Act & Assert: off, then on
+            form.ShowCommands(new VideoCommandsModel(true, true, true, true, true, true));
+            Assert.False(form.Press(Keys.W));
+            form.ShowCommands(new VideoCommandsModel(true, true, true, true, true, true, CanFindWaits: true));
+            Assert.True(form.Press(Keys.W));
+            Assert.Equal(1, raised);
+
+            // The waits marked on the timeline draw
+            form.ShowSegments([new(S(0), S(10))], null);
+            form.ShowWaits([(S(2), S(6))]);
+            form.ShowWaits([]);
+        });
+    }
+
+    [Fact]
     public void Draw_WithoutAnEditor_IsOff_AndTheDKeyDoesNothing()
     {
         StaThread.Run(() =>

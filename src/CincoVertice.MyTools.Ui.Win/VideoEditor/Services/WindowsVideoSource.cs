@@ -30,6 +30,7 @@ public sealed class WindowsVideoSource : IVideoSource
     private readonly Func<RecordingSettingsModel> _gifSettings;
     private MediaClip? _clip;
     private MediaComposition? _whole;
+    private string? _path;
     private Size _size;
     private (uint Numerator, uint Denominator) _frameRate = (30, 1);
 
@@ -47,6 +48,7 @@ public sealed class WindowsVideoSource : IVideoSource
         (MediaClip clip, MediaComposition whole, VideoInfoModel info, (uint, uint) frameRate) = await ReadAsync(path);
         _clip = clip;
         _whole = whole;
+        _path = info.Path;
         _size = new Size(info.Width, info.Height);
         _frameRate = frameRate;
         _added.Clear();
@@ -211,6 +213,50 @@ public sealed class WindowsVideoSource : IVideoSource
             }
 
             return bytes;
+        }
+        catch (Exception ex) when (ex is COMException or ArgumentException)
+        {
+            throw new VideoException(Reason(ex), ex);
+        }
+    }
+
+    public async Task<IReadOnlyList<byte[]>> GreysAtAsync(
+        IReadOnlyList<TimeSpan> times,
+        int width,
+        int height,
+        IProgress<double> progress,
+        CancellationToken cancellationToken)
+    {
+        string path = _path ?? throw new InvalidOperationException("No video is open.");
+        SynchronizationContext? context = SynchronizationContext.Current;
+        double reported = -1;
+
+        // Reported where the search started, as IVideoSource says, at each whole percent
+        void Report(double percent)
+        {
+            double whole = Math.Floor(percent);
+
+            if (Interlocked.Exchange(ref reported, whole) == whole)
+            {
+                return;
+            }
+
+            if (context is null)
+            {
+                progress.Report(whole);
+            }
+            else
+            {
+                context.Post(_ => progress.Report(whole), null);
+            }
+        }
+
+        try
+        {
+            // Decoded in order rather than a picture per time, many times quicker (VideoGreySampler)
+            return await Task.Run(
+                () => VideoGreySampler.GreysAt(path, times, width, height, Report, cancellationToken),
+                cancellationToken);
         }
         catch (Exception ex) when (ex is COMException or ArgumentException)
         {

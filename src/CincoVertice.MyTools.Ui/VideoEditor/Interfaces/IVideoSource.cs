@@ -4,7 +4,7 @@ namespace CincoVertice.MyTools.Ui.VideoEditor.Interfaces;
 
 /// <summary>
 ///     A video file the editor reads frames of and saves the parts of; one per window. Its tasks finish on the thread
-///     that started them, and so does the progress of <see cref="ExportAsync"/>.
+///     that started them, and so does the progress of <see cref="ExportAsync"/> and <see cref="GreysAtAsync"/>.
 /// </summary>
 public interface IVideoSource : IDisposable
 {
@@ -30,6 +30,20 @@ public interface IVideoSource : IDisposable
     ///     order.
     /// </summary>
     Task<IReadOnlyList<byte[]>> FramesAtAsync(string? file, IReadOnlyList<TimeSpan> times, int height);
+
+    /// <summary>
+    ///     The frames at these times of the video opened as grey pixels, a byte each, row by row, this large (the
+    ///     picture stretched to it), in the same order: to compare, not to show (<see cref="Services.VideoWaits"/>).
+    /// </summary>
+    /// <param name="progress">How far it got, 0 to 100.</param>
+    /// <exception cref="VideoException">The frames couldn't be read.</exception>
+    /// <exception cref="OperationCanceledException">Cancelled.</exception>
+    Task<IReadOnlyList<byte[]>> GreysAtAsync(
+        IReadOnlyList<TimeSpan> times,
+        int width,
+        int height,
+        IProgress<double> progress,
+        CancellationToken cancellationToken);
 
     /// <summary>Starts playing the edit, with its sounds, from this time of the result.</summary>
     /// <param name="maxWidth">The widest the frames are made.</param>

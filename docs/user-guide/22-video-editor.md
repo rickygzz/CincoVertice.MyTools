@@ -45,6 +45,18 @@ The part takes its new length on the timeline, with its speed in a label at its 
 
 A part at another speed is saved without sound: the other parts keep theirs. Saving it takes longer than a part at its own speed, since each of its frames is taken from the video one by one.
 
+## Removing waits
+
+**Find waits...** (**W**) looks through the video for waits: stretches where the picture doesn't change, as while a download or an install runs. The editor looks at the picture every half second, so a wait is at least that long. Anything that moves ends a wait, even the pointer or a blinking line where you type. It looks only through parts of the video you opened that play at their own speed, not blanks, parts at another speed or videos added. The bar at the bottom shows how far it got, and **Cancel** stops it.
+
+The waits found are hatched in orange on the timeline, and a window asks what to do with them:
+
+- **Speed them up to** a speed you choose (8× at first), or **Cut them out**.
+- **Keep at each end** a little of each wait as it is (half a second at first), so the change into and out of it doesn't jump.
+- **Only waits of at least** a length you choose (2 seconds at first): shorter ones stay as they are.
+
+The window says how many waits that changes, and how much shorter the video gets. **OK** applies it as one step, which **Undo** takes back; **Cancel** changes nothing.
+
 ## Two tracks
 
 The second track, the row between the ruler and the parts, holds parts that play over the first track: where one of its parts plays, you see and hear it instead of the first track. Its parts can be anywhere in time, but never over each other, and they can go past the end of the first track, which makes the video longer.

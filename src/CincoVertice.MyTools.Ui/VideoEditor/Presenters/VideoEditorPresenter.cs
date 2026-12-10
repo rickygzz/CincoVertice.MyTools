@@ -71,6 +71,12 @@ public sealed class VideoEditorPresenter : IDisposable
     private int _opened;
 
     private CancellationTokenSource? _export;
+
+    // True while _export is a search for waits, not a save
+    private bool _isFindingWaits;
+
+    // What Find waits did last, offered again
+    private VideoWaitOptionsModel _waitOptions = VideoWaitOptionsModel.Default;
     private string _openFolder = string.Empty;
     private string _soundFolder = string.Empty;
 
@@ -106,6 +112,7 @@ public sealed class VideoEditorPresenter : IDisposable
         _view.OverlaySelected += OnOverlaySelected;
         _view.PartMoved += OnPartMoved;
         _view.AddVideoRequested += OnAddVideoRequested;
+        _view.FindWaitsRequested += OnFindWaitsRequested;
         _view.MarkerMoved += OnMarkerMoved;
         _view.SplitAtMarkerRequested += OnSplitAtMarkerRequested;
         _view.CutShadedRequested += OnCutShadedRequested;
@@ -1110,9 +1117,107 @@ public sealed class VideoEditorPresenter : IDisposable
 
     private void OnExportCancelled(object? sender, EventArgs e) => _export?.Cancel();
 
+    // Looks through the parts of the video opened for waits, with the save's progress and Cancel, shows them on the
+    // timeline, and asks what to do with them: one step to undo
+    private async void OnFindWaitsRequested(object? sender, EventArgs e)
+    {
+        if (_video is null || IsExporting)
+        {
+            return;
+        }
+
+        StopPlaying();
+        IReadOnlyList<VideoSegmentModel> segments = _segments;
+        IReadOnlyList<(int Segment, TimeSpan Time)> samples = VideoWaits.SampleTimes(segments);
+
+        if (samples.Count == 0)
+        {
+            _view.ShowNotice("No part of the video opened plays at its own speed: there's nothing to look through.");
+
+            return;
+        }
+
+        IReadOnlyList<byte[]> pictures;
+        using var search = new CancellationTokenSource();
+        _export = search;
+        _isFindingWaits = true;
+        _view.ShowExporting(0);
+        ShowAll();
+
+        try
+        {
+            pictures = await _source.GreysAtAsync(
+                [.. samples.Select(sample => sample.Time)],
+                VideoWaits.SampleWidth,
+                VideoWaits.SampleHeight,
+                new Reporter(_view),
+                search.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            _view.ShowNotice("Stopped looking for waits");
+
+            return;
+        }
+        catch (VideoException ex)
+        {
+            _view.ShowProblem($"The video couldn't be looked through: {ex.Message}");
+
+            return;
+        }
+        finally
+        {
+            _export = null;
+            _isFindingWaits = false;
+            _view.ShowExporting(null);
+            ShowAll();
+        }
+
+        IReadOnlyList<VideoWaitModel> waits = VideoWaits.Find(samples, pictures);
+
+        if (VideoWaits.Chosen(waits, VideoWaitOptionsModel.Default with { MinLength = VideoWaits.Step }).Count == 0)
+        {
+            _view.ShowNotice("No waits: the picture changes all the time");
+
+            return;
+        }
+
+        _view.ShowWaits([.. waits.Select(wait => VideoWaits.OutputOf(segments, wait))]);
+        VideoWaitOptionsModel? options = _view.AskWaits(_waitOptions, choice => VideoWaits.Describe(segments, waits, choice));
+        _view.ShowWaits([]);
+
+        if (options is null)
+        {
+            return;
+        }
+
+        _waitOptions = options;
+        int count = VideoWaits.Chosen(waits, options).Count;
+        IReadOnlyList<VideoSegmentModel> changed = VideoWaits.Applied(segments, waits, options);
+
+        if (ReferenceEquals(changed, segments))
+        {
+            _view.ShowNotice("Nothing changed: no wait is that long");
+
+            return;
+        }
+
+        _selected = null;
+        _selectedOverlay = null;
+        Commit(Edit with { Segments = changed });
+        _view.ShowNotice(options.Cut
+            ? $"Cut {count} {(count == 1 ? "wait" : "waits")}"
+            : $"Sped up {count} {(count == 1 ? "wait" : "waits")} to {VideoCuts.FormatSpeed(options.Speed)}");
+    }
+
     private void OnCloseRequested(object? sender, CancelEventArgs e)
     {
-        if (IsExporting)
+        // Looking for waits changes nothing: it stops, and closing goes on as without it
+        if (_isFindingWaits)
+        {
+            _export?.Cancel();
+        }
+        else if (IsExporting)
         {
             if (_view.Confirm($"{Name} is being saved. Stop saving it, and close?"))
             {
@@ -1267,7 +1372,8 @@ public sealed class VideoEditorPresenter : IDisposable
                 : _videoVolume,
             IsSoundVolume: _selectedSound is not null,
             CanAddDrawing: _video is not null && !IsExporting,
-            CanAddVideo: _video is not null && !IsExporting));
+            CanAddVideo: _video is not null && !IsExporting,
+            CanFindWaits: _video is not null && !IsExporting));
         _view.ShowStatus(Status());
 
         // While playing, the frames come from the player

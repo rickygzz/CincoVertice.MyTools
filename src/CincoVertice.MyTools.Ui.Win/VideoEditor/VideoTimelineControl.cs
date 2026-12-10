@@ -54,6 +54,7 @@ public sealed class VideoTimelineControl : Control
     private Dictionary<string, List<(TimeSpan Time, Image Image)>> _thumbnailsByFile = [];
     private int? _selected;
     private IReadOnlyList<VideoGapModel> _gaps = [];
+    private IReadOnlyList<(TimeSpan Start, TimeSpan End)> _waits = [];
     private IReadOnlyList<VideoOverlayModel> _overlays = [];
     private int? _selectedOverlay;
     private TimeSpan _playhead;
@@ -278,6 +279,14 @@ public sealed class VideoTimelineControl : Control
     /// <summary>The part of the second track at this point, if any, and which end of it is near, if one.</summary>
     internal (int Index, VideoTextEdge Edge)? OverlayAt(Point point) =>
         ItemAt(point, _overlays.Count, OverlayBoxOf);
+
+    /// <summary>The waits found, marked over the first track while they're asked about; none to clear.</summary>
+    public void ShowWaits(IReadOnlyList<(TimeSpan Start, TimeSpan End)> waits)
+    {
+        _waits = waits;
+        Invalidate();
+        Update();
+    }
 
     public void ShowGaps(IReadOnlyList<VideoGapModel> gaps)
     {
@@ -1109,6 +1118,7 @@ public sealed class VideoTimelineControl : Control
         }
 
         DrawGaps(graphics);
+        DrawWaits(graphics);
         DrawMoving(graphics);
 
         DrawDrawings(graphics);
@@ -1119,6 +1129,26 @@ public sealed class VideoTimelineControl : Control
         DrawMarkers(graphics);
         DrawPlayhead(graphics);
         graphics.ResetClip();
+    }
+
+    // The waits found, orange over the first track, with a border to tell two side by side apart
+    private void DrawWaits(Graphics graphics)
+    {
+        if (_waits.Count == 0)
+        {
+            return;
+        }
+
+        Rectangle strip = Strip;
+        using var fill = new HatchBrush(HatchStyle.BackwardDiagonal, Color.FromArgb(230, 255, 140, 0), Color.FromArgb(110, 255, 140, 0));
+        using var border = new Pen(Color.FromArgb(255, 140, 0), LogicalToDeviceUnits(2)) { Alignment = PenAlignment.Inset };
+
+        foreach ((TimeSpan start, TimeSpan end) in _waits)
+        {
+            var box = RectangleF.FromLTRB(XOf(start), strip.Top, Math.Max(XOf(start) + 2, XOf(end)), strip.Bottom);
+            graphics.FillRectangle(fill, box);
+            graphics.DrawRectangle(border, box.X, box.Y, box.Width, box.Height - 1);
+        }
     }
 
     // Where a drag snapped, across the rows

@@ -38,6 +38,7 @@ public partial class VideoEditorForm : Form, IVideoEditorView
     // Draws over a frame with the snip editor; null without one, as in tests, where Draw does nothing
     private readonly VideoDrawingEditor? _drawingEditor;
     private bool _canAddDrawing;
+    private bool _canFindWaits;
     private IReadOnlyList<VideoDrawingModel> _drawings = [];
     private int? _selectedDrawing;
 
@@ -72,6 +73,8 @@ public partial class VideoEditorForm : Form, IVideoEditorView
     public event EventHandler<VideoPartMoveModel>? PartMoved;
 
     public event EventHandler? AddVideoRequested;
+
+    public event EventHandler? FindWaitsRequested;
 
     public event EventHandler? AddDrawingRequested;
 
@@ -198,6 +201,15 @@ public partial class VideoEditorForm : Form, IVideoEditorView
     public void ShowOverlays(IReadOnlyList<VideoOverlayModel> overlays, int? selected) =>
         Timeline.ShowOverlays(overlays, selected);
 
+    public void ShowWaits(IReadOnlyList<(TimeSpan Start, TimeSpan End)> waits) => Timeline.ShowWaits(waits);
+
+    public VideoWaitOptionsModel? AskWaits(VideoWaitOptionsModel options, Func<VideoWaitOptionsModel, string> describe)
+    {
+        using var dialog = new VideoWaitsForm(options, describe);
+
+        return dialog.ShowDialog(this) == DialogResult.OK ? dialog.Options : null;
+    }
+
     public void ShowSegments(IReadOnlyList<VideoSegmentModel> segments, int? selected)
     {
         Timeline.ShowSegments(segments, selected);
@@ -309,6 +321,8 @@ public partial class VideoEditorForm : Form, IVideoEditorView
         _canAddDrawing = commands.CanAddDrawing && _drawingEditor is not null;
         DrawButton.Enabled = _canAddDrawing;
         AddVideoButton.Enabled = commands.CanAddVideo;
+        FindWaitsButton.Enabled = commands.CanFindWaits;
+        _canFindWaits = commands.CanFindWaits;
         VolumeButton.Enabled = commands.Volume is not null;
         string whose = commands.IsSoundVolume ? "Sound" : "Video sound";
         VolumeButton.Text = commands.Volume is double volume ? $"{whose} {VideoSounds.FormatVolume(volume)}" : "Volume";
@@ -573,6 +587,9 @@ public partial class VideoEditorForm : Form, IVideoEditorView
             case Keys.S:
                 SplitRequested?.Invoke(this, EventArgs.Empty);
                 return true;
+            case Keys.W when _canFindWaits:
+                FindWaitsRequested?.Invoke(this, EventArgs.Empty);
+                return true;
             case Keys.D when _canAddDrawing:
                 AddDrawingRequested?.Invoke(this, EventArgs.Empty);
                 return true;
@@ -714,6 +731,8 @@ public partial class VideoEditorForm : Form, IVideoEditorView
 
 
     private void AddVideoButton_Click(object? sender, EventArgs e) => AddVideoRequested?.Invoke(this, EventArgs.Empty);
+
+    private void FindWaitsButton_Click(object? sender, EventArgs e) => FindWaitsRequested?.Invoke(this, EventArgs.Empty);
 
     private void DrawButton_Click(object? sender, EventArgs e) => AddDrawingRequested?.Invoke(this, EventArgs.Empty);
 

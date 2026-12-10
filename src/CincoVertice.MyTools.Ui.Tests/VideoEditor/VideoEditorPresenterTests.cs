@@ -1230,6 +1230,50 @@ public sealed class VideoEditorPresenterTests
     }
 
     [Fact]
+    public async Task FindWaits_ShowsThemWhileAsking_ThenSpeedsThemUp_AsOneStepToUndo()
+    {
+        // Arrange: the picture still from 2 s to 6 s
+        await OpenTenSeconds();
+        _source.GreyAt = time => time >= S(2) && time <= S(6) ? (byte)200 : (byte)((int)(time.TotalMilliseconds / 500) * 50 % 256);
+        _view.WaitAnswer = VideoWaitOptionsModel.Default;
+
+        // Act
+        _view.RaiseFindWaitsRequested();
+
+        // Assert: shown on the timeline while asked, gone after; half a second of each end kept, the rest 8 times as fast
+        (IReadOnlyList<(TimeSpan Start, TimeSpan End)> shown, string description) = Assert.Single(_view.WaitsAsked);
+        Assert.Equal([(S(2), S(6))], shown);
+        Assert.Equal("1 wait, 4.00 s in all: the video gets 2.62 s shorter.", description);
+        Assert.Empty(_view.Waits);
+        Assert.Equal([new(S(0), S(2.5)), new(S(2.5), S(5.5), 8), new(S(5.5), S(10))], _view.Segments);
+        Assert.Equal("Sped up 1 wait to 8×", _view.Notice);
+        Assert.True(_view.Commands!.CanFindWaits);
+
+        _view.RaiseUndoRequested();
+        Assert.Equal([new(S(0), S(10))], _view.Segments);
+    }
+
+    [Fact]
+    public async Task FindWaits_WithNone_SaysSo_AndCancelledChangesNothing()
+    {
+        // Arrange
+        await OpenTenSeconds();
+
+        // Act & Assert: the picture changes all the time
+        _view.RaiseFindWaitsRequested();
+        Assert.Empty(_view.WaitsAsked);
+        Assert.Equal("No waits: the picture changes all the time", _view.Notice);
+
+        // A wait, but the question cancelled
+        _source.GreyAt = _ => 100;
+        _view.WaitAnswer = null;
+        _view.RaiseFindWaitsRequested();
+        Assert.Single(_view.WaitsAsked);
+        Assert.Equal([new(S(0), S(10))], _view.Segments);
+        Assert.Equal("trip.mp4 - Video editor", _view.Title);
+    }
+
+    [Fact]
     public async Task AddVideo_PutsItOnTheSecondTrackAtThePlayhead_WithItsFile_AndFramesComeFromIt()
     {
         // Arrange
@@ -1400,6 +1444,22 @@ public sealed class VideoEditorPresenterTests
         public Task<IReadOnlyList<byte[]>> FramesAtAsync(string? file, IReadOnlyList<TimeSpan> times, int height) =>
             Task.FromResult<IReadOnlyList<byte[]>>([.. times.Select(_ => new byte[] { 2 })]);
 
+        /// <summary>The grey of the video at a time of its file, for GreysAtAsync: all different at first, so no waits.</summary>
+        public Func<TimeSpan, byte> GreyAt { get; set; } = time => (byte)((int)(time.TotalMilliseconds / 500) * 50 % 256);
+
+        public Task<IReadOnlyList<byte[]>> GreysAtAsync(
+            IReadOnlyList<TimeSpan> times,
+            int width,
+            int height,
+            IProgress<double> progress,
+            CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            progress.Report(50);
+
+            return Task.FromResult<IReadOnlyList<byte[]>>([.. times.Select(time => Enumerable.Repeat(GreyAt(time), 4).ToArray())]);
+        }
+
         public Task ExportAsync(
             VideoEditModel edit,
             string path,
@@ -1448,6 +1508,8 @@ public sealed class VideoEditorPresenterTests
         public event EventHandler<VideoPartMoveModel>? PartMoved;
 
         public event EventHandler? AddVideoRequested;
+
+        public event EventHandler? FindWaitsRequested;
 
         public event EventHandler<VideoMarkerDragModel>? MarkerMoved;
 
@@ -1605,6 +1667,25 @@ public sealed class VideoEditorPresenterTests
             PartMoved?.Invoke(this, new VideoPartMoveModel(fromSecondTrack, index, toSecondTrack, at));
 
         public void RaiseAddVideoRequested() => AddVideoRequested?.Invoke(this, EventArgs.Empty);
+
+        public IReadOnlyList<(TimeSpan Start, TimeSpan End)> Waits { get; private set; } = [];
+
+        /// <summary>The waits shown each time AskWaits asked, and the line it gave for the choices it was given.</summary>
+        public List<(IReadOnlyList<(TimeSpan Start, TimeSpan End)> Shown, string Description)> WaitsAsked { get; } = [];
+
+        /// <summary>What AskWaits answers.</summary>
+        public VideoWaitOptionsModel? WaitAnswer { get; set; }
+
+        public void ShowWaits(IReadOnlyList<(TimeSpan Start, TimeSpan End)> waits) => Waits = waits;
+
+        public VideoWaitOptionsModel? AskWaits(VideoWaitOptionsModel options, Func<VideoWaitOptionsModel, string> describe)
+        {
+            WaitsAsked.Add((Waits, describe(WaitAnswer ?? options)));
+
+            return WaitAnswer;
+        }
+
+        public void RaiseFindWaitsRequested() => FindWaitsRequested?.Invoke(this, EventArgs.Empty);
 
         public void Step(VideoStep step) => StepRequested?.Invoke(this, step);
 

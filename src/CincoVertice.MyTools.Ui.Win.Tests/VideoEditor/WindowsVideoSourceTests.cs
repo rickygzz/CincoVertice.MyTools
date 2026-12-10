@@ -2,6 +2,7 @@
 using CincoVertice.MyTools.Ui.Snipping.Models;
 using CincoVertice.MyTools.Ui.VideoEditor.Interfaces;
 using CincoVertice.MyTools.Ui.VideoEditor.Models;
+using CincoVertice.MyTools.Ui.VideoEditor.Services;
 using CincoVertice.MyTools.Ui.Win.VideoEditor.Services;
 using Windows.Media.Editing;
 using Windows.Media.MediaProperties;
@@ -573,6 +574,55 @@ public sealed class WindowsVideoSourceTests : IDisposable
         Assert.All(seen.Where(frame => frame.Position is > 0.2 and < 0.8), frame => AssertNear(Color.Red, frame.Color));
         Assert.All(seen.Where(frame => frame.Position is > 1.3 and < 2.8), frame => AssertNear(Color.Yellow, frame.Color));
         Assert.Contains(seen, frame => frame.Position > 2.2);
+    }
+
+    [Fact]
+    public async Task GreysAt_FindTheWaits_WhereTheColorStays_AndNoneWhereItChanges()
+    {
+        // Arrange: red, green and blue, 2 s each: each is still
+        await WriteColorsAsync(Input);
+        using var source = new WindowsVideoSource(() => RecordingSettingsModel.Default);
+        await source.OpenAsync(Input);
+        IReadOnlyList<(int Segment, TimeSpan Time)> samples = VideoWaits.SampleTimes([new(S(0), S(6))]);
+        var reported = new List<double>();
+
+        // Act
+        IReadOnlyList<byte[]> greys = await source.GreysAtAsync(
+            [.. samples.Select(sample => sample.Time)],
+            VideoWaits.SampleWidth,
+            VideoWaits.SampleHeight,
+            new Progress(reported),
+            TestContext.Current.CancellationToken);
+        IReadOnlyList<VideoWaitModel> waits = VideoWaits.Find(samples, greys);
+
+        // Assert: a byte a pixel; a wait in each color, from its first sample to its last
+        Assert.All(greys, grey => Assert.Equal(VideoWaits.SampleWidth * VideoWaits.SampleHeight, grey.Length));
+        Assert.Equal(
+            [new VideoWaitModel(0, S(0), S(1.5)), new VideoWaitModel(0, S(2), S(3.5)), new VideoWaitModel(0, S(4), S(5.999))],
+            waits);
+        Assert.Equal(100, reported[^1]);
+
+        // A color changing every half second: no wait
+        string flicker = Path.Combine(_folder, "flicker.mp4");
+        var composition = new MediaComposition();
+
+        for (int index = 0; index < 8; index++)
+        {
+            composition.Clips.Add(MediaClip.CreateFromColor(
+                index % 2 == 0 ? Windows.UI.Color.FromArgb(255, 255, 0, 0) : Windows.UI.Color.FromArgb(255, 0, 0, 255),
+                S(0.5)));
+        }
+
+        File.Create(flicker).Dispose();
+        MediaEncodingProfile profile = MediaEncodingProfile.CreateMp4(VideoEncodingQuality.Qvga);
+        profile.Audio = null;
+        await composition.RenderToFileAsync(await StorageFile.GetFileFromPathAsync(flicker), MediaTrimmingPreference.Precise, profile);
+        await source.OpenAsync(flicker);
+        IReadOnlyList<(int Segment, TimeSpan Time)> flickerSamples =
+            [.. VideoWaits.SampleTimes([new(S(0), S(4))]).Select(sample => (sample.Segment, sample.Time + S(0.25)))];
+        IReadOnlyList<byte[]> flickerGreys = await source.GreysAtAsync(
+            [.. flickerSamples.Select(sample => sample.Time)], 32, 18, new Progress([]), TestContext.Current.CancellationToken);
+        Assert.Empty(VideoWaits.Find(flickerSamples, flickerGreys));
     }
 
     // One color, this long and this large, encoded as an MP4 by Windows

@@ -33,6 +33,12 @@ public interface IVideoEditorView
     /// <summary>Raised for Add video: the presenter asks for a file and puts it on the second track at the playhead.</summary>
     event EventHandler? AddVideoRequested;
 
+    /// <summary>
+    ///     Raised for Find waits: the presenter looks through the video for stretches where the picture doesn't change,
+    ///     with the save's progress and Cancel, then asks what to do with them.
+    /// </summary>
+    event EventHandler? FindWaitsRequested;
+
     /// <summary>Raised while an edge of a part is dragged, and once more when it's let go.</summary>
     event EventHandler<VideoTrimModel>? TrimRequested;
 
@@ -123,6 +129,18 @@ public interface IVideoEditorView
 
     /// <summary>The parts of the second track, each at its time, and the one selected, if any.</summary>
     void ShowOverlays(IReadOnlyList<VideoOverlayModel> overlays, int? selected);
+
+    /// <summary>The waits found, in times of the result, marked on the timeline while they're asked about; none to clear.</summary>
+    void ShowWaits(IReadOnlyList<(TimeSpan Start, TimeSpan End)> waits);
+
+    /// <summary>
+    ///     Asks what to do with the waits found: speed them up or cut them, how much of each end to keep, and the
+    ///     shortest to change.
+    /// </summary>
+    /// <param name="options">The choices to start from.</param>
+    /// <param name="describe">What a choice would do, in a line, to show as it changes.</param>
+    /// <returns>The choices made; null when cancelled.</returns>
+    VideoWaitOptionsModel? AskWaits(VideoWaitOptionsModel options, Func<VideoWaitOptionsModel, string> describe);
 
     /// <summary>What of the file the parts leave out, where (<see cref="Services.VideoCuts.Gaps"/>), shown on the timeline.</summary>
     void ShowGaps(IReadOnlyList<VideoGapModel> gaps);
