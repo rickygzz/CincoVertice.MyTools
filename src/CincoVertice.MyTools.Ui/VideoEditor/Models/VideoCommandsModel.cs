@@ -20,4 +20,5 @@ public sealed record VideoCommandsModel(
     bool CanAddSound = false,
     double? Volume = null,
     bool IsSoundVolume = false,
-    bool CanAddDrawing = false);
+    bool CanAddDrawing = false,
+    bool CanAddVideo = false);

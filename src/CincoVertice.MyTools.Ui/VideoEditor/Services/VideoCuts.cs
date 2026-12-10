@@ -140,36 +140,39 @@ public static class VideoCuts
     }
 
     /// <summary>
-    ///     What of the file is left out, place by place: before the first part, between two parts that follow each other
-    ///     in the file, and after the last, where at least a hundredth of a second is.
+    ///     What of the video opened is left out, place by place: before the first part, between two parts side by side
+    ///     that follow each other in it, and after the last, where at least a hundredth of a second is. Blanks and parts
+    ///     of other files say nothing: what is left out is told between parts of the same file only.
     /// </summary>
     public static IReadOnlyList<VideoGapModel> Gaps(IReadOnlyList<VideoSegmentModel> segments, TimeSpan duration)
     {
         var gaps = new List<VideoGapModel>();
-
-        if (segments.Count == 0)
-        {
-            return gaps;
-        }
-
         TimeSpan least = TimeSpan.FromMilliseconds(10);
-        TimeSpan fileEnd = TimeSpan.Zero;
         TimeSpan output = TimeSpan.Zero;
+        VideoSegmentModel? previous = null;
 
-        foreach (VideoSegmentModel segment in segments)
+        for (int index = 0; index < segments.Count; index++)
         {
-            if (segment.Start - fileEnd >= least)
+            VideoSegmentModel segment = segments[index];
+            bool isOpened = !segment.IsBlank && segment.File is null;
+
+            // Before the first part, from the file's start; else from the end of the one before, of the same file
+            TimeSpan? from = index == 0 && isOpened ? TimeSpan.Zero
+                : previous is not null && !segment.IsBlank && previous.IsSameFileAs(segment) ? previous.End
+                : null;
+
+            if (from is TimeSpan end && segment.Start - end >= least)
             {
-                gaps.Add(new VideoGapModel(output, segment.Start - fileEnd));
+                gaps.Add(new VideoGapModel(output, segment.Start - end));
             }
 
-            fileEnd = segment.End;
+            previous = segment;
             output += segment.Duration;
         }
 
-        if (duration - fileEnd >= least)
+        if (previous is { IsBlank: false, File: null } && duration - previous.End >= least)
         {
-            gaps.Add(new VideoGapModel(output, duration - fileEnd));
+            gaps.Add(new VideoGapModel(output, duration - previous.End));
         }
 
         return gaps;
@@ -277,7 +280,8 @@ public static class VideoCuts
         int index,
         double speed)
     {
-        if (index < 0 || index >= segments.Count || !Speeds.Contains(speed) || segments[index].Speed == speed)
+        if (index < 0 || index >= segments.Count || !Speeds.Contains(speed) || segments[index].Speed == speed
+            || segments[index].IsBlank)
         {
             return segments;
         }

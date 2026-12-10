@@ -87,7 +87,7 @@ public sealed class VideoEditorFormTests
             VideoTimelineControl timeline = form.TimelineControl;
             form.ShowSegments([new(S(0), S(4)), new(S(6), S(10))], null);
             form.ShowMarkers(new VideoMarkersModel(S(0), S(8)));
-            int ruler = timeline.Strip.Top - 4;
+            int ruler = timeline.SecondTrack.Top - 6;
             int strip = timeline.Strip.Top + timeline.Strip.Height / 2;
             int start = (int)timeline.XOf(S(0));
             int end = (int)timeline.XOf(S(8));
@@ -301,14 +301,81 @@ public sealed class VideoEditorFormTests
             Assert.NotSame(marker, part);
             Assert.Equal(["Split at start", "Cut", "Select 1", "Split both", "Delete"], raised);
 
-            // One part: nothing to delete, and nothing selected to split or cut
+            // One part: nothing to delete, and nothing selected to split or cut; it can still go up a track
             form.ShowSegments([new(S(0), S(10))], null);
             form.ShowMarkers(new VideoMarkersModel(S(0), S(10)));
             Assert.All(
-                timeline.MenuAt(new Point((int)timeline.XOf(S(5)), strip))!.Items.Cast<ToolStripItem>(),
+                timeline.MenuAt(new Point((int)timeline.XOf(S(5)), strip))!.Items.Cast<ToolStripItem>()
+                    .Where(item => item.Text != "&Move to the second track"),
                 item => Assert.False(item.Enabled));
-            ContextMenuStrip ends = timeline.MenuAt(new Point((int)timeline.XOf(S(0)) + 1, timeline.Strip.Top - 4))!;
+            ContextMenuStrip ends = timeline.MenuAt(new Point((int)timeline.XOf(S(0)) + 1, timeline.SecondTrack.Top - 6))!;
             Assert.All(ends.Items.Cast<ToolStripItem>().Where(item => item is ToolStripMenuItem), item => Assert.False(item.Enabled));
+
+            // A blank can't go up
+            form.ShowSegments([new(S(0), S(4)), VideoSegmentModel.Blank(S(6))], null);
+            Assert.False(timeline.MenuAt(new Point((int)timeline.XOf(S(7)), strip))!.Items.Cast<ToolStripItem>()
+                .Single(item => item.Text == "&Move to the second track").Enabled);
+        });
+    }
+
+    [Fact]
+    public void Timeline_SecondTrack_SelectsItsParts_DragsThemBetweenTracks_AndTrimsTheirEdges()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange: 0-4 and 6-10 on the first track (8 s), 2 s of another file at 5 s on the second
+            using var form = new VideoEditorForm { Size = new Size(1000, 600) };
+            form.Show();
+            VideoTimelineControl timeline = form.TimelineControl;
+            form.ShowSegments([new(S(0), S(4)), new(S(6), S(10))], null);
+            form.ShowOverlays([new VideoOverlayModel(new VideoSegmentModel(S(0), S(2)) { File = @"C:\Videos\b.mp4" }, S(5))], null);
+            var raised = new List<string>();
+            form.OverlaySelected += (_, index) => raised.Add($"Overlay {index}");
+            form.SegmentSelected += (_, index) => raised.Add($"Part {index}");
+            form.PartMoved += (_, move) => raised.Add(
+                $"Move {(move.FromSecondTrack ? 2 : 1)}:{move.Index} to {(move.ToSecondTrack ? 2 : 1)} at {Math.Round(move.At.TotalSeconds)}");
+            form.TrimRequested += (_, trim) => raised.Add($"Trim {(trim.OnSecondTrack ? 2 : 1)}:{trim.Index} {(trim.IsStart ? "start" : "end")}");
+            form.SectionDragged += (_, _) => raised.Add("Section");
+            int second = timeline.SecondTrack.Top + timeline.SecondTrack.Height / 2;
+            int first = timeline.Strip.Top + timeline.Strip.Height / 2;
+            void Send(WM message, float x, int y, nint buttons) =>
+                User32.SendMessage(timeline.Handle, (uint)message, buttons, (y << 16) | ((int)x & 0xFFFF));
+
+            // Assert: its part found, its ends told from its middle
+            Assert.Equal((0, VideoTextEdge.None), timeline.OverlayAt(new Point((int)timeline.XOf(S(6)), second)));
+            Assert.Equal((0, VideoTextEdge.Start), timeline.OverlayAt(new Point((int)timeline.XOf(S(5)) + 1, second)));
+            Assert.Null(timeline.OverlayAt(new Point((int)timeline.XOf(S(2)), second)));
+            Assert.Null(timeline.MarkerAt(new Point((int)timeline.XOf(S(0)) + 1, second)));
+
+            // Act: its part dragged a second later, down to the first track, then a part of the first dragged up
+            Send(WM.WM_LBUTTONDOWN, timeline.XOf(S(6)), second, 1);
+            Send(WM.WM_MOUSEMOVE, timeline.XOf(S(6.5)), second, 1);
+            Send(WM.WM_LBUTTONUP, timeline.XOf(S(7)), second, 0);
+            Send(WM.WM_LBUTTONDOWN, timeline.XOf(S(6)), second, 1);
+            Send(WM.WM_MOUSEMOVE, timeline.XOf(S(6)), first, 1);
+            Send(WM.WM_LBUTTONUP, timeline.XOf(S(6)), first, 0);
+            Send(WM.WM_LBUTTONDOWN, timeline.XOf(S(1)), first, 1);
+            Send(WM.WM_MOUSEMOVE, timeline.XOf(S(1)), second, 1);
+            Send(WM.WM_LBUTTONUP, timeline.XOf(S(2)), second, 0);
+
+            // Its start's edge trims it
+            Send(WM.WM_LBUTTONDOWN, timeline.XOf(S(5)) + 1, second, 1);
+            Send(WM.WM_LBUTTONUP, timeline.XOf(S(5)) + 10, second, 0);
+
+            // Assert: no section from a part dragged up
+            Assert.Equal(
+            [
+                "Overlay 0", "Move 2:0 to 2 at 6",
+                "Overlay 0", "Move 2:0 to 1 at 5",
+                "Part 0", "Move 1:0 to 2 at 1",
+                "Overlay 0", "Trim 2:0 start",
+            ], raised);
+
+            // Its menu moves it down
+            raised.Clear();
+            ContextMenuStrip menu = timeline.MenuAt(new Point((int)timeline.XOf(S(6)), second))!;
+            menu.Items.Cast<ToolStripItem>().Single(item => item.Text == "&Move to the first track").PerformClick();
+            Assert.Equal(["Overlay 0", "Move 2:0 to 1 at 5"], raised);
         });
     }
 

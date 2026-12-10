@@ -38,6 +38,7 @@ partial class VideoEditorForm
         SplitButton = new ToolStripButton();
         DeleteButton = new ToolStripButton();
         SpeedButton = new ToolStripDropDownButton();
+        AddVideoButton = new ToolStripButton();
         DrawButton = new ToolStripButton();
         AddSoundButton = new ToolStripButton();
         VolumeButton = new ToolStripDropDownButton();
@@ -229,7 +230,7 @@ partial class VideoEditorForm
         // Tools
         //
         Tools.GripStyle = ToolStripGripStyle.Hidden;
-        Tools.Items.AddRange(new ToolStripItem[] { OpenButton, OpenSeparator, PlayButton, PlaySeparator, SplitButton, DeleteButton, SpeedButton, DrawButton, AddSoundButton, VolumeButton, EditSeparator, UndoButton, RedoButton, UndoSeparator, ExportButton, ExportProgress, CancelExportButton });
+        Tools.Items.AddRange(new ToolStripItem[] { OpenButton, OpenSeparator, PlayButton, PlaySeparator, SplitButton, DeleteButton, SpeedButton, AddVideoButton, DrawButton, AddSoundButton, VolumeButton, EditSeparator, UndoButton, RedoButton, UndoSeparator, ExportButton, ExportProgress, CancelExportButton });
         Tools.Location = new Point(0, 0);
         Tools.Name = "Tools";
         Tools.Padding = new Padding(6, 2, 6, 2);
@@ -283,6 +284,14 @@ partial class VideoEditorForm
         SpeedButton.Text = "Speed";
         SpeedButton.ToolTipText = "Play the part selected, or else the part at the playhead, faster or slower";
         SpeedButton.DropDownItemClicked += SpeedButton_DropDownItemClicked;
+        //
+        // AddVideoButton
+        //
+        AddVideoButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
+        AddVideoButton.Name = "AddVideoButton";
+        AddVideoButton.Text = "Add video...";
+        AddVideoButton.ToolTipText = "Put another video on the second track at the playhead: while it plays, it's what is seen and heard";
+        AddVideoButton.Click += AddVideoButton_Click;
         //
         // DrawButton
         //
@@ -375,9 +384,9 @@ partial class VideoEditorForm
         // Timeline
         //
         Timeline.Dock = DockStyle.Bottom;
-        Timeline.Location = new Point(0, 388);
+        Timeline.Location = new Point(0, 338);
         Timeline.Name = "Timeline";
-        Timeline.Size = new Size(1000, 210);
+        Timeline.Size = new Size(1000, 260);
         Timeline.TabIndex = 2;
         Timeline.PlayheadMoved += Timeline_PlayheadMoved;
         Timeline.SegmentSelected += Timeline_SegmentSelected;
@@ -394,6 +403,8 @@ partial class VideoEditorForm
         Timeline.DrawingDragged += Timeline_DrawingDragged;
         Timeline.SoundSelected += Timeline_SoundSelected;
         Timeline.SoundDragged += Timeline_SoundDragged;
+        Timeline.OverlaySelected += Timeline_OverlaySelected;
+        Timeline.PartMoved += Timeline_PartMoved;
         //
         // StatusBar
         //
@@ -474,6 +485,7 @@ partial class VideoEditorForm
     private ToolStripButton SplitButton;
     private ToolStripButton DeleteButton;
     private ToolStripDropDownButton SpeedButton;
+    private ToolStripButton AddVideoButton;
     private ToolStripButton DrawButton;
     private ToolStripButton AddSoundButton;
     private ToolStripDropDownButton VolumeButton;

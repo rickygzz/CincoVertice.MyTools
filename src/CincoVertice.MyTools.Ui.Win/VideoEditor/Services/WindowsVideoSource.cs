@@ -17,9 +17,10 @@ namespace CincoVertice.MyTools.Ui.Win.VideoEditor.Services;
 
 /// <summary>
 ///     A video read and saved with Windows' own editing (<see cref="MediaComposition"/>), which plays what Windows
-///     plays and encodes H.264 with the graphics card when it can. Frames come from the file as one clip; a save is a
-///     composition of a copy of that clip per part, each trimmed to it (a part at another speed is written as a
-///     video of its own first, without sound, by <see cref="VideoSpeedRenderer"/>), with each drawing over them as a
+///     plays and encodes H.264 with the graphics card when it can. Frames come from each file as one clip (the video
+///     opened, and each one added); playing and saving use the two tracks as one (<see cref="VideoTracks.Flattened"/>),
+///     a composition of a copy of its file's clip per piece, each trimmed to it, black for a blank (a piece at another
+///     speed is written as a video of its own first, without sound, by <see cref="VideoSpeedRenderer"/>), with each drawing over them as a
 ///     picture of the video's size on an overlay layer (a PNG's transparency is kept, measured), and each sound as a
 ///     background audio track, delayed to its start and trimmed to the part of its file it plays. A GIF is made from
 ///     that saved as an MP4 first, as a recording's is, with recording.cfg's rate and width.
@@ -32,6 +33,9 @@ public sealed class WindowsVideoSource : IVideoSource
     private Size _size;
     private (uint Numerator, uint Denominator) _frameRate = (30, 1);
 
+    // The videos added to the one opened, by path: each a clip, and a whole composition of its own for its frames
+    private readonly Dictionary<string, (MediaClip Clip, MediaComposition Whole, Size Size)> _added = new(StringComparer.OrdinalIgnoreCase);
+
     /// <param name="gifSettings">Reads the GIF's rate and width, at each save.</param>
     public WindowsVideoSource(Func<RecordingSettingsModel> gifSettings)
     {
@@ -39,6 +43,28 @@ public sealed class WindowsVideoSource : IVideoSource
     }
 
     public async Task<VideoInfoModel> OpenAsync(string path)
+    {
+        (MediaClip clip, MediaComposition whole, VideoInfoModel info, (uint, uint) frameRate) = await ReadAsync(path);
+        _clip = clip;
+        _whole = whole;
+        _size = new Size(info.Width, info.Height);
+        _frameRate = frameRate;
+        _added.Clear();
+
+        return info;
+    }
+
+    public async Task<VideoInfoModel> AddAsync(string path)
+    {
+        (MediaClip clip, MediaComposition whole, VideoInfoModel info, _) = await ReadAsync(path);
+        _added[info.Path] = (clip, whole, new Size(info.Width, info.Height));
+
+        return info;
+    }
+
+    // A video file as a clip, a composition of it alone, what it is, and its frame rate
+    private static async Task<(MediaClip Clip, MediaComposition Whole, VideoInfoModel Info, (uint Numerator, uint Denominator) FrameRate)>
+        ReadAsync(string path)
     {
         try
         {
@@ -53,10 +79,7 @@ public sealed class WindowsVideoSource : IVideoSource
 
             var whole = new MediaComposition();
             whole.Clips.Add(clip);
-            _clip = clip;
-            _whole = whole;
-            _size = new Size((int)properties.Width, (int)properties.Height);
-            _frameRate = properties.FrameRate.Denominator == 0 || properties.FrameRate.Numerator == 0
+            (uint, uint) frameRate = properties.FrameRate.Denominator == 0 || properties.FrameRate.Numerator == 0
                 ? (30, 1)
                 : (properties.FrameRate.Numerator, properties.FrameRate.Denominator);
             double framesPerSecond = properties.FrameRate.Denominator == 0
@@ -67,8 +90,9 @@ public sealed class WindowsVideoSource : IVideoSource
             TimeSpan duration = whole.Duration > TimeSpan.Zero && whole.Duration < clip.OriginalDuration
                 ? whole.Duration
                 : clip.OriginalDuration;
+            var info = new VideoInfoModel(path, duration, (int)properties.Width, (int)properties.Height, framesPerSecond);
 
-            return new VideoInfoModel(path, duration, _size.Width, _size.Height, framesPerSecond);
+            return (clip, whole, info, frameRate);
         }
         catch (Exception ex) when (ex is COMException or IOException or UnauthorizedAccessException
             or ArgumentException)
@@ -77,26 +101,43 @@ public sealed class WindowsVideoSource : IVideoSource
         }
     }
 
+    // The whole composition of a file and its size: the video opened for null, else one added
+    private (MediaComposition Whole, Size Size) WholeOf(string? file) =>
+        file is null
+            ? (_whole ?? throw new InvalidOperationException("No video is open."), _size)
+            : _added.TryGetValue(file, out (MediaClip _, MediaComposition Whole, Size Size) added)
+                ? (added.Whole, added.Size)
+                : throw new VideoException($"{Path.GetFileName(file)} isn't added to the video.");
+
+    // The clip of a file and its size: the video opened for null, else one added
+    private (MediaClip Clip, Size Size) ClipOf(string? file) =>
+        file is null
+            ? (_clip ?? throw new InvalidOperationException("No video is open."), _size)
+            : _added.TryGetValue(file, out (MediaClip Clip, MediaComposition _, Size Size) added)
+                ? (added.Clip, added.Size)
+                : throw new VideoException($"{Path.GetFileName(file)} isn't added to the video.");
+
     public IVideoPlayback Play(VideoEditModel edit, TimeSpan from, int maxWidth, int maxHeight)
     {
-        MediaClip clip = _clip ?? throw new InvalidOperationException("No video is open.");
+        _ = _clip ?? throw new InvalidOperationException("No video is open.");
         double scale = Math.Min(1, Math.Min((double)maxWidth / _size.Width, (double)maxHeight / _size.Height));
+        IReadOnlyList<VideoSegmentModel> pieces = VideoTracks.Flattened(edit.Segments, edit.Overlays);
         var playback = new WindowsVideoPlayback(
-            edit.Segments,
+            pieces,
             from,
             Math.Max(2, (int)(_size.Width * scale)),
             Math.Max(2, (int)(_size.Height * scale)));
 
         _ = playback.StartAsync(async () =>
         {
-            // Every part at its own speed, which the player changes; the sounds placed in that composition's times
-            MediaComposition composition = Composition(clip, edit.Segments, new Dictionary<int, MediaClip>(), edit.VideoVolume);
+            // Every piece at its own speed, which the player changes; the sounds placed in that composition's times
+            MediaComposition composition = Composition(pieces, new Dictionary<int, MediaClip>(), edit.VideoVolume);
             IReadOnlyList<VideoSoundModel> sounds =
             [
-                .. VideoSounds.Kept(edit.Sounds, VideoCuts.LengthOf(edit.Segments)).Select(sound => sound with
+                .. VideoSounds.Kept(edit.Sounds, VideoCuts.LengthOf(pieces)).Select(sound => sound with
                 {
-                    Start = VideoCuts.UnspedOf(edit.Segments, sound.Start),
-                    End = VideoCuts.UnspedOf(edit.Segments, sound.End),
+                    Start = VideoCuts.UnspedOf(pieces, sound.Start),
+                    End = VideoCuts.UnspedOf(pieces, sound.End),
                 }),
             ];
             await AddSoundsAsync(composition, sounds);
@@ -128,9 +169,9 @@ public sealed class WindowsVideoSource : IVideoSource
         }
     }
 
-    public async Task<byte[]> FrameAtAsync(TimeSpan time, int maxWidth, int maxHeight)
+    public async Task<byte[]> FrameAtAsync(string? file, TimeSpan time, int maxWidth, int maxHeight)
     {
-        MediaComposition whole = _whole ?? throw new InvalidOperationException("No video is open.");
+        (MediaComposition whole, _) = WholeOf(file);
 
         try
         {
@@ -148,10 +189,10 @@ public sealed class WindowsVideoSource : IVideoSource
         }
     }
 
-    public async Task<IReadOnlyList<byte[]>> FramesAtAsync(IReadOnlyList<TimeSpan> times, int height)
+    public async Task<IReadOnlyList<byte[]>> FramesAtAsync(string? file, IReadOnlyList<TimeSpan> times, int height)
     {
-        MediaComposition whole = _whole ?? throw new InvalidOperationException("No video is open.");
-        int width = Math.Max(1, _size.Width * height / Math.Max(1, _size.Height));
+        (MediaComposition whole, Size size) = WholeOf(file);
+        int width = Math.Max(1, size.Width * height / Math.Max(1, size.Height));
 
         try
         {
@@ -192,13 +233,14 @@ public sealed class WindowsVideoSource : IVideoSource
         IProgress<double> progress,
         CancellationToken cancellationToken)
     {
-        MediaClip clip = _clip ?? throw new InvalidOperationException("No video is open.");
+        _ = _clip ?? throw new InvalidOperationException("No video is open.");
         string workFolder = Path.Combine(Path.GetTempPath(), "MyTools-video-" + Guid.NewGuid().ToString("N"));
         bool isGif = path.EndsWith(".gif", StringComparison.OrdinalIgnoreCase);
+        IReadOnlyList<VideoSegmentModel> pieces = VideoTracks.Flattened(edit.Segments, edit.Overlays);
 
-        // Each step of the save, a part at another speed, the video, then the GIF, an equal share of the progress;
+        // Each step of the save, a piece at another speed, the video, then the GIF, an equal share of the progress;
         // reported where the save started, as IVideoSource says, whichever thread Windows reports on
-        int spedCount = edit.Segments.Count(segment => segment.Speed != 1);
+        int spedCount = pieces.Count(segment => segment.Speed != 1);
         int steps = spedCount + 1 + (isGif ? 1 : 0);
         int step = 0;
         SynchronizationContext? context = SynchronizationContext.Current;
@@ -221,29 +263,31 @@ public sealed class WindowsVideoSource : IVideoSource
             Directory.CreateDirectory(workFolder);
             var spedParts = new Dictionary<int, MediaClip>();
 
-            for (int index = 0; index < edit.Segments.Count; index++)
+            for (int index = 0; index < pieces.Count; index++)
             {
-                VideoSegmentModel segment = edit.Segments[index];
+                VideoSegmentModel segment = pieces[index];
 
-                if (segment.Speed == 1)
+                if (segment.Speed == 1 || segment.IsBlank)
                 {
                     continue;
                 }
 
+                (MediaClip clip, Size size) = ClipOf(segment.File);
                 string partPath = Path.Combine(workFolder, $"part{index}.mp4");
-                await VideoSpeedRenderer.WriteAsync(clip, segment, _size, _frameRate, partPath, Report, cancellationToken);
+                await VideoSpeedRenderer.WriteAsync(clip, segment, size, _frameRate, partPath, Report, cancellationToken);
                 spedParts[index] = await MediaClip.CreateFromFileAsync(await StorageFile.GetFileFromPathAsync(partPath));
                 step++;
             }
 
-            TimeSpan length = VideoCuts.LengthOf(edit.Segments);
-            MediaComposition composition = Composition(clip, edit.Segments, spedParts, edit.VideoVolume);
-            await AddDrawingsAsync(composition, VideoDrawings.Kept(edit.Drawings, length), edit.Segments, workFolder);
+            TimeSpan length = VideoCuts.LengthOf(pieces);
+            MediaComposition composition = Composition(pieces, spedParts, edit.VideoVolume);
+            await AddDrawingsAsync(composition, VideoDrawings.Kept(edit.Drawings, length), edit, workFolder);
             IReadOnlyList<VideoSoundModel> sounds = isGif ? [] : VideoSounds.Kept(edit.Sounds, length);
             await AddSoundsAsync(composition, sounds);
 
             // Without audio when nothing is heard: an empty audio track is refused by some players
-            bool withAudio = (clip.EmbeddedAudioTracks.Count > 0 && edit.VideoVolume > 0)
+            bool withAudio = (edit.VideoVolume > 0 && pieces.Any(piece => !piece.IsBlank && piece.Speed == 1
+                    && ClipOf(piece.File).Clip.EmbeddedAudioTracks.Count > 0))
                 || sounds.Any(sound => sound.Volume > 0);
             await AtomicFile.WriteAsync(path, async temporaryPath =>
             {
@@ -330,11 +374,10 @@ public sealed class WindowsVideoSource : IVideoSource
     }
 
     /// <summary>
-    ///     A copy of the clip for each part, trimmed to it, one after the other; a part at another speed is its own video,
-    ///     written before.
+    ///     A copy of its file's clip for each piece, trimmed to it, one after the other, and black for a blank; a piece at
+    ///     another speed is its own video, written before.
     /// </summary>
-    private static MediaComposition Composition(
-        MediaClip clip,
+    private MediaComposition Composition(
         IReadOnlyList<VideoSegmentModel> segments,
         IReadOnlyDictionary<int, MediaClip> spedParts,
         double volume)
@@ -351,6 +394,15 @@ public sealed class WindowsVideoSource : IVideoSource
             }
 
             VideoSegmentModel segment = segments[index];
+
+            if (segment.IsBlank)
+            {
+                composition.Clips.Add(MediaClip.CreateFromColor(Windows.UI.Color.FromArgb(255, 0, 0, 0), segment.Duration));
+
+                continue;
+            }
+
+            MediaClip clip = ClipOf(segment.File).Clip;
             MediaClip part = clip.Clone();
             part.TrimTimeFromStart = segment.Start;
             part.TrimTimeFromEnd = clip.OriginalDuration - segment.End;
@@ -394,7 +446,7 @@ public sealed class WindowsVideoSource : IVideoSource
     private async Task AddDrawingsAsync(
         MediaComposition composition,
         IReadOnlyList<VideoDrawingModel> drawings,
-        IReadOnlyList<VideoSegmentModel> segments,
+        VideoEditModel edit,
         string folder)
     {
         if (drawings.Count == 0)
@@ -410,7 +462,7 @@ public sealed class WindowsVideoSource : IVideoSource
             VideoDrawingModel drawing = drawings[index];
             string png = Path.Combine(folder, $"drawing{index}.png");
 
-            using (Bitmap under = await UnderDrawingAsync(drawing, segments))
+            using (Bitmap under = await UnderDrawingAsync(drawing, edit))
             using (var image = new Bitmap(_size.Width, _size.Height, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
             {
                 using (var graphics = Graphics.FromImage(image))
@@ -432,17 +484,24 @@ public sealed class WindowsVideoSource : IVideoSource
         composition.OverlayLayers.Add(layer);
     }
 
-    // The frame where a drawing starts, for its blurs; without blurs, nothing reads it
-    private async Task<Bitmap> UnderDrawingAsync(VideoDrawingModel drawing, IReadOnlyList<VideoSegmentModel> segments)
+    // The frame where a drawing starts, for its blurs (black over a blank); without blurs, nothing reads it
+    private async Task<Bitmap> UnderDrawingAsync(VideoDrawingModel drawing, VideoEditModel edit)
     {
         if (!drawing.Annotations.OfType<BlurAnnotationModel>().Any())
         {
             return new Bitmap(1, 1);
         }
 
-        (int index, TimeSpan source) = VideoCuts.At(segments, drawing.Start);
-        TimeSpan last = segments[index].End - TimeSpan.FromMilliseconds(1);
-        byte[] bytes = await FrameAtAsync(source > last ? last : source, _size.Width, _size.Height);
+        if (VideoTracks.ShownAt(edit.Segments, edit.Overlays, drawing.Start) is not (VideoSegmentModel part, TimeSpan source))
+        {
+            var black = new Bitmap(_size.Width, _size.Height);
+            using Graphics graphics = Graphics.FromImage(black);
+            graphics.Clear(Color.Black);
+
+            return black;
+        }
+
+        byte[] bytes = await FrameAtAsync(part.File, source, _size.Width, _size.Height);
         using var stream = new MemoryStream(bytes);
         using Image decoded = Image.FromStream(stream);
 

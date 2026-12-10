@@ -24,6 +24,15 @@ public interface IVideoEditorView
     /// <summary>Raised with the part clicked, or null for a click outside every part.</summary>
     event EventHandler<int?>? SegmentSelected;
 
+    /// <summary>Raised with the part of the second track clicked, or null for a click there outside every part.</summary>
+    event EventHandler<int?>? OverlaySelected;
+
+    /// <summary>Raised when a part is dragged to a track and let go, on either track.</summary>
+    event EventHandler<VideoPartMoveModel>? PartMoved;
+
+    /// <summary>Raised for Add video: the presenter asks for a file and puts it on the second track at the playhead.</summary>
+    event EventHandler? AddVideoRequested;
+
     /// <summary>Raised while an edge of a part is dragged, and once more when it's let go.</summary>
     event EventHandler<VideoTrimModel>? TrimRequested;
 
@@ -109,8 +118,11 @@ public interface IVideoEditorView
     /// <summary>The video open, or null for none: the window then says how to open one.</summary>
     void ShowVideo(VideoInfoModel? video);
 
-    /// <summary>The parts kept, in the order they play, and the one selected, if any.</summary>
+    /// <summary>The parts of the first track, in the order they play (blanks too), and the one selected.</summary>
     void ShowSegments(IReadOnlyList<VideoSegmentModel> segments, int? selected);
+
+    /// <summary>The parts of the second track, each at its time, and the one selected, if any.</summary>
+    void ShowOverlays(IReadOnlyList<VideoOverlayModel> overlays, int? selected);
 
     /// <summary>What of the file the parts leave out, where (<see cref="Services.VideoCuts.Gaps"/>), shown on the timeline.</summary>
     void ShowGaps(IReadOnlyList<VideoGapModel> gaps);
@@ -163,14 +175,16 @@ public interface IVideoEditorView
     bool Confirm(string question);
 
     /// <summary>Lets the user draw over a frame with the snip editor's tools.</summary>
-    /// <param name="frame">The frame drawn over, at the video's size, as image file bytes.</param>
+    /// <param name="frame">
+    ///     The frame drawn over, at the video's size, as image file bytes; null over a blank, which is drawn over black.
+    /// </param>
     /// <param name="annotations">What is drawn already, in the video's pixels; empty for a new drawing.</param>
     /// <returns>What is drawn when the user is done; empty when they took it all away.</returns>
     IReadOnlyList<Snipping.Models.AnnotationModel> AskDrawing(
-        byte[] frame,
+        byte[]? frame,
         IReadOnlyList<Snipping.Models.AnnotationModel> annotations);
 
-    /// <returns>The video to open; null when the user cancels.</returns>
+    /// <returns>The video to open, or to add; null when the user cancels.</returns>
     string? AskOpenPath(string folder);
 
     /// <returns>The sound file to add; null when the user cancels.</returns>

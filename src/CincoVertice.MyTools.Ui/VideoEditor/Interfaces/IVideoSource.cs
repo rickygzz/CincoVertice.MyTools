@@ -8,15 +8,28 @@ namespace CincoVertice.MyTools.Ui.VideoEditor.Interfaces;
 /// </summary>
 public interface IVideoSource : IDisposable
 {
-    /// <summary>Opens the file, in place of the one open before.</summary>
+    /// <summary>Opens the file, in place of the one open before, and of the videos added to it.</summary>
     /// <exception cref="VideoException">It isn't a video Windows can play.</exception>
     Task<VideoInfoModel> OpenAsync(string path);
 
-    /// <summary>The frame at this time of the file, at most this large, as image file bytes.</summary>
-    Task<byte[]> FrameAtAsync(TimeSpan time, int maxWidth, int maxHeight);
+    /// <summary>
+    ///     Reads a video to add to the edit (Add video), beside the one opened, which stays: its parts name it as their
+    ///     <see cref="VideoSegmentModel.File"/>.
+    /// </summary>
+    /// <exception cref="VideoException">It isn't a video Windows can play.</exception>
+    Task<VideoInfoModel> AddAsync(string path);
 
-    /// <summary>Small pictures of the frames at these times of the file, this high, in the same order.</summary>
-    Task<IReadOnlyList<byte[]>> FramesAtAsync(IReadOnlyList<TimeSpan> times, int height);
+    /// <summary>
+    ///     The frame at this time of a file, at most this large, as image file bytes: the video opened for a null
+    ///     <paramref name="file"/>, else a video added.
+    /// </summary>
+    Task<byte[]> FrameAtAsync(string? file, TimeSpan time, int maxWidth, int maxHeight);
+
+    /// <summary>
+    ///     Small pictures of the frames at these times of a file (as <see cref="FrameAtAsync"/>), this high, in the same
+    ///     order.
+    /// </summary>
+    Task<IReadOnlyList<byte[]>> FramesAtAsync(string? file, IReadOnlyList<TimeSpan> times, int height);
 
     /// <summary>Starts playing the edit, with its sounds, from this time of the result.</summary>
     /// <param name="maxWidth">The widest the frames are made.</param>
@@ -29,7 +42,8 @@ public interface IVideoSource : IDisposable
     Task<TimeSpan> SoundLengthAsync(string path);
 
     /// <summary>
-    ///     Writes the parts, one after the other, with the drawings over them and the sounds with them
+    ///     Writes the parts of the first track, one after the other (black and silent where blank), the parts of the
+    ///     second track over them where they play, the drawings over both and the sounds with them
     ///     (<see cref="Services.VideoSounds.Kept"/>), as an MP4, or a GIF, which has no sound, for a path ending in .gif.
     /// </summary>
     /// <param name="progress">How far it got, 0 to 100.</param>

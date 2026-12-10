@@ -1167,6 +1167,143 @@ public sealed class VideoEditorPresenterTests
         Assert.Equal("trip.mp4 - Video editor", _view.Title);
     }
 
+    [Fact]
+    public async Task MovePart_ToTheSecondTrack_LeavesABlank_SelectsIt_AndIsOneStepToUndo()
+    {
+        // Arrange: 0-4 and 4-10
+        await OpenTenSeconds();
+        _view.MovePlayhead(S(4));
+        _view.RaiseSplitRequested();
+
+        // Act: the first part up, let go at 5 s
+        _view.MovePart(fromSecondTrack: false, 0, toSecondTrack: true, S(5));
+
+        // Assert: the same length, a blank where it was, and it on the second track, selected
+        Assert.Equal([VideoSegmentModel.Blank(S(4)), Part(4, 10)], _view.Segments);
+        Assert.Equal([new VideoOverlayModel(Part(0, 4), S(5))], _view.Overlays);
+        Assert.Equal(0, _view.SelectedOverlay);
+        Assert.Null(_view.Selected);
+        Assert.Contains("On the second track from 0:05.0 to 0:09.0", _view.Status);
+        Assert.Equal("trip.mp4 * - Video editor", _view.Title);
+
+        _view.RaiseUndoRequested();
+        Assert.Equal([Part(0, 4), Part(4, 10)], _view.Segments);
+        Assert.Empty(_view.Overlays);
+    }
+
+    [Fact]
+    public async Task Frame_IsTheSecondTracksWhereItPlays_AndNothingOverABlank()
+    {
+        // Arrange: 0-4 up to the second track at 6 s
+        await OpenTenSeconds();
+        _view.MovePlayhead(S(4));
+        _view.RaiseSplitRequested();
+        _view.MovePart(fromSecondTrack: false, 0, toSecondTrack: true, S(6));
+
+        // Act & Assert: at 7 s, 1 s into it
+        _view.MovePlayhead(S(7));
+        Assert.Equal(S(1), _source.Frames[^1]);
+
+        // Over the blank: no frame asked, nothing shown
+        int asked = _source.Frames.Count;
+        _view.MovePlayhead(S(2));
+        Assert.Equal(asked, _source.Frames.Count);
+        Assert.Null(_view.Frame);
+    }
+
+    [Fact]
+    public async Task MovePart_BackToTheFirstTrack_FillsTheBlank()
+    {
+        // Arrange: 0-4 up to the second track at 6 s
+        await OpenTenSeconds();
+        _view.MovePlayhead(S(4));
+        _view.RaiseSplitRequested();
+        _view.MovePart(fromSecondTrack: false, 0, toSecondTrack: true, S(6));
+
+        // Act: back down at the start
+        _view.MovePart(fromSecondTrack: true, 0, toSecondTrack: false, S(0));
+
+        // Assert
+        Assert.Equal([Part(0, 4), Part(4, 10)], _view.Segments);
+        Assert.Empty(_view.Overlays);
+        Assert.Equal(0, _view.Selected);
+    }
+
+    [Fact]
+    public async Task AddVideo_PutsItOnTheSecondTrackAtThePlayhead_WithItsFile_AndFramesComeFromIt()
+    {
+        // Arrange
+        await OpenTenSeconds();
+        _view.MovePlayhead(S(2));
+        _view.OpenPath = @"C:\Clips\intro.mp4";
+
+        // Act
+        _view.RaiseAddVideoRequested();
+
+        // Assert: all of its 6 s, from 2 s, so the result is 8 s long
+        VideoOverlayModel added = Assert.Single(_view.Overlays);
+        Assert.Equal(new VideoOverlayModel(new VideoSegmentModel(S(0), S(6)) { File = @"C:\Clips\intro.mp4" }, S(2)), added);
+        Assert.Equal(0, _view.SelectedOverlay);
+        Assert.Equal("trip.mp4 * - Video editor", _view.Title);
+        Assert.True(_view.Commands!.CanAddVideo);
+
+        // The timeline's pictures of it, after the video's (one a second, 8 at least)
+        Assert.Equal(10, _view.Thumbnails.Count(thumbnail => thumbnail.File is null));
+        Assert.Equal(8, _view.Thumbnails.Count(thumbnail => thumbnail.File == @"C:\Clips\intro.mp4"));
+
+        _view.MovePlayhead(S(3));
+        Assert.Equal((@"C:\Clips\intro.mp4", S(1)), (_source.FrameFiles[^1], _source.Frames[^1]));
+
+        // Its end can't be trimmed past its file's 6 s
+        _view.Trim(new VideoTrimModel(0, false, S(9), true) { OnSecondTrack = true });
+        Assert.Equal(S(6), _view.Overlays[0].Part.End);
+    }
+
+    [Fact]
+    public async Task SecondTrack_SplitDeleteAndSpeed_ActOnThePartSelected()
+    {
+        // Arrange: a video added at 0 s, 6 s long, selected
+        await OpenTenSeconds();
+        _view.OpenPath = @"C:\Clips\intro.mp4";
+        _view.RaiseAddVideoRequested();
+
+        // Act & Assert: split at 2 s, the first half twice as fast, then the second half deleted
+        _view.MovePlayhead(S(2));
+        _view.SelectOverlay(0);
+        _view.RaiseSplitRequested();
+        Assert.Equal([S(0), S(2)], _view.Overlays.Select(overlay => overlay.At));
+        Assert.Equal([Part(0, 10)], _view.Segments);
+
+        _view.SelectOverlay(0);
+        _view.ChooseSpeed(2);
+        Assert.Equal(S(1), _view.Overlays[0].Part.Duration);
+        Assert.Equal(2, _view.Commands!.Speed);
+
+        _view.SelectOverlay(1);
+        _view.RaiseDeleteRequested();
+        Assert.Single(_view.Overlays);
+        Assert.Equal([Part(0, 10)], _view.Segments);
+    }
+
+    [Fact]
+    public async Task CutShaded_KeepsTheSecondTracksPartsBetweenTheMarkers()
+    {
+        // Arrange: a video added at 2 s (2-8), the markers at 4 s and 6 s
+        await OpenTenSeconds();
+        _view.MovePlayhead(S(2));
+        _view.OpenPath = @"C:\Clips\intro.mp4";
+        _view.RaiseAddVideoRequested();
+        _view.MoveMarker(isStart: true, S(4));
+        _view.MoveMarker(isStart: false, S(6));
+
+        // Act
+        _view.RaiseCutShadedRequested();
+
+        // Assert: 2-4 of it, from the start
+        Assert.Equal(new VideoOverlayModel(new VideoSegmentModel(S(2), S(4)) { File = @"C:\Clips\intro.mp4" }, S(0)), Assert.Single(_view.Overlays));
+        Assert.Equal([Part(4, 6)], _view.Segments);
+    }
+
     private sealed class FakePlayback(VideoEditModel edit, TimeSpan from) : IVideoPlayback
     {
         public VideoEditModel Edit { get; } = edit;
@@ -1241,14 +1378,26 @@ public sealed class VideoEditorPresenterTests
                 ? Task.FromException<TimeSpan>(new VideoException(problem))
                 : Task.FromResult(TimeSpan.FromSeconds(30));
 
-        public Task<byte[]> FrameAtAsync(TimeSpan time, int maxWidth, int maxHeight)
+        /// <summary>The file each frame in <see cref="Frames"/> was asked of: null for the video opened.</summary>
+        public List<string?> FrameFiles { get; } = [];
+
+        /// <summary>How long a video added is.</summary>
+        public TimeSpan AddedLength { get; set; } = TimeSpan.FromSeconds(6);
+
+        public Task<VideoInfoModel> AddAsync(string path) =>
+            OpenProblem is string problem
+                ? Task.FromException<VideoInfoModel>(new VideoException(problem))
+                : Task.FromResult(new VideoInfoModel(path, AddedLength, 1280, 720, 30));
+
+        public Task<byte[]> FrameAtAsync(string? file, TimeSpan time, int maxWidth, int maxHeight)
         {
             Frames.Add(time);
+            FrameFiles.Add(file);
 
             return Task.FromResult(new byte[] { 1 });
         }
 
-        public Task<IReadOnlyList<byte[]>> FramesAtAsync(IReadOnlyList<TimeSpan> times, int height) =>
+        public Task<IReadOnlyList<byte[]>> FramesAtAsync(string? file, IReadOnlyList<TimeSpan> times, int height) =>
             Task.FromResult<IReadOnlyList<byte[]>>([.. times.Select(_ => new byte[] { 2 })]);
 
         public Task ExportAsync(
@@ -1293,6 +1442,12 @@ public sealed class VideoEditorPresenterTests
         public event EventHandler<int?>? SegmentSelected;
 
         public event EventHandler<VideoTrimModel>? TrimRequested;
+
+        public event EventHandler<int?>? OverlaySelected;
+
+        public event EventHandler<VideoPartMoveModel>? PartMoved;
+
+        public event EventHandler? AddVideoRequested;
 
         public event EventHandler<VideoMarkerDragModel>? MarkerMoved;
 
@@ -1364,6 +1519,10 @@ public sealed class VideoEditorPresenterTests
 
         public IReadOnlyList<VideoGapModel> Gaps { get; private set; } = [];
 
+        public IReadOnlyList<VideoOverlayModel> Overlays { get; private set; } = [];
+
+        public int? SelectedOverlay { get; private set; }
+
         public int? Selected { get; private set; }
 
         public IReadOnlyList<VideoSoundModel> Sounds { get; private set; } = [];
@@ -1378,7 +1537,7 @@ public sealed class VideoEditorPresenterTests
         public Func<IReadOnlyList<AnnotationModel>, IReadOnlyList<AnnotationModel>> DrawingAnswer { get; set; } =
             annotations => [.. annotations, new RectangleAnnotationModel(new Rectangle(10, 10, 100, 50), Color.Red, 4)];
 
-        public List<(byte[] Frame, IReadOnlyList<AnnotationModel> Annotations)> DrawingsAsked { get; } = [];
+        public List<(byte[]? Frame, IReadOnlyList<AnnotationModel> Annotations)> DrawingsAsked { get; } = [];
 
         public string? SoundPath { get; set; } = @"C:\Music\beach.mp3";
 
@@ -1440,6 +1599,13 @@ public sealed class VideoEditorPresenterTests
 
         public void Trim(VideoTrimModel trim) => TrimRequested?.Invoke(this, trim);
 
+        public void SelectOverlay(int? index) => OverlaySelected?.Invoke(this, index);
+
+        public void MovePart(bool fromSecondTrack, int index, bool toSecondTrack, TimeSpan at) =>
+            PartMoved?.Invoke(this, new VideoPartMoveModel(fromSecondTrack, index, toSecondTrack, at));
+
+        public void RaiseAddVideoRequested() => AddVideoRequested?.Invoke(this, EventArgs.Empty);
+
         public void Step(VideoStep step) => StepRequested?.Invoke(this, step);
 
         public void Drop(string path) => FileDropped?.Invoke(this, path);
@@ -1486,6 +1652,12 @@ public sealed class VideoEditorPresenterTests
 
         public void ShowVideo(VideoInfoModel? video) => Video = video;
 
+        public void ShowOverlays(IReadOnlyList<VideoOverlayModel> overlays, int? selected)
+        {
+            Overlays = overlays;
+            SelectedOverlay = selected;
+        }
+
         public void ShowSegments(IReadOnlyList<VideoSegmentModel> segments, int? selected)
         {
             Segments = segments;
@@ -1500,7 +1672,7 @@ public sealed class VideoEditorPresenterTests
             SelectedDrawing = selected;
         }
 
-        public IReadOnlyList<AnnotationModel> AskDrawing(byte[] frame, IReadOnlyList<AnnotationModel> annotations)
+        public IReadOnlyList<AnnotationModel> AskDrawing(byte[]? frame, IReadOnlyList<AnnotationModel> annotations)
         {
             DrawingsAsked.Add((frame, annotations));
 

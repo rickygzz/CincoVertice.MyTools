@@ -1,6 +1,6 @@
 ﻿# Video Editor
 
-A window to cut a video and draw over it: keep the parts you want, take out the rest, speed up the slow parts, add titles and notes, arrows, boxes and blurs, music or a voice, and save the result as a new MP4 or GIF. It suits a screen recording made with **Ctrl+Alt+R** (see [Recording the screen](04-snipping.md#recording-a-video)), where a pause, a wrong click or a long wait should go. Open it from the tray menu, **Video editor**; each time opens another window. It has no hotkey at first: to give it one, add a line to `hotkeys.cfg`, as `OpenVideoEditor = Ctrl+Alt+Shift+V` (see [Hotkeys](02-hotkeys.md)).
+A window to cut a video and draw over it: keep the parts you want, take out the rest, speed up the slow parts, put parts or other videos on a second track, add titles and notes, arrows, boxes and blurs, music or a voice, and save the result as a new MP4 or GIF. It suits a screen recording made with **Ctrl+Alt+R** (see [Recording the screen](04-snipping.md#recording-a-video)), where a pause, a wrong click or a long wait should go. Open it from the tray menu, **Video editor**; each time opens another window. It has no hotkey at first: to give it one, add a line to `hotkeys.cfg`, as `OpenVideoEditor = Ctrl+Alt+Shift+V` (see [Hotkeys](02-hotkeys.md)).
 
 The video you open is never changed: **Save as...** always writes a new file.
 
@@ -12,7 +12,7 @@ The window shows the frame at the playhead, the timeline under it, and the statu
 
 ## The timeline
 
-The timeline shows the parts kept, one after the other, across its whole width, each as a strip of pictures from the video. The ruler above it gives the time, and the red line is the playhead.
+The timeline shows the parts kept, one after the other, across its whole width, each as a strip of pictures from the video. The ruler above it gives the time, and the red line is the playhead. Between the ruler and the parts is the second track (see [Two tracks](#two-tracks)), empty until you put something there.
 
 - **Move the playhead:** click on the timeline, or drag along the ruler (the times above the pictures) to look through the video. **Left** and **Right** move one frame, **Shift+Left** and **Shift+Right** one second, and **Home** and **End** go to the start and the end.
 - **Play:** **Play** (**Space**) plays from the playhead, only the parts kept, and stops at the end; again to pause. It plays smoothly, with the sound: the video's own at its volume and the sounds added, and the drawings over the picture. Clicking on the timeline or stepping while it plays goes on playing from there; a change, such as a split, goes on playing what is made now.
@@ -43,6 +43,17 @@ The part takes its new length on the timeline, with its speed in a label at its 
 
 A part at another speed is saved without sound: the other parts keep theirs. Saving it takes longer than a part at its own speed, since each of its frames is taken from the video one by one.
 
+## Two tracks
+
+The second track, the row between the ruler and the parts, holds parts that play over the first track: where one of its parts plays, you see and hear it instead of the first track. Its parts can be anywhere in time, but never over each other, and they can go past the end of the first track, which makes the video longer.
+
+- **Move a part up:** drag a part of the first track up into the second track, or right-click it and choose **Move to the second track**. It leaves a blank where it was, so the parts after it keep their times: a blank is black and silent, and shows as a dark part named **Blank**. Delete a blank to close the gap, or trim it to make it shorter or longer.
+- **Move it along or back down:** drag a part of the second track left or right to play it at another time; it goes to the nearest time free if another part is there. Drag it down onto the first track, or right-click it and choose **Move to the first track**, to put it back between two parts: dropped on a blank it fills it, as much as it needs; dropped on a part it goes before it, or after it past the part's middle.
+- **Add video...** puts another video file on the second track at the playhead, all of it, with its own pictures on the timeline and its name on its part. Use it for an intro, a clip from another recording, or a close-up. A video of another size is fitted to this one's size when you save. You can then move it down to the first track like any other part.
+- A part of the second track is selected by a click, then split (**S**, at the playhead, while it's selected), trimmed by its edges, sped up (**Speed**) and deleted (**Delete**) as one of the first. Undo takes back every move.
+
+Drawings and sounds keep their times when parts move between the tracks, and play over both.
+
 ## Drawing over the video
 
 Everything the snip editor draws can go over the video: arrows, rectangles, the pens and the highlighter, numbered steps, texts, emoji and blurs (see [Snipping](04-snipping.md)). Titles and notes are drawings too: use the snip editor's **Text** tool.
@@ -68,7 +79,7 @@ As drawings, sounds keep their times in the result: cutting a part doesn't move 
 
 ## Saving
 
-**Save as...** (**Ctrl+S**) asks where to save the parts kept, one after the other at their speeds, with the drawings over them. It suggests the video's name with "(edited)" in its folder; choose **MP4 video** or **GIF animation** as the type. You can't save over the video you're editing.
+**Save as...** (**Ctrl+S**) asks where to save the parts kept, one after the other at their speeds, the second track's parts over them, blanks as black, with the drawings over everything. It suggests the video's name with "(edited)" in its folder; choose **MP4 video** or **GIF animation** as the type. You can't save over the video you're editing.
 
 - **MP4:** H.264, at the video's own size, made with the encoder built into Windows, which uses the graphics card when it can. The video's own sound is kept with its parts (but for parts at another speed), at its volume, with the sounds added over it.
 - **GIF:** saved as an MP4 first, then made a GIF as a recording is, with `GifFramesPerSecond` and `GifMaxWidth` from [recording.cfg](04-snipping.md#recordingcfg). A GIF has no sound.

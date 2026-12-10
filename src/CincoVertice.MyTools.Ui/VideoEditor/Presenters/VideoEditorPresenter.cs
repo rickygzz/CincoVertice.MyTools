@@ -36,7 +36,11 @@ public sealed class VideoEditorPresenter : IDisposable
     private readonly List<VideoThumbnailModel> _thumbnails = [];
 
     private VideoInfoModel? _video;
+
+    // The videos added to the one opened (Add video), by path
+    private readonly Dictionary<string, VideoInfoModel> _added = new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyList<VideoSegmentModel> _segments = [];
+    private IReadOnlyList<VideoOverlayModel> _overlays = [];
     private IReadOnlyList<VideoSoundModel> _sounds = [];
     private IReadOnlyList<VideoDrawingModel> _drawings = [];
     private double _videoVolume = 1;
@@ -44,6 +48,7 @@ public sealed class VideoEditorPresenter : IDisposable
     // What was saved last, or opened: anything else is a change the user is asked about before it's lost
     private VideoEditModel _saved = new([]);
     private int? _selected;
+    private int? _selectedOverlay;
     private int? _selectedSound;
     private int? _selectedDrawing;
     private TimeSpan _playhead;
@@ -60,7 +65,7 @@ public sealed class VideoEditorPresenter : IDisposable
 
     // One frame asked for at a time; the time wanted last is asked for when it comes
     private bool _isReadingFrame;
-    private TimeSpan? _frameWanted;
+    private Shown? _frameWanted;
 
     // Pictures of an older video that come late are dropped
     private int _opened;
@@ -77,10 +82,10 @@ public sealed class VideoEditorPresenter : IDisposable
         _settings = settings;
     }
 
-    private TimeSpan Length => VideoCuts.LengthOf(_segments);
+    private TimeSpan Length => VideoTracks.LengthOf(_segments, _overlays);
 
     private VideoEditModel Edit =>
-        new(_segments) { Sounds = _sounds, Drawings = _drawings, VideoVolume = _videoVolume };
+        new(_segments) { Overlays = _overlays, Sounds = _sounds, Drawings = _drawings, VideoVolume = _videoVolume };
 
     private bool IsChanged => _video is not null && !Edit.IsSameAs(_saved);
 
@@ -98,6 +103,9 @@ public sealed class VideoEditorPresenter : IDisposable
         _view.StepRequested += OnStepRequested;
         _view.SegmentSelected += OnSegmentSelected;
         _view.TrimRequested += OnTrimRequested;
+        _view.OverlaySelected += OnOverlaySelected;
+        _view.PartMoved += OnPartMoved;
+        _view.AddVideoRequested += OnAddVideoRequested;
         _view.MarkerMoved += OnMarkerMoved;
         _view.SplitAtMarkerRequested += OnSplitAtMarkerRequested;
         _view.CutShadedRequested += OnCutShadedRequested;
@@ -126,6 +134,7 @@ public sealed class VideoEditorPresenter : IDisposable
 
         _view.ShowVideo(null);
         _view.ShowSegments(_segments, null);
+        _view.ShowOverlays(_overlays, null);
         _view.ShowPlaying(false);
         _view.ShowSounds(_sounds, null);
         _view.ShowDrawings(_drawings, null);
@@ -161,6 +170,8 @@ public sealed class VideoEditorPresenter : IDisposable
         _openFolder = Path.GetDirectoryName(path) ?? string.Empty;
         SaveFolders(openFolder: _openFolder);
         _segments = VideoCuts.Whole(video.Duration);
+        _overlays = [];
+        _added.Clear();
         _sounds = [];
         _drawings = [];
         _videoVolume = 1;
@@ -168,6 +179,7 @@ public sealed class VideoEditorPresenter : IDisposable
         _undo.Clear();
         _redo.Clear();
         _selected = null;
+        _selectedOverlay = null;
         _selectedSound = null;
         _selectedDrawing = null;
         _playhead = TimeSpan.Zero;
@@ -178,7 +190,7 @@ public sealed class VideoEditorPresenter : IDisposable
         _view.ShowThumbnails([]);
         ShowEdit();
         ShowAll();
-        await ReadThumbnailsAsync(opened, video);
+        await ReadThumbnailsAsync(opened, video, file: null);
     }
 
     public void Dispose()
@@ -197,7 +209,8 @@ public sealed class VideoEditorPresenter : IDisposable
         return [.. Enumerable.Range(0, count).Select(index => TimeSpan.FromTicks(duration.Ticks * (2 * index + 1) / (2 * count)))];
     }
 
-    private async Task ReadThumbnailsAsync(int opened, VideoInfoModel video)
+    // The pictures of the video opened (file null) or of a file added, after those read already
+    private async Task ReadThumbnailsAsync(int opened, VideoInfoModel video, string? file)
     {
         IReadOnlyList<TimeSpan> times = ThumbnailTimes(video.Duration);
 
@@ -208,7 +221,7 @@ public sealed class VideoEditorPresenter : IDisposable
 
             try
             {
-                images = await _source.FramesAtAsync(batch, ThumbnailHeight);
+                images = await _source.FramesAtAsync(file, batch, ThumbnailHeight);
             }
             catch (VideoException)
             {
@@ -221,7 +234,7 @@ public sealed class VideoEditorPresenter : IDisposable
                 return;
             }
 
-            _thumbnails.AddRange(batch.Zip(images, (time, image) => new VideoThumbnailModel(time, image)));
+            _thumbnails.AddRange(batch.Zip(images, (time, image) => new VideoThumbnailModel(time, image, file)));
             _view.ShowThumbnails([.. _thumbnails]);
         }
     }
@@ -283,9 +296,121 @@ public sealed class VideoEditorPresenter : IDisposable
         });
     }
 
+    // How long a part's file is: the video opened, a video added, or, for a blank, as long as it may grow
+    private TimeSpan FileLengthOf(VideoSegmentModel part) =>
+        part.IsBlank ? TimeSpan.FromHours(10)
+        : part.File is string file && _added.TryGetValue(file, out VideoInfoModel? added) ? added.Duration
+        : _video?.Duration ?? part.End;
+
+    // A part of the second track selected, and nothing else; the index is in the list about to be committed, if one
+    private void SelectOverlay(int? index)
+    {
+        _selectedOverlay = index >= 0 ? index : null;
+
+        if (_selectedOverlay is not null)
+        {
+            _selected = null;
+            _selectedSound = null;
+            _selectedDrawing = null;
+        }
+    }
+
+    private void OnOverlaySelected(object? sender, int? index)
+    {
+        SelectOverlay(index < _overlays.Count ? index : null);
+        ShowEdit();
+        ShowAll();
+    }
+
+    // A part let go on a track: moved there, or along the second track; one step to undo
+    private void OnPartMoved(object? sender, VideoPartMoveModel move)
+    {
+        if (_video is null || IsExporting
+            || move.Index < 0 || move.Index >= (move.FromSecondTrack ? _overlays.Count : _segments.Count))
+        {
+            return;
+        }
+
+        TimeSpan at = move.At < TimeSpan.Zero ? TimeSpan.Zero : move.At;
+
+        if (!move.FromSecondTrack && move.ToSecondTrack)
+        {
+            (IReadOnlyList<VideoSegmentModel> segments, IReadOnlyList<VideoOverlayModel> overlays, int index) =
+                VideoTracks.ToSecondTrack(_segments, _overlays, move.Index, at);
+
+            if (index >= 0)
+            {
+                SelectOverlay(index);
+                Commit(Edit with { Segments = segments, Overlays = overlays });
+            }
+        }
+        else if (move.FromSecondTrack && !move.ToSecondTrack)
+        {
+            (IReadOnlyList<VideoSegmentModel> segments, IReadOnlyList<VideoOverlayModel> overlays, int index) =
+                VideoTracks.ToFirstTrack(_segments, _overlays, move.Index, at);
+            _selectedOverlay = null;
+            _selected = index;
+            _selectedSound = null;
+            _selectedDrawing = null;
+            Commit(Edit with { Segments = segments, Overlays = overlays });
+        }
+        else if (move.FromSecondTrack)
+        {
+            (IReadOnlyList<VideoOverlayModel> overlays, int index) = VideoTracks.Moved(_overlays, move.Index, at);
+            SelectOverlay(index);
+            Commit(Edit with { Overlays = overlays });
+        }
+    }
+
+    private async void OnAddVideoRequested(object? sender, EventArgs e)
+    {
+        if (_video is null || IsExporting)
+        {
+            return;
+        }
+
+        StopPlaying();
+        ReadFolders();
+
+        if (_view.AskOpenPath(_openFolder) is not string path)
+        {
+            return;
+        }
+
+        VideoInfoModel added;
+
+        try
+        {
+            added = await _source.AddAsync(path);
+        }
+        catch (VideoException ex)
+        {
+            _view.ShowProblem($"{Path.GetFileName(path)} can't be added: {ex.Message}");
+
+            return;
+        }
+
+        _openFolder = Path.GetDirectoryName(path) ?? string.Empty;
+        SaveFolders(openFolder: _openFolder);
+        bool isNew = !_added.ContainsKey(added.Path);
+        _added[added.Path] = added;
+
+        // On the second track at the playhead, or the nearest time free there, selected
+        var part = new VideoSegmentModel(TimeSpan.Zero, added.Duration) { File = added.Path };
+        (IReadOnlyList<VideoOverlayModel> overlays, int index) = VideoTracks.Added(_overlays, part, _playhead);
+        SelectOverlay(index);
+        Commit(Edit with { Overlays = overlays });
+
+        if (isNew)
+        {
+            await ReadThumbnailsAsync(_opened, added, added.Path);
+        }
+    }
+
     private void OnSegmentSelected(object? sender, int? index)
     {
         _selected = index is int chosen && chosen >= 0 && chosen < _segments.Count ? chosen : null;
+        _selectedOverlay = null;
         _selectedSound = null;
         _selectedDrawing = null;
         ShowEdit();
@@ -300,9 +425,27 @@ public sealed class VideoEditorPresenter : IDisposable
         }
 
         _beforeDrag ??= Edit;
-        _segments = VideoCuts.Trimmed(_segments, trim.Index, trim.IsStart, trim.SourceTime, _video.Duration);
 
-        if (trim.Index >= 0 && trim.Index < _segments.Count)
+        if (trim.OnSecondTrack)
+        {
+            if (trim.Index >= 0 && trim.Index < _overlays.Count)
+            {
+                VideoSegmentModel part = _overlays[trim.Index].Part;
+                _overlays = VideoTracks.Trimmed(_overlays, trim.Index, trim.IsStart, trim.SourceTime, FileLengthOf(part));
+                VideoOverlayModel trimmed = _overlays[trim.Index];
+                _playhead = trim.IsStart ? trimmed.At : trimmed.End;
+                SelectOverlay(trim.Index);
+            }
+        }
+        else
+        {
+            VideoSegmentModel? part = trim.Index >= 0 && trim.Index < _segments.Count ? _segments[trim.Index] : null;
+            _segments = part is null
+                ? _segments
+                : VideoCuts.Trimmed(_segments, trim.Index, trim.IsStart, trim.SourceTime, FileLengthOf(part));
+        }
+
+        if (!trim.OnSecondTrack && trim.Index >= 0 && trim.Index < _segments.Count)
         {
             // The playhead on the edge dragged, so the frame shown is the one the part starts or ends with
             VideoSegmentModel segment = _segments[trim.Index];
@@ -310,6 +453,7 @@ public sealed class VideoEditorPresenter : IDisposable
                 ? VideoCuts.StartOf(_segments, trim.Index)
                 : VideoCuts.StartOf(_segments, trim.Index) + segment.Duration;
             _selected = trim.Index;
+            _selectedOverlay = null;
             _selectedSound = null;
             _selectedDrawing = null;
         }
@@ -345,6 +489,7 @@ public sealed class VideoEditorPresenter : IDisposable
         if (_video is not null && !IsExporting && VideoCuts.CanSplit(_segments, time))
         {
             _selected = null;
+            _selectedOverlay = null;
             Commit(Edit with { Segments = VideoCuts.Split(_segments, time) });
         }
     }
@@ -433,6 +578,7 @@ public sealed class VideoEditorPresenter : IDisposable
 
         // The section selected, so Delete or Speed takes it
         _selected = VideoCuts.At(split, _markers.Start).Index;
+        _selectedOverlay = null;
         _selectedSound = null;
         _selectedDrawing = null;
         Commit(Edit with { Segments = split });
@@ -456,7 +602,12 @@ public sealed class VideoEditorPresenter : IDisposable
 
         TimeSpan playhead = _playhead - _markers.Start;
         _selected = null;
-        Commit(Edit with { Segments = VideoCuts.Between(_segments, _markers.Start, _markers.End) });
+        _selectedOverlay = null;
+        Commit(Edit with
+        {
+            Segments = VideoCuts.Between(_segments, _markers.Start, _markers.End),
+            Overlays = VideoTracks.Between(_overlays, _markers.Start, _markers.End),
+        });
         MoveTo(playhead);
     }
 
@@ -472,6 +623,13 @@ public sealed class VideoEditorPresenter : IDisposable
 
     private void OnSpeedRequested(object? sender, double speed)
     {
+        if (_video is not null && !IsExporting && _selectedOverlay is int overlay)
+        {
+            Commit(Edit with { Overlays = VideoTracks.WithSpeed(_overlays, overlay, speed) });
+
+            return;
+        }
+
         if (_video is null || IsExporting || SpeedTarget() is not int index)
         {
             return;
@@ -521,6 +679,7 @@ public sealed class VideoEditorPresenter : IDisposable
         _soundFolder = Path.GetDirectoryName(path) ?? string.Empty;
         SaveFolders(soundFolder: _soundFolder);
         _selected = null;
+        _selectedOverlay = null;
         _selectedSound = _sounds.Count;
         _selectedDrawing = null;
         Commit(Edit with { Sounds = [.. _sounds, VideoSounds.New(path, fileLength, _playhead, Length)] });
@@ -533,6 +692,7 @@ public sealed class VideoEditorPresenter : IDisposable
         if (_selectedSound is not null)
         {
             _selected = null;
+            _selectedOverlay = null;
             _selectedDrawing = null;
         }
 
@@ -556,6 +716,7 @@ public sealed class VideoEditorPresenter : IDisposable
         }
 
         _selected = null;
+        _selectedOverlay = null;
         _selectedSound = null;
         _selectedDrawing = _drawings.Count;
         Commit(Edit with { Drawings = [.. _drawings, VideoDrawings.New(annotations, playhead, Length)] });
@@ -623,11 +784,15 @@ public sealed class VideoEditorPresenter : IDisposable
         }
 
         int opened = _opened;
-        byte[] frame;
+        byte[]? frame = null;
 
         try
         {
-            frame = await _source.FrameAtAsync(FrameTimeAt(time), video.Width, video.Height);
+            // Over a blank, the form gives a black frame
+            if (ShownAt(time) is { Time: TimeSpan at } shown)
+            {
+                frame = await _source.FrameAtAsync(shown.File, at, video.Width, video.Height);
+            }
         }
         catch (VideoException ex)
         {
@@ -648,6 +813,7 @@ public sealed class VideoEditorPresenter : IDisposable
         if (index is not null)
         {
             _selected = null;
+            _selectedOverlay = null;
             _selectedSound = null;
         }
     }
@@ -665,6 +831,7 @@ public sealed class VideoEditorPresenter : IDisposable
         _beforeDrag ??= Edit;
         _sounds = [.. _sounds.Select((other, at) => at == drag.Index ? VideoSounds.Fitted(drag.Sound, drag.Edge, Length) : other)];
         _selected = null;
+        _selectedOverlay = null;
         _selectedSound = drag.Index;
         _selectedDrawing = null;
         EndDrag(drag.IsDone);
@@ -685,11 +852,28 @@ public sealed class VideoEditorPresenter : IDisposable
             : Edit with { VideoVolume = volume });
     }
 
+    // The part of the second track selected, when the playhead is on it; else the first track's at the playhead
+    private bool SplitsSecondTrack =>
+        _selectedOverlay is int overlay && VideoTracks.CanSplit(_overlays, overlay, _playhead);
+
+    private bool CanSplit =>
+        _video is not null && !IsExporting && (SplitsSecondTrack || VideoCuts.CanSplit(_segments, _playhead));
+
     private void OnSplitRequested(object? sender, EventArgs e)
     {
-        if (_video is not null && !IsExporting && VideoCuts.CanSplit(_segments, _playhead))
+        if (!CanSplit)
+        {
+            return;
+        }
+
+        if (SplitsSecondTrack)
+        {
+            Commit(Edit with { Overlays = VideoTracks.Split(_overlays, _selectedOverlay!.Value, _playhead) });
+        }
+        else
         {
             _selected = null;
+            _selectedOverlay = null;
             Commit(Edit with { Segments = VideoCuts.Split(_segments, _playhead) });
         }
     }
@@ -701,7 +885,8 @@ public sealed class VideoEditorPresenter : IDisposable
             return;
         }
 
-        // The drawing or the sound selected, else the part selected, else the part at the playhead
+        // The drawing, the sound or the part of the second track selected, else the part selected, else the part at the
+        // playhead
         if (_selectedDrawing is int drawing)
         {
             _selectedDrawing = null;
@@ -719,6 +904,14 @@ public sealed class VideoEditorPresenter : IDisposable
             return;
         }
 
+        if (_selectedOverlay is int overlay)
+        {
+            _selectedOverlay = null;
+            Commit(Edit with { Overlays = VideoTracks.Delete(_overlays, overlay) });
+
+            return;
+        }
+
         if (_segments.Count < 2)
         {
             return;
@@ -732,7 +925,7 @@ public sealed class VideoEditorPresenter : IDisposable
         TimeSpan gone = _segments[index].Duration;
         TimeSpan Kept(TimeSpan time) => time <= from ? time : time >= from + gone ? time - gone : from;
         _markers = new VideoMarkersModel(Kept(_markers.Start), Kept(_markers.End));
-        _markedLength = VideoCuts.LengthOf(kept);
+        _markedLength = VideoTracks.LengthOf(kept, _overlays);
 
         if (_markers.End - _markers.Start < VideoCuts.MinLength)
         {
@@ -742,6 +935,7 @@ public sealed class VideoEditorPresenter : IDisposable
         _view.ShowMarkers(_markers);
 
         _selected = null;
+        _selectedOverlay = null;
         Commit(Edit with { Segments = kept });
         MoveTo(VideoCuts.StartOf(_segments, Math.Min(index, _segments.Count - 1)));
     }
@@ -955,6 +1149,7 @@ public sealed class VideoEditorPresenter : IDisposable
     {
         Apply(edit);
         _selected = null;
+        _selectedOverlay = null;
         _selectedSound = null;
         _selectedDrawing = null;
         AfterChange();
@@ -963,6 +1158,7 @@ public sealed class VideoEditorPresenter : IDisposable
     private void Apply(VideoEditModel edit)
     {
         _segments = edit.Segments;
+        _overlays = edit.Overlays;
         _sounds = edit.Sounds;
         _drawings = edit.Drawings;
         _videoVolume = edit.VideoVolume;
@@ -994,6 +1190,7 @@ public sealed class VideoEditorPresenter : IDisposable
         }
 
         _view.ShowSegments(_segments, _selected);
+        _view.ShowOverlays(_overlays, _selectedOverlay);
         _view.ShowGaps(_video is null ? [] : VideoCuts.Gaps(_segments, _video.Duration));
         _view.ShowSounds(_sounds, _selectedSound);
         _view.ShowDrawings(_drawings, _selectedDrawing);
@@ -1053,20 +1250,24 @@ public sealed class VideoEditorPresenter : IDisposable
         _view.ShowPlayhead(_playhead);
         _view.ShowCommands(new VideoCommandsModel(
             CanPlay: _video is not null && !IsExporting,
-            CanSplit: _video is not null && !IsExporting && VideoCuts.CanSplit(_segments, _playhead),
+            CanSplit: CanSplit,
             CanDelete: _video is not null && !IsExporting
-                && (_selectedSound is not null || _selectedDrawing is not null
+                && (_selectedSound is not null || _selectedDrawing is not null || _selectedOverlay is not null
                     || _segments.Count > 1),
             CanUndo: !IsExporting && _undo.Count > 0,
             CanRedo: !IsExporting && _redo.Count > 0,
             CanExport: _video is not null && !IsExporting,
-            Speed: !IsExporting && SpeedTarget() is int index ? _segments[index].Speed : null,
+            Speed: IsExporting ? null
+                : _selectedOverlay is int overlay ? _overlays[overlay].Part.Speed
+                : SpeedTarget() is int index && !_segments[index].IsBlank ? _segments[index].Speed
+                : null,
             CanAddSound: _video is not null && !IsExporting,
             Volume: _video is null || IsExporting ? null
                 : _selectedSound is int sound ? _sounds[sound].Volume
                 : _videoVolume,
             IsSoundVolume: _selectedSound is not null,
-            CanAddDrawing: _video is not null && !IsExporting));
+            CanAddDrawing: _video is not null && !IsExporting,
+            CanAddVideo: _video is not null && !IsExporting));
         _view.ShowStatus(Status());
 
         // While playing, the frames come from the player
@@ -1081,8 +1282,21 @@ public sealed class VideoEditorPresenter : IDisposable
     private string PartInFile(int index)
     {
         VideoSegmentModel segment = _segments[index];
-        TimeSpan before = segment.Start - (index > 0 ? _segments[index - 1].End : TimeSpan.Zero);
-        TimeSpan after = (index < _segments.Count - 1 ? _segments[index + 1].Start : _video!.Duration) - segment.End;
+
+        if (segment.IsBlank)
+        {
+            return $"This blank plays {VideoCuts.FormatLength(segment.Duration)} of black (Delete closes it)";
+        }
+
+        // What is left out between it and a part beside it of the same file; at the ends, of the video opened
+        VideoSegmentModel? previous = index > 0 ? _segments[index - 1] : null;
+        VideoSegmentModel? next = index < _segments.Count - 1 ? _segments[index + 1] : null;
+        TimeSpan before = previous is null ? (segment.File is null ? segment.Start : TimeSpan.Zero)
+            : previous.IsSameFileAs(segment) ? segment.Start - previous.End
+            : TimeSpan.Zero;
+        TimeSpan after = next is null ? (segment.File is null ? FileLengthOf(segment) - segment.End : TimeSpan.Zero)
+            : next.IsSameFileAs(segment) ? next.Start - segment.End
+            : TimeSpan.Zero;
         var left = new List<string>();
 
         if (before >= TimeSpan.FromMilliseconds(10))
@@ -1096,9 +1310,12 @@ public sealed class VideoEditorPresenter : IDisposable
         }
 
         return $"This part plays {VideoCuts.FormatLength(segment.Duration)}, from {VideoCuts.FormatPrecise(segment.Start)}"
-            + $" to {VideoCuts.FormatPrecise(segment.End)} of the file"
+            + $" to {VideoCuts.FormatPrecise(segment.End)} of {FileNameOf(segment)}"
             + (left.Count > 0 ? ", " + string.Join(" and ", left) : "");
     }
+
+    private static string FileNameOf(VideoSegmentModel part) =>
+        part.File is string file ? Path.GetFileName(file) : "the file";
 
     private int? SpeedTarget() =>
         _video is null || _segments.Count == 0 ? null : _selected ?? VideoCuts.At(_segments, _playhead).Index;
@@ -1131,7 +1348,15 @@ public sealed class VideoEditorPresenter : IDisposable
             status += $"   {PartInFile(kept)}";
         }
 
-        if (SpeedTarget() is int part && _segments[part].Speed != 1)
+        if (_selectedOverlay is int overlay && overlay < _overlays.Count)
+        {
+            VideoOverlayModel shown = _overlays[overlay];
+            status += $"   On the second track from {VideoCuts.Format(shown.At)} to {VideoCuts.Format(shown.End)}:"
+                + $" {VideoCuts.FormatPrecise(shown.Part.Start)} to {VideoCuts.FormatPrecise(shown.Part.End)} of"
+                + $" {FileNameOf(shown.Part)}{(shown.Part.Speed != 1 ? $" at {VideoCuts.FormatSpeed(shown.Part.Speed)}" : string.Empty)}";
+        }
+
+        if (_selectedOverlay is null && SpeedTarget() is int part && _segments[part].Speed != 1)
         {
             status += $"   This part plays at {VideoCuts.FormatSpeed(_segments[part].Speed)}";
         }
@@ -1157,17 +1382,12 @@ public sealed class VideoEditorPresenter : IDisposable
         return status;
     }
 
-    // The time in the file of the frame shown at this time of the result
-    private TimeSpan FrameTimeAt(TimeSpan output)
-    {
-        (int index, TimeSpan source) = VideoCuts.At(_segments, output);
-
-        // The end of a part is past its last frame: that frame, then
-        VideoSegmentModel segment = _segments[index];
-        TimeSpan last = segment.End - TimeSpan.FromMilliseconds(1);
-
-        return source > last ? (last > segment.Start ? last : segment.Start) : source;
-    }
+    // The file and the time in it of the frame shown at this time of the result: the second track's part playing then,
+    // else the first's; no time for a blank, which is black
+    private Shown ShownAt(TimeSpan output) =>
+        VideoTracks.ShownAt(_segments, _overlays, output) is (VideoSegmentModel part, TimeSpan source)
+            ? new Shown(part.File, source)
+            : new Shown(null, null);
 
     private async void ShowFrame()
     {
@@ -1178,7 +1398,7 @@ public sealed class VideoEditorPresenter : IDisposable
             return;
         }
 
-        _frameWanted = FrameTimeAt(_playhead);
+        _frameWanted = ShownAt(_playhead);
 
         if (_isReadingFrame)
         {
@@ -1189,16 +1409,19 @@ public sealed class VideoEditorPresenter : IDisposable
 
         try
         {
-            while (_frameWanted is TimeSpan wanted)
+            while (_frameWanted is Shown wanted)
             {
                 _frameWanted = null;
                 int opened = _opened;
                 (int width, int height) = FrameSize(_video);
-                byte[] image;
+                byte[]? image = null;
 
                 try
                 {
-                    image = await _source.FrameAtAsync(wanted, width, height);
+                    if (wanted.Time is TimeSpan time)
+                    {
+                        image = await _source.FrameAtAsync(wanted.File, time, width, height);
+                    }
                 }
                 catch (VideoException)
                 {
@@ -1223,6 +1446,9 @@ public sealed class VideoEditorPresenter : IDisposable
 
         return (Math.Max(1, (int)(video.Width * scale)), Math.Max(1, (int)(video.Height * scale)));
     }
+
+    // A frame of a file at a time; no time for nothing shown (black)
+    private sealed record Shown(string? File, TimeSpan? Time);
 
     // Straight to the view: the source reports on the thread that started the save
     private sealed class Reporter(IVideoEditorView view) : IProgress<double>

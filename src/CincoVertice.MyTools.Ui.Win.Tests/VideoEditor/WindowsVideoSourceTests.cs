@@ -45,9 +45,9 @@ public sealed class WindowsVideoSourceTests : IDisposable
 
         // Act
         VideoInfoModel video = await source.OpenAsync(Input);
-        using Bitmap red = ImageOf(await source.FrameAtAsync(TimeSpan.FromSeconds(1), 320, 240));
-        using Bitmap blue = ImageOf(await source.FrameAtAsync(TimeSpan.FromSeconds(5), 320, 240));
-        IReadOnlyList<byte[]> pictures = await source.FramesAtAsync([TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(3)], 60);
+        using Bitmap red = ImageOf(await source.FrameAtAsync(null, TimeSpan.FromSeconds(1), 320, 240));
+        using Bitmap blue = ImageOf(await source.FrameAtAsync(null, TimeSpan.FromSeconds(5), 320, 240));
+        IReadOnlyList<byte[]> pictures = await source.FramesAtAsync(null, [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(3)], 60);
 
         // Assert
         Assert.InRange(video.Duration.TotalSeconds, 5.9, 6.1);
@@ -70,8 +70,8 @@ public sealed class WindowsVideoSourceTests : IDisposable
         VideoInfoModel video = await source.OpenAsync(Input);
 
         // Act
-        IReadOnlyList<byte[]> pictures = await source.FramesAtAsync([video.Duration + TimeSpan.FromSeconds(30)], 60);
-        using Bitmap last = ImageOf(await source.FrameAtAsync(video.Duration + TimeSpan.FromSeconds(30), 320, 240));
+        IReadOnlyList<byte[]> pictures = await source.FramesAtAsync(null, [video.Duration + TimeSpan.FromSeconds(30)], 60);
+        using Bitmap last = ImageOf(await source.FrameAtAsync(null, video.Duration + TimeSpan.FromSeconds(30), 320, 240));
 
         // Assert: the last color, blue
         using Bitmap small = ImageOf(pictures.Single());
@@ -112,8 +112,8 @@ public sealed class WindowsVideoSourceTests : IDisposable
         using var cut = new WindowsVideoSource(() => RecordingSettingsModel.Default);
         VideoInfoModel video = await cut.OpenAsync(output);
         Assert.InRange(video.Duration.TotalSeconds, 3.8, 4.2);
-        using Bitmap first = ImageOf(await cut.FrameAtAsync(TimeSpan.FromSeconds(1), 320, 240));
-        using Bitmap second = ImageOf(await cut.FrameAtAsync(TimeSpan.FromSeconds(3), 320, 240));
+        using Bitmap first = ImageOf(await cut.FrameAtAsync(null, TimeSpan.FromSeconds(1), 320, 240));
+        using Bitmap second = ImageOf(await cut.FrameAtAsync(null, TimeSpan.FromSeconds(3), 320, 240));
         AssertNear(Color.Red, first.GetPixel(160, 120));
         AssertNear(Color.Blue, second.GetPixel(160, 120));
         Assert.Empty(Directory.GetFiles(_folder, "*.tmp"));
@@ -384,10 +384,10 @@ public sealed class WindowsVideoSourceTests : IDisposable
         // Assert: white on the box's edge while it shows; the blur as green as around it
         using var saved = new WindowsVideoSource(() => RecordingSettingsModel.Default);
         await saved.OpenAsync(output);
-        using Bitmap before = ImageOf(await saved.FrameAtAsync(S(0.2), 320, 240));
-        using Bitmap during = ImageOf(await saved.FrameAtAsync(S(1), 320, 240));
-        using Bitmap after = ImageOf(await saved.FrameAtAsync(S(1.8), 320, 240));
-        using Bitmap blurred = ImageOf(await saved.FrameAtAsync(S(3), 320, 240));
+        using Bitmap before = ImageOf(await saved.FrameAtAsync(null, S(0.2), 320, 240));
+        using Bitmap during = ImageOf(await saved.FrameAtAsync(null, S(1), 320, 240));
+        using Bitmap after = ImageOf(await saved.FrameAtAsync(null, S(1.8), 320, 240));
+        using Bitmap blurred = ImageOf(await saved.FrameAtAsync(null, S(3), 320, 240));
         AssertNear(Color.Red, before.GetPixel(48, 100));
         AssertNear(Color.White, during.GetPixel(48, 100));
         AssertNear(Color.Red, during.GetPixel(160, 120));
@@ -496,6 +496,99 @@ public sealed class WindowsVideoSourceTests : IDisposable
         Assert.Empty(Directory.GetFiles(_folder, "*.tmp"));
     }
 
+    [Fact]
+    public async Task Export_WithASecondTrack_ShowsItsPartsOverTheFirst_BlackForBlanks_FromAnotherFileOfAnotherSize()
+    {
+        // Arrange: red, a blank, blue on the first track (6 s); a yellow file of another size on the second, at 2.5 s
+        // for 1 s, and at twice its speed past the first track's end, from 6.5 s to 7.5 s
+        await WriteColorsAsync(Input);
+        string yellow = Path.Combine(_folder, "yellow.mp4");
+        await WriteColorAsync(yellow, Windows.UI.Color.FromArgb(255, 255, 255, 0), S(2), 640, 360);
+        using var source = new WindowsVideoSource(() => RecordingSettingsModel.Default);
+        await source.OpenAsync(Input);
+        await source.AddAsync(yellow);
+        string output = Path.Combine(_folder, "tracks.mp4");
+        var edit = new VideoEditModel([new(S(0), S(2)), VideoSegmentModel.Blank(S(2)), new(S(4), S(6))])
+        {
+            Overlays =
+            [
+                new VideoOverlayModel(new VideoSegmentModel(S(0), S(1)) { File = yellow }, S(2.5)),
+                new VideoOverlayModel(new VideoSegmentModel(S(0), S(2), 2) { File = yellow }, S(6.5)),
+            ],
+        };
+
+        // Act
+        await source.ExportAsync(edit, output, new Progress([]), TestContext.Current.CancellationToken);
+
+        // Assert
+        using var saved = new WindowsVideoSource(() => RecordingSettingsModel.Default);
+        VideoInfoModel video = await saved.OpenAsync(output);
+        Assert.InRange(video.Duration.TotalSeconds, 7.3, 7.7);
+        Assert.Equal((320, 240), (video.Width, video.Height));
+        AssertNear(Color.Red, await PixelAtAsync(saved, S(1)));
+        AssertNear(Color.Black, await PixelAtAsync(saved, S(2.2)));
+        AssertNear(Color.Yellow, await PixelAtAsync(saved, S(3)));
+        AssertNear(Color.Black, await PixelAtAsync(saved, S(3.8)));
+        AssertNear(Color.Blue, await PixelAtAsync(saved, S(5)));
+        AssertNear(Color.Black, await PixelAtAsync(saved, S(6.2)));
+        AssertNear(Color.Yellow, await PixelAtAsync(saved, S(7)));
+    }
+
+    [Fact]
+    public async Task Play_WithASecondTrack_ShowsItsPart_OverAndPastTheFirst()
+    {
+        // Arrange: the red on the first track, 2 s of yellow on the second from 1 s: red, then yellow to 3 s
+        await WriteColorsAsync(Input);
+        string yellow = Path.Combine(_folder, "yellow.mp4");
+        await WriteColorAsync(yellow, Windows.UI.Color.FromArgb(255, 255, 255, 0), S(2), 320, 240);
+        using var source = new WindowsVideoSource(() => RecordingSettingsModel.Default);
+        await source.OpenAsync(Input);
+        await source.AddAsync(yellow);
+        var edit = new VideoEditModel([new(S(0), S(2))])
+        {
+            Overlays = [new VideoOverlayModel(new VideoSegmentModel(S(0), S(2)) { File = yellow }, S(1))],
+        };
+        var seen = new List<(double Position, Color Color)>();
+
+        // Act
+        using IVideoPlayback playback = source.Play(edit, S(0), 160, 120);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+
+        while (!playback.IsEnded && clock.Elapsed < TimeSpan.FromSeconds(15))
+        {
+            await Task.Delay(15, TestContext.Current.CancellationToken);
+            TimeSpan position = playback.Position;
+
+            if (playback.TakeFrame() is VideoFrameModel frame)
+            {
+                int middle = (frame.Height / 2 * frame.Width + frame.Width / 2) * 4;
+                seen.Add((position.TotalSeconds, Color.FromArgb(frame.Pixels[middle + 2], frame.Pixels[middle + 1], frame.Pixels[middle])));
+            }
+        }
+
+        // Assert
+        Assert.Null(playback.Problem);
+        Assert.True(playback.IsEnded);
+        Assert.Equal(S(3), playback.Position);
+        Assert.All(seen.Where(frame => frame.Position is > 0.2 and < 0.8), frame => AssertNear(Color.Red, frame.Color));
+        Assert.All(seen.Where(frame => frame.Position is > 1.3 and < 2.8), frame => AssertNear(Color.Yellow, frame.Color));
+        Assert.Contains(seen, frame => frame.Position > 2.2);
+    }
+
+    // One color, this long and this large, encoded as an MP4 by Windows
+    private static async Task WriteColorAsync(string path, Windows.UI.Color color, TimeSpan length, int width, int height)
+    {
+        var composition = new MediaComposition();
+        composition.Clips.Add(MediaClip.CreateFromColor(color, length));
+        File.Create(path).Dispose();
+        StorageFile file = await StorageFile.GetFileFromPathAsync(path);
+        MediaEncodingProfile profile = MediaEncodingProfile.CreateMp4(VideoEncodingQuality.Vga);
+        profile.Audio = null;
+        profile.Video.Width = (uint)width;
+        profile.Video.Height = (uint)height;
+        await composition.RenderToFileAsync(file, MediaTrimmingPreference.Precise, profile);
+    }
+
     // Three colored clips, encoded as an MP4 by Windows
     private static async Task WriteColorsAsync(string path)
     {
@@ -602,7 +695,7 @@ public sealed class WindowsVideoSourceTests : IDisposable
 
     private static async Task<Color> PixelAtAsync(WindowsVideoSource source, TimeSpan time)
     {
-        using Bitmap frame = ImageOf(await source.FrameAtAsync(time, 320, 240));
+        using Bitmap frame = ImageOf(await source.FrameAtAsync(null, time, 320, 240));
 
         return frame.GetPixel(160, 120);
     }

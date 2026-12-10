@@ -39,6 +39,27 @@ public sealed class VideoCutsTests
         Assert.Empty(VideoCuts.Gaps([Part(0, 10)], S(10)));
     }
 
+    [Fact]
+    public void Gaps_AreToldBetweenPartsOfTheSameFile_NotAcrossABlankOrAnotherFile()
+    {
+        // 0-4, a blank, 6-8, then 9-10 of another file: nothing across the blank or the other file
+        IReadOnlyList<VideoSegmentModel> parts =
+            [Part(0, 4), VideoSegmentModel.Blank(S(2)), Part(6, 8), Part(9, 10) with { File = "other.mp4" }];
+        Assert.Empty(VideoCuts.Gaps(parts, S(10)));
+
+        // The opened video's end after the last part, only when that part is of it
+        Assert.Equal([new VideoGapModel(S(4), S(6))], VideoCuts.Gaps([Part(0, 4)], S(10)));
+        Assert.Empty(VideoCuts.Gaps([Part(0, 4) with { File = "other.mp4" }], S(10)));
+    }
+
+    [Fact]
+    public void WithSpeed_ABlank_HasNone()
+    {
+        IReadOnlyList<VideoSegmentModel> parts = [Part(0, 4), VideoSegmentModel.Blank(S(2))];
+
+        Assert.Same(parts, VideoCuts.WithSpeed(parts, 1, 2));
+    }
+
     [Theory]
     [InlineData(2.5, "2.50 s")]
     [InlineData(0.004, "0.00 s")]

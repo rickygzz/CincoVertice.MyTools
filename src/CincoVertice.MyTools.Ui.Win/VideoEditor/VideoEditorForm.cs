@@ -67,6 +67,12 @@ public partial class VideoEditorForm : Form, IVideoEditorView
         }
     }
 
+    public event EventHandler<int?>? OverlaySelected;
+
+    public event EventHandler<VideoPartMoveModel>? PartMoved;
+
+    public event EventHandler? AddVideoRequested;
+
     public event EventHandler? AddDrawingRequested;
 
     public event EventHandler<int?>? DrawingSelected;
@@ -189,6 +195,9 @@ public partial class VideoEditorForm : Form, IVideoEditorView
         FrameBox.Invalidate();
     }
 
+    public void ShowOverlays(IReadOnlyList<VideoOverlayModel> overlays, int? selected) =>
+        Timeline.ShowOverlays(overlays, selected);
+
     public void ShowSegments(IReadOnlyList<VideoSegmentModel> segments, int? selected)
     {
         Timeline.ShowSegments(segments, selected);
@@ -278,7 +287,7 @@ public partial class VideoEditorForm : Form, IVideoEditorView
     }
 
     public void ShowThumbnails(IReadOnlyList<VideoThumbnailModel> thumbnails) =>
-        Timeline.ShowThumbnails([.. thumbnails.Select(thumbnail => (thumbnail.Time, ImageOf(thumbnail.Image)))]);
+        Timeline.ShowThumbnails([.. thumbnails.Select(thumbnail => (thumbnail.File, thumbnail.Time, ImageOf(thumbnail.Image)))]);
 
     public void ShowCommands(VideoCommandsModel commands)
     {
@@ -299,6 +308,7 @@ public partial class VideoEditorForm : Form, IVideoEditorView
         AddSoundButton.Enabled = commands.CanAddSound;
         _canAddDrawing = commands.CanAddDrawing && _drawingEditor is not null;
         DrawButton.Enabled = _canAddDrawing;
+        AddVideoButton.Enabled = commands.CanAddVideo;
         VolumeButton.Enabled = commands.Volume is not null;
         string whose = commands.IsSoundVolume ? "Sound" : "Video sound";
         VolumeButton.Text = commands.Volume is double volume ? $"{whose} {VideoSounds.FormatVolume(volume)}" : "Volume";
@@ -343,8 +353,18 @@ public partial class VideoEditorForm : Form, IVideoEditorView
         FrameBox.Invalidate();
     }
 
-    public IReadOnlyList<AnnotationModel> AskDrawing(byte[] frame, IReadOnlyList<AnnotationModel> annotations) =>
-        _drawingEditor?.Edit(this, ImageOf(frame), annotations) ?? annotations;
+    public IReadOnlyList<AnnotationModel> AskDrawing(byte[]? frame, IReadOnlyList<AnnotationModel> annotations) =>
+        _drawingEditor?.Edit(this, frame is null ? BlackFrame() : ImageOf(frame), annotations) ?? annotations;
+
+    // What a blank shows, at the video's size, to draw over
+    private Bitmap BlackFrame()
+    {
+        var black = new Bitmap(Math.Max(1, _videoSize.Width), Math.Max(1, _videoSize.Height));
+        using Graphics graphics = Graphics.FromImage(black);
+        graphics.Clear(Color.Black);
+
+        return black;
+    }
 
     /// <summary>The drawing showing at this point of the picture, the one on top; for the tests too.</summary>
     internal int? DrawingAt(Point point)
@@ -672,6 +692,8 @@ public partial class VideoEditorForm : Form, IVideoEditorView
     private void Timeline_SegmentDeleteRequested(object? sender, EventArgs e) => DeleteRequested?.Invoke(this, EventArgs.Empty);
 
 
+    private void AddVideoButton_Click(object? sender, EventArgs e) => AddVideoRequested?.Invoke(this, EventArgs.Empty);
+
     private void DrawButton_Click(object? sender, EventArgs e) => AddDrawingRequested?.Invoke(this, EventArgs.Empty);
 
     private void Timeline_DrawingSelected(object? sender, int? index) => DrawingSelected?.Invoke(this, index);
@@ -682,6 +704,10 @@ public partial class VideoEditorForm : Form, IVideoEditorView
     private void Timeline_SoundSelected(object? sender, int? index) => SoundSelected?.Invoke(this, index);
 
     private void Timeline_SoundDragged(object? sender, VideoSoundDragModel drag) => SoundDragged?.Invoke(this, drag);
+
+    private void Timeline_OverlaySelected(object? sender, int? index) => OverlaySelected?.Invoke(this, index);
+
+    private void Timeline_PartMoved(object? sender, VideoPartMoveModel move) => PartMoved?.Invoke(this, move);
 
     private void PlaybackTimer_Tick(object? sender, EventArgs e) => PlaybackTicked?.Invoke(this, EventArgs.Empty);
 
