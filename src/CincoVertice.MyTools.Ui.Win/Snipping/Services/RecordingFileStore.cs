@@ -86,7 +86,7 @@ public sealed class RecordingFileStore : IRecordingFileStore
     /// </summary>
     /// <param name="videoSize">The composition's frames' size, in pixels.</param>
     /// <param name="progress">How far it got, 0 to 100; null for none.</param>
-    private static async Task WriteGifAsync(
+    internal static async Task WriteGifAsync(
         MediaComposition composition,
         Size videoSize,
         string gifPath,

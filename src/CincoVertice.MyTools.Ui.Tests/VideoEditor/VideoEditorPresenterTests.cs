@@ -780,6 +780,136 @@ public sealed class VideoEditorPresenterTests
         Assert.Equal(new VideoEditorSettingsModel(@"C:\Clips", @"C:\Sounds"), store.Saved);
     }
 
+    [Fact]
+    public async Task Export_AsksHowToSave_AndSavesWithWhatIsChosen()
+    {
+        // Arrange
+        await OpenTenSeconds();
+        _view.ExportPath = @"C:\Videos\small.mp4";
+        _view.SaveAnswer = choices => choices with { Height = 240, Quality = VideoSaveQuality.Small };
+
+        // Act
+        _view.RaiseExportRequested();
+
+        // Assert: the video's 640 by 360 made 240 high
+        Assert.False(_view.SaveAsked!.IsGif);
+        Assert.Equal([0, 240], _view.SaveAsked.Sizes.Select(size => size.Value));
+        Assert.Equal(426, _source.ExportOptions!.Width);
+        Assert.Equal(240, _source.ExportOptions.Height);
+        Assert.Equal(96_000, _source.ExportOptions.AudioBitrate);
+        Assert.Equal("Saved small.mp4", _view.Notice);
+    }
+
+    [Fact]
+    public async Task Export_HowToSaveCancelled_SavesNothing()
+    {
+        // Arrange
+        await OpenTenSeconds();
+        _view.ExportPath = @"C:\Videos\out.mp4";
+        _view.SaveAnswer = _ => null;
+
+        // Act
+        _view.RaiseExportRequested();
+
+        // Assert
+        Assert.Null(_source.Exported);
+        Assert.Empty(_view.Problems);
+    }
+
+    [Fact]
+    public async Task Export_SaysTheMostItCanTakeAtOnce_ThenAboutWhatASampleMeasured_MeasuringEachChoiceOnce()
+    {
+        // Arrange: 10 s of 640 by 360, Windows' 3 Mbps for its height, its sound at 128 kbps; a sample at 100 KB a second
+        await OpenTenSeconds();
+        _view.ExportPath = @"C:\Videos\out.mp4";
+
+        // Act
+        _view.RaiseExportRequested();
+
+        // Assert
+        Assert.Equal(
+            ["At most 3.7 MB. Measuring a sample...", "About 1.1 MB (at most 3.7 MB).", "About 1.1 MB (at most 3.7 MB)."],
+            _view.SaveLines);
+        Assert.Single(_source.Sampled);
+    }
+
+    [Fact]
+    public async Task Export_AGif_IsMeasuredAsAGif_WithItsWidthAndRate()
+    {
+        // Arrange
+        await OpenTenSeconds();
+        _view.ExportPath = @"C:\Videos\out.gif";
+        _view.SaveAnswer = choices => choices with { GifWidth = 480, GifFramesPerSecond = 8 };
+
+        // Act
+        _view.RaiseExportRequested();
+
+        // Assert
+        Assert.True(_view.SaveAsked!.IsGif);
+        Assert.Equal((new VideoSaveOptionsModel(480, 270, 8, 0, 0), true), _source.Sampled.Single());
+        Assert.Equal("About 977 KB.", _view.SaveLines[1]);
+        Assert.Equal(new VideoSaveOptionsModel(480, 270, 8, 0, 0), _source.ExportOptions);
+    }
+
+    [Fact]
+    public async Task Export_ASampleThatFails_StillSaysTheMost()
+    {
+        // Arrange
+        await OpenTenSeconds();
+        _view.ExportPath = @"C:\Videos\out.mp4";
+        _source.SampleProblem = "no encoder.";
+
+        // Act
+        _view.RaiseExportRequested();
+
+        // Assert: and it's saved all the same
+        Assert.Equal("At most 3.7 MB; a sample couldn't be measured: no encoder.", _view.SaveLines[1]);
+        Assert.NotNull(_source.Exported);
+    }
+
+    [Fact]
+    public async Task Export_FittedInASizeTooSmall_SaysTheLeast_AndIsNotSaved()
+    {
+        // Arrange: 100 KB for 10 s
+        await OpenTenSeconds();
+        _view.ExportPath = @"C:\Videos\out.mp4";
+        _view.SaveAnswer = choices => choices with { Quality = VideoSaveQuality.FitSize, TargetMegabytes = 0.1 };
+
+        // Act
+        _view.RaiseExportRequested();
+
+        // Assert
+        Assert.Equal("Too small for 10.00 s: it needs at least 0.3 MB.", _view.SaveLines[0]);
+        Assert.Empty(_source.Sampled);
+        Assert.Equal("Not saved: it needs at least 0.3 MB for 10.00 s.", _view.Problems.Single());
+        Assert.Null(_source.Exported);
+    }
+
+    [Fact]
+    public async Task Export_TheChoicesAreKept_SoTheNextSaveInAnyWindowStartsFromThem()
+    {
+        // Arrange: a save in one window, with folders already kept
+        var store = new MemorySettingsStore { Saved = new VideoEditorSettingsModel(@"C:\Clips", @"C:\Music") };
+        var first = new VideoEditorPresenter(_view, _source, store);
+        first.Start();
+        await first.OpenAsync(VideoPath);
+        _view.ExportPath = @"C:\Videos\out.mp4";
+        _view.SaveAnswer = choices => choices with { FramesPerSecond = 15, Quality = VideoSaveQuality.Medium };
+        _view.RaiseExportRequested();
+
+        // Act: a save in another window
+        var otherView = new FakeView { ExportPath = @"C:\Videos\again.mp4" };
+        var other = new VideoEditorPresenter(otherView, new FakeSource(), store);
+        other.Start();
+        await other.OpenAsync(VideoPath);
+        otherView.RaiseExportRequested();
+
+        // Assert: the folders stay too
+        Assert.Equal(15, otherView.SaveAsked!.Choices.FramesPerSecond);
+        Assert.Equal(VideoSaveQuality.Medium, otherView.SaveAsked.Choices.Quality);
+        Assert.Equal(@"C:\Music", store.Saved!.SoundFolder);
+    }
+
     private sealed class MemorySettingsStore : IVideoEditorSettingsStore
     {
         public VideoEditorSettingsModel? Saved { get; set; }
@@ -1549,12 +1679,43 @@ public sealed class VideoEditorPresenterTests
             return Task.FromResult<IReadOnlyList<byte[]>>([.. times.Select(time => Enumerable.Repeat(GreyAt(time), 4).ToArray())]);
         }
 
+        /// <summary>The options of the last save.</summary>
+        public VideoSaveOptionsModel? ExportOptions { get; private set; }
+
+        /// <summary>What a sample measures a second; each measure is in <see cref="Sampled"/>.</summary>
+        public double SampleBytesPerSecond { get; set; } = 100_000;
+
+        public List<(VideoSaveOptionsModel Options, bool IsGif)> Sampled { get; } = [];
+
+        public string? SampleProblem { get; set; }
+
+        public Task<double> SampleBytesPerSecondAsync(
+            VideoEditModel edit,
+            VideoSaveOptionsModel options,
+            bool isGif,
+            CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (SampleProblem is string problem)
+            {
+                return Task.FromException<double>(new VideoException(problem));
+            }
+
+            Sampled.Add((options, isGif));
+
+            return Task.FromResult(SampleBytesPerSecond);
+        }
+
         public Task ExportAsync(
             VideoEditModel edit,
             string path,
             IProgress<double> progress,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            VideoSaveOptionsModel? options = null)
         {
+            ExportOptions = options;
+
             if (WaitForCancel)
             {
                 // Cancelled at once, with the presenter going on inline, as there's no UI thread to go back to
@@ -1733,6 +1894,14 @@ public sealed class VideoEditorPresenterTests
         public string? ExportPath { get; set; }
 
         public (string Name, string Folder)? ExportAsked { get; private set; }
+
+        /// <summary>The save dialog asked last, and what its lines said: at once, then measured.</summary>
+        public VideoSaveDialogModel? SaveAsked { get; private set; }
+
+        public List<string> SaveLines { get; } = [];
+
+        /// <summary>What the save dialog changes before it's done: the choices it was given by default; null cancels.</summary>
+        public Func<VideoSaveChoicesModel, VideoSaveChoicesModel?> SaveAnswer { get; set; } = choices => choices;
 
         public void RaiseOpenRequested() => OpenRequested?.Invoke(this, EventArgs.Empty);
 
@@ -1928,6 +2097,21 @@ public sealed class VideoEditorPresenterTests
             ExportAsked = (suggestedFileName, folder);
 
             return ExportPath;
+        }
+
+        public VideoSaveChoicesModel? AskSaveOptions(
+            VideoSaveDialogModel dialog,
+            Func<VideoSaveChoicesModel, string> describe,
+            Func<VideoSaveChoicesModel, CancellationToken, Task<string>> measure)
+        {
+            SaveAsked = dialog;
+            VideoSaveChoicesModel? answer = SaveAnswer(dialog.Choices);
+            VideoSaveChoicesModel shown = answer ?? dialog.Choices;
+            SaveLines.Add(describe(shown));
+            SaveLines.Add(measure(shown, CancellationToken.None).GetAwaiter().GetResult());
+            SaveLines.Add(describe(shown));
+
+            return answer;
         }
     }
 }

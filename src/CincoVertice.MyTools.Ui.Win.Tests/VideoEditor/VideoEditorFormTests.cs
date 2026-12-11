@@ -4,6 +4,7 @@ using System.Windows.Forms;
 using CincoVertice.Common.WinApi.Libs;
 using CincoVertice.Common.WinApi.Libs.Enums;
 using CincoVertice.MyTools.Ui.VideoEditor.Models;
+using CincoVertice.MyTools.Ui.VideoEditor.Services;
 using CincoVertice.MyTools.Ui.Win.Behaviors;
 using CincoVertice.MyTools.Ui.Win.Tests.JsonEditor;
 using CincoVertice.MyTools.Ui.Win.VideoEditor;
@@ -609,6 +610,49 @@ public sealed class VideoEditorFormTests
             // Assert
             Assert.Equal("cut from 5 s", dialog.Description);
             Assert.Equal(new VideoWaitOptionsModel(true, 16, TimeSpan.FromSeconds(0.5), TimeSpan.FromSeconds(5)), dialog.Options);
+        });
+    }
+
+    [Fact]
+    public void SaveDialog_StartsFromTheChoicesGiven_SaysTheSizeAtOnce_ThenMeasured_AndAGifHasNoQuality()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange: describe and measure say what they're given
+            var video = new VideoInfoModel(@"C:\Videos\trip.mp4", S(95), 1280, 720, 30);
+            VideoSaveDialogModel mp4 = VideoSaveSizes.DialogOf(video, VideoSaveChoicesModel.Default with { Height = 480 }, S(95), isGif: false);
+            using var dialog = new VideoSaveForm(
+                mp4,
+                choices => $"at once {choices.Height} {choices.Quality}",
+                (choices, _) => Task.FromResult($"measured {choices.Height} {choices.Quality}"));
+            dialog.Show();
+
+            // Assert
+            Assert.Equal(480, dialog.Choices.Height);
+            Assert.Equal("at once 480 Best", dialog.Estimate);
+            Assert.False(dialog.TargetChoice.Enabled);
+
+            // Act: fit in 8 MB
+            dialog.QualityChoice.SelectedIndex = mp4.Qualities.Select(quality => quality.Value).ToList().IndexOf(VideoSaveQuality.FitSize);
+            dialog.TargetChoice.Value = 8;
+
+            // Assert: said at once, then measured
+            Assert.True(dialog.TargetChoice.Enabled);
+            Assert.Equal("at once 480 FitSize", dialog.Estimate);
+            dialog.MeasureNowAsync().GetAwaiter().GetResult();
+            Assert.Equal("measured 480 FitSize", dialog.Estimate);
+            Assert.Equal(
+                VideoSaveChoicesModel.Default with { Height = 480, Quality = VideoSaveQuality.FitSize, TargetMegabytes = 8 },
+                dialog.Choices);
+
+            // A GIF: its widths, and no quality
+            VideoSaveDialogModel gif = VideoSaveSizes.DialogOf(video, VideoSaveChoicesModel.Default, S(95), isGif: true);
+            using var gifDialog = new VideoSaveForm(gif, choices => $"gif {choices.GifWidth}", (_, _) => Task.FromResult(string.Empty));
+            gifDialog.Show();
+            Assert.False(gifDialog.QualityChoice.Visible);
+            Assert.Equal("gif 800", gifDialog.Estimate);
+            gifDialog.SizeChoice.SelectedIndex = 0;
+            Assert.Equal(0, gifDialog.Choices.GifWidth);
         });
     }
 

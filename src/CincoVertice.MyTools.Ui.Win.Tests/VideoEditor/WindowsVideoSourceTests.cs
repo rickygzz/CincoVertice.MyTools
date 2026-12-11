@@ -765,6 +765,68 @@ public sealed class WindowsVideoSourceTests : IDisposable
     }
 
     [Fact]
+    public async Task Export_SmallerAndSlower_HasThatSizeAndRate_WithTheDrawingsAndTheCornerPartScaledToIt()
+    {
+        // Arrange: a white box from 0.5 s to 1.5 s, and a yellow part at the bottom right from 1 s, over the 320 by 240
+        // colors, saved at half the size and 10 frames a second
+        await WriteColorsAsync(Input);
+        string yellow = Path.Combine(_folder, "yellow.mp4");
+        await WriteColorAsync(yellow, Windows.UI.Color.FromArgb(255, 255, 255, 0), S(2), 640, 360);
+        using var source = new WindowsVideoSource(() => RecordingSettingsModel.Default);
+        await source.OpenAsync(Input);
+        await source.AddAsync(yellow);
+        var box = new CincoVertice.MyTools.Ui.Snipping.Models.RectangleAnnotationModel(new Rectangle(40, 40, 200, 120), Color.White, 16, 0);
+        var edit = new VideoEditModel([new(S(0), S(6))])
+        {
+            Overlays =
+            [
+                new VideoOverlayModel(new VideoSegmentModel(S(0), S(2)) { File = yellow }, S(1)) { Inset = VideoInsetModel.Default },
+            ],
+            Drawings = [new VideoDrawingModel([box], S(0.5), S(1.5))],
+        };
+        string output = Path.Combine(_folder, "smaller.mp4");
+
+        // Act
+        await source.ExportAsync(
+            edit,
+            output,
+            new Progress([]),
+            TestContext.Current.CancellationToken,
+            new VideoSaveOptionsModel(160, 120, 10, 300_000, 96_000));
+
+        // Assert: where they were at the full size, halved
+        using var saved = new WindowsVideoSource(() => RecordingSettingsModel.Default);
+        VideoInfoModel video = await saved.OpenAsync(output);
+        Assert.Equal((160, 120), (video.Width, video.Height));
+        Assert.InRange(video.FramesPerSecond, 9.5, 10.5);
+        Assert.InRange(video.Duration.TotalSeconds, 5.8, 6.2);
+        using Bitmap both = ImageOf(await saved.FrameAtAsync(null, S(1.2), 160, 120));
+        AssertNear(Color.White, both.GetPixel(24, 50));
+        AssertNear(Color.Red, both.GetPixel(80, 60));
+        AssertNear(Color.Yellow, both.GetPixel(129, 101));
+    }
+
+    [Fact]
+    public async Task SampleBytesPerSecond_MeasuresAnMp4OrAGif_OfWhatPlays()
+    {
+        // Arrange
+        await WriteColorsAsync(Input);
+        using var source = new WindowsVideoSource(() => RecordingSettingsModel.Default);
+        await source.OpenAsync(Input);
+        var edit = new VideoEditModel([new(S(0), S(1)), new(S(2), S(6))]);
+
+        // Act
+        double mp4 = await source.SampleBytesPerSecondAsync(
+            edit, new VideoSaveOptionsModel(320, 240, 0, 1_000_000, 96_000), false, TestContext.Current.CancellationToken);
+        double gif = await source.SampleBytesPerSecondAsync(
+            edit, new VideoSaveOptionsModel(160, 120, 5, 0, 0), true, TestContext.Current.CancellationToken);
+
+        // Assert: something, and never more than the MP4's bits allow (plain colors take far less)
+        Assert.InRange(mp4, 100, 1_000_000 / 8.0);
+        Assert.InRange(gif, 10, 100_000);
+    }
+
+    [Fact]
     public async Task FrameAt_OfAVideoAddedOfAnotherShape_KeepsItsProportions()
     {
         // Arrange

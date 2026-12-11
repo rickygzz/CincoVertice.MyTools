@@ -43,4 +43,3 @@ public sealed class ToolbarComboBoxTests
         Assert.All(lists, list => Assert.True(list.FlatStyle == FlatStyle.System, $"{list.Name} is {list.FlatStyle}"));
     }
 }
-.

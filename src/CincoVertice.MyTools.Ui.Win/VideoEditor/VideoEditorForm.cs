@@ -218,6 +218,16 @@ public partial class VideoEditorForm : Form, IVideoEditorView
         return dialog.ShowDialog(this) == DialogResult.OK ? dialog.Options : null;
     }
 
+    public VideoSaveChoicesModel? AskSaveOptions(
+        VideoSaveDialogModel dialog,
+        Func<VideoSaveChoicesModel, string> describe,
+        Func<VideoSaveChoicesModel, CancellationToken, Task<string>> measure)
+    {
+        using var form = new VideoSaveForm(dialog, describe, measure);
+
+        return form.ShowDialog(this) == DialogResult.OK ? form.Choices : null;
+    }
+
     public void ShowSegments(IReadOnlyList<VideoSegmentModel> segments, int? selected)
     {
         Timeline.ShowSegments(segments, selected);

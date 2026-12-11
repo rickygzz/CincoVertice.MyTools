@@ -55,4 +55,21 @@ public sealed class JsonFileVideoEditorSettingsStoreTests : IDisposable
         // Assert
         Assert.Equal(new VideoEditorSettingsModel(@"C:\Clips", string.Empty), _store.Load());
     }
+
+    [Fact]
+    public void SaveThenLoad_KeepsTheSaveChoices_TheQualityByName()
+    {
+        // Arrange
+        var settings = new VideoEditorSettingsModel(@"C:\Clips", string.Empty)
+        {
+            SaveChoices = new VideoSaveChoicesModel(720, 15, VideoSaveQuality.FitSize, 8, 640, 12),
+        };
+
+        // Act
+        _store.Save(settings);
+
+        // Assert
+        Assert.Equal(settings, _store.Load());
+        Assert.Contains("\"quality\": \"FitSize\"", File.ReadAllText(_store.FilePath));
+    }
 }

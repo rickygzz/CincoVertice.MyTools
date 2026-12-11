@@ -95,6 +95,9 @@
     <Compile Update="VideoEditor\VideoEditorForm.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Update="VideoEditor\VideoSaveForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Update="VideoEditor\VideoTimeBox.cs">
       <SubType>Component</SubType>
     </Compile>

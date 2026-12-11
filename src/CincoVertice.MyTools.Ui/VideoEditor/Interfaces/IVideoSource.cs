@@ -61,11 +61,28 @@ public interface IVideoSource : IDisposable
     ///     (<see cref="Services.VideoSounds.Kept"/>), as an MP4, or a GIF, which has no sound, for a path ending in .gif.
     /// </summary>
     /// <param name="progress">How far it got, 0 to 100.</param>
+    /// <param name="options">
+    ///     How it's encoded (<see cref="Services.VideoSaveSizes.OptionsOf"/>); null for the video's own size and rate,
+    ///     with Windows' quality for its height, and a GIF as recording.cfg says.
+    /// </param>
     /// <exception cref="VideoException">It couldn't be written.</exception>
     /// <exception cref="OperationCanceledException">Cancelled; nothing is left at the path.</exception>
     Task ExportAsync(
         VideoEditModel edit,
         string path,
         IProgress<double> progress,
+        CancellationToken cancellationToken,
+        VideoSaveOptionsModel? options = null);
+
+    /// <summary>
+    ///     How many bytes a second a save with these options takes, measured by saving a few seconds of what plays
+    ///     (<see cref="Services.VideoSaveSizes.Samples"/>), without sound or drawings: for an MP4, its pictures' only.
+    /// </summary>
+    /// <exception cref="VideoException">The sample couldn't be written.</exception>
+    /// <exception cref="OperationCanceledException">Cancelled.</exception>
+    Task<double> SampleBytesPerSecondAsync(
+        VideoEditModel edit,
+        VideoSaveOptionsModel options,
+        bool isGif,
         CancellationToken cancellationToken);
 }

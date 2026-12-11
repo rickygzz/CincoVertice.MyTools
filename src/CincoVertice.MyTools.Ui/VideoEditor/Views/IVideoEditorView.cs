@@ -224,4 +224,19 @@ public interface IVideoEditorView
     /// <param name="folder">Where the dialog starts.</param>
     /// <returns>Where to save; null when the user cancels.</returns>
     string? AskExportPath(string suggestedFileName, string folder);
+
+    /// <summary>
+    ///     Asks how to save: the size and frame rate, and for an MP4 its quality or a size to fit in, with how large the
+    ///     result would be as the choices change.
+    /// </summary>
+    /// <param name="dialog">What is offered, and the choices to start from.</param>
+    /// <param name="describe">The size at once, from the choices alone: a line to show while it's measured.</param>
+    /// <param name="measure">
+    ///     The size measured on a sample of the video, a line; cancelled when the choices change again or the dialog closes.
+    /// </param>
+    /// <returns>The choices made; null when cancelled.</returns>
+    VideoSaveChoicesModel? AskSaveOptions(
+        VideoSaveDialogModel dialog,
+        Func<VideoSaveChoicesModel, string> describe,
+        Func<VideoSaveChoicesModel, CancellationToken, Task<string>> measure);
 }

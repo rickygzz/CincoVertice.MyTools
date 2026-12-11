@@ -23,7 +23,7 @@ namespace CincoVertice.MyTools.Ui.Win.VideoEditor.Services;
 ///     speed is written as a video of its own first, without sound, by <see cref="VideoSpeedRenderer"/>), with each drawing over them as a
 ///     picture of the video's size on an overlay layer (a PNG's transparency is kept, measured), and each sound as a
 ///     background audio track, delayed to its start and trimmed to the part of its file it plays. A GIF is made from
-///     that saved as an MP4 first, as a recording's is, with recording.cfg's rate and width.
+///     that saved as an MP4 first, as a recording's is, at the save's rate and width (recording.cfg's without options).
 /// </summary>
 public sealed class WindowsVideoSource : IVideoSource
 {
@@ -95,7 +95,11 @@ public sealed class WindowsVideoSource : IVideoSource
             TimeSpan duration = whole.Duration > TimeSpan.Zero && whole.Duration < clip.OriginalDuration
                 ? whole.Duration
                 : clip.OriginalDuration;
-            var info = new VideoInfoModel(path, duration, (int)properties.Width, (int)properties.Height, framesPerSecond);
+            var info = new VideoInfoModel(path, duration, (int)properties.Width, (int)properties.Height, framesPerSecond)
+            {
+                Bytes = new FileInfo(path).Length,
+                Bitrate = properties.Bitrate,
+            };
 
             return (clip, whole, info, frameRate);
         }
@@ -141,10 +145,10 @@ public sealed class WindowsVideoSource : IVideoSource
             var faded = new List<FadedSound>();
             MediaComposition composition = Composition(
                 pieces, new Dictionary<int, MediaClip>(), edit.VideoVolume, fades, isUnsped: true, faded);
-            AddLayered(composition, edit.Overlays, new Dictionary<int, MediaClip>(), TimeOf, edit.VideoVolume);
+            AddLayered(composition, edit.Overlays, new Dictionary<int, MediaClip>(), TimeOf, edit.VideoVolume, _size);
             await AddSoundsAsync(composition, VideoSounds.Kept(edit.Sounds, VideoCuts.LengthOf(pieces)), TimeOf, fades, faded);
             await AddFadedAsync(composition, faded, NewPlayFolder());
-            AddFades(composition, fades, TimeOf);
+            AddFades(composition, fades, TimeOf, _size);
 
             return composition;
         });
@@ -282,7 +286,8 @@ public sealed class WindowsVideoSource : IVideoSource
         VideoEditModel edit,
         string path,
         IProgress<double> progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        VideoSaveOptionsModel? options = null)
     {
         _ = _clip ?? throw new InvalidOperationException("No video is open.");
         string workFolder = Path.Combine(Path.GetTempPath(), "MyTools-video-" + Guid.NewGuid().ToString("N"));
@@ -351,11 +356,14 @@ public sealed class WindowsVideoSource : IVideoSource
             }
 
             TimeSpan length = VideoCuts.LengthOf(pieces);
+
+            // The size of the pictures written, which Windows places overlays in: a GIF is made from one at the video's own
+            Size frame = !isGif && options is not null ? new Size(options.Width, options.Height) : _size;
             IReadOnlyList<VideoFadeModel> fades = VideoFades.Of(edit);
             var faded = new List<FadedSound>();
             MediaComposition composition = Composition(pieces, spedParts, edit.VideoVolume, fades, isUnsped: false, faded);
-            AddLayered(composition, edit.Overlays, spedLayered, time => time, edit.VideoVolume);
-            await AddDrawingsAsync(composition, VideoDrawings.Kept(edit.Drawings, length), edit, workFolder);
+            AddLayered(composition, edit.Overlays, spedLayered, time => time, edit.VideoVolume, frame);
+            await AddDrawingsAsync(composition, VideoDrawings.Kept(edit.Drawings, length), edit, workFolder, frame);
             IReadOnlyList<VideoSoundModel> sounds = isGif ? [] : VideoSounds.Kept(edit.Sounds, length);
             await AddSoundsAsync(composition, sounds, time => time, fades, faded);
 
@@ -365,7 +373,7 @@ public sealed class WindowsVideoSource : IVideoSource
             }
 
             // Over everything, the drawings too
-            AddFades(composition, fades, time => time);
+            AddFades(composition, fades, time => time, frame);
 
             // Without audio when nothing is heard: an empty audio track is refused by some players
             bool withAudio = (edit.VideoVolume > 0
@@ -383,7 +391,7 @@ public sealed class WindowsVideoSource : IVideoSource
                     string video = Path.Combine(workFolder, "video.mp4");
                     await RenderAsync(composition, video, withAudio: false, Report, cancellationToken);
                     step++;
-                    await RecordingFileStore.WriteGifAsync(video, temporaryPath, _gifSettings(), Report, cancellationToken);
+                    await RecordingFileStore.WriteGifAsync(video, temporaryPath, GifSettingsOf(options), Report, cancellationToken);
 
                     return;
                 }
@@ -393,7 +401,7 @@ public sealed class WindowsVideoSource : IVideoSource
 
                 try
                 {
-                    await RenderAsync(composition, mp4, withAudio, Report, cancellationToken);
+                    await RenderAsync(composition, mp4, withAudio, Report, cancellationToken, options);
                     File.Move(mp4, temporaryPath, overwrite: true);
                 }
                 finally
@@ -425,33 +433,128 @@ public sealed class WindowsVideoSource : IVideoSource
         }
     }
 
-    // Encodes the composition as an MP4 at the video's own size and rate
+    public async Task<double> SampleBytesPerSecondAsync(
+        VideoEditModel edit,
+        VideoSaveOptionsModel options,
+        bool isGif,
+        CancellationToken cancellationToken)
+    {
+        _ = _clip ?? throw new InvalidOperationException("No video is open.");
+        IReadOnlyList<VideoSegmentModel> pieces = VideoTracks.Flattened(edit.Segments, edit.Overlays);
+        IReadOnlyList<(int Piece, TimeSpan Start, TimeSpan End)> samples = VideoSaveSizes.Samples(pieces);
+
+        if (samples.Count == 0)
+        {
+            // Only blanks, which take next to nothing
+            return 0;
+        }
+
+        // Each stretch at its file's own speed: a part played faster has more change a second, which this leaves out.
+        // A GIF takes a few frames only, two from each stretch: Windows gives its frames one at a time, up to 0.8 s
+        // each, and as each frame is written whole, what one takes is what any takes (both measured)
+        var composition = new MediaComposition();
+        TimeSpan gifFrame = TimeSpan.FromSeconds(0.5);
+
+        foreach ((int piece, TimeSpan start, TimeSpan end) in samples)
+        {
+            MediaClip clip = ClipOf(pieces[piece].File).Clip;
+            TimeSpan middle = start + (end - start) / 2;
+            (TimeSpan From, TimeSpan To)[] stretches = !isGif
+                ? [(start, end)]
+                : middle + gifFrame <= end && middle - start >= gifFrame
+                    ? [(start, start + gifFrame), (middle, middle + gifFrame)]
+                    : [(start, start + gifFrame < end ? start + gifFrame : end)];
+
+            foreach ((TimeSpan from, TimeSpan to) in stretches)
+            {
+                MediaClip part = clip.Clone();
+                part.TrimTimeFromStart = from;
+                part.TrimTimeFromEnd = clip.OriginalDuration - to;
+                composition.Clips.Add(part);
+            }
+        }
+
+        string workFolder = Path.Combine(Path.GetTempPath(), "MyTools-video-" + Guid.NewGuid().ToString("N"));
+
+        try
+        {
+            Directory.CreateDirectory(workFolder);
+            string path = Path.Combine(workFolder, isGif ? "sample.gif" : "sample.mp4");
+
+            if (!isGif)
+            {
+                await RenderAsync(composition, path, withAudio: false, _ => { }, cancellationToken, options);
+
+                return new FileInfo(path).Length / Math.Max(0.1, composition.Duration.TotalSeconds);
+            }
+
+            // A frame each half second, the GIF's own size; what a frame takes, times the GIF's frames a second
+            const int framesPerSecond = 2;
+            RecordingSettingsModel settings = GifSettingsOf(options) with { GifFramesPerSecond = framesPerSecond };
+            await RecordingFileStore.WriteGifAsync(composition, _size, path, settings, null, cancellationToken);
+            int frames = Math.Max(1, RecordingFileStore.GifFrames(composition.Duration, framesPerSecond).Count());
+
+            return new FileInfo(path).Length / (double)frames * options.FramesPerSecond;
+        }
+        catch (Exception ex) when (ex is COMException or IOException or UnauthorizedAccessException)
+        {
+            throw new VideoException(Reason(ex), ex);
+        }
+        finally
+        {
+            DeleteFolder(workFolder);
+        }
+    }
+
+    // A GIF's rate and width: the save's, else recording.cfg's
+    private RecordingSettingsModel GifSettingsOf(VideoSaveOptionsModel? options) =>
+        options is null
+            ? _gifSettings()
+            : _gifSettings() with { GifFramesPerSecond = options.FramesPerSecond, GifMaxWidth = options.Width };
+
+    // Encodes the composition as an MP4, as the options say, else at the video's own size and rate with Windows'
+    // quality for its height
     private async Task RenderAsync(
         MediaComposition composition,
         string mp4,
         bool withAudio,
         Action<double> report,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        VideoSaveOptionsModel? options = null)
     {
         File.Create(mp4).Dispose();
         StorageFile file = await StorageFile.GetFileFromPathAsync(Path.GetFullPath(mp4));
+        int width = options?.Width ?? _size.Width;
+        int height = options?.Height ?? _size.Height;
 
         // A quality for the height: Auto leaves the profile incomplete for a composition (0xC00D6D60, measured)
-        MediaEncodingProfile profile = MediaEncodingProfile.CreateMp4(_size.Height switch
+        MediaEncodingProfile profile = MediaEncodingProfile.CreateMp4(height switch
         {
             <= 240 => VideoEncodingQuality.Qvga,
             <= 480 => VideoEncodingQuality.Vga,
             <= 720 => VideoEncodingQuality.HD720p,
             _ => VideoEncodingQuality.HD1080p,
         });
-        profile.Video.Width = (uint)_size.Width;
-        profile.Video.Height = (uint)_size.Height;
-        profile.Video.FrameRate.Numerator = _frameRate.Numerator;
-        profile.Video.FrameRate.Denominator = _frameRate.Denominator;
+        profile.Video.Width = (uint)width;
+        profile.Video.Height = (uint)height;
+        (uint numerator, uint denominator) = options is { FramesPerSecond: > 0 }
+            ? ((uint)options.FramesPerSecond, 1u)
+            : _frameRate;
+        profile.Video.FrameRate.Numerator = numerator;
+        profile.Video.FrameRate.Denominator = denominator;
+
+        if (options is { VideoBitrate: > 0 })
+        {
+            profile.Video.Bitrate = (uint)options.VideoBitrate;
+        }
 
         if (!withAudio)
         {
             profile.Audio = null;
+        }
+        else if (options is { AudioBitrate: > 0 })
+        {
+            profile.Audio.Bitrate = (uint)options.AudioBitrate;
         }
 
         TranscodeFailureReason result = await composition
@@ -573,7 +676,12 @@ public sealed class WindowsVideoSource : IVideoSource
     ///     The picture's fades as black over everything, a step at a time (<see cref="VideoFades.Steps"/>), each as
     ///     opaque as dark; <paramref name="timeOf"/> places them in the composition's times.
     /// </summary>
-    private void AddFades(MediaComposition composition, IReadOnlyList<VideoFadeModel> fades, Func<TimeSpan, TimeSpan> timeOf)
+    /// <param name="frame">The size of the pictures made, in whose pixels Windows places overlays (measured).</param>
+    private static void AddFades(
+        MediaComposition composition,
+        IReadOnlyList<VideoFadeModel> fades,
+        Func<TimeSpan, TimeSpan> timeOf,
+        Size frame)
     {
         var layer = new MediaOverlayLayer();
 
@@ -588,7 +696,7 @@ public sealed class WindowsVideoSource : IVideoSource
             }
 
             MediaClip black = MediaClip.CreateFromColor(Windows.UI.Color.FromArgb(255, 0, 0, 0), length);
-            layer.Overlays.Add(new MediaOverlay(black, new Windows.Foundation.Rect(0, 0, _size.Width, _size.Height), darkness)
+            layer.Overlays.Add(new MediaOverlay(black, new Windows.Foundation.Rect(0, 0, frame.Width, frame.Height), darkness)
             {
                 Delay = from,
             });
@@ -606,12 +714,14 @@ public sealed class WindowsVideoSource : IVideoSource
     ///     picture, with its sound unless only the first track's is heard. <paramref name="timeOf"/> places them in the
     ///     composition's times; a part at another speed is its own video, written before.
     /// </summary>
+    /// <param name="frame">The size of the pictures made, in whose pixels Windows places overlays (measured).</param>
     private void AddLayered(
         MediaComposition composition,
         IReadOnlyList<VideoOverlayModel> overlays,
         IReadOnlyDictionary<int, MediaClip> spedParts,
         Func<TimeSpan, TimeSpan> timeOf,
-        double volume)
+        double volume,
+        Size frame)
     {
         var layer = new MediaOverlayLayer();
 
@@ -642,8 +752,8 @@ public sealed class WindowsVideoSource : IVideoSource
             }
 
             (double x, double y, double width, double height) = overlay.Inset is VideoInsetModel inset
-                ? VideoInsets.BoxOf(inset, _size.Width, _size.Height, size.Width, size.Height)
-                : (0, 0, _size.Width, _size.Height);
+                ? VideoInsets.BoxOf(inset, frame.Width, frame.Height, size.Width, size.Height)
+                : (0, 0, frame.Width, frame.Height);
             layer.Overlays.Add(new MediaOverlay(part, new Windows.Foundation.Rect(x, y, width, height), 1)
             {
                 Delay = timeOf(overlay.At),
@@ -729,12 +839,14 @@ public sealed class WindowsVideoSource : IVideoSource
     private static TimeSpan Max(TimeSpan first, TimeSpan second) => first > second ? first : second;
 
     // Each drawing as a picture of the whole frame, as the snip editor draws it, on a layer of their own. A blur
-    // takes its color from the frame where its drawing starts
+    // takes its color from the frame where its drawing starts. Drawn at the video's size, stretched by Windows to
+    // <paramref name="frame"/>, the size of the pictures made, in whose pixels it places overlays (measured)
     private async Task AddDrawingsAsync(
         MediaComposition composition,
         IReadOnlyList<VideoDrawingModel> drawings,
         VideoEditModel edit,
-        string folder)
+        string folder,
+        Size frame)
     {
         if (drawings.Count == 0)
         {
@@ -762,7 +874,7 @@ public sealed class WindowsVideoSource : IVideoSource
 
             StorageFile file = await StorageFile.GetFileFromPathAsync(png);
             MediaClip clip = await MediaClip.CreateFromImageFileAsync(file, drawing.End - drawing.Start);
-            layer.Overlays.Add(new MediaOverlay(clip, new Windows.Foundation.Rect(0, 0, _size.Width, _size.Height), 1)
+            layer.Overlays.Add(new MediaOverlay(clip, new Windows.Foundation.Rect(0, 0, frame.Width, frame.Height), 1)
             {
                 Delay = drawing.Start,
             });
