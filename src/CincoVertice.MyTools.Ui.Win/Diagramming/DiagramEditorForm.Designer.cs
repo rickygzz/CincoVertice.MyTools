@@ -22,6 +22,8 @@ partial class DiagramEditorForm
             TitleFillDropDownButton.Dispose();
             _textFont?.Dispose();
             _layerIconFont?.Dispose();
+            _boldFont?.Dispose();
+            _italicFont?.Dispose();
 
             foreach (Image image in _images.Concat(_swatches.Values))
             {
@@ -181,6 +183,14 @@ partial class DiagramEditorForm
         QuickTextColorButton = new ToolStripButton();
         QuickFontComboBox = new ToolStripComboBox();
         QuickFontSizeComboBox = new ToolStripComboBox();
+        QuickLineWidthComboBox = new ToolStripComboBox();
+        QuickBoldButton = new ToolStripButton();
+        QuickItalicButton = new ToolStripButton();
+        QuickAlignLeftButton = new ToolStripButton();
+        QuickAlignCenterButton = new ToolStripButton();
+        QuickAlignRightButton = new ToolStripButton();
+        QuickRoutingComboBox = new ToolStripComboBox();
+        QuickArrowsComboBox = new ToolStripComboBox();
         PropertiesPanel = new Panel();
         SidePanelTabs = new TabControl();
         ImagesTab = new TabPage();
@@ -2034,7 +2044,7 @@ partial class DiagramEditorForm
         QuickBar.CanOverflow = false;
         QuickBar.Dock = DockStyle.None;
         QuickBar.GripStyle = ToolStripGripStyle.Hidden;
-        QuickBar.Items.AddRange(new ToolStripItem[] { QuickFillButton, QuickLineButton, QuickTextColorButton, QuickFontComboBox, QuickFontSizeComboBox });
+        QuickBar.Items.AddRange(new ToolStripItem[] { QuickFillButton, QuickLineButton, QuickLineWidthComboBox, QuickTextColorButton, QuickFontComboBox, QuickFontSizeComboBox, QuickBoldButton, QuickItalicButton, QuickAlignLeftButton, QuickAlignCenterButton, QuickAlignRightButton, QuickRoutingComboBox, QuickArrowsComboBox });
         QuickBar.Name = "QuickBar";
         QuickBar.Padding = new Padding(2);
         QuickBar.TabIndex = 1;
@@ -2080,6 +2090,73 @@ partial class DiagramEditorForm
         QuickFontSizeComboBox.ToolTipText = "Text size";
         QuickFontSizeComboBox.SelectedIndexChanged += QuickFontSizeComboBox_SelectedIndexChanged;
         QuickFontSizeComboBox.DropDownClosed += QuickComboBox_DropDownClosed;
+        //
+        // QuickLineWidthComboBox
+        //
+        QuickLineWidthComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
+        QuickLineWidthComboBox.FlatStyle = FlatStyle.System;
+        QuickLineWidthComboBox.Name = "QuickLineWidthComboBox";
+        QuickLineWidthComboBox.Size = new Size(60, 23);
+        QuickLineWidthComboBox.ToolTipText = "Line width";
+        QuickLineWidthComboBox.SelectedIndexChanged += QuickLineWidthComboBox_SelectedIndexChanged;
+        QuickLineWidthComboBox.DropDownClosed += QuickComboBox_DropDownClosed;
+        //
+        // QuickBoldButton
+        //
+        QuickBoldButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
+        QuickBoldButton.Name = "QuickBoldButton";
+        QuickBoldButton.Text = "B";
+        QuickBoldButton.ToolTipText = "Bold (Ctrl+B)";
+        QuickBoldButton.Click += QuickBoldButton_Click;
+        //
+        // QuickItalicButton
+        //
+        QuickItalicButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
+        QuickItalicButton.Name = "QuickItalicButton";
+        QuickItalicButton.Text = "I";
+        QuickItalicButton.ToolTipText = "Italic";
+        QuickItalicButton.Click += QuickItalicButton_Click;
+        //
+        // QuickAlignLeftButton
+        //
+        QuickAlignLeftButton.DisplayStyle = ToolStripItemDisplayStyle.Image;
+        QuickAlignLeftButton.Name = "QuickAlignLeftButton";
+        QuickAlignLeftButton.ToolTipText = "Align the text left";
+        QuickAlignLeftButton.Click += QuickAlignButton_Click;
+        //
+        // QuickAlignCenterButton
+        //
+        QuickAlignCenterButton.DisplayStyle = ToolStripItemDisplayStyle.Image;
+        QuickAlignCenterButton.Name = "QuickAlignCenterButton";
+        QuickAlignCenterButton.ToolTipText = "Center the text";
+        QuickAlignCenterButton.Click += QuickAlignButton_Click;
+        //
+        // QuickAlignRightButton
+        //
+        QuickAlignRightButton.DisplayStyle = ToolStripItemDisplayStyle.Image;
+        QuickAlignRightButton.Name = "QuickAlignRightButton";
+        QuickAlignRightButton.ToolTipText = "Align the text right";
+        QuickAlignRightButton.Click += QuickAlignButton_Click;
+        //
+        // QuickRoutingComboBox
+        //
+        QuickRoutingComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
+        QuickRoutingComboBox.FlatStyle = FlatStyle.System;
+        QuickRoutingComboBox.Name = "QuickRoutingComboBox";
+        QuickRoutingComboBox.Size = new Size(80, 23);
+        QuickRoutingComboBox.ToolTipText = "How connectors go between shapes";
+        QuickRoutingComboBox.SelectedIndexChanged += QuickRoutingComboBox_SelectedIndexChanged;
+        QuickRoutingComboBox.DropDownClosed += QuickComboBox_DropDownClosed;
+        //
+        // QuickArrowsComboBox
+        //
+        QuickArrowsComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
+        QuickArrowsComboBox.FlatStyle = FlatStyle.System;
+        QuickArrowsComboBox.Name = "QuickArrowsComboBox";
+        QuickArrowsComboBox.Size = new Size(110, 23);
+        QuickArrowsComboBox.ToolTipText = "Arrows";
+        QuickArrowsComboBox.SelectedIndexChanged += QuickArrowsComboBox_SelectedIndexChanged;
+        QuickArrowsComboBox.DropDownClosed += QuickComboBox_DropDownClosed;
         //
         // TextInputBox
         //
@@ -2283,6 +2360,14 @@ partial class DiagramEditorForm
     private ToolStripButton QuickTextColorButton;
     private ToolStripComboBox QuickFontComboBox;
     private ToolStripComboBox QuickFontSizeComboBox;
+    private ToolStripComboBox QuickLineWidthComboBox;
+    private ToolStripButton QuickBoldButton;
+    private ToolStripButton QuickItalicButton;
+    private ToolStripButton QuickAlignLeftButton;
+    private ToolStripButton QuickAlignCenterButton;
+    private ToolStripButton QuickAlignRightButton;
+    private ToolStripComboBox QuickRoutingComboBox;
+    private ToolStripComboBox QuickArrowsComboBox;
     private Panel PropertiesPanel;
     private Panel ImagesPanel;
     private BufferedListView ImagesListView;

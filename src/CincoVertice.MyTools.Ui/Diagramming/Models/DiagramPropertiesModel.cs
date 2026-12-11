@@ -28,6 +28,10 @@ namespace CincoVertice.MyTools.Ui.Diagramming.Models;
 ///     A selected container's title band, or a table's header; <see cref="Color.Empty"/> for none.
 /// </param>
 /// <param name="HasHeader">Whether a selected table's first row is a header; null when no table is selected.</param>
+/// <param name="TextFormat">
+///     The formats every selected text has all of (bold, italic), which Bold and Italic take away; null when nothing
+///     selected has text.
+/// </param>
 /// <param name="TextAlignment">Where the lines of the text go.</param>
 /// <param name="HasImages">True when images are selected, whose size can be reset.</param>
 /// <param name="Name">
@@ -56,4 +60,5 @@ public sealed record DiagramPropertiesModel(
     Color? TitleFill = null,
     int? BottomCornerRadius = null,
     string? Name = null,
-    bool? HasHeader = null);
+    bool? HasHeader = null,
+    DiagramTextFormat? TextFormat = null);

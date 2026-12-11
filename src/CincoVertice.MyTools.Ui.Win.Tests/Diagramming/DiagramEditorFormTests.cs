@@ -511,7 +511,15 @@ public class DiagramEditorFormTests
             [new DiagramShapeModel(1, DiagramShapeKind.Rectangle, new Rectangle(200, 200, 160, 80), "Trip", _style)],
             []);
         var shape = new DiagramPropertiesModel(
-            "Rectangle", Fill: _style.Fill, Line: _style.Line, TextColor: Color.Black, FontSize: 14, FontFamily: "Roboto");
+            "Rectangle",
+            Fill: _style.Fill,
+            Line: _style.Line,
+            LineWidth: 2,
+            TextColor: Color.Black,
+            FontSize: 14,
+            FontFamily: "Roboto",
+            TextAlignment: DiagramTextAlignment.Center,
+            TextFormat: DiagramTextFormat.Bold);
         var fonts = new List<string>();
         var sizes = new List<int>();
         view.FontFamilySelected += (_, font) => fonts.Add(font);
@@ -522,11 +530,31 @@ public class DiagramEditorFormTests
         view.ShowProperties(shape);
         view.ShowScene(Scene(diagram, new HashSet<int> { 1 }));
 
-        // Assert: above it, at its left, every item
+        // Assert: above it, at its left, all but the connectors' items; bold and centered pressed
         Assert.True(bar.Visible);
         Assert.Equal(200, bar.Left);
         Assert.InRange(200 - bar.Bottom, 1, 20);
-        Assert.All(bar.Items.Cast<ToolStripItem>(), item => Assert.True(item.Available, item.Name));
+        Assert.Equal(
+            ["QuickRoutingComboBox", "QuickArrowsComboBox"],
+            bar.Items.Cast<ToolStripItem>().Where(item => !item.Available).Select(item => item.Name));
+        Assert.True(((ToolStripButton)bar.Items["QuickBoldButton"]!).Checked);
+        Assert.False(((ToolStripButton)bar.Items["QuickItalicButton"]!).Checked);
+        Assert.True(((ToolStripButton)bar.Items["QuickAlignCenterButton"]!).Checked);
+        Assert.Equal("2 px", ((ToolStripComboBox)bar.Items["QuickLineWidthComboBox"]!).SelectedItem);
+
+        // Bold, an alignment and a width are raised
+        var commands = new List<DiagramCommand>();
+        var alignments = new List<DiagramTextAlignment>();
+        var widths = new List<int>();
+        view.CommandRequested += (_, command) => commands.Add(command);
+        view.TextAlignmentSelected += (_, alignment) => alignments.Add(alignment);
+        view.LineWidthSelected += (_, width) => widths.Add(width);
+        bar.Items["QuickBoldButton"]!.PerformClick();
+        bar.Items["QuickAlignRightButton"]!.PerformClick();
+        ((ToolStripComboBox)bar.Items["QuickLineWidthComboBox"]!).SelectedIndex = 2;
+        Assert.Equal([DiagramCommand.Bold], commands);
+        Assert.Equal([DiagramTextAlignment.Right], alignments);
+        Assert.Equal([4], widths);
 
         // The font and size chosen are raised; the ones shown aren't
         var font = (ToolStripComboBox)bar.Items["QuickFontComboBox"]!;
@@ -539,9 +567,28 @@ public class DiagramEditorFormTests
         Assert.Single(fonts);
         Assert.Equal([20], sizes);
 
-        // A connector has no fill; nothing selected, or text being typed, shows no bar
-        view.ShowProperties(new DiagramPropertiesModel("Connector", Line: Color.Black, TextColor: Color.Black, FontSize: 14, FontFamily: "Roboto"));
+        // A connector has no fill, but its routing and arrows, raised when chosen
+        view.ShowProperties(new DiagramPropertiesModel(
+            "Connector",
+            Line: Color.Black,
+            TextColor: Color.Black,
+            FontSize: 14,
+            Routing: DiagramRouting.Elbow,
+            Heads: DiagramArrowHeads.End,
+            FontFamily: "Roboto"));
         Assert.False(bar.Items["QuickFillButton"]!.Available);
+        Assert.False(bar.Items["QuickBoldButton"]!.Available);
+        Assert.True(bar.Items["QuickArrowsComboBox"]!.Available);
+        var heads = new List<DiagramArrowHeads>();
+        var routings = new List<DiagramRouting>();
+        view.ArrowHeadsSelected += (_, head) => heads.Add(head);
+        view.RoutingSelected += (_, routing) => routings.Add(routing);
+        ((ToolStripComboBox)bar.Items["QuickArrowsComboBox"]!).SelectedIndex = (int)DiagramArrowHeads.Both;
+        ((ToolStripComboBox)bar.Items["QuickRoutingComboBox"]!).SelectedIndex = 1;
+        Assert.Equal([DiagramArrowHeads.Both], heads);
+        Assert.Equal([DiagramRouting.Straight], routings);
+
+        // Nothing selected, or text being typed, shows no bar
         view.BeginTextEdit(new Rectangle(200, 200, 160, 80), DiagramRichTextModel.Plain("Trip"), 14, "Roboto", Color.Black);
         Assert.False(bar.Visible);
         view.ShowScene(Scene(diagram));

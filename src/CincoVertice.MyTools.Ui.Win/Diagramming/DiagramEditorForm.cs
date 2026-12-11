@@ -95,6 +95,10 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
 
     private Font? _layerIconFont;
 
+    // The quick bar's B and I, in its font, made again when it changes scaling
+    private Font? _boldFont;
+    private Font? _italicFont;
+
     // The row a drag in the layers panel would put the rows above; the number of rows for the bottom, -1 for none
     private int _layerDropIndex = -1;
 
@@ -117,6 +121,8 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
         ArrowHeadsComboBox.Items.AddRange(arrows);
         RoutingPropertyBox.Items.AddRange(routings);
         ArrowsPropertyBox.Items.AddRange(arrows);
+        QuickRoutingComboBox.Items.AddRange(routings);
+        QuickArrowsComboBox.Items.AddRange(arrows);
         DirectionPropertyBox.Items.AddRange(["Free", "Horizontal", "Vertical"]);
         TextAlignPropertyBox.Items.AddRange(["Left", "Center", "Right"]);
         FontFamilyBox.Items.AddRange([.. DiagramFonts.Names()]);
@@ -447,6 +453,7 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
         LineWidthComboBox.Items.AddRange([.. lineWidths.Select(width => $"{width} px")]);
         FontSizeComboBox.Items.AddRange([.. fontSizes.Select(size => $"{size} px")]);
         QuickFontSizeComboBox.Items.AddRange([.. fontSizes.Select(size => $"{size} px")]);
+        QuickLineWidthComboBox.Items.AddRange([.. lineWidths.Select(width => $"{width} px")]);
         TextOutlineWidthComboBox.Items.AddRange(
             [.. textOutlineWidths.Select(width => width == 0 ? "No edge" : $"{width} px")]);
         _isShowingChoices = false;
@@ -1124,6 +1131,9 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
             || TextAlignPropertyBox.DroppedDown
             || QuickFontComboBox.DroppedDown
             || QuickFontSizeComboBox.DroppedDown
+            || QuickLineWidthComboBox.DroppedDown
+            || QuickRoutingComboBox.DroppedDown
+            || QuickArrowsComboBox.DroppedDown
             || FontFamilyBox.DroppedDown)
         {
             return base.ProcessCmdKey(ref msg, keyData);
@@ -1241,6 +1251,18 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
 
         _layerIconFont?.Dispose();
         _layerIconFont = null;
+
+        QuickAlignLeftButton.Image = Keep(DiagramAlignIcons.Create(DiagramTextAlignment.Left, _iconSize));
+        QuickAlignCenterButton.Image = Keep(DiagramAlignIcons.Create(DiagramTextAlignment.Center, _iconSize));
+        QuickAlignRightButton.Image = Keep(DiagramAlignIcons.Create(DiagramTextAlignment.Right, _iconSize));
+        Font? oldBold = _boldFont;
+        Font? oldItalic = _italicFont;
+        _boldFont = new Font(QuickBar.Font, FontStyle.Bold);
+        _italicFont = new Font(QuickBar.Font, FontStyle.Italic);
+        QuickBoldButton.Font = _boldFont;
+        QuickItalicButton.Font = _italicFont;
+        oldBold?.Dispose();
+        oldItalic?.Dispose();
         SizeLayerTiles();
         LayersListView.Invalidate();
     }
@@ -1360,6 +1382,34 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
         QuickTextColorButton.Available = properties.TextColor is not null;
         QuickFontComboBox.Available = properties.FontFamily is not null;
         QuickFontSizeComboBox.Available = properties.FontSize is not null;
+        QuickLineWidthComboBox.Available = properties.LineWidth is not null;
+        QuickBoldButton.Available = properties.TextFormat is not null;
+        QuickItalicButton.Available = properties.TextFormat is not null;
+        QuickBoldButton.Checked = properties.TextFormat?.HasFlag(DiagramTextFormat.Bold) == true;
+        QuickItalicButton.Checked = properties.TextFormat?.HasFlag(DiagramTextFormat.Italic) == true;
+        QuickRoutingComboBox.Available = properties.Routing is not null;
+        QuickArrowsComboBox.Available = properties.Heads is not null;
+
+        foreach ((ToolStripButton button, DiagramTextAlignment alignment) in QuickAlignButtons())
+        {
+            button.Available = properties.TextAlignment is not null;
+            button.Checked = properties.TextAlignment == alignment;
+        }
+
+        if (properties.LineWidth is int lineWidth)
+        {
+            SelectIfChanged(QuickLineWidthComboBox, _lineWidths.ToList().IndexOf(lineWidth));
+        }
+
+        if (properties.Routing is DiagramRouting routing)
+        {
+            SelectIfChanged(QuickRoutingComboBox, routing == DiagramRouting.Elbow ? 0 : 1);
+        }
+
+        if (properties.Heads is DiagramArrowHeads heads)
+        {
+            SelectIfChanged(QuickArrowsComboBox, (int)heads);
+        }
 
         if (properties.FontFamily is string fontFamily)
         {
@@ -1425,6 +1475,54 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
         if (!_isShowingChoices && QuickFontSizeComboBox.SelectedIndex >= 0)
         {
             FontSizeSelected?.Invoke(this, _fontSizes[QuickFontSizeComboBox.SelectedIndex]);
+        }
+    }
+
+    private (ToolStripButton Button, DiagramTextAlignment Alignment)[] QuickAlignButtons() =>
+    [
+        (QuickAlignLeftButton, DiagramTextAlignment.Left),
+        (QuickAlignCenterButton, DiagramTextAlignment.Center),
+        (QuickAlignRightButton, DiagramTextAlignment.Right),
+    ];
+
+    private void QuickLineWidthComboBox_SelectedIndexChanged(object? sender, EventArgs e)
+    {
+        if (!_isShowingChoices && QuickLineWidthComboBox.SelectedIndex >= 0)
+        {
+            LineWidthSelected?.Invoke(this, _lineWidths[QuickLineWidthComboBox.SelectedIndex]);
+        }
+    }
+
+    private void QuickBoldButton_Click(object? sender, EventArgs e) => CommandRequested?.Invoke(this, DiagramCommand.Bold);
+
+    private void QuickItalicButton_Click(object? sender, EventArgs e) => CommandRequested?.Invoke(this, DiagramCommand.Italic);
+
+    private void QuickAlignButton_Click(object? sender, EventArgs e)
+    {
+        foreach ((ToolStripButton button, DiagramTextAlignment alignment) in QuickAlignButtons())
+        {
+            if (sender == button)
+            {
+                TextAlignmentSelected?.Invoke(this, alignment);
+            }
+        }
+    }
+
+    private void QuickRoutingComboBox_SelectedIndexChanged(object? sender, EventArgs e)
+    {
+        if (!_isShowingChoices && QuickRoutingComboBox.SelectedIndex >= 0)
+        {
+            RoutingSelected?.Invoke(
+                this,
+                QuickRoutingComboBox.SelectedIndex == 0 ? DiagramRouting.Elbow : DiagramRouting.Straight);
+        }
+    }
+
+    private void QuickArrowsComboBox_SelectedIndexChanged(object? sender, EventArgs e)
+    {
+        if (!_isShowingChoices && QuickArrowsComboBox.SelectedIndex >= 0)
+        {
+            ArrowHeadsSelected?.Invoke(this, (DiagramArrowHeads)QuickArrowsComboBox.SelectedIndex);
         }
     }
 

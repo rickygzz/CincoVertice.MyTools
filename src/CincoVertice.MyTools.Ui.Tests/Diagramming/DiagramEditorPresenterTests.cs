@@ -2226,6 +2226,23 @@ public class DiagramEditorPresenterTests
     }
 
     [Fact]
+    public void Properties_SayTheFormatsAllTheSelectedTextsHave_AndNoneWithoutText()
+    {
+        // Arrange: a shape with no text, then one in part italic
+        AddShape(100, 100);
+        Assert.Null(_view.Properties!.TextFormat);
+        _view.DoubleClick(150, 125);
+        _view.CommitText(new DiagramRichTextModel("go home", [new(3, 4, DiagramTextFormat.Italic)]));
+        Assert.Equal(DiagramTextFormat.None, _view.Properties!.TextFormat);
+
+        // Act
+        _view.Command(DiagramCommand.Bold);
+
+        // Assert: bold all of it, italic only in part
+        Assert.Equal(DiagramTextFormat.Bold, _view.Properties!.TextFormat);
+    }
+
+    [Fact]
     public void Italic_OnALabel_AndOnNothingWithText_DoesNothingToUndo()
     {
         // Arrange

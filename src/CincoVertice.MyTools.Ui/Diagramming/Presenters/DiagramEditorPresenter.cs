@@ -4474,7 +4474,35 @@ public sealed class DiagramEditorPresenter
                 ?.Style.TitleFill,
             bottomCorner,
             name,
-            shapes.FirstOrDefault(shape => shape.Kind == DiagramShapeKind.Table)?.Table?.HasHeader);
+            shapes.FirstOrDefault(shape => shape.Kind == DiagramShapeKind.Table)?.Table?.HasHeader,
+            TextFormatOf(shapes, connectors));
+    }
+
+    // The formats all the selected texts have, as Bold and Italic see them: only texts with letters count
+    private static DiagramTextFormat? TextFormatOf(List<DiagramShapeModel> shapes, List<DiagramConnectorModel> connectors)
+    {
+        List<(string Text, IReadOnlyList<DiagramTextSpanModel>? Spans)> texts =
+        [
+            .. shapes.Where(shape => shape.Text.Length > 0).Select(shape => (shape.Text, shape.TextSpans)),
+            .. connectors.Where(connector => connector.Label.Length > 0).Select(connector => (connector.Label, connector.LabelSpans)),
+        ];
+
+        if (texts.Count == 0)
+        {
+            return null;
+        }
+
+        DiagramTextFormat format = DiagramTextFormat.None;
+
+        foreach (DiagramTextFormat each in (DiagramTextFormat[])[DiagramTextFormat.Bold, DiagramTextFormat.Italic])
+        {
+            if (texts.All(text => DiagramRichText.HasFormat(text.Text, text.Spans, each)))
+            {
+                format |= each;
+            }
+        }
+
+        return format;
     }
 
     private static string TitleOf(List<DiagramShapeModel> shapes, List<DiagramConnectorModel> connectors)

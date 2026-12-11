@@ -161,7 +161,7 @@ The **Edit** menu has **Undo** (Ctrl+Z), **Redo** (Ctrl+Y), **Copy as picture** 
 
 A toolbar change goes to everything selected, and to what you draw next.
 
-**Quick style bar.** When you select shapes or connectors, a small bar floats just above them (or under them, near the top of the window) with their **Fill**, **Line** and **Text** colors, their font and their text size, so you needn't go up to the toolbar. Its color buttons open the same menus as the toolbar's. It shows only what applies (a connector has no fill), hides while you drag or type text, and comes back where the selection ends up.
+**Quick style bar.** When you select shapes or connectors, a small bar floats just above them (or under them, near the top of the window) with their **Fill** and **Line** colors, the line width, the **Text** color, font and size, **B** (bold) and **I** (italic), and the text's alignment (left, center, right), so you needn't go up to the toolbar. For connectors it also has how they go (Elbow or Straight) and their arrows. Its color buttons open the same menus as the toolbar's; B and I are pressed when all of the selected text has them, and act as **Edit > Bold** and **Italic**. It shows only what applies (a connector has no fill, a shape no arrows), hides while you drag or type text, and comes back where the selection ends up.
 
 **Colors.** Every color menu (Fill, Line, Text, Edge, and the Fill, Title fill, Border, Text color and Text edge buttons of the Properties tab) offers, as Office does:
 
