@@ -175,6 +175,12 @@ partial class DiagramEditorForm
         ResetSettingsMenuItem = new ToolStripMenuItem();
         Canvas = new DiagramCanvasControl();
         TextInputBox = new RichTextBox();
+        QuickBar = new ToolStrip();
+        QuickFillButton = new ToolStripButton();
+        QuickLineButton = new ToolStripButton();
+        QuickTextColorButton = new ToolStripButton();
+        QuickFontComboBox = new ToolStripComboBox();
+        QuickFontSizeComboBox = new ToolStripComboBox();
         PropertiesPanel = new Panel();
         SidePanelTabs = new TabControl();
         ImagesTab = new TabPage();
@@ -262,6 +268,7 @@ partial class DiagramEditorForm
         StatusBar.SuspendLayout();
         StyleStrip.SuspendLayout();
         Canvas.SuspendLayout();
+        QuickBar.SuspendLayout();
         PropertiesPanel.SuspendLayout();
         SidePanelTabs.SuspendLayout();
         ImagesTab.SuspendLayout();
@@ -2008,6 +2015,7 @@ partial class DiagramEditorForm
         // Canvas
         //
         Canvas.Controls.Add(TextInputBox);
+        Canvas.Controls.Add(QuickBar);
         Canvas.Dock = DockStyle.Fill;
         Canvas.Name = "Canvas";
         Canvas.TabIndex = 0;
@@ -2020,6 +2028,58 @@ partial class DiagramEditorForm
         Canvas.MouseWheel += Canvas_MouseWheel;
         Canvas.DragEnter += Canvas_DragEnter;
         Canvas.DragDrop += Canvas_DragDrop;
+        //
+        // QuickBar
+        //
+        QuickBar.CanOverflow = false;
+        QuickBar.Dock = DockStyle.None;
+        QuickBar.GripStyle = ToolStripGripStyle.Hidden;
+        QuickBar.Items.AddRange(new ToolStripItem[] { QuickFillButton, QuickLineButton, QuickTextColorButton, QuickFontComboBox, QuickFontSizeComboBox });
+        QuickBar.Name = "QuickBar";
+        QuickBar.Padding = new Padding(2);
+        QuickBar.TabIndex = 1;
+        QuickBar.Visible = false;
+        //
+        // QuickFillButton
+        //
+        QuickFillButton.Name = "QuickFillButton";
+        QuickFillButton.Text = "Fill";
+        QuickFillButton.ToolTipText = "Fill color";
+        QuickFillButton.Click += QuickFillButton_Click;
+        //
+        // QuickLineButton
+        //
+        QuickLineButton.Name = "QuickLineButton";
+        QuickLineButton.Text = "Line";
+        QuickLineButton.ToolTipText = "Line or border color";
+        QuickLineButton.Click += QuickLineButton_Click;
+        //
+        // QuickTextColorButton
+        //
+        QuickTextColorButton.Name = "QuickTextColorButton";
+        QuickTextColorButton.Text = "Text";
+        QuickTextColorButton.ToolTipText = "Text color";
+        QuickTextColorButton.Click += QuickTextColorButton_Click;
+        //
+        // QuickFontComboBox
+        //
+        QuickFontComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
+        QuickFontComboBox.FlatStyle = FlatStyle.System;
+        QuickFontComboBox.Name = "QuickFontComboBox";
+        QuickFontComboBox.Size = new Size(140, 23);
+        QuickFontComboBox.ToolTipText = "Font";
+        QuickFontComboBox.SelectedIndexChanged += QuickFontComboBox_SelectedIndexChanged;
+        QuickFontComboBox.DropDownClosed += QuickComboBox_DropDownClosed;
+        //
+        // QuickFontSizeComboBox
+        //
+        QuickFontSizeComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
+        QuickFontSizeComboBox.FlatStyle = FlatStyle.System;
+        QuickFontSizeComboBox.Name = "QuickFontSizeComboBox";
+        QuickFontSizeComboBox.Size = new Size(60, 23);
+        QuickFontSizeComboBox.ToolTipText = "Text size";
+        QuickFontSizeComboBox.SelectedIndexChanged += QuickFontSizeComboBox_SelectedIndexChanged;
+        QuickFontSizeComboBox.DropDownClosed += QuickComboBox_DropDownClosed;
         //
         // TextInputBox
         //
@@ -2063,6 +2123,8 @@ partial class DiagramEditorForm
         StatusBar.PerformLayout();
         StyleStrip.ResumeLayout(false);
         StyleStrip.PerformLayout();
+        QuickBar.ResumeLayout(false);
+        QuickBar.PerformLayout();
         Canvas.ResumeLayout(false);
         Canvas.PerformLayout();
         ((System.ComponentModel.ISupportInitialize)XBox).EndInit();
@@ -2215,6 +2277,12 @@ partial class DiagramEditorForm
     private ToolStripMenuItem ResetSettingsMenuItem;
     private DiagramCanvasControl Canvas;
     private RichTextBox TextInputBox;
+    private ToolStrip QuickBar;
+    private ToolStripButton QuickFillButton;
+    private ToolStripButton QuickLineButton;
+    private ToolStripButton QuickTextColorButton;
+    private ToolStripComboBox QuickFontComboBox;
+    private ToolStripComboBox QuickFontSizeComboBox;
     private Panel PropertiesPanel;
     private Panel ImagesPanel;
     private BufferedListView ImagesListView;

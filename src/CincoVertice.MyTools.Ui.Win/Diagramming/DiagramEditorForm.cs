@@ -51,12 +51,15 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
     private readonly List<ToolStripMenuItem> _themeMenus = [];
 
     // The color buttons' images: the current colors, replaced when they change
-    private readonly Dictionary<ToolStripDropDownButton, Image> _swatches = [];
+    private readonly Dictionary<ToolStripItem, Image> _swatches = [];
 
     // The color each swatch shows, to draw it again at another size
-    private readonly Dictionary<ToolStripDropDownButton, Color> _swatchColors = [];
+    private readonly Dictionary<ToolStripItem, Color> _swatchColors = [];
 
     private DiagramSceneModel? _scene;
+
+    // The mouse is down on the canvas: the quick bar hides while something is dragged
+    private bool _isPressingCanvas;
     private IReadOnlyList<int> _lineWidths = [];
     private IReadOnlyList<int> _fontSizes = [];
     private IReadOnlyList<int> _textOutlineWidths = [];
@@ -117,6 +120,7 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
         DirectionPropertyBox.Items.AddRange(["Free", "Horizontal", "Vertical"]);
         TextAlignPropertyBox.Items.AddRange(["Left", "Center", "Right"]);
         FontFamilyBox.Items.AddRange([.. DiagramFonts.Names()]);
+        QuickFontComboBox.Items.AddRange([.. DiagramFonts.Names()]);
 
         // Windows takes drops only on a single-threaded apartment, as the app's UI thread is; elsewhere, such as a
         // test, it would show an error when the canvas is created
@@ -256,6 +260,7 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
     {
         _scene = scene;
         Canvas.Invalidate();
+        ShowQuickBar();
     }
 
     public void ShowTool(DiagramTool tool)
@@ -441,6 +446,7 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
         _isShowingChoices = true;
         LineWidthComboBox.Items.AddRange([.. lineWidths.Select(width => $"{width} px")]);
         FontSizeComboBox.Items.AddRange([.. fontSizes.Select(size => $"{size} px")]);
+        QuickFontSizeComboBox.Items.AddRange([.. fontSizes.Select(size => $"{size} px")]);
         TextOutlineWidthComboBox.Items.AddRange(
             [.. textOutlineWidths.Select(width => width == 0 ? "No edge" : $"{width} px")]);
         _isShowingChoices = false;
@@ -463,9 +469,13 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
         ShowSwatchIfChanged(LineDropDownButton, style.Line);
         ShowSwatchIfChanged(TextColorDropDownButton, style.TextColor);
         ShowSwatchIfChanged(TextOutlineDropDownButton, textOutline);
+        ShowSwatchIfChanged(QuickFillButton, style.Fill);
+        ShowSwatchIfChanged(QuickLineButton, style.Line);
+        ShowSwatchIfChanged(QuickTextColorButton, style.TextColor);
 
         SelectIfChanged(LineWidthComboBox, _lineWidths.ToList().IndexOf(style.LineWidth));
         SelectIfChanged(FontSizeComboBox, _fontSizes.ToList().IndexOf(style.FontSize));
+        SelectIfChanged(QuickFontSizeComboBox, _fontSizes.ToList().IndexOf(style.FontSize));
         SelectIfChanged(TextOutlineWidthComboBox, _textOutlineWidths.ToList().IndexOf(style.TextOutlineWidth));
         DashedButton.Checked = style.Dashed;
         SelectIfChanged(RoutingComboBox, routing == DiagramRouting.Elbow ? 0 : 1);
@@ -475,7 +485,7 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
         _isShowingChoices = false;
     }
 
-    private void ShowSwatchIfChanged(ToolStripDropDownButton button, Color color)
+    private void ShowSwatchIfChanged(ToolStripItem button, Color color)
     {
         if (!_swatchColors.TryGetValue(button, out Color shown) || shown != color)
         {
@@ -726,8 +736,10 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
         DirectionPropertyBox.Visible = properties.LineDirection is not null;
         DirectionPropertyBox.SelectedIndex = (int)(properties.LineDirection ?? DiagramLineDirection.Free);
 
+        ShowQuickBarItems(properties);
         PropertiesTable.ResumeLayout();
         _isShowingChoices = false;
+        ShowQuickBar();
     }
 
     public void ShowContextMenu(Point location, DiagramContextMenuModel menu)
@@ -813,6 +825,7 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
         TextInputBox.SelectionAlignment = HorizontalAlignment.Center;
         TextInputBox.Focus();
         _isEditingText = true;
+        ShowQuickBar();
     }
 
     /// <summary>
@@ -855,6 +868,8 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
 
     /// <summary>The menu over the selection, as last shown; for the tests.</summary>
     internal ContextMenuStrip SelectionMenuShown => SelectionMenu;
+
+    internal ToolStrip QuickBarShown => QuickBar;
 
     /// <summary>What's typed, with the parts of it in bold or italic, read a character at a time.</summary>
     internal DiagramRichTextModel TypedText()
@@ -1107,6 +1122,8 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
             || ArrowsPropertyBox.DroppedDown
             || DirectionPropertyBox.DroppedDown
             || TextAlignPropertyBox.DroppedDown
+            || QuickFontComboBox.DroppedDown
+            || QuickFontSizeComboBox.DroppedDown
             || FontFamilyBox.DroppedDown)
         {
             return base.ProcessCmdKey(ref msg, keyData);
@@ -1199,6 +1216,7 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
         _iconSize = DpiFollower.Scaled(16, dpi);
         ToolsStrip.ImageScalingSize = new Size(_iconSize, _iconSize);
         StyleStrip.ImageScalingSize = new Size(_iconSize, _iconSize);
+        QuickBar.ImageScalingSize = new Size(_iconSize, _iconSize);
 
         List<Image> old = [.. _images];
         _images.Clear();
@@ -1210,7 +1228,7 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
 
         old.ForEach(image => image.Dispose());
 
-        foreach ((ToolStripDropDownButton button, Color color) in _swatchColors.ToList())
+        foreach ((ToolStripItem button, Color color) in _swatchColors.ToList())
         {
             ShowSwatch(button, color);
         }
@@ -1227,7 +1245,7 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
         LayersListView.Invalidate();
     }
 
-    private void ShowSwatch(ToolStripDropDownButton button, Color color)
+    private void ShowSwatch(ToolStripItem button, Color color)
     {
         _swatches.TryGetValue(button, out Image? old);
 
@@ -1310,7 +1328,11 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
     ///     The same choices as the top bar's color, below the panel's button. The menu belongs to the top bar's button,
     ///     and a menu with an owner opens under it, so it's lent without its owner until it closes.
     /// </summary>
-    private static void ShowColorMenu(ToolStripDropDownButton colors, Control button)
+    private static void ShowColorMenu(ToolStripDropDownButton colors, Control button) =>
+        ShowColorMenu(colors, button, new Point(0, button.Height));
+
+    // A toolbar's color menu, opened at a place of another control: the properties panel's buttons, the quick bar
+    private static void ShowColorMenu(ToolStripDropDownButton colors, Control control, Point at)
     {
         ToolStripDropDown menu = colors.DropDown;
 
@@ -1327,8 +1349,87 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
 
         menu.OwnerItem = null;
         menu.Closed += GiveBack;
-        menu.Show(button, new Point(0, button.Height));
+        menu.Show(control, at);
     }
+
+    // The quick bar's items that apply to the selection, as the properties panel's fields; the font chosen
+    private void ShowQuickBarItems(DiagramPropertiesModel properties)
+    {
+        QuickFillButton.Available = properties.Fill is not null;
+        QuickLineButton.Available = properties.Line is not null;
+        QuickTextColorButton.Available = properties.TextColor is not null;
+        QuickFontComboBox.Available = properties.FontFamily is not null;
+        QuickFontSizeComboBox.Available = properties.FontSize is not null;
+
+        if (properties.FontFamily is string fontFamily)
+        {
+            int index = QuickFontComboBox.FindStringExact(fontFamily);
+            SelectIfChanged(QuickFontComboBox, index >= 0 ? index : QuickFontComboBox.Items.Add(fontFamily));
+        }
+
+        if (properties.FontSize is int fontSize)
+        {
+            SelectIfChanged(QuickFontSizeComboBox, _fontSizes.ToList().IndexOf(fontSize));
+        }
+    }
+
+    /// <summary>
+    ///     The quick bar over the canvas, above what is selected (<see cref="DiagramQuickBar"/>), when any of its items
+    ///     apply; hidden while the mouse is down on the canvas, so it never covers a drag, and while text is typed.
+    /// </summary>
+    private void ShowQuickBar()
+    {
+        bool applies = QuickBar.Items.Cast<ToolStripItem>().Any(item => item.Available);
+        Rectangle? selection = _scene is null || _isPressingCanvas || _isEditingText || !applies
+            ? null
+            : DiagramQuickBar.SelectionOnCanvas(_scene);
+        Point? at = selection is Rectangle box
+            ? DiagramQuickBar.Place(box, QuickBar.PreferredSize, Canvas.ClientSize, LogicalToDeviceUnits(8))
+            : null;
+
+        if (at is Point place)
+        {
+            if (QuickBar.Location != place)
+            {
+                QuickBar.Location = place;
+            }
+
+            QuickBar.Visible = true;
+        }
+        else if (QuickBar.Visible)
+        {
+            QuickBar.Visible = false;
+        }
+    }
+
+    private void ShowQuickColorMenu(ToolStripDropDownButton colors, ToolStripItem item) =>
+        ShowColorMenu(colors, QuickBar, new Point(item.Bounds.Left, item.Bounds.Bottom));
+
+    private void QuickFillButton_Click(object? sender, EventArgs e) => ShowQuickColorMenu(FillDropDownButton, QuickFillButton);
+
+    private void QuickLineButton_Click(object? sender, EventArgs e) => ShowQuickColorMenu(LineDropDownButton, QuickLineButton);
+
+    private void QuickTextColorButton_Click(object? sender, EventArgs e) =>
+        ShowQuickColorMenu(TextColorDropDownButton, QuickTextColorButton);
+
+    private void QuickFontComboBox_SelectedIndexChanged(object? sender, EventArgs e)
+    {
+        if (!_isShowingChoices && QuickFontComboBox.SelectedItem is string fontFamily)
+        {
+            FontFamilySelected?.Invoke(this, fontFamily);
+        }
+    }
+
+    private void QuickFontSizeComboBox_SelectedIndexChanged(object? sender, EventArgs e)
+    {
+        if (!_isShowingChoices && QuickFontSizeComboBox.SelectedIndex >= 0)
+        {
+            FontSizeSelected?.Invoke(this, _fontSizes[QuickFontSizeComboBox.SelectedIndex]);
+        }
+    }
+
+    // The keys go back to the canvas (Delete, arrows, shortcuts) once a list closes
+    private void QuickComboBox_DropDownClosed(object? sender, EventArgs e) => Canvas.Focus();
 
     private void PanelsButton_Click(object? sender, EventArgs e) => TogglePanels();
 
@@ -1976,6 +2077,7 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
         DiagramRichTextModel text = TypedText();
         TextInputBox.Visible = false;
         Canvas.Focus();
+        ShowQuickBar();
 
         TextCommitted?.Invoke(this, text);
     }
@@ -1985,6 +2087,7 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
         _isEditingText = false;
         TextInputBox.Visible = false;
         Canvas.Focus();
+        ShowQuickBar();
     }
 
     private void ToolButton_Click(object? sender, EventArgs e)
@@ -2182,6 +2285,8 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
 
         if (e.Button is MouseButtons.Left or MouseButtons.Middle)
         {
+            _isPressingCanvas = true;
+            ShowQuickBar();
             PointerPressed?.Invoke(this, PointerOf(e));
         }
     }
@@ -2196,6 +2301,8 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
         if (e.Button is MouseButtons.Left or MouseButtons.Middle)
         {
             PointerReleased?.Invoke(this, PointerOf(e));
+            _isPressingCanvas = false;
+            ShowQuickBar();
         }
         else if (e.Button == MouseButtons.Right)
         {

@@ -494,6 +494,61 @@ public class DiagramEditorFormTests
     }
 
     [Fact]
+    public void QuickBar_FloatsAboveTheSelection_WithWhatAppliesToIt_AndRaisesTheChoices()
+    {
+        // Arrange: a rectangle at 200, 200 selected
+        using var form = new DiagramEditorForm
+        {
+            StartPosition = FormStartPosition.Manual,
+            Location = new Point(-3000, 100),
+            Size = new Size(1200, 800),
+            ShowInTaskbar = false,
+        };
+        IDiagramEditorView view = form;
+        form.Show();
+        view.ShowSizes([1, 2, 4], [12, 14, 20], [0, 1]);
+        var diagram = new DiagramModel(
+            [new DiagramShapeModel(1, DiagramShapeKind.Rectangle, new Rectangle(200, 200, 160, 80), "Trip", _style)],
+            []);
+        var shape = new DiagramPropertiesModel(
+            "Rectangle", Fill: _style.Fill, Line: _style.Line, TextColor: Color.Black, FontSize: 14, FontFamily: "Roboto");
+        var fonts = new List<string>();
+        var sizes = new List<int>();
+        view.FontFamilySelected += (_, font) => fonts.Add(font);
+        view.FontSizeSelected += (_, size) => sizes.Add(size);
+        ToolStrip bar = form.QuickBarShown;
+
+        // Act
+        view.ShowProperties(shape);
+        view.ShowScene(Scene(diagram, new HashSet<int> { 1 }));
+
+        // Assert: above it, at its left, every item
+        Assert.True(bar.Visible);
+        Assert.Equal(200, bar.Left);
+        Assert.InRange(200 - bar.Bottom, 1, 20);
+        Assert.All(bar.Items.Cast<ToolStripItem>(), item => Assert.True(item.Available, item.Name));
+
+        // The font and size chosen are raised; the ones shown aren't
+        var font = (ToolStripComboBox)bar.Items["QuickFontComboBox"]!;
+        var size = (ToolStripComboBox)bar.Items["QuickFontSizeComboBox"]!;
+        Assert.Equal("Roboto", font.SelectedItem);
+        Assert.Equal("14 px", size.SelectedItem);
+        Assert.Empty(fonts);
+        font.SelectedIndex = font.Items.IndexOf(font.Items.Cast<string>().First(name => name != "Roboto"));
+        size.SelectedIndex = 2;
+        Assert.Single(fonts);
+        Assert.Equal([20], sizes);
+
+        // A connector has no fill; nothing selected, or text being typed, shows no bar
+        view.ShowProperties(new DiagramPropertiesModel("Connector", Line: Color.Black, TextColor: Color.Black, FontSize: 14, FontFamily: "Roboto"));
+        Assert.False(bar.Items["QuickFillButton"]!.Available);
+        view.BeginTextEdit(new Rectangle(200, 200, 160, 80), DiagramRichTextModel.Plain("Trip"), 14, "Roboto", Color.Black);
+        Assert.False(bar.Visible);
+        view.ShowScene(Scene(diagram));
+        Assert.False(bar.Visible);
+    }
+
+    [Fact]
     public void Form_ShowsAnyProperties_EvenOutOfItsFieldsRange()
     {
         // Arrange

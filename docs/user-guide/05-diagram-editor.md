@@ -161,6 +161,8 @@ The **Edit** menu has **Undo** (Ctrl+Z), **Redo** (Ctrl+Y), **Copy as picture** 
 
 A toolbar change goes to everything selected, and to what you draw next.
 
+**Quick style bar.** When you select shapes or connectors, a small bar floats just above them (or under them, near the top of the window) with their **Fill**, **Line** and **Text** colors, their font and their text size, so you needn't go up to the toolbar. Its color buttons open the same menus as the toolbar's. It shows only what applies (a connector has no fill), hides while you drag or type text, and comes back where the selection ends up.
+
 **Colors.** Every color menu (Fill, Line, Text, Edge, and the Fill, Title fill, Border, Text color and Text edge buttons of the Properties tab) offers, as Office does:
 
 - *Theme colors:* the diagram theme's ten colors across the top (two backgrounds, two text colors and six accents), each with five lighter and darker versions under it. Hover over a square to see what it is and its code, such as `Accent 1 · #4472C4` or `Accent 1, lighter 40%`.
