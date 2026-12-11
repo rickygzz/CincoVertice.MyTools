@@ -5,16 +5,20 @@ using CincoVertice.MyTools.Ui.Win.Behaviors;
 namespace CincoVertice.MyTools.Ui.Win.VideoEditor;
 
 /// <summary>
-///     How to save: the picture's size and frame rate, and for an MP4 its quality or a size to fit in. The line under
-///     them says how large the result would be: at once what the presenter's describe says, then, after a pause, what its
-///     measure says, cancelled when the choices change again or the dialog closes.
+///     How to save, asked before where: MP4 or GIF, the picture's size and frame rate, and for an MP4 its quality or a
+///     size to fit in. Each format keeps its own size and rate while the other is shown. The line under them says how
+///     large the result would be: at once what the presenter's describe says, then, after a pause, what its measure says,
+///     cancelled when the choices change again or the dialog closes.
 /// </summary>
 public partial class VideoSaveForm : Form
 {
     private readonly VideoSaveDialogModel _dialog;
     private readonly Func<VideoSaveChoicesModel, string> _describe;
     private readonly Func<VideoSaveChoicesModel, CancellationToken, Task<string>> _measure;
-    private readonly bool _isReady;
+    private VideoSaveChoicesModel _choices;
+
+    // False while the controls are being filled, whose events would read them half done
+    private bool _isReady;
     private CancellationTokenSource? _measuring;
 
     public VideoSaveForm(
@@ -28,61 +32,31 @@ public partial class VideoSaveForm : Form
         _dialog = dialog;
         _describe = describe;
         _measure = measure;
-        Text = dialog.IsGif ? "Save as a GIF" : "Save as an MP4";
+        _choices = dialog.Choices;
         AboutLabel.Text = dialog.About;
-        SizeBox.Items.AddRange([.. dialog.Sizes.Select(size => (object)size.Label)]);
-        RateBox.Items.AddRange([.. dialog.FrameRates.Select(rate => (object)rate.Label)]);
         QualityBox.Items.AddRange([.. dialog.Qualities.Select(quality => (object)quality.Label)]);
-        VideoSaveChoicesModel choices = dialog.Choices;
-        SizeBox.SelectedIndex = IndexOf(dialog.Sizes, dialog.IsGif ? choices.GifWidth : choices.Height);
-        RateBox.SelectedIndex = IndexOf(dialog.FrameRates, dialog.IsGif ? choices.GifFramesPerSecond : choices.FramesPerSecond);
-        QualityBox.SelectedIndex = Math.Max(0, dialog.Qualities.Select(quality => quality.Value).ToList().IndexOf(choices.Quality));
-        TargetBox.Value = Math.Clamp((decimal)choices.TargetMegabytes, TargetBox.Minimum, TargetBox.Maximum);
-
-        if (dialog.IsGif)
-        {
-            // A GIF has no quality: the line goes up where it was, and the window is shorter by as much
-            int rows = EstimateLabel.Top - QualityLabel.Top;
-            QualityLabel.Visible = QualityBox.Visible = TargetLabel.Visible = TargetBox.Visible = TargetUnitLabel.Visible = false;
-
-            foreach (Control control in (Control[])[EstimateLabel, SaveButton, CancelDialogButton])
-            {
-                control.Top -= rows;
-            }
-
-            ClientSize = new Size(ClientSize.Width, ClientSize.Height - rows);
-        }
-
+        QualityBox.SelectedIndex = Math.Max(0, dialog.Qualities.Select(quality => quality.Value).ToList().IndexOf(_choices.Quality));
+        TargetBox.Value = Math.Clamp((decimal)_choices.TargetMegabytes, TargetBox.Minimum, TargetBox.Maximum);
+        GifRadio.Checked = _choices.IsGif;
+        Mp4Radio.Checked = !_choices.IsGif;
+        ShowFormat();
         _isReady = true;
         ShowChoices();
     }
 
-    /// <summary>The choices as they are now.</summary>
+    /// <summary>The choices as they are now, for both formats, and the one chosen.</summary>
     [Browsable(false)]
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-    public VideoSaveChoicesModel Choices
-    {
-        get
-        {
-            int size = _dialog.Sizes[Math.Max(0, SizeBox.SelectedIndex)].Value;
-            int rate = _dialog.FrameRates[Math.Max(0, RateBox.SelectedIndex)].Value;
-
-            return _dialog.IsGif
-                ? _dialog.Choices with { GifWidth = size, GifFramesPerSecond = rate }
-                : _dialog.Choices with
-                {
-                    Height = size,
-                    FramesPerSecond = rate,
-                    Quality = _dialog.Qualities[Math.Max(0, QualityBox.SelectedIndex)].Value,
-                    TargetMegabytes = (double)TargetBox.Value,
-                };
-        }
-    }
+    public VideoSaveChoicesModel Choices => _choices;
 
     /// <summary>What the line under the choices says; for the tests.</summary>
     internal string Estimate => EstimateLabel.Text;
 
     /// <summary>The choices' controls; for the tests.</summary>
+    internal RadioButton Mp4 => Mp4Radio;
+
+    internal RadioButton Gif => GifRadio;
+
     internal ComboBox SizeChoice => SizeBox;
 
     internal ComboBox QualityChoice => QualityBox;
@@ -112,7 +86,59 @@ public partial class VideoSaveForm : Form
     private static int IndexOf(IReadOnlyList<(int Value, string Label)> items, int value) =>
         Math.Max(0, items.Select(item => item.Value).ToList().IndexOf(value));
 
-    private void Choice_Changed(object? sender, EventArgs e) => ShowChoices();
+    private IReadOnlyList<(int Value, string Label)> Sizes => _choices.IsGif ? _dialog.GifSizes : _dialog.Sizes;
+
+    private IReadOnlyList<(int Value, string Label)> FrameRates =>
+        _choices.IsGif ? _dialog.GifFrameRates : _dialog.FrameRates;
+
+    // The sizes and rates of the format chosen, at its own choices; a GIF has no quality
+    private void ShowFormat()
+    {
+        bool wasReady = _isReady;
+        _isReady = false;
+        SizeLabel.Text = _choices.IsGif ? "&Width:" : "Picture &size:";
+        SizeBox.Items.Clear();
+        SizeBox.Items.AddRange([.. Sizes.Select(size => (object)size.Label)]);
+        SizeBox.SelectedIndex = IndexOf(Sizes, _choices.IsGif ? _choices.GifWidth : _choices.Height);
+        RateBox.Items.Clear();
+        RateBox.Items.AddRange([.. FrameRates.Select(rate => (object)rate.Label)]);
+        RateBox.SelectedIndex = IndexOf(FrameRates, _choices.IsGif ? _choices.GifFramesPerSecond : _choices.FramesPerSecond);
+        QualityLabel.Enabled = QualityBox.Enabled = !_choices.IsGif;
+        _isReady = wasReady;
+    }
+
+    private void Format_Changed(object? sender, EventArgs e)
+    {
+        // Each radio button raises it; only the one checked counts
+        if (!_isReady || sender is RadioButton { Checked: false })
+        {
+            return;
+        }
+
+        _choices = _choices with { IsGif = GifRadio.Checked };
+        ShowFormat();
+        ShowChoices();
+    }
+
+    private void Choice_Changed(object? sender, EventArgs e)
+    {
+        if (!_isReady)
+        {
+            return;
+        }
+
+        int size = Sizes[Math.Max(0, SizeBox.SelectedIndex)].Value;
+        int rate = FrameRates[Math.Max(0, RateBox.SelectedIndex)].Value;
+        _choices = _choices.IsGif
+            ? _choices with { GifWidth = size, GifFramesPerSecond = rate }
+            : _choices with { Height = size, FramesPerSecond = rate };
+        _choices = _choices with
+        {
+            Quality = _dialog.Qualities[Math.Max(0, QualityBox.SelectedIndex)].Value,
+            TargetMegabytes = (double)TargetBox.Value,
+        };
+        ShowChoices();
+    }
 
     // What the choices take at once; measured after a pause, so going through a list measures only where it stops
     private void ShowChoices()
@@ -122,10 +148,10 @@ public partial class VideoSaveForm : Form
             return;
         }
 
-        bool fits = !_dialog.IsGif && _dialog.Qualities[Math.Max(0, QualityBox.SelectedIndex)].Value == VideoSaveQuality.FitSize;
+        bool fits = !_choices.IsGif && _choices.Quality == VideoSaveQuality.FitSize;
         TargetLabel.Enabled = TargetBox.Enabled = TargetUnitLabel.Enabled = fits;
         _measuring?.Cancel();
-        EstimateLabel.Text = _describe(Choices);
+        EstimateLabel.Text = _describe(_choices);
         MeasureTimer.Stop();
         MeasureTimer.Start();
     }
@@ -145,7 +171,7 @@ public partial class VideoSaveForm : Form
 
         try
         {
-            string estimate = await _measure(Choices, measuring.Token);
+            string estimate = await _measure(_choices, measuring.Token);
 
             if (!measuring.IsCancellationRequested && !IsDisposed)
             {

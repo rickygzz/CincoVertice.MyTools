@@ -686,6 +686,7 @@ public sealed class VideoEditorPresenterTests
         _view.MovePlayhead(S(4));
         _view.RaiseSplitRequested();
         _view.ExportPath = @"C:\Videos\out.gif";
+        _view.SaveAnswer = choices => choices with { IsGif = true };
         _source.WaitForCancel = true;
 
         // Act
@@ -792,7 +793,7 @@ public sealed class VideoEditorPresenterTests
         _view.RaiseExportRequested();
 
         // Assert: the video's 640 by 360 made 240 high
-        Assert.False(_view.SaveAsked!.IsGif);
+        Assert.False(_view.SaveAsked!.Choices.IsGif);
         Assert.Equal([0, 240], _view.SaveAsked.Sizes.Select(size => size.Value));
         Assert.Equal(426, _source.ExportOptions!.Width);
         Assert.Equal(240, _source.ExportOptions.Height);
@@ -801,7 +802,24 @@ public sealed class VideoEditorPresenterTests
     }
 
     [Fact]
-    public async Task Export_HowToSaveCancelled_SavesNothing()
+    public async Task Export_AsksHowBeforeWhere_OfferingTheNameOfTheFormatChosen()
+    {
+        // Arrange: a GIF chosen, then a name typed without its extension
+        await OpenTenSeconds();
+        _view.SaveAnswer = choices => choices with { IsGif = true };
+        _view.ExportPath = @"C:\Videos\short";
+
+        // Act
+        _view.RaiseExportRequested();
+
+        // Assert
+        Assert.Equal(["how", "where"], _view.Asked);
+        Assert.Equal(("trip (edited).gif", @"C:\Videos"), _view.ExportAsked);
+        Assert.Equal(@"C:\Videos\short.gif", _source.Exported!.Value.Path);
+    }
+
+    [Fact]
+    public async Task Export_HowCancelled_NeverAsksWhere()
     {
         // Arrange
         await OpenTenSeconds();
@@ -812,8 +830,8 @@ public sealed class VideoEditorPresenterTests
         _view.RaiseExportRequested();
 
         // Assert
+        Assert.Equal(["how"], _view.Asked);
         Assert.Null(_source.Exported);
-        Assert.Empty(_view.Problems);
     }
 
     [Fact]
@@ -839,13 +857,12 @@ public sealed class VideoEditorPresenterTests
         // Arrange
         await OpenTenSeconds();
         _view.ExportPath = @"C:\Videos\out.gif";
-        _view.SaveAnswer = choices => choices with { GifWidth = 480, GifFramesPerSecond = 8 };
+        _view.SaveAnswer = choices => choices with { IsGif = true, GifWidth = 480, GifFramesPerSecond = 8 };
 
         // Act
         _view.RaiseExportRequested();
 
         // Assert
-        Assert.True(_view.SaveAsked!.IsGif);
         Assert.Equal((new VideoSaveOptionsModel(480, 270, 8, 0, 0), true), _source.Sampled.Single());
         Assert.Equal("About 977 KB.", _view.SaveLines[1]);
         Assert.Equal(new VideoSaveOptionsModel(480, 270, 8, 0, 0), _source.ExportOptions);
@@ -1900,6 +1917,9 @@ public sealed class VideoEditorPresenterTests
 
         public List<string> SaveLines { get; } = [];
 
+        /// <summary>What was asked, in order: "how" for the save dialog, "where" for the path.</summary>
+        public List<string> Asked { get; } = [];
+
         /// <summary>What the save dialog changes before it's done: the choices it was given by default; null cancels.</summary>
         public Func<VideoSaveChoicesModel, VideoSaveChoicesModel?> SaveAnswer { get; set; } = choices => choices;
 
@@ -2094,6 +2114,7 @@ public sealed class VideoEditorPresenterTests
 
         public string? AskExportPath(string suggestedFileName, string folder)
         {
+            Asked.Add("where");
             ExportAsked = (suggestedFileName, folder);
 
             return ExportPath;
@@ -2104,6 +2125,7 @@ public sealed class VideoEditorPresenterTests
             Func<VideoSaveChoicesModel, string> describe,
             Func<VideoSaveChoicesModel, CancellationToken, Task<string>> measure)
         {
+            Asked.Add("how");
             SaveAsked = dialog;
             VideoSaveChoicesModel? answer = SaveAnswer(dialog.Choices);
             VideoSaveChoicesModel shown = answer ?? dialog.Choices;

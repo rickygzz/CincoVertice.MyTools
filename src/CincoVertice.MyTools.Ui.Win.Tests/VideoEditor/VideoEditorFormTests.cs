@@ -657,26 +657,27 @@ public sealed class VideoEditorFormTests
     }
 
     [Fact]
-    public void SaveDialog_StartsFromTheChoicesGiven_SaysTheSizeAtOnce_ThenMeasured_AndAGifHasNoQuality()
+    public void SaveDialog_StartsFromTheChoicesGiven_SaysTheSizeAtOnce_ThenMeasured_AndSwitchesToAGifAndBack()
     {
         StaThread.Run(() =>
         {
             // Arrange: describe and measure say what they're given
             var video = new VideoInfoModel(@"C:\Videos\trip.mp4", S(95), 1280, 720, 30);
-            VideoSaveDialogModel mp4 = VideoSaveSizes.DialogOf(video, VideoSaveChoicesModel.Default with { Height = 480 }, S(95), isGif: false);
+            VideoSaveDialogModel model = VideoSaveSizes.DialogOf(video, VideoSaveChoicesModel.Default with { Height = 480 }, S(95));
             using var dialog = new VideoSaveForm(
-                mp4,
-                choices => $"at once {choices.Height} {choices.Quality}",
+                model,
+                choices => choices.IsGif ? $"gif {choices.GifWidth}" : $"at once {choices.Height} {choices.Quality}",
                 (choices, _) => Task.FromResult($"measured {choices.Height} {choices.Quality}"));
             dialog.Show();
 
             // Assert
+            Assert.False(dialog.Gif.Checked);
             Assert.Equal(480, dialog.Choices.Height);
             Assert.Equal("at once 480 Best", dialog.Estimate);
             Assert.False(dialog.TargetChoice.Enabled);
 
             // Act: fit in 8 MB
-            dialog.QualityChoice.SelectedIndex = mp4.Qualities.Select(quality => quality.Value).ToList().IndexOf(VideoSaveQuality.FitSize);
+            dialog.QualityChoice.SelectedIndex = model.Qualities.Select(quality => quality.Value).ToList().IndexOf(VideoSaveQuality.FitSize);
             dialog.TargetChoice.Value = 8;
 
             // Assert: said at once, then measured
@@ -688,14 +689,25 @@ public sealed class VideoEditorFormTests
                 VideoSaveChoicesModel.Default with { Height = 480, Quality = VideoSaveQuality.FitSize, TargetMegabytes = 8 },
                 dialog.Choices);
 
-            // A GIF: its widths, and no quality
-            VideoSaveDialogModel gif = VideoSaveSizes.DialogOf(video, VideoSaveChoicesModel.Default, S(95), isGif: true);
-            using var gifDialog = new VideoSaveForm(gif, choices => $"gif {choices.GifWidth}", (_, _) => Task.FromResult(string.Empty));
-            gifDialog.Show();
-            Assert.False(gifDialog.QualityChoice.Visible);
-            Assert.Equal("gif 800", gifDialog.Estimate);
-            gifDialog.SizeChoice.SelectedIndex = 0;
-            Assert.Equal(0, gifDialog.Choices.GifWidth);
+            // Act: a GIF, its own width the video's
+            dialog.Gif.Checked = true;
+            dialog.SizeChoice.SelectedIndex = 0;
+
+            // Assert: its widths, and no quality
+            Assert.Equal(model.GifSizes.Count, dialog.SizeChoice.Items.Count);
+            Assert.False(dialog.QualityChoice.Enabled);
+            Assert.False(dialog.TargetChoice.Enabled);
+            Assert.Equal("gif 0", dialog.Estimate);
+            Assert.True(dialog.Choices.IsGif);
+            Assert.Equal(0, dialog.Choices.GifWidth);
+
+            // Back to an MP4: its choices as they were
+            dialog.Mp4.Checked = true;
+            Assert.Equal(model.Sizes.Count, dialog.SizeChoice.Items.Count);
+            Assert.Equal("at once 480 FitSize", dialog.Estimate);
+            Assert.Equal(
+                VideoSaveChoicesModel.Default with { Height = 480, Quality = VideoSaveQuality.FitSize, TargetMegabytes = 8, GifWidth = 0 },
+                dialog.Choices);
         });
     }
 

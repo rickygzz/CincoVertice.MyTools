@@ -220,14 +220,14 @@ public interface IVideoEditorView
     /// <returns>The sound file to add; null when the user cancels.</returns>
     string? AskSoundPath(string folder);
 
-    /// <param name="suggestedFileName">The name offered first; its extension picks MP4 or GIF.</param>
+    /// <param name="suggestedFileName">The name offered first; its extension, .mp4 or .gif, is the only type offered.</param>
     /// <param name="folder">Where the dialog starts.</param>
     /// <returns>Where to save; null when the user cancels.</returns>
     string? AskExportPath(string suggestedFileName, string folder);
 
     /// <summary>
-    ///     Asks how to save: the size and frame rate, and for an MP4 its quality or a size to fit in, with how large the
-    ///     result would be as the choices change.
+    ///     Asks how to save, before where: MP4 or GIF, the size and frame rate, and for an MP4 its quality or a size to fit
+    ///     in, with how large the result would be as the choices change.
     /// </summary>
     /// <param name="dialog">What is offered, and the choices to start from.</param>
     /// <param name="describe">The size at once, from the choices alone: a line to show while it's measured.</param>

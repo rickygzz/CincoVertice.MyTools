@@ -22,7 +22,7 @@ public sealed class VideoSaveSizesTests
     public void DialogOf_AnMp4_OffersTheVideosOwnSizeAndRate_ThenSmallerOnesOnly()
     {
         // Act
-        VideoSaveDialogModel dialog = VideoSaveSizes.DialogOf(_recording, _choices, S(95), isGif: false);
+        VideoSaveDialogModel dialog = VideoSaveSizes.DialogOf(_recording, _choices, S(95));
 
         // Assert: heights under 708, widths in proportion and even
         Assert.Equal(
@@ -34,15 +34,16 @@ public sealed class VideoSaveSizesTests
     }
 
     [Fact]
-    public void DialogOf_AGif_OffersWidths_AndItsOwnRates()
+    public void DialogOf_OffersAGifItsOwnWidthsAndRates_AndKeepsTheFormatChosen()
     {
         // Act
-        VideoSaveDialogModel dialog = VideoSaveSizes.DialogOf(_recording, _choices, S(95), isGif: true);
+        VideoSaveDialogModel dialog = VideoSaveSizes.DialogOf(_recording, _choices with { IsGif = true }, S(95));
 
         // Assert
-        Assert.Equal([0, 1280, 960, 800, 640, 480, 320], dialog.Sizes.Select(size => size.Value));
-        Assert.Equal("800 × 382", dialog.Sizes.Single(size => size.Value == 800).Label);
-        Assert.Equal([20, 15, 12, 10, 8, 5], dialog.FrameRates.Select(rate => rate.Value));
+        Assert.True(dialog.Choices.IsGif);
+        Assert.Equal([0, 1280, 960, 800, 640, 480, 320], dialog.GifSizes.Select(size => size.Value));
+        Assert.Equal("800 × 382", dialog.GifSizes.Single(size => size.Value == 800).Label);
+        Assert.Equal([20, 15, 12, 10, 8, 5], dialog.GifFrameRates.Select(rate => rate.Value));
         Assert.Equal(800, dialog.Choices.GifWidth);
     }
 
@@ -50,15 +51,17 @@ public sealed class VideoSaveSizesTests
     public void DialogOf_ChoicesThisVideoDoesntHave_GoBackToItsOwn()
     {
         // Arrange: chosen for a larger video, and like the original of one whose rate was known
-        VideoSaveChoicesModel choices = _choices with { Height = 1080, FramesPerSecond = 30, Quality = VideoSaveQuality.LikeOriginal };
+        VideoSaveChoicesModel choices =
+            _choices with { Height = 1080, FramesPerSecond = 30, Quality = VideoSaveQuality.LikeOriginal, GifFramesPerSecond = 7 };
 
         // Act: a video smaller, slower, and without a rate it says
-        VideoSaveDialogModel dialog = VideoSaveSizes.DialogOf(_recording with { Bitrate = 0 }, choices, S(95), isGif: false);
+        VideoSaveDialogModel dialog = VideoSaveSizes.DialogOf(_recording with { Bitrate = 0 }, choices, S(95));
 
         // Assert
         Assert.Equal(0, dialog.Choices.Height);
         Assert.Equal(0, dialog.Choices.FramesPerSecond);
         Assert.Equal(VideoSaveQuality.Best, dialog.Choices.Quality);
+        Assert.Equal(10, dialog.Choices.GifFramesPerSecond);
         Assert.DoesNotContain(dialog.Qualities, quality => quality.Value == VideoSaveQuality.LikeOriginal);
     }
 
@@ -66,8 +69,8 @@ public sealed class VideoSaveSizesTests
     public void OptionsOf_Best_IsWindowsOwnRateForTheHeight_AsSavesWereBefore()
     {
         // Act
-        VideoSaveOptionsModel own = VideoSaveSizes.OptionsOf(_fullHd, _choices, S(60), isGif: false);
-        VideoSaveOptionsModel smaller = VideoSaveSizes.OptionsOf(_fullHd, _choices with { Height = 720 }, S(60), isGif: false);
+        VideoSaveOptionsModel own = VideoSaveSizes.OptionsOf(_fullHd, _choices, S(60));
+        VideoSaveOptionsModel smaller = VideoSaveSizes.OptionsOf(_fullHd, _choices with { Height = 720 }, S(60));
 
         // Assert
         Assert.Equal(new VideoSaveOptionsModel(1920, 1080, 0, 18_000_000, 192_000), own);
@@ -79,14 +82,14 @@ public sealed class VideoSaveSizesTests
     {
         // Act
         long Bitrate(VideoSaveQuality quality, int rate = 0) =>
-            VideoSaveSizes.OptionsOf(_fullHd, _choices with { Quality = quality, FramesPerSecond = rate }, S(60), false).VideoBitrate;
+            VideoSaveSizes.OptionsOf(_fullHd, _choices with { Quality = quality, FramesPerSecond = rate }, S(60)).VideoBitrate;
 
         // Assert
         Assert.True(Bitrate(VideoSaveQuality.Best) > Bitrate(VideoSaveQuality.High));
         Assert.True(Bitrate(VideoSaveQuality.High) > Bitrate(VideoSaveQuality.Medium));
         Assert.True(Bitrate(VideoSaveQuality.Medium) > Bitrate(VideoSaveQuality.Small));
         Assert.Equal(Bitrate(VideoSaveQuality.Medium) / 2, Bitrate(VideoSaveQuality.Medium, 15));
-        Assert.Equal(15, VideoSaveSizes.OptionsOf(_fullHd, _choices with { FramesPerSecond = 15 }, S(60), false).FramesPerSecond);
+        Assert.Equal(15, VideoSaveSizes.OptionsOf(_fullHd, _choices with { FramesPerSecond = 15 }, S(60)).FramesPerSecond);
     }
 
     [Fact]
@@ -94,9 +97,9 @@ public sealed class VideoSaveSizesTests
     {
         // Act
         VideoSaveOptionsModel same = VideoSaveSizes.OptionsOf(
-            _recording, _choices with { Quality = VideoSaveQuality.LikeOriginal }, S(95), isGif: false);
+            _recording, _choices with { Quality = VideoSaveQuality.LikeOriginal }, S(95));
         VideoSaveOptionsModel half = VideoSaveSizes.OptionsOf(
-            _recording, _choices with { Quality = VideoSaveQuality.LikeOriginal, FramesPerSecond = 10 }, S(95), isGif: false);
+            _recording, _choices with { Quality = VideoSaveQuality.LikeOriginal, FramesPerSecond = 10 }, S(95));
 
         // Assert
         Assert.Equal(2_000_000, same.VideoBitrate);
@@ -110,12 +113,12 @@ public sealed class VideoSaveSizesTests
         VideoSaveChoicesModel choices = _choices with { Quality = VideoSaveQuality.FitSize, TargetMegabytes = 25 };
 
         // Act
-        VideoSaveOptionsModel options = VideoSaveSizes.OptionsOf(_fullHd, choices, S(100), isGif: false);
+        VideoSaveOptionsModel options = VideoSaveSizes.OptionsOf(_fullHd, choices, S(100));
         long most = VideoSaveSizes.MostBytes(options, S(100), withAudio: true);
 
         // Assert: a little under, for the file's own data
         Assert.InRange(most, 24 * VideoSaveSizes.Megabyte, 25 * VideoSaveSizes.Megabyte);
-        Assert.Null(VideoSaveSizes.TooSmall(choices, S(100), isGif: false));
+        Assert.Null(VideoSaveSizes.TooSmall(choices, S(100)));
     }
 
     [Fact]
@@ -125,21 +128,21 @@ public sealed class VideoSaveSizesTests
         VideoSaveChoicesModel choices = _choices with { Quality = VideoSaveQuality.FitSize, TargetMegabytes = 1 };
 
         // Act
-        double? least = VideoSaveSizes.TooSmall(choices, S(600), isGif: false);
+        double? least = VideoSaveSizes.TooSmall(choices, S(600));
 
         // Assert: the fewest bits a second, and the sound's
         Assert.Equal(14.5, least);
-        Assert.Null(VideoSaveSizes.TooSmall(choices with { TargetMegabytes = 14.5 }, S(600), isGif: false));
-        Assert.Null(VideoSaveSizes.TooSmall(choices with { Quality = VideoSaveQuality.Small }, S(600), isGif: false));
+        Assert.Null(VideoSaveSizes.TooSmall(choices with { TargetMegabytes = 14.5 }, S(600)));
+        Assert.Null(VideoSaveSizes.TooSmall(choices with { Quality = VideoSaveQuality.Small }, S(600)));
     }
 
     [Fact]
     public void OptionsOf_AGif_IsItsWidthAndRate_NeverWiderThanTheVideo()
     {
         // Act
-        VideoSaveOptionsModel narrower = VideoSaveSizes.OptionsOf(_fullHd, _choices with { GifWidth = 800, GifFramesPerSecond = 12 }, S(60), true);
-        VideoSaveOptionsModel own = VideoSaveSizes.OptionsOf(_fullHd, _choices with { GifWidth = 0 }, S(60), true);
-        VideoSaveOptionsModel wider = VideoSaveSizes.OptionsOf(_recording, _choices with { GifWidth = 1920 }, S(60), true);
+        VideoSaveOptionsModel narrower = VideoSaveSizes.OptionsOf(_fullHd, _choices with { IsGif = true, GifWidth = 800, GifFramesPerSecond = 12 }, S(60));
+        VideoSaveOptionsModel own = VideoSaveSizes.OptionsOf(_fullHd, _choices with { IsGif = true, GifWidth = 0 }, S(60));
+        VideoSaveOptionsModel wider = VideoSaveSizes.OptionsOf(_recording, _choices with { IsGif = true, GifWidth = 1920 }, S(60));
 
         // Assert
         Assert.Equal(new VideoSaveOptionsModel(800, 450, 12, 0, 0), narrower);

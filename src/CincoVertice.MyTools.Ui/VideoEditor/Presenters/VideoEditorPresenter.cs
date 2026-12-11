@@ -1206,11 +1206,26 @@ public sealed class VideoEditorPresenter : IDisposable
             CutShaded();
         }
 
-        string suggested =$"{Path.GetFileNameWithoutExtension(_video.Path)} (edited).mp4";
+        // How first, then where: the file's type follows the format chosen
+        VideoEditModel edit = Edit;
+
+        if (AskSaveOptions(edit) is not (VideoSaveOptionsModel options, bool isGif))
+        {
+            return;
+        }
+
+        string extension = isGif ? ".gif" : ".mp4";
+        string suggested = $"{Path.GetFileNameWithoutExtension(_video.Path)} (edited){extension}";
 
         if (_view.AskExportPath(suggested, Path.GetDirectoryName(_video.Path) ?? string.Empty) is not string path)
         {
             return;
+        }
+
+        // The format chosen, whatever name was typed: the source saves a GIF for a path ending in .gif
+        if (!path.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
+        {
+            path += extension;
         }
 
         // The file open is read while the new one is written, and stays as it was
@@ -1218,13 +1233,6 @@ public sealed class VideoEditorPresenter : IDisposable
         {
             _view.ShowProblem($"Choose another name: {Name} is the video being edited, which stays as it was.");
 
-            return;
-        }
-
-        VideoEditModel edit = Edit;
-
-        if (AskSaveOptions(edit, path) is not VideoSaveOptionsModel options)
-        {
             return;
         }
 
@@ -1257,68 +1265,77 @@ public sealed class VideoEditorPresenter : IDisposable
 
     private void OnExportCancelled(object? sender, EventArgs e) => _export?.Cancel();
 
-    // Asks how to save, from what was chosen last, saying how large it would be as the choices change: at once the most
-    // it can take, then what a sample measured. The choices made are kept for the next save, in any window
-    private VideoSaveOptionsModel? AskSaveOptions(VideoEditModel edit, string path)
+    // Asks how to save, MP4 or GIF, from what was chosen last, saying how large it would be as the choices change: at
+    // once the most an MP4 can take, then what a sample measured. The choices made are kept for the next save, in any
+    // window
+    private (VideoSaveOptionsModel Options, bool IsGif)? AskSaveOptions(VideoEditModel edit)
     {
         VideoInfoModel video = _video!;
-        bool isGif = path.EndsWith(".gif", StringComparison.OrdinalIgnoreCase);
         TimeSpan length = Length;
-        bool withAudio = !isGif && (edit.VideoVolume > 0 || edit.Sounds.Any(sound => sound.Volume > 0));
+        bool hasSound = edit.VideoVolume > 0 || edit.Sounds.Any(sound => sound.Volume > 0);
         VideoSaveChoicesModel saved = _settings?.Load()?.SaveChoices ?? VideoSaveChoicesModel.Default;
-        saved = saved.TargetMegabytes > 0 ? saved : saved with { TargetMegabytes = VideoSaveChoicesModel.Default.TargetMegabytes };
 
         // What each encoding measured, so going back to a choice says it at once
-        var measured = new Dictionary<VideoSaveOptionsModel, double>();
+        var measured = new Dictionary<(VideoSaveOptionsModel, bool), double>();
+
+        string Most(VideoSaveOptionsModel options) =>
+            VideoSaveSizes.FormatSize(VideoSaveSizes.MostBytes(options, length, hasSound));
 
         string Describe(VideoSaveChoicesModel choices)
         {
-            if (VideoSaveSizes.TooSmall(choices, length, isGif) is double least)
+            if (VideoSaveSizes.TooSmall(choices, length) is double least)
             {
-                return string.Create(CultureInfo.InvariantCulture, $"Too small for {VideoCuts.FormatLength(length)}: it needs at least {least:0.0} MB.");
+                return string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"Too small for {VideoCuts.FormatLength(length)}: it needs at least {least:0.0} MB.");
             }
 
-            VideoSaveOptionsModel options = VideoSaveSizes.OptionsOf(video, choices, length, isGif);
-            string most = isGif ? string.Empty : $" (at most {VideoSaveSizes.FormatSize(VideoSaveSizes.MostBytes(options, length, withAudio))})";
+            VideoSaveOptionsModel options = VideoSaveSizes.OptionsOf(video, choices, length);
+            bool withAudio = hasSound && !choices.IsGif;
 
-            return measured.TryGetValue(options, out double bytesPerSecond)
-                ? $"About {VideoSaveSizes.FormatSize(VideoSaveSizes.Estimate(options, length, withAudio, bytesPerSecond))}{most}."
-                : isGif
+            return measured.TryGetValue((options, choices.IsGif), out double bytesPerSecond)
+                ? choices.IsGif
+                    ? $"About {VideoSaveSizes.FormatSize(VideoSaveSizes.Estimate(options, length, false, bytesPerSecond))}."
+                    : $"About {VideoSaveSizes.FormatSize(VideoSaveSizes.Estimate(options, length, withAudio, bytesPerSecond))} (at most {Most(options)})."
+                : choices.IsGif
                     ? "Measuring a sample..."
-                    : $"At most {VideoSaveSizes.FormatSize(VideoSaveSizes.MostBytes(options, length, withAudio))}. Measuring a sample...";
+                    : $"At most {Most(options)}. Measuring a sample...";
         }
 
         async Task<string> Measure(VideoSaveChoicesModel choices, CancellationToken cancellationToken)
         {
-            VideoSaveOptionsModel options = VideoSaveSizes.OptionsOf(video, choices, length, isGif);
+            VideoSaveOptionsModel options = VideoSaveSizes.OptionsOf(video, choices, length);
 
-            if (VideoSaveSizes.TooSmall(choices, length, isGif) is null && !measured.ContainsKey(options))
+            if (VideoSaveSizes.TooSmall(choices, length) is null && !measured.ContainsKey((options, choices.IsGif)))
             {
                 try
                 {
-                    measured[options] = await _source.SampleBytesPerSecondAsync(edit, options, isGif, cancellationToken);
+                    measured[(options, choices.IsGif)] =
+                        await _source.SampleBytesPerSecondAsync(edit, options, choices.IsGif, cancellationToken);
                 }
                 catch (VideoException ex)
                 {
-                    return isGif
+                    return choices.IsGif
                         ? $"Its size couldn't be measured: {ex.Message}"
-                        : $"At most {VideoSaveSizes.FormatSize(VideoSaveSizes.MostBytes(options, length, withAudio))}; a sample couldn't be measured: {ex.Message}";
+                        : $"At most {Most(options)}; a sample couldn't be measured: {ex.Message}";
                 }
             }
 
             return Describe(choices);
         }
 
-        VideoSaveDialogModel dialog = VideoSaveSizes.DialogOf(video, saved, length, isGif);
+        VideoSaveDialogModel dialog = VideoSaveSizes.DialogOf(video, saved, length);
 
         if (_view.AskSaveOptions(dialog, Describe, Measure) is not VideoSaveChoicesModel chosen)
         {
             return null;
         }
 
-        if (VideoSaveSizes.TooSmall(chosen, length, isGif) is double needed)
+        if (VideoSaveSizes.TooSmall(chosen, length) is double needed)
         {
-            _view.ShowProblem(string.Create(CultureInfo.InvariantCulture, $"Not saved: it needs at least {needed:0.0} MB for {VideoCuts.FormatLength(length)}."));
+            _view.ShowProblem(string.Create(
+                CultureInfo.InvariantCulture,
+                $"Not saved: it needs at least {needed:0.0} MB for {VideoCuts.FormatLength(length)}."));
 
             return null;
         }
@@ -1329,7 +1346,7 @@ public sealed class VideoEditorPresenter : IDisposable
             _settings.Save(settings with { SaveChoices = chosen });
         }
 
-        return VideoSaveSizes.OptionsOf(video, chosen, length, isGif);
+        return (VideoSaveSizes.OptionsOf(video, chosen, length), chosen.IsGif);
     }
 
     // Looks through the parts of the video opened for waits, with the save's progress and Cancel, shows them on the

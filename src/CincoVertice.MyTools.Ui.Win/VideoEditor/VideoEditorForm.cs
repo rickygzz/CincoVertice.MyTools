@@ -601,8 +601,10 @@ public partial class VideoEditorForm : Form, IVideoEditorView
         using var dialog = new SaveFileDialog
         {
             FileName = suggestedFileName,
-            Filter = "MP4 video (*.mp4)|*.mp4|GIF animation (*.gif)|*.gif",
-            FilterIndex = suggestedFileName.EndsWith(".gif", StringComparison.OrdinalIgnoreCase) ? 2 : 1,
+            // Only the format chosen before (AskSaveOptions)
+            Filter = suggestedFileName.EndsWith(".gif", StringComparison.OrdinalIgnoreCase)
+                ? "GIF animation (*.gif)|*.gif"
+                : "MP4 video (*.mp4)|*.mp4",
             InitialDirectory = folder.Length > 0 && Directory.Exists(folder)
                 ? folder
                 : Environment.GetFolderPath(Environment.SpecialFolder.MyVideos),

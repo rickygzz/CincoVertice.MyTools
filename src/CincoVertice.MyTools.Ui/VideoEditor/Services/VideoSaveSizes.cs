@@ -41,18 +41,20 @@ public static class VideoSaveSizes
     public static IReadOnlyList<int> GifFrameRates { get; } = [20, 15, 12, 10, 8, 5];
 
     /// <summary>What the save dialog offers for this video, with the words it shows, starting from the choices given.</summary>
-    public static VideoSaveDialogModel DialogOf(VideoInfoModel video, VideoSaveChoicesModel choices, TimeSpan length, bool isGif)
+    public static VideoSaveDialogModel DialogOf(VideoInfoModel video, VideoSaveChoicesModel choices, TimeSpan length)
     {
         string Fps(double rate) => rate.ToString("0.##", CultureInfo.InvariantCulture) + " fps";
-        (int, string)[] sizes = isGif
-            ? [(0, $"Original ({video.Width} × {video.Height})"),
-                .. GifWidths.Where(width => width < video.Width).Select(width => (width, Label(ScaledTo(video, width, null))))]
-            : [(0, $"Original ({video.Width} × {video.Height})"),
-                .. Heights.Where(height => height < video.Height).Select(height => (height, Label(ScaledTo(video, null, height))))];
-        (int, string)[] rates = isGif
-            ? [.. GifFrameRates.Select(rate => (rate, Fps(rate)))]
-            : [(0, $"Original ({Fps(video.FramesPerSecond)})"),
-                .. FrameRates.Where(rate => rate < video.FramesPerSecond - 0.5).Select(rate => (rate, Fps(rate)))];
+        (int, string) own = (0, $"Original ({video.Width} × {video.Height})");
+        (int, string)[] sizes =
+            [own, .. Heights.Where(height => height < video.Height).Select(height => (height, Label(ScaledTo(video, null, height))))];
+        (int, string)[] rates =
+        [
+            (0, $"Original ({Fps(video.FramesPerSecond)})"),
+            .. FrameRates.Where(rate => rate < video.FramesPerSecond - 0.5).Select(rate => (rate, Fps(rate))),
+        ];
+        (int, string)[] gifSizes =
+            [own, .. GifWidths.Where(width => width < video.Width).Select(width => (width, Label(ScaledTo(video, width, null))))];
+        (int, string)[] gifRates = [.. GifFrameRates.Select(rate => (rate, Fps(rate)))];
         (VideoSaveQuality, string)[] qualities =
         [
             (VideoSaveQuality.Best, "Best (Windows' own)"),
@@ -63,28 +65,32 @@ public static class VideoSaveSizes
             (VideoSaveQuality.FitSize, "Fit in a size"),
         ];
 
-        // What isn't offered for this video goes back to the video's own, or the GIF's default
-        int size = isGif ? choices.GifWidth : choices.Height;
-        int rate = isGif ? choices.GifFramesPerSecond : choices.FramesPerSecond;
-        size = sizes.Any(item => item.Item1 == size) ? size : 0;
-        rate = rates.Any(item => item.Item1 == rate) ? rate : isGif ? VideoSaveChoicesModel.Default.GifFramesPerSecond : 0;
-        VideoSaveQuality quality = qualities.Any(item => item.Item1 == choices.Quality) ? choices.Quality : VideoSaveQuality.Best;
-        VideoSaveChoicesModel start = isGif
-            ? choices with { GifWidth = size, GifFramesPerSecond = rate }
-            : choices with { Height = size, FramesPerSecond = rate, Quality = quality };
+        // What isn't offered for this video goes back to the video's own, or the GIF's default rate
+        bool Has((int Value, string)[] items, int value) => items.Any(item => item.Value == value);
+        VideoSaveChoicesModel start = choices with
+        {
+            Height = Has(sizes, choices.Height) ? choices.Height : 0,
+            FramesPerSecond = Has(rates, choices.FramesPerSecond) ? choices.FramesPerSecond : 0,
+            Quality = qualities.Any(item => item.Item1 == choices.Quality) ? choices.Quality : VideoSaveQuality.Best,
+            TargetMegabytes = choices.TargetMegabytes > 0 ? choices.TargetMegabytes : VideoSaveChoicesModel.Default.TargetMegabytes,
+            GifWidth = Has(gifSizes, choices.GifWidth) ? choices.GifWidth : 0,
+            GifFramesPerSecond = Has(gifRates, choices.GifFramesPerSecond)
+                ? choices.GifFramesPerSecond
+                : VideoSaveChoicesModel.Default.GifFramesPerSecond,
+        };
 
         string file = Path.GetFileName(video.Path);
         string about = video.Bytes > 0
             ? $"{file} is {FormatSize(video.Bytes)}. What you save plays {VideoCuts.FormatLength(length)}."
             : $"What you save plays {VideoCuts.FormatLength(length)}.";
 
-        return new VideoSaveDialogModel(isGif, start, sizes, rates, qualities, about);
+        return new VideoSaveDialogModel(start, sizes, rates, gifSizes, gifRates, qualities, about);
     }
 
-    /// <summary>How the save is encoded, for these choices, this video, and a result this long.</summary>
-    public static VideoSaveOptionsModel OptionsOf(VideoInfoModel video, VideoSaveChoicesModel choices, TimeSpan length, bool isGif)
+    /// <summary>How the save is encoded, for these choices (an MP4 or a GIF), this video, and a result this long.</summary>
+    public static VideoSaveOptionsModel OptionsOf(VideoInfoModel video, VideoSaveChoicesModel choices, TimeSpan length)
     {
-        if (isGif)
+        if (choices.IsGif)
         {
             (int gifWidth, int gifHeight) = choices.GifWidth > 0 && choices.GifWidth < video.Width
                 ? ScaledTo(video, choices.GifWidth, null)
@@ -129,9 +135,9 @@ public static class VideoSaveSizes
     ///     The smallest size, in megabytes, that a result this long fits in with these choices; null when
     ///     <see cref="VideoSaveChoicesModel.TargetMegabytes"/> is enough, or the quality isn't to fit a size.
     /// </summary>
-    public static double? TooSmall(VideoSaveChoicesModel choices, TimeSpan length, bool isGif)
+    public static double? TooSmall(VideoSaveChoicesModel choices, TimeSpan length)
     {
-        if (isGif || choices.Quality != VideoSaveQuality.FitSize)
+        if (choices.IsGif || choices.Quality != VideoSaveQuality.FitSize)
         {
             return null;
         }

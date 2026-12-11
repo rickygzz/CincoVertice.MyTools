@@ -119,7 +119,7 @@ As drawings, sounds keep their times in the result: cutting a part doesn't move 
 
 ## Saving
 
-**Save as...** (**Ctrl+S**) asks where to save the parts kept, one after the other at their speeds, the second track's parts over them, blanks as black, with the drawings over everything. It suggests the video's name with "(edited)" in its folder; choose **MP4 video** or **GIF animation** as the type. You can't save over the video you're editing. Then it asks how to save it (see [Size and quality](#size-and-quality)).
+**Save as...** (**Ctrl+S**) saves the parts kept, one after the other at their speeds, the second track's parts over them, blanks as black, with the drawings over everything. It first asks how: **MP4 video** or **GIF animation**, and its size and quality (see [Size and quality](#size-and-quality)). Click **Save as...** there, and it asks where, suggesting the video's name with "(edited)" in its folder. You can't save over the video you're editing.
 
 - **MP4:** H.264, made with the encoder built into Windows, which uses the graphics card when it can. The video's own sound is kept with its parts (but for parts at another speed), at its volume, with the sounds added over it.
 - **GIF:** saved as an MP4 first, then made a GIF as a recording is. A GIF has no sound.
@@ -128,13 +128,14 @@ Saving takes a while for a long video: the toolbar shows how far it got, and **C
 
 ### Size and quality
 
-A video saved can be much larger than the one you opened: Windows' encoder allows itself many more bits a second than most recordings need, and 90 seconds of a 2.5 MB lecture came out at 23 MB. Before saving, a window lets you choose:
+A video saved can be much larger than the one you opened: Windows' encoder allows itself many more bits a second than most recordings need, and 90 seconds of a 2.5 MB lecture came out at 23 MB. Before asking where to save, a window lets you choose:
 
+- **Format:** **MP4 video** or **GIF animation**. Each keeps its own size and frame rate when you switch between them.
 - **Picture size:** the video's own, or a smaller one in the same proportions (720p, 480p, ...). For a GIF, its width.
 - **Frame rate:** the video's own, or fewer frames a second. A screen recording often looks the same at 15.
-- **Quality** (MP4 only): **Best** is Windows' own rate for the height, as saves were before; **High**, **Medium** and **Small** take fewer bits; **Like the original** takes the rate of the video you opened; **Fit in a size** fits the video in the megabytes you give, for a mail or a chat that limits attachments. It says so when the size is too small for the video's length.
+- **Quality** (MP4 only; greyed out for a GIF): **Best** is Windows' own rate for the height, as saves were before; **High**, **Medium** and **Small** take fewer bits; **Like the original** takes the rate of the video you opened; **Fit in a size** fits the video in the megabytes you give, for a mail or a chat that limits attachments. It says so when the size is too small for the video's length.
 
-Under the choices, the window says how large the result would be. At once it gives the most an MP4 can take; then it saves a few seconds from the start, middle and end of the video with those choices, and says about how large the whole would be. That takes a few seconds, and is done again when you change a choice. The real size is usually within a quarter of it. The window remembers your choices for the next save, in any window.
+Under the choices, the window says how large the result would be. At once it gives the most an MP4 can take; then it saves a few seconds from the start, middle and end of the video with those choices, and says about how large the whole would be. That takes a few seconds, and is done again when you change a choice. The real size is usually within a quarter of it. The window remembers your choices, the format too, for the next save, in any window.
 
 A GIF is often far larger than an MP4 of the same video, and takes much longer to save: a smaller width and fewer frames a second help most.
 

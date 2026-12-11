@@ -57,12 +57,12 @@ public sealed class JsonFileVideoEditorSettingsStoreTests : IDisposable
     }
 
     [Fact]
-    public void SaveThenLoad_KeepsTheSaveChoices_TheQualityByName()
+    public void SaveThenLoad_KeepsTheSaveChoices_TheFormatToo_AndTheQualityByName()
     {
         // Arrange
         var settings = new VideoEditorSettingsModel(@"C:\Clips", string.Empty)
         {
-            SaveChoices = new VideoSaveChoicesModel(720, 15, VideoSaveQuality.FitSize, 8, 640, 12),
+            SaveChoices = new VideoSaveChoicesModel(720, 15, VideoSaveQuality.FitSize, 8, 640, 12) { IsGif = true },
         };
 
         // Act
