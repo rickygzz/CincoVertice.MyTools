@@ -27,6 +27,8 @@ captioning makes the demo understandable without audio.
 | Explain a screenshot | Snip → arrow → text → Blur over a complete sample code → copy | [Tutorial 1](../user-guide/16-tutorials.md#1-explain-a-screenshot) |
 | Steps in one picture | Snip → N, click three numbered steps → S, circle a detail → C, drag, Enter → copy | [Cropping](../user-guide/04-snipping.md#cropping) |
 | A quick how-to | Select a sample window → countdown → type a heading → stop → choose GIF | [Tutorial 3](../user-guide/16-tutorials.md#3-record-a-short-how-to) |
+| A recording made short | Video editor → open a sample recording → W, speed the waits up → split and delete a wrong click → D, a title → Fade in 1 s → play → Save as | [Tutorial 9](../user-guide/16-tutorials.md#9-turn-a-recording-into-a-short-video) |
+| A close-up in the corner | Add video... → drag its part along the second track → right-click → Picture → Small at the bottom right → play | [Two tracks](../user-guide/22-video-editor.md#two-tracks) |
 | A changed plan | Open the two sample notes → next change → edit → undo | [Tutorial 4](../user-guide/16-tutorials.md#4-find-what-changed-between-two-texts) |
 | A diagram that follows your changes | Open the sample SVG → move a box → show its connector → export PNG | [Tutorial 5](../user-guide/16-tutorials.md#5-draw-a-plan-you-can-share) |
 | A calmer workspace | Choose 2 columns → adjust the border → save → drop two windows into the zones | [Tutorial 6](../user-guide/16-tutorials.md#6-set-up-a-workspace-that-fits-your-task) |

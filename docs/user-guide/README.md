@@ -12,8 +12,8 @@ This guide is for people who download and use the app. It covers every tool, the
 
 ## Contents
 
-Want a guided first try? Start with [eight short tutorials](16-tutorials.md): explain a screenshot, copy text from a
-picture, record a how-to, compare notes, draw a plan, arrange windows, calculate, or make a shortcut.
+Want a guided first try? Start with [nine short tutorials](16-tutorials.md): explain a screenshot, copy text from a
+picture, record a how-to, compare notes, draw a plan, arrange windows, calculate, make a shortcut, or edit a video.
 
 - [Getting Started](01-getting-started.md)
   - [Quick Start](01-getting-started.md#quick-start)
@@ -41,7 +41,7 @@ picture, record a how-to, compare notes, draw a plan, arrange windows, calculate
 - [Window Zones](13-window-zones.md)
 - [Mouse Spotlight](14-mouse-spotlight.md)
 - [Compare Files](15-compare-files.md)
-- [Try MyTools: Eight Short Tutorials](16-tutorials.md)
+- [Try MyTools: Nine Short Tutorials](16-tutorials.md)
 - [Text Transforms](17-text-transforms.md)
 - [JSON Editor](18-json-editor.md)
 - [Hotstrings](19-hotstrings.md)

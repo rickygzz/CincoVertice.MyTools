@@ -1,7 +1,8 @@
 # MyTools — everyday Windows tools, one shortcut away
 
-Take a screenshot and make it clear with arrows, labels, and numbered steps. Record a quick how-to. Compare two
-versions of a note. Draw a plan, convert a measurement, and organize your windows—from one Windows tray app.
+Take a screenshot and make it clear with arrows, labels, and numbered steps. Record a quick how-to and trim it into
+a short video. Compare two versions of a note. Draw a plan, convert a measurement, and organize your
+windows—from one Windows tray app.
 
 MyTools is free and open source. Download the Windows ZIP, extract it into a writable folder, and run
 `CincoVertice.MyTools.Ui.Win.exe`. There is no installer and no separate .NET runtime to install.
@@ -11,6 +12,7 @@ Try these first:
 - **Ctrl+Alt+S:** snip part of your screen and explain it with arrows and text.
 - **Ctrl+Alt+T:** capture words on screen and paste them as text.
 - **Ctrl+Alt+R:** record a selected area, then save MP4 or GIF.
+- **Tray > Video editor:** cut a recording, speed up its waits, fade, add titles and music, and save MP4 or GIF.
 - **Ctrl+Alt+C:** calculate or convert; try `10 km to mi`.
 - **Ctrl+Alt+D:** draw a diagram with shapes and tables, or write a Mermaid flowchart that lays itself out; save
   editable SVG, PNG, or PDF.

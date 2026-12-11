@@ -2,6 +2,8 @@
 
 A window to cut a video and draw over it: keep the parts you want, take out the rest, speed up the slow parts, put parts or other videos on a second track, add titles and notes, arrows, boxes and blurs, music or a voice, and save the result as a new MP4 or GIF. It suits a screen recording made with **Ctrl+Alt+R** (see [Recording the screen](04-snipping.md#recording-a-video)), where a pause, a wrong click or a long wait should go. Open it from the tray menu, **Video editor**; each time opens another window. It has no hotkey at first: to give it one, add a line to `hotkeys.cfg`, as `OpenVideoEditor = Ctrl+Alt+Shift+V` (see [Hotkeys](02-hotkeys.md)).
 
+![The video editor with a trip video cut into four parts on the timeline, a map close-up small in the corner from the second track, a title and an arrow drawn over the lake, and music on its own row](images/video-editor.png)
+
 The video you open is never changed: **Save as...** always writes a new file.
 
 ## Opening a video
@@ -49,6 +51,8 @@ A part at another speed is saved without sound: the other parts keep theirs. Sav
 
 **Find waits...** (**W**) looks through the video for waits: stretches where the picture doesn't change, as while a download or an install runs. The editor looks at the picture every half second, so a wait is at least that long. Anything that moves ends a wait, even the pointer or a blinking line where you type. It looks only through parts of the video you opened that play at their own speed, not blanks, parts at another speed or videos added. The bar at the bottom shows how far it got, and **Cancel** stops it.
 
+![The Waits window: speed the waits up to 8 times or cut them out, keeping half a second at each end, and how much shorter the video gets](images/video-waits.png)
+
 The waits found are hatched in orange on the timeline, and a window asks what to do with them:
 
 - **Speed them up to** a speed you choose (8× at first), or **Cut them out**.
@@ -78,6 +82,8 @@ Drawings and sounds keep their times when parts move between the tracks, and pla
 ## Fades
 
 A part can fade in from black at its start and fade out to black at its end, with its sound.
+
+![A part's right-click menu open at Fade out, with 2 s ticked, and shaded wedges on the timeline where parts fade](images/video-editor-fades.png)
 
 - Right-click a part, of either track, and choose **Fade in** or **Fade out**, then **0.5 s**, **1 s**, **2 s** or **3 s**, or **None** to take the fade away. The length it has is ticked; lengths longer than the part (less its other fade) are greyed out.
 - On the timeline, a fade shows as a shaded wedge at the part's end, with a line that goes up as the picture brightens. The status bar says how long a selected part fades.

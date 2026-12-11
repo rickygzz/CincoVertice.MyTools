@@ -2,8 +2,9 @@
 
 **Everyday Windows tools, one shortcut away.**
 
-Capture a screenshot and explain it with arrows. Record a quick how-to. Find what changed between two documents.
-Arrange your windows, convert a measurement, or turn a repeated task into a shortcut—all from your system tray.
+Capture a screenshot and explain it with arrows. Record a quick how-to and trim it into a short video. Find what
+changed between two documents. Arrange your windows, convert a measurement, or turn a repeated task into a
+shortcut—all from your system tray.
 
 **Free and open source. No installer.** Download the Windows ZIP, extract it, and run MyTools.
 
@@ -37,6 +38,7 @@ Windows may ask you to confirm an unsigned application; see [Troubleshooting](do
 | Explain something on your screen | Snip, draw arrows, add text and numbered steps, hide details, crop, and save | **Ctrl+Alt+S** · [Tutorial](docs/user-guide/16-tutorials.md#1-explain-a-screenshot) |
 | Copy words you cannot select | Capture an area and recognize its text for the clipboard | **Ctrl+Alt+T** · [Tutorial](docs/user-guide/16-tutorials.md#2-copy-text-from-a-picture) |
 | Show someone what to click | Record an area as MP4 or GIF, with optional click and shortcut overlays | **Ctrl+Alt+R** · [Tutorial](docs/user-guide/16-tutorials.md#3-record-a-short-how-to) |
+| Make a recording short and clear | Cut it, speed up the waits, fade, add titles, a close-up and music; save MP4 or GIF | Tray → **Video editor** · [Tutorial](docs/user-guide/16-tutorials.md#9-turn-a-recording-into-a-short-video) |
 | Find what changed | Compare and edit two text files or pasted texts side by side | Tray → **Compare files...** · [Tutorial](docs/user-guide/16-tutorials.md#4-find-what-changed-between-two-texts) |
 | Work out a number or conversion | Calculate expressions; convert units, temperatures, time zones, and dates | **Ctrl+Alt+C** · [Tutorial](docs/user-guide/16-tutorials.md#7-calculate-and-convert-without-breaking-your-flow) |
 | Put a plan into a picture | Draw shapes, connectors, and tables, or write a Mermaid flowchart that lays itself out; save editable SVG and export PNG or PDF | **Ctrl+Alt+D** · [Tutorial](docs/user-guide/16-tutorials.md#5-draw-a-plan-you-can-share) |
@@ -89,6 +91,18 @@ and keyboard shortcuts. Recordings have no audio.
 ![A red frame around the area being recorded, with the recording bar showing the time, Pause and Stop](docs/user-guide/images/screen-recording.png)
 
 [Recording tutorial](docs/user-guide/16-tutorials.md#3-record-a-short-how-to) · [Recording settings](docs/user-guide/04-snipping.md#recordingcfg)
+
+### Turn a recording into a short video
+
+**Useful for:** a recording with waits, wrong clicks, or a long install in the middle.
+
+Choose **Video editor** from the tray and open an MP4. Split and delete on the timeline, let **Find waits...** speed
+up or cut the stretches where nothing moves, and fade parts in and out. Draw titles, arrows, and blurs with the snip
+editor's tools, put a close-up small in a corner, and add music. Save a new MP4 or GIF; the original stays as it was.
+
+![The video editor with a trip video cut into four parts, a map close-up small in the corner, a title drawn over the lake, and music under it](docs/user-guide/images/video-editor.png)
+
+[Video tutorial](docs/user-guide/16-tutorials.md#9-turn-a-recording-into-a-short-video) · [Video editor guide](docs/user-guide/22-video-editor.md)
 
 ### See what changed between two texts
 

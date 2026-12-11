@@ -1,4 +1,4 @@
-# Try MyTools: Eight Short Tutorials
+# Try MyTools: Nine Short Tutorials
 
 Pick something useful and try it. These walkthroughs start with the default shortcuts; you can also run tools from
 the tray icon's **Actions** menu. If a shortcut is unavailable, check **Hotkey problems** in the tray menu.
@@ -166,6 +166,33 @@ Prefer text? **Edit hotkeys...** opens the same settings as the `hotkeys.cfg` fi
 The [sample search script](https://github.com/rickygzz/CincoVertice.MyTools/tree/HEAD/docs/tutorials/samples)
 asks what to search for and opens the result in your browser. Read a script before running it: scripts can access the
 clipboard, type, and launch programs. [Getting started with scripts](08-scripts.md).
+
+## 9. Turn a recording into a short video
+
+**Goal:** take the waits and mistakes out of a recording, add a title, and save a clean video. **Allow:** about five
+minutes.
+
+1. Make a recording to practise on (see [tutorial 3](#3-record-a-short-how-to)) and save it as **MP4 video**, or use
+   any MP4 of your own.
+2. Right-click the MyTools tray icon and choose **Video editor**. Click **Open...** (**Ctrl+O**) and choose the video.
+3. Press **W** for **Find waits...**. If the editor finds stretches where nothing moves, choose **Speed them up to**
+   or **Cut them out**, then **OK**. If it finds none, it says so.
+4. To take out a mistake, click the timeline on its first frame and press **S** to split there. Click on the first
+   frame you want to keep and press **S** again. Click the part between the two splits and press **Delete**.
+5. Move the playhead to the start and press **D** for **Draw...**. Choose **Text**, click near the top, type a title,
+   and click **Done**. The title shows for three seconds; drag its purple bar to move it in time.
+6. Right-click the first part and choose **Fade in** > **1 s**. Right-click the last part and choose **Fade out** >
+   **1 s**.
+7. Press **Space** to play it through. **Ctrl+Z** undoes any step.
+8. Click **Save as...** (**Ctrl+S**), keep **MP4 video** or choose **GIF animation**, and save.
+
+**You should see:** a new video, shorter than the recording, starting from black with your title and ending in black.
+The video you opened is never changed.
+
+![The video editor with a video cut into parts, a title drawn over it, and fades at the start and the end](images/video-editor.png)
+
+**Try next:** **Add video...** puts another clip on the second track, which you can show small in a corner, and
+**Add sound...** adds music under it all. [Video editor](22-video-editor.md).
 
 ## Three more tools to try
 

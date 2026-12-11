@@ -46,6 +46,10 @@ using CincoVertice.MyTools.Ui.Win.Diff;
 using CincoVertice.MyTools.Ui.Win.Snipping;
 using CincoVertice.MyTools.Ui.Win.Shell.Services;
 using CincoVertice.MyTools.Ui.Win.Zones;
+using CincoVertice.MyTools.Ui.VideoEditor.Models;
+using CincoVertice.MyTools.Ui.VideoEditor.Presenters;
+using CincoVertice.MyTools.Ui.VideoEditor.Services;
+using CincoVertice.MyTools.Ui.Win.VideoEditor;
 
 // This is a screenshot fixture, not another tray application. It shows real product forms with sample data.
 // It does not register hotkeys, run scripts, read the clipboard, capture the desktop, or change user settings.
@@ -93,6 +97,9 @@ internal static class Program
         Help();
         HotkeysFile();
         Hotstrings();
+        Video();
+        VideoEditorFades();
+        VideoEditorWaits();
     }
 
     /// <param name="shown">What to do once the form is on the screen, such as opening one of its menus.</param>
@@ -912,6 +919,21 @@ internal static class Program
         public IReadOnlyList<KeyboardHotkeyModel> GetHotkeys() => hotkeys;
     }
 
+    // The video editor's Draw, enabled as in the app; never opened here, so nothing is kept or read
+    private sealed class SampleSnipSettings : CincoVertice.MyTools.Ui.Snipping.Interfaces.ISnipEditorSettingsStore
+    {
+        public SnipEditorSettingsModel? Load() => null;
+
+        public void Save(SnipEditorSettingsModel settings)
+        {
+        }
+    }
+
+    private sealed class NoTextRecognizer : CincoVertice.MyTools.Ui.Snipping.Interfaces.ITextRecognizer
+    {
+        public Task<IReadOnlyList<RecognizedLineModel>> ReadLinesAsync(byte[] image) => Task.FromResult<IReadOnlyList<RecognizedLineModel>>([]);
+    }
+
     private sealed class SampleRegexSettings(RegexInputModel input) : IRegexTesterSettingsStore
     {
         public RegexInputModel? Load() => input;
@@ -937,5 +959,183 @@ internal static class Program
         public void Save(JsonEditorSettingsModel settings)
         {
         }
+    }
+
+    private static readonly TimeSpan[] _tripScenes = [TimeSpan.Zero, TimeSpan.FromSeconds(9), TimeSpan.FromSeconds(18), TimeSpan.FromSeconds(27)];
+
+    /// <summary>
+    ///     A frame of the sample trip video, 36 s long: the station, the lake, the trail, then dinner; or of the map
+    ///     close-up added to it. Drawn here, so no real video is needed.
+    /// </summary>
+    private static byte[] TripFrame(string? file, TimeSpan time, int width, int height)
+    {
+        using var frame = new Bitmap(1280, 720);
+        using (var graphics = Graphics.FromImage(frame))
+        {
+            graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using var title = new Font("Segoe UI", 40, FontStyle.Bold);
+            double seconds = time.TotalSeconds;
+            if (file is not null)
+            {
+                // The map close-up: streets, the station and the meeting point
+                graphics.Clear(Color.FromArgb(242, 236, 220));
+                using var street = new Pen(Color.White, 34);
+                using var edge = new Pen(Color.FromArgb(210, 200, 180), 40);
+                foreach (Pen pen in (Pen[])[edge, street])
+                {
+                    graphics.DrawLine(pen, 0, 300, 1280, 380);
+                    graphics.DrawLine(pen, 520, 0, 600, 720);
+                    graphics.DrawLine(pen, 900, 0, 760, 720);
+                }
+                using (var park = new SolidBrush(Color.FromArgb(170, 214, 160))) graphics.FillEllipse(park, 80, 420, 360, 240);
+                using (var water = new SolidBrush(Color.FromArgb(150, 196, 236))) graphics.FillEllipse(water, 960, 60, 300, 200);
+                int pin = (int)(seconds * 6);
+                using (var red = new SolidBrush(Color.FromArgb(220, 50, 47))) graphics.FillEllipse(red, 545 + pin, 255, 70, 70);
+                graphics.FillEllipse(Brushes.White, 565 + pin, 275, 30, 30);
+                graphics.DrawString("Meeting point", title, Brushes.Black, 640 + pin, 220);
+                return Png(frame, width, height);
+            }
+            int scene = Math.Clamp((int)(seconds / 9), 0, 3);
+            double along = seconds - _tripScenes[scene].TotalSeconds;
+            Color[] skies = [Color.FromArgb(150, 200, 240), Color.FromArgb(170, 214, 245), Color.FromArgb(185, 225, 250), Color.FromArgb(250, 186, 120)];
+            graphics.Clear(skies[scene]);
+            switch (scene)
+            {
+                case 0:
+                    using (var platform = new SolidBrush(Color.FromArgb(120, 124, 130))) graphics.FillRectangle(platform, 0, 520, 1280, 200);
+                    using (var train = new SolidBrush(Color.FromArgb(39, 102, 171))) graphics.FillRectangle(train, (int)(1300 - along * 140), 330, 900, 190);
+                    for (int window = 0; window < 6; window++)
+                        graphics.FillRectangle(Brushes.White, (int)(1340 - along * 140) + window * 140, 370, 90, 60);
+                    graphics.DrawString("Saturday 8:15, platform 4", title, Brushes.White, 60, 580);
+                    break;
+                case 1:
+                    using (var hills = new SolidBrush(Color.FromArgb(110, 140, 170)))
+                        graphics.FillPolygon(hills, [new Point(0, 400), new Point(300, 150), new Point(600, 400), new Point(900, 120), new Point(1280, 400)]);
+                    using (var water = new SolidBrush(Color.FromArgb(52, 120, 190))) graphics.FillRectangle(water, 0, 400, 1280, 320);
+                    int boat = (int)(200 + along * 60);
+                    graphics.FillPolygon(Brushes.White, [new Point(boat, 520), new Point(boat + 160, 520), new Point(boat + 130, 560), new Point(boat + 30, 560)]);
+                    using (var sail = new SolidBrush(Color.FromArgb(236, 136, 38))) graphics.FillPolygon(sail, [new Point(boat + 80, 400), new Point(boat + 80, 515), new Point(boat + 150, 515)]);
+                    break;
+                case 2:
+                    using (var far = new SolidBrush(Color.FromArgb(120, 180, 110))) graphics.FillEllipse(far, -200, 330, 1000, 600);
+                    using (var near = new SolidBrush(Color.FromArgb(80, 150, 80))) graphics.FillEllipse(near, 500, 380, 1100, 600);
+                    using (var path = new SolidBrush(Color.FromArgb(214, 190, 150))) graphics.FillPolygon(path, [new Point(560, 720), new Point(760, 720), new Point(700, 420), new Point(670, 420)]);
+                    using (var sun = new SolidBrush(Color.FromArgb(255, 214, 90))) graphics.FillEllipse(sun, (int)(1000 - along * 20), 80, 120, 120);
+                    graphics.DrawString("Hiking trail, 6 km", title, Brushes.White, 60, 600);
+                    break;
+                default:
+                    using (var park = new SolidBrush(Color.FromArgb(90, 120, 70))) graphics.FillRectangle(park, 0, 480, 1280, 240);
+                    for (int table = 0; table < 3; table++)
+                    {
+                        graphics.FillRectangle(Brushes.White, 150 + table * 360, 470, 260, 24);
+                        using var leg = new SolidBrush(Color.FromArgb(90, 60, 40));
+                        graphics.FillRectangle(leg, 170 + table * 360, 494, 14, 90);
+                        graphics.FillRectangle(leg, 376 + table * 360, 494, 14, 90);
+                    }
+                    graphics.DrawString("Dinner by the park", title, Brushes.White, 60, 600);
+                    break;
+            }
+        }
+        return Png(frame, width, height);
+    }
+
+    private static byte[] Png(Bitmap bitmap, int width, int height)
+    {
+        double scale = Math.Min(1, Math.Min((double)width / bitmap.Width, (double)height / bitmap.Height));
+        using var sized = new Bitmap(bitmap, Math.Max(1, (int)(bitmap.Width * scale)), Math.Max(1, (int)(bitmap.Height * scale)));
+        using var png = new MemoryStream();
+        sized.Save(png, ImageFormat.Png);
+        return png.ToArray();
+    }
+
+    private static TimeSpan Seconds(double seconds) => TimeSpan.FromSeconds(seconds);
+
+    /// <summary>
+    ///     The video editor with the sample trip cut into four parts with fades, a faster part, a map close-up small on
+    ///     the second track, a title drawn over the lake and music under it all. Shown through the view's methods, as the
+    ///     presenter shows an edit: the presenter only edits in answer to the window's own events.
+    /// </summary>
+    private static VideoEditorForm VideoEditor(TimeSpan playhead)
+    {
+        const string map = "map-closeup.mp4";
+        TimeSpan duration = Seconds(36);
+        IReadOnlyList<VideoSegmentModel> segments =
+        [
+            new(Seconds(0), Seconds(8)) { FadeIn = Seconds(1) },
+            new(Seconds(10), Seconds(18)),
+            new(Seconds(19), Seconds(27), 2),
+            new(Seconds(28), Seconds(36)) { FadeOut = Seconds(2) },
+        ];
+        var inset = new VideoInsetModel(VideoCorner.BottomRight, VideoInsetModel.Medium);
+        IReadOnlyList<VideoOverlayModel> overlays =
+            [new VideoOverlayModel(new VideoSegmentModel(Seconds(0), Seconds(5)) { File = map }, Seconds(9.5)) { Inset = inset, Sound = VideoOverlaySound.Both }];
+        TimeSpan length = VideoTracks.LengthOf(segments, overlays);
+        var form = new VideoEditorForm(new CincoVertice.MyTools.Ui.Win.VideoEditor.Services.VideoDrawingEditor(new SampleSnipSettings(), new NoTextRecognizer()));
+        form.ShowVideo(new VideoInfoModel("weekend-trip.mp4", duration, 1280, 720, 30));
+        form.ShowThumbnails(
+        [
+            .. VideoEditorPresenter.ThumbnailTimes(duration).Select(time => new VideoThumbnailModel(time, TripFrame(null, time, 128, VideoEditorPresenter.ThumbnailHeight))),
+            .. VideoEditorPresenter.ThumbnailTimes(Seconds(8)).Select(time => new VideoThumbnailModel(time, TripFrame(map, time, 128, VideoEditorPresenter.ThumbnailHeight), map)),
+        ]);
+        form.ShowSegments(segments, null);
+        form.ShowOverlays(overlays, null);
+        form.ShowSounds([new VideoSoundModel("guitar-music.mp3", Seconds(0), length, Seconds(0), Seconds(180), 0.6)], null);
+        form.ShowDrawings(
+        [
+            new VideoDrawingModel(
+            [
+                new TextAnnotationModel(new Point(60, 50), "Day 1: the lake", Color.White, 64, new SnipTextOutlineModel(6, Color.FromArgb(30, 30, 30))),
+                new ArrowAnnotationModel(new Point(330, 170), new Point(430, 380), Color.FromArgb(255, 196, 0), 10),
+            ], Seconds(8.5), Seconds(13)),
+        ], null);
+        form.ShowGaps(VideoCuts.Gaps(segments, duration));
+        form.ShowMarkers(new VideoMarkersModel(TimeSpan.Zero, length));
+        form.ShowPlayhead(playhead);
+
+        // The still at the playhead: the first track's frame, and the map small in its corner while it plays
+        (_, TimeSpan file) = VideoCuts.At(segments, playhead);
+        (double x, double y, double width, double height) = VideoInsets.BoxOf(inset, 1280, 720, 1280, 720);
+        bool isMapShown = playhead >= overlays[0].At && playhead < overlays[0].End;
+        form.ShowFrame(
+            TripFrame(null, file, 1280, 720),
+            isMapShown ? new VideoInsetFrameModel(TripFrame(map, playhead - overlays[0].At, 1280, 720), x / 1280, y / 720, width / 1280, height / 720) : null,
+            VideoFades.DarknessAt(VideoFades.Of(segments, overlays), playhead));
+        form.ShowCommands(new VideoCommandsModel(true, true, true, true, false, true, null, true, 1, false, true, true, true));
+        form.ShowStatus($"{VideoCuts.Format(playhead)} / {VideoCuts.Format(length)}   {segments.Count} parts kept of {VideoCuts.Format(duration)}");
+        form.ShowTitle("weekend-trip.mp4 * - Video editor");
+        return form;
+    }
+
+    private static void Video()
+    {
+        Capture(VideoEditor(Seconds(11)), "video-editor", new Size(1200, 760));
+    }
+
+    // A part's menu, open at its Fade out lengths; the timeline's own menu, opened where a right-click opens it
+    private static void VideoEditorFades()
+    {
+        VideoEditorForm form = VideoEditor(Seconds(24));
+        Capture(form, "video-editor-fades", new Size(1200, 760), () =>
+        {
+            Control timeline = form.Controls.Find("Timeline", true).Single();
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
+            float x = (float)timeline.GetType().GetMethod("XOf", flags)!.Invoke(timeline, [Seconds(25)])!;
+            var strip = (Rectangle)timeline.GetType().GetProperty("Strip", flags)!.GetValue(timeline)!;
+            var at = new Point((int)x, strip.Top + strip.Height / 2);
+            var menu = (ContextMenuStrip)timeline.GetType().GetMethod("MenuAt", flags)!.Invoke(timeline, [at])!;
+            menu.Show(timeline, new Point(at.X - 300, at.Y - 40));
+            Pump();
+            menu.Items.OfType<ToolStripMenuItem>().Single(item => item.Text == "Fade &out").ShowDropDown();
+        });
+    }
+
+    private static void VideoEditorWaits()
+    {
+        IReadOnlyList<VideoSegmentModel> segments = [new(Seconds(0), Seconds(95))];
+        IReadOnlyList<VideoWaitModel> waits =
+            [new(0, Seconds(12), Seconds(31)), new(0, Seconds(40), Seconds(43)), new(0, Seconds(58), Seconds(80))];
+        var form = new VideoWaitsForm(VideoWaitOptionsModel.Default,
+            options => VideoWaits.Describe(segments, waits, options));
+        Capture(form, "video-waits");
     }
 }
