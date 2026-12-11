@@ -7,6 +7,7 @@ using CincoVertice.MyTools.Ui.ColorPicker.Models;
 using CincoVertice.MyTools.Ui.Diagramming.Interfaces;
 using CincoVertice.MyTools.Ui.Diagramming.Models;
 using CincoVertice.MyTools.Ui.Diagramming.Presenters;
+using CincoVertice.MyTools.Ui.Diagramming.Services;
 using CincoVertice.MyTools.Ui.Diagramming.Views;
 using CincoVertice.MyTools.Ui.Win.Diagramming;
 using CincoVertice.MyTools.Ui.Win.Diagramming.Actions;
@@ -593,6 +594,40 @@ public class DiagramEditorFormTests
         Assert.False(bar.Visible);
         view.ShowScene(Scene(diagram));
         Assert.False(bar.Visible);
+    }
+
+    [Fact]
+    public void QuickBar_StylesMenu_ListsTheThemesLooks_TicksTheSelections_AndRaisesTheOneChosen()
+    {
+        // Arrange
+        using var form = new DiagramEditorForm
+        {
+            StartPosition = FormStartPosition.Manual,
+            Location = new Point(-3000, 100),
+            ShowInTaskbar = false,
+        };
+        IDiagramEditorView view = form;
+        form.Show();
+        DiagramThemeModel theme = DiagramThemes.Of("Office");
+        IReadOnlyList<DiagramStylePresetModel> presets = DiagramThemes.Presets(theme);
+        view.ShowPalette(new DiagramPaletteModel(theme.Name, [theme.Name], DiagramThemes.Grid(theme), DiagramThemes.StandardColors, [])
+        {
+            Presets = presets,
+        });
+        var chosen = new List<DiagramStylePresetModel>();
+        view.StylePresetSelected += (_, preset) => chosen.Add(preset);
+        var styles = (ToolStripDropDownButton)form.QuickBarShown.Items["QuickStylesButton"]!;
+
+        // Act: a shape in Accent 2's look
+        view.ShowProperties(new DiagramPropertiesModel("Rectangle", Fill: presets[2].Fill, Line: presets[2].Line, TextColor: presets[2].TextColor));
+        List<ToolStripMenuItem> items = [.. styles.DropDownItems.OfType<ToolStripMenuItem>()];
+        items[6].PerformClick();
+
+        // Assert
+        Assert.Equal(presets.Select(preset => preset.Name), items.Select(item => item.Text));
+        Assert.All(items, item => Assert.NotNull(item.Image));
+        Assert.Equal(["Accent 2"], items.Where(item => item.Checked).Select(item => item.Text));
+        Assert.Equal([presets[6]], chosen);
     }
 
     [Fact]

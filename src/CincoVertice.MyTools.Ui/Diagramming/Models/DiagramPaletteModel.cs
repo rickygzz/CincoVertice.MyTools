@@ -15,4 +15,8 @@ public sealed record DiagramPaletteModel(
     IReadOnlyList<string> Themes,
     IReadOnlyList<DiagramSwatchModel> ThemeColors,
     IReadOnlyList<DiagramSwatchModel> StandardColors,
-    IReadOnlyList<DiagramSwatchModel> RecentColors);
+    IReadOnlyList<DiagramSwatchModel> RecentColors)
+{
+    /// <summary>The theme's ready-made looks (<see cref="Services.DiagramThemes.Presets"/>), for the quick bar.</summary>
+    public IReadOnlyList<DiagramStylePresetModel> Presets { get; init; } = [];
+}

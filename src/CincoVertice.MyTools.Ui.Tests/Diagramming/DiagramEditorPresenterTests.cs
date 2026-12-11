@@ -343,6 +343,66 @@ public class DiagramEditorPresenterTests
     }
 
     [Fact]
+    public void Move_WithCtrl_CopiesWhereItsDropped_Selected_AndTheOriginalStays_OneStep()
+    {
+        // Arrange: two connected shapes, both selected
+        DiagramShapeModel a = AddShape(100, 100);
+        DiagramShapeModel b = AddShape(400, 100);
+        Connect(a, b);
+        _view.Command(DiagramCommand.SelectAll);
+
+        // Act: dragged 200 down with Ctrl, which shows the copies moving and the originals in place
+        _view.Press(120, 120, control: true);
+        _view.Move(120, 320, control: true);
+        Assert.Equal(4, _view.Scene!.Diagram.Shapes.Count);
+        Assert.Equal(Box(100, 100, 100, 50), _view.Scene.Diagram.Shapes[0].Bounds);
+        _view.Release(120, 320, control: true);
+
+        // Assert: copies of both and of their connector, selected
+        Assert.Equal([100, 100, 300, 300], Diagram.Shapes.Select(shape => shape.Bounds.Top));
+        Assert.Equal(2, Diagram.Connectors.Count);
+        Assert.Equal([Diagram.Shapes[2].Id, Diagram.Shapes[3].Id], _presenter.SelectedShapeIds.Order());
+        Assert.Equal(Diagram.Shapes[2].Id, Diagram.Connectors[1].FromShapeId);
+
+        _view.Command(DiagramCommand.Undo);
+        Assert.Equal(2, Diagram.Shapes.Count);
+    }
+
+    [Fact]
+    public void Move_CtrlLetGoBeforeTheDrop_MovesInstead()
+    {
+        // Arrange
+        AddShape(100, 100);
+
+        // Act
+        _view.Press(120, 120, control: true);
+        _view.Move(120, 220, control: true);
+        _view.Release(120, 320);
+
+        // Assert
+        Assert.Equal(Box(100, 300, 100, 50), Assert.Single(Diagram.Shapes).Bounds);
+    }
+
+    [Fact]
+    public void CtrlClick_OnASelectedShape_StillLeavesItOutOfTheSelection()
+    {
+        // Arrange
+        DiagramShapeModel a = AddShape(100, 100);
+        DiagramShapeModel b = AddShape(400, 100);
+        _view.Command(DiagramCommand.SelectAll);
+        DiagramModel before = Diagram;
+
+        // Act
+        _view.Press(120, 120, control: true);
+        _view.Release(120, 120, control: true);
+
+        // Assert
+        Assert.Equal([b.Id], _presenter.SelectedShapeIds);
+        Assert.Same(before, Diagram);
+        Assert.NotEqual(a.Id, b.Id);
+    }
+
+    [Fact]
     public void Move_DraggingOneOfSeveralSelected_MovesThemAll()
     {
         // Arrange
@@ -2223,6 +2283,28 @@ public class DiagramEditorPresenterTests
         Assert.Equal([new DiagramTextSpanModel(3, 4, DiagramTextFormat.Italic)], Diagram.Shapes[0].TextSpans!);
         _view.Command(DiagramCommand.Undo);
         Assert.Equal(2, Diagram.Shapes[0].TextSpans!.Count);
+    }
+
+    [Fact]
+    public void StylePreset_GivesWhatsSelectedItsColors_AsOneStep_AndWhatsDrawnNext()
+    {
+        // Arrange
+        AddShape(100, 100);
+        DiagramStylePresetModel accent = _view.Palette!.Presets[1];
+        Assert.Equal("Accent 1", accent.Name);
+
+        // Act
+        _view.ChoosePreset(accent);
+
+        // Assert
+        DiagramStyleModel style = Diagram.Shapes[0].Style;
+        Assert.Equal((accent.Fill, accent.Line, accent.TextColor), (style.Fill, style.Line, style.TextColor));
+        DiagramShapeModel next = AddShape(400, 100);
+        Assert.Equal(accent.Fill, next.Style.Fill);
+
+        _view.Command(DiagramCommand.Undo);
+        _view.Command(DiagramCommand.Undo);
+        Assert.NotEqual(accent.Fill, Diagram.Shapes[0].Style.Fill);
     }
 
     [Fact]
@@ -6472,6 +6554,10 @@ public class DiagramEditorPresenterTests
 
         public event EventHandler<DiagramColorChoiceModel>? ColorSelected;
 
+        public event EventHandler<DiagramStylePresetModel>? StylePresetSelected;
+
+        public void ChoosePreset(DiagramStylePresetModel preset) => StylePresetSelected?.Invoke(this, preset);
+
         public event EventHandler<DiagramColorTarget>? MoreColorsRequested;
 
         public event EventHandler<DiagramColorTarget>? ScreenColorRequested;
@@ -6725,24 +6811,25 @@ public class DiagramEditorPresenterTests
 
         public string? Clipboard { get; set; }
 
-        public void Press(int x, int y, bool shift = false, bool alt = false, bool pan = false) =>
-            PointerPressed?.Invoke(this, new DiagramPointerModel(new Point(x, y), shift, Alt: alt, Pan: pan));
+        public void Press(int x, int y, bool shift = false, bool alt = false, bool pan = false, bool control = false) =>
+            PointerPressed?.Invoke(this, new DiagramPointerModel(new Point(x, y), shift, control, alt, pan));
 
-        public void Move(int x, int y, bool shift = false, bool alt = false) =>
-            PointerMoved?.Invoke(this, new DiagramPointerModel(new Point(x, y), shift, Alt: alt));
+        public void Move(int x, int y, bool shift = false, bool alt = false, bool control = false) =>
+            PointerMoved?.Invoke(this, new DiagramPointerModel(new Point(x, y), shift, control, alt));
 
         public void Hover(int x, int y) => Move(x, y);
 
         public void LeaveCanvas() => PointerLeft?.Invoke(this, EventArgs.Empty);
 
-        public void Release(int x, int y, bool shift = false, bool alt = false) =>
-            PointerReleased?.Invoke(this, new DiagramPointerModel(new Point(x, y), shift, Alt: alt));
+        public void Release(int x, int y, bool shift = false, bool alt = false, bool control = false) =>
+            PointerReleased?.Invoke(this, new DiagramPointerModel(new Point(x, y), shift, control, alt));
 
-        public void Drag(int fromX, int fromY, int toX, int toY, bool shift = false, bool alt = false, bool pan = false)
+        public void Drag(
+            int fromX, int fromY, int toX, int toY, bool shift = false, bool alt = false, bool pan = false, bool control = false)
         {
-            Press(fromX, fromY, shift, alt, pan);
-            Move(toX, toY, shift, alt);
-            Release(toX, toY, shift, alt);
+            Press(fromX, fromY, shift, alt, pan, control);
+            Move(toX, toY, shift, alt, control);
+            Release(toX, toY, shift, alt, control);
         }
 
         public void Click(int x, int y, bool shift = false)

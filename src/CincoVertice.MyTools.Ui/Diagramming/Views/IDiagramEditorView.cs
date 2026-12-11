@@ -39,6 +39,9 @@ public interface IDiagramEditorView
 
     event EventHandler<DiagramColorChoiceModel>? ColorSelected;
 
+    /// <summary>A ready-made look chosen from the quick bar: its fill, line and text colors at once.</summary>
+    event EventHandler<DiagramStylePresetModel>? StylePresetSelected;
+
     /// <summary>Raised when the user wants a color that isn't in the palette.</summary>
     event EventHandler<DiagramColorTarget>? MoreColorsRequested;
 

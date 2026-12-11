@@ -732,6 +732,60 @@ public class DiagramServicesTests
     }
 
     [Fact]
+    public void SnapBox_InARow_TakesTheGapOfTheRow_AndMarksBothGaps()
+    {
+        // Arrange: two shapes 57 apart; the box 4 past that gap after the second (the grid would say 320)
+        Rectangle[] row = [new(0, 0, 100, 50), new(157, 0, 100, 50)];
+
+        // Act
+        DiagramSnapModel snap = DiagramSnapper.SnapBox(new Rectangle(318, 0, 100, 50), row, tolerance: 6);
+
+        // Assert: at 314, both gaps marked just under the row, with ticks
+        Assert.Equal(-4, snap.DeltaX);
+        Assert.Contains(new DiagramGuideModel(new Point(100, 58), new Point(157, 58)), snap.Guides);
+        Assert.Contains(new DiagramGuideModel(new Point(257, 58), new Point(314, 58)), snap.Guides);
+        Assert.Contains(new DiagramGuideModel(new Point(314, 54), new Point(314, 62)), snap.Guides);
+    }
+
+    [Fact]
+    public void SnapBox_BetweenTwo_GoesHalfway()
+    {
+        // Act: halfway between them is 150
+        DiagramSnapModel snap = DiagramSnapper.SnapBox(
+            new Rectangle(153, 0, 100, 50),
+            [new Rectangle(0, 0, 100, 50), new Rectangle(300, 0, 100, 50)],
+            tolerance: 6);
+
+        // Assert
+        Assert.Equal(-3, snap.DeltaX);
+        Assert.Contains(new DiagramGuideModel(new Point(100, 58), new Point(150, 58)), snap.Guides);
+        Assert.Contains(new DiagramGuideModel(new Point(250, 58), new Point(300, 58)), snap.Guides);
+    }
+
+    [Fact]
+    public void SnapBox_InAColumn_TakesItsGap_AndLiningUpCloserWins()
+    {
+        // A column 37 apart: the box 2 past the gap under the second (the grid would say 180)
+        Rectangle[] column = [new(0, 0, 100, 50), new(0, 87, 100, 50)];
+        Assert.Equal(-2, DiagramSnapper.SnapBox(new Rectangle(0, 176, 100, 50), column, 6).DeltaY);
+
+        // A row 57 apart, and a shape elsewhere whose left is 1 from the box's: lining up wins
+        Rectangle[] row = [new(0, 0, 100, 50), new(157, 0, 100, 50), new(317, 500, 50, 50)];
+        Assert.Equal(1, DiagramSnapper.SnapBox(new Rectangle(316, 0, 100, 50), row, 6).DeltaX);
+    }
+
+    [Fact]
+    public void SnapBox_NoMarks_WhenOnlyItsOwnGapIsThatLarge()
+    {
+        // Act: one neighbour, nothing to be equal to
+        DiagramSnapModel snap = DiagramSnapper.SnapBox(new Rectangle(160, 0, 100, 50), [new Rectangle(0, 0, 100, 50)], 6);
+
+        // Assert: only the lines it shares with its neighbour (top, middle, bottom)
+        Assert.All(snap.Guides, guide => Assert.Equal(guide.From.Y, guide.To.Y));
+        Assert.Equal(3, snap.Guides.Count);
+    }
+
+    [Fact]
     public void SnapPoint_LinesUpWithAnotherShape()
     {
         // Act

@@ -25,7 +25,7 @@ partial class DiagramEditorForm
             _boldFont?.Dispose();
             _italicFont?.Dispose();
 
-            foreach (Image image in _images.Concat(_swatches.Values))
+            foreach (Image image in _images.Concat(_swatches.Values).Concat(_presetImages))
             {
                 image.Dispose();
             }
@@ -178,6 +178,7 @@ partial class DiagramEditorForm
         Canvas = new DiagramCanvasControl();
         TextInputBox = new RichTextBox();
         QuickBar = new ToolStrip();
+        QuickStylesButton = new ToolStripDropDownButton();
         QuickFillButton = new ToolStripButton();
         QuickLineButton = new ToolStripButton();
         QuickTextColorButton = new ToolStripButton();
@@ -2044,11 +2045,18 @@ partial class DiagramEditorForm
         QuickBar.CanOverflow = false;
         QuickBar.Dock = DockStyle.None;
         QuickBar.GripStyle = ToolStripGripStyle.Hidden;
-        QuickBar.Items.AddRange(new ToolStripItem[] { QuickFillButton, QuickLineButton, QuickLineWidthComboBox, QuickTextColorButton, QuickFontComboBox, QuickFontSizeComboBox, QuickBoldButton, QuickItalicButton, QuickAlignLeftButton, QuickAlignCenterButton, QuickAlignRightButton, QuickRoutingComboBox, QuickArrowsComboBox });
+        QuickBar.Items.AddRange(new ToolStripItem[] { QuickStylesButton, QuickFillButton, QuickLineButton, QuickLineWidthComboBox, QuickTextColorButton, QuickFontComboBox, QuickFontSizeComboBox, QuickBoldButton, QuickItalicButton, QuickAlignLeftButton, QuickAlignCenterButton, QuickAlignRightButton, QuickRoutingComboBox, QuickArrowsComboBox });
         QuickBar.Name = "QuickBar";
         QuickBar.Padding = new Padding(2);
         QuickBar.TabIndex = 1;
         QuickBar.Visible = false;
+        //
+        // QuickStylesButton
+        //
+        QuickStylesButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
+        QuickStylesButton.Name = "QuickStylesButton";
+        QuickStylesButton.Text = "Styles";
+        QuickStylesButton.ToolTipText = "Ready-made looks from the diagram's theme: fill, border and text colors at once";
         //
         // QuickFillButton
         //
@@ -2355,6 +2363,7 @@ partial class DiagramEditorForm
     private DiagramCanvasControl Canvas;
     private RichTextBox TextInputBox;
     private ToolStrip QuickBar;
+    private ToolStripDropDownButton QuickStylesButton;
     private ToolStripButton QuickFillButton;
     private ToolStripButton QuickLineButton;
     private ToolStripButton QuickTextColorButton;

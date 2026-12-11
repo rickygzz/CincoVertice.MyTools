@@ -116,6 +116,35 @@ public static class DiagramThemes
     }
 
     /// <summary>
+    ///     The theme's ready-made looks, each from places of its grid, so a new theme recolors them as it does the
+    ///     rest: light (what new shapes get), the first four accents filled with white text, an outline only, subtle
+    ///     (background 2) and dark (text 2).
+    /// </summary>
+    public static IReadOnlyList<DiagramStylePresetModel> Presets(DiagramThemeModel theme)
+    {
+        IReadOnlyList<DiagramSwatchModel> grid = Grid(theme);
+
+        Color At(int column, int row = 0) => grid[row * Columns + column].Color;
+
+        const int background1 = 0;
+        const int background2 = 2;
+        const int text2 = 3;
+
+        return
+        [
+            new("Light", At(AccentColumn, LighterRow), At(AccentColumn, DarkerRow), At(TextColumn)),
+            .. Enumerable.Range(0, 4).Select(accent => new DiagramStylePresetModel(
+                $"Accent {accent + 1}",
+                At(AccentColumn + accent),
+                At(AccentColumn + accent, DarkerRow),
+                At(background1))),
+            new("Outline", Color.Empty, At(AccentColumn), At(TextColumn)),
+            new("Subtle", At(background2), At(background2, DarkerRow), At(TextColumn)),
+            new("Dark", At(text2), At(text2, DarkerRow), At(background1)),
+        ];
+    }
+
+    /// <summary>
     ///     The colors new shapes and connectors get with the theme: accent 1 lighter 80% inside, accent 1 darker 25%
     ///     for the border and the line, and text 1 for the text. The rest of the style stays.
     /// </summary>

@@ -120,6 +120,10 @@ public sealed class DiagramEditorPresenter
 
     // The drag in progress and what it shows
     private Drag? _drag;
+
+    // How far a move has gone, and whether it copies (Ctrl held): read when it's released
+    private Size _moveDelta;
+    private bool _isCopying;
     private DiagramModel? _preview;
     private IReadOnlyList<DiagramGuideModel> _guides = [];
     private Rectangle? _band;
@@ -214,6 +218,7 @@ public sealed class DiagramEditorPresenter
         _view.CommandRequested += OnCommandRequested;
         _view.NudgeRequested += OnNudgeRequested;
         _view.ColorSelected += OnColorSelected;
+        _view.StylePresetSelected += OnStylePresetSelected;
         _view.MoreColorsRequested += OnMoreColorsRequested;
         _view.ScreenColorRequested += OnScreenColorRequested;
         _view.ThemeSelected += OnThemeSelected;
@@ -1079,14 +1084,14 @@ public sealed class DiagramEditorPresenter
         // Lines are drawn over the shapes, so the one under the mouse is on top
         if (DiagramHitTester.LineAt(_diagram, point, GrabDistance / _viewport.Zoom) is { } line)
         {
-            PressOnLine(line, point, isAdding);
+            PressOnLine(line, point, isAdding, pointer.Control && !pointer.Shift);
 
             return;
         }
 
         if (DiagramHitTester.ShapeAt(_diagram, point) is { } shape)
         {
-            PressOnShape(shape, point, isAdding);
+            PressOnShape(shape, point, isAdding, pointer.Control && !pointer.Shift);
 
             return;
         }
@@ -1117,10 +1122,21 @@ public sealed class DiagramEditorPresenter
         _drag = new BandDrag(point);
     }
 
-    private void PressOnShape(DiagramShapeModel shape, Point point, bool isAdding)
+    /// <param name="isControl">
+    ///     Ctrl alone: a click on a selected shape leaves it out of the selection, when released without moving, since a
+    ///     drag copies the selection instead.
+    /// </param>
+    private void PressOnShape(DiagramShapeModel shape, Point point, bool isAdding, bool isControl)
     {
         IEnumerable<int> withGroup = WithGroup(shape);
         bool isSelected = _selectedShapes.Contains(shape.Id);
+
+        if (isAdding && isSelected && isControl)
+        {
+            _drag = new MoveDrag(point, MovingBounds(), MoveBox(), MovingLines()) { ClickUnselectsShapes = [.. withGroup] };
+
+            return;
+        }
 
         if (isAdding && isSelected)
         {
@@ -1145,9 +1161,16 @@ public sealed class DiagramEditorPresenter
     }
 
     /// <summary>Selects a line as a shape is, and drags it with the rest of the selection.</summary>
-    private void PressOnLine(DiagramConnectorModel line, Point point, bool isAdding)
+    private void PressOnLine(DiagramConnectorModel line, Point point, bool isAdding, bool isControl)
     {
         bool isSelected = _selectedConnectors.Contains(line.Id);
+
+        if (isAdding && isSelected && isControl)
+        {
+            _drag = new MoveDrag(point, MovingBounds(), MoveBox(), MovingLines()) { ClickUnselectsLines = [line.Id] };
+
+            return;
+        }
 
         if (isAdding && isSelected)
         {
@@ -1204,7 +1227,7 @@ public sealed class DiagramEditorPresenter
                 _drag = new PanDrag(pointer.Location);
                 break;
             case MoveDrag move:
-                DragMove(move, point, pointer.Alt);
+                DragMove(move, point, pointer.Alt, pointer.Control);
                 break;
             case ScaleDrag scale:
                 DragScale(scale, point, pointer);
@@ -1611,7 +1634,8 @@ public sealed class DiagramEditorPresenter
         }
     }
 
-    private void DragMove(MoveDrag move, Point point, bool isSnapOff)
+    /// <param name="isCopying">Ctrl held: copies move, and what was selected stays where it is.</param>
+    private void DragMove(MoveDrag move, Point point, bool isSnapOff, bool isCopying)
     {
         var delta = new Size(point.X - move.Start.X, point.Y - move.Start.Y);
 
@@ -1621,12 +1645,27 @@ public sealed class DiagramEditorPresenter
         }
 
         var moved = Moved(move.Box, delta);
+
+        // A copy lines up with what it's copied from too
         DiagramSnapModel snap = isSnapOff
             ? new DiagramSnapModel(0, 0, [])
-            : DiagramSnapper.SnapBox(moved, BoundsOfOthers(move.Originals), SnapTolerance());
+            : DiagramSnapper.SnapBox(
+                moved,
+                BoundsOfOthers(isCopying ? new Dictionary<int, Rectangle>() : move.Originals),
+                SnapTolerance());
 
         delta += new Size(snap.DeltaX, snap.DeltaY);
         _guides = snap.Guides;
+        _moveDelta = delta;
+        _isCopying = isCopying;
+
+        if (isCopying)
+        {
+            _preview = WithCopies(SelectedFragment(), delta).Diagram;
+
+            return;
+        }
+
         _preview = WithBounds(
             _diagram,
             move.Originals,
@@ -1705,6 +1744,8 @@ public sealed class DiagramEditorPresenter
 
         Drag? drag = _drag;
         DiagramModel? preview = _preview;
+        bool isCopying = _isCopying;
+        Size moveDelta = _moveDelta;
         Point point = _viewport.ToDiagram(pointer.Location);
         Rectangle? band = _band;
         int? target = _connectTarget;
@@ -1714,6 +1755,19 @@ public sealed class DiagramEditorPresenter
 
         switch (drag)
         {
+            // With Ctrl: copies where it was dropped, selected; what was selected stays
+            case MoveDrag when preview is not null && isCopying && moveDelta != Size.Empty:
+                Insert(SelectedFragment(), moveDelta);
+                break;
+
+            // Ctrl and a click on a selected shape, without moving: it leaves the selection
+            case MoveDrag { ClickUnselectsShapes.Count: > 0 } or MoveDrag { ClickUnselectsLines.Count: > 0 } when preview is null:
+                MoveDrag click = (MoveDrag)drag;
+                _selectedShapes.ExceptWith(click.ClickUnselectsShapes);
+                _selectedConnectors.ExceptWith(click.ClickUnselectsLines);
+                SelectionChanged();
+                break;
+
             // Dragged and brought back to where it was is nothing to undo
             case MoveDrag or ScaleDrag or LineEndDrag when preview is not null && IsMoved(preview):
                 Commit(preview);
@@ -2982,13 +3036,29 @@ public sealed class DiagramEditorPresenter
     private bool IsSelectedShape(int? shapeId) => shapeId is int id && _selectedShapes.Contains(id);
 
     /// <summary>Adds copies of the parts, with new ids and groups, and selects them.</summary>
-    private void Insert(DiagramModel fragment, int offset)
+    private void Insert(DiagramModel fragment, int offset) => Insert(fragment, new Size(offset, offset));
+
+    private void Insert(DiagramModel fragment, Size shift)
     {
         if (fragment.Shapes.Count == 0 && !fragment.Connectors.Any(connector => connector.IsLine))
         {
             return;
         }
 
+        (DiagramModel diagram, List<DiagramShapeModel> shapes, List<DiagramConnectorModel> connectors) = WithCopies(fragment, shift);
+        Commit(diagram);
+        ClearSelection();
+        _selectedShapes.UnionWith(shapes.Select(shape => shape.Id));
+        _selectedConnectors.UnionWith(connectors.Where(connector => connector.IsLine).Select(line => line.Id));
+        SelectionChanged();
+        Refresh();
+    }
+
+    /// <summary>The diagram with copies of the parts added, this far away, with new ids and groups.</summary>
+    private (DiagramModel Diagram, List<DiagramShapeModel> Shapes, List<DiagramConnectorModel> Connectors) WithCopies(
+        DiagramModel fragment,
+        Size shift)
+    {
         int nextId = _diagram.NextId;
         int nextGroupId = _diagram.NextGroupId;
         Dictionary<int, int> shapeIds = [];
@@ -3013,15 +3083,13 @@ public sealed class DiagramEditorPresenter
             shapes.Add(shape with
             {
                 Id = shapeIds[shape.Id],
-                Bounds = Moved(shape.Bounds, new Size(offset, offset)),
+                Bounds = Moved(shape.Bounds, shift),
                 GroupId = shape.GroupId is int group ? NewGroupId(group) : null,
                 InnerGroupIds = shape.InnerGroupIds is { } inner ? [.. inner.Select(NewGroupId)] : null,
             });
         }
 
         List<DiagramConnectorModel> connectors = [];
-
-        var shift = new Size(offset, offset);
 
         foreach (DiagramConnectorModel connector in fragment.Connectors)
         {
@@ -3043,12 +3111,7 @@ public sealed class DiagramEditorPresenter
             }
         }
 
-        Commit(new DiagramModel([.. _diagram.Shapes, .. shapes], [.. _diagram.Connectors, .. connectors]));
-        ClearSelection();
-        _selectedShapes.UnionWith(shapes.Select(shape => shape.Id));
-        _selectedConnectors.UnionWith(connectors.Where(connector => connector.IsLine).Select(line => line.Id));
-        SelectionChanged();
-        Refresh();
+        return (_diagram with { Shapes = [.. _diagram.Shapes, .. shapes], Connectors = [.. _diagram.Connectors, .. connectors] }, shapes, connectors);
     }
 
     /// <summary>Deletes what's selected, and the connectors that lose one of their shapes.</summary>
@@ -3233,7 +3296,10 @@ public sealed class DiagramEditorPresenter
             [.. DiagramThemes.All.Select(other => other.Name)],
             DiagramThemes.Grid(theme),
             DiagramThemes.StandardColors,
-            [.. _recentColors.Select(color => new DiagramSwatchModel(color, RecentColorName))]));
+            [.. _recentColors.Select(color => new DiagramSwatchModel(color, RecentColorName))])
+        {
+            Presets = DiagramThemes.Presets(theme),
+        });
     }
 
     /// <summary>
@@ -3317,6 +3383,10 @@ public sealed class DiagramEditorPresenter
         });
         RememberColor(color);
     }
+
+    /// <summary>A ready-made look: its fill, line and text colors, as one step, and for what's drawn next.</summary>
+    private void OnStylePresetSelected(object? sender, DiagramStylePresetModel preset) =>
+        ChangeStyle(style => style with { Fill = preset.Fill, Line = preset.Line, TextColor = preset.TextColor });
 
     /// <summary>
     ///     No color turns the edge off, keeping its color for later; a color turns it on when it's off, or the color
@@ -3748,6 +3818,8 @@ public sealed class DiagramEditorPresenter
     private void EndDrag()
     {
         _drag = null;
+        _isCopying = false;
+        _moveDelta = Size.Empty;
         _preview = null;
         _guides = [];
         _band = null;
@@ -4570,7 +4642,13 @@ public sealed class DiagramEditorPresenter
         IReadOnlyDictionary<int, Rectangle> Originals,
         Rectangle Box,
         IReadOnlySet<int> Lines)
-        : Drag;
+        : Drag
+    {
+        // What a click with Ctrl, released without moving, leaves out of the selection
+        public IReadOnlyCollection<int> ClickUnselectsShapes { get; init; } = [];
+
+        public IReadOnlyCollection<int> ClickUnselectsLines { get; init; } = [];
+    }
 
     /// <param name="Lines">The ids of the selected lines on their own, which go along.</param>
     private sealed record ScaleDrag(

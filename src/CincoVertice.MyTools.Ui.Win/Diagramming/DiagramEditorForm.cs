@@ -60,6 +60,10 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
 
     // The mouse is down on the canvas: the quick bar hides while something is dragged
     private bool _isPressingCanvas;
+
+    // The theme's ready-made looks, in the quick bar's Styles menu, with their pictures
+    private IReadOnlyList<DiagramStylePresetModel> _presets = [];
+    private readonly List<Image> _presetImages = [];
     private IReadOnlyList<int> _lineWidths = [];
     private IReadOnlyList<int> _fontSizes = [];
     private IReadOnlyList<int> _textOutlineWidths = [];
@@ -176,6 +180,8 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
 
     public event EventHandler<DiagramColorChoiceModel>? ColorSelected;
 
+    public event EventHandler<DiagramStylePresetModel>? StylePresetSelected;
+
     public event EventHandler<DiagramColorTarget>? MoreColorsRequested;
 
     public event EventHandler<DiagramColorTarget>? ScreenColorRequested;
@@ -279,6 +285,9 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
 
     public void ShowPalette(DiagramPaletteModel palette)
     {
+        _presets = palette.Presets;
+        ShowPresets();
+
         foreach ((_, ThemeColorPaletteControl control, _) in ColorMenus())
         {
             control.Palette = palette;
@@ -1252,6 +1261,7 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
         _layerIconFont?.Dispose();
         _layerIconFont = null;
 
+        ShowPresets();
         QuickAlignLeftButton.Image = Keep(DiagramAlignIcons.Create(DiagramTextAlignment.Left, _iconSize));
         QuickAlignCenterButton.Image = Keep(DiagramAlignIcons.Create(DiagramTextAlignment.Center, _iconSize));
         QuickAlignRightButton.Image = Keep(DiagramAlignIcons.Create(DiagramTextAlignment.Right, _iconSize));
@@ -1383,6 +1393,16 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
         QuickFontComboBox.Available = properties.FontFamily is not null;
         QuickFontSizeComboBox.Available = properties.FontSize is not null;
         QuickLineWidthComboBox.Available = properties.LineWidth is not null;
+        QuickStylesButton.Available = properties.Line is not null;
+
+        // The look the selection has, if it's one of them
+        foreach (ToolStripMenuItem item in QuickStylesButton.DropDownItems.OfType<ToolStripMenuItem>())
+        {
+            item.Checked = item.Tag is DiagramStylePresetModel preset
+                && properties.Line?.ToArgb() == preset.Line.ToArgb()
+                && properties.TextColor?.ToArgb() == preset.TextColor.ToArgb()
+                && (properties.Fill is not Color fill || fill.ToArgb() == preset.Fill.ToArgb());
+        }
         QuickBoldButton.Available = properties.TextFormat is not null;
         QuickItalicButton.Available = properties.TextFormat is not null;
         QuickBoldButton.Checked = properties.TextFormat?.HasFlag(DiagramTextFormat.Bold) == true;
@@ -1475,6 +1495,37 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
         if (!_isShowingChoices && QuickFontSizeComboBox.SelectedIndex >= 0)
         {
             FontSizeSelected?.Invoke(this, _fontSizes[QuickFontSizeComboBox.SelectedIndex]);
+        }
+    }
+
+    /// <summary>
+    ///     The Styles menu: an item per look, with a picture of it at the monitor's scaling. Made here, with their
+    ///     handler, since they come from the theme.
+    /// </summary>
+    private void ShowPresets()
+    {
+        List<ToolStripItem> old = [.. QuickStylesButton.DropDownItems.Cast<ToolStripItem>()];
+        QuickStylesButton.DropDownItems.Clear();
+        old.ForEach(item => item.Dispose());
+        _presetImages.ForEach(image => image.Dispose());
+        _presetImages.Clear();
+
+        var size = new Size(_iconSize * 9 / 4, _iconSize * 11 / 8);
+        QuickStylesButton.DropDown.ImageScalingSize = size;
+
+        foreach (DiagramStylePresetModel preset in _presets)
+        {
+            // None before the scaling is known: following it makes the menu again
+            Bitmap? image = _iconSize > 0 ? DiagramPresetIcons.Create(preset, size) : null;
+
+            if (image is not null)
+            {
+                _presetImages.Add(image);
+            }
+
+            var item = new ToolStripMenuItem(preset.Name, image) { Tag = preset };
+            item.Click += (_, _) => StylePresetSelected?.Invoke(this, preset);
+            QuickStylesButton.DropDownItems.Add(item);
         }
     }
 

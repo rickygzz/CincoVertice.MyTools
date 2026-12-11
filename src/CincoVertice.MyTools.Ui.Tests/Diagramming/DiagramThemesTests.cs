@@ -19,6 +19,43 @@ public class DiagramThemesTests
     }
 
     [Fact]
+    public void Presets_AreEightLooksOfTheTheme_TheFirstAsNewShapes()
+    {
+        // Act
+        IReadOnlyList<DiagramStylePresetModel> presets = DiagramThemes.Presets(_office);
+
+        // Assert
+        Assert.Equal(["Light", "Accent 1", "Accent 2", "Accent 3", "Accent 4", "Outline", "Subtle", "Dark"], presets.Select(preset => preset.Name));
+        DiagramStyleModel defaults = DiagramThemes.DefaultsOf(_office, new DiagramStyleModel(Color.Empty, Color.Empty, 2, false, Color.Empty, 14));
+        Assert.Equal((defaults.Fill, defaults.Line, defaults.TextColor), (presets[0].Fill, presets[0].Line, presets[0].TextColor));
+        Assert.Equal(_office.Colors[5], presets[2].Fill);
+        Assert.Equal(_office.Colors[0], presets[2].TextColor);
+        Assert.True(presets[5].Fill.IsEmpty);
+    }
+
+    [Fact]
+    public void Presets_TakeTheNewThemesColors_WhenADiagramIsRecolored()
+    {
+        // Arrange: a shape in each of Office's looks
+        var shapes = DiagramThemes.Presets(_office)
+            .Select((preset, index) => new DiagramShapeModel(
+                index + 1,
+                DiagramShapeKind.Rectangle,
+                new Rectangle(index * 120, 0, 100, 50),
+                string.Empty,
+                new DiagramStyleModel(preset.Fill, preset.Line, 2, false, preset.TextColor, 14)))
+            .ToList();
+
+        // Act
+        DiagramModel recolored = DiagramThemes.Recolored(new DiagramModel(shapes, []), _office, _ocean);
+
+        // Assert: each is Ocean's same look
+        Assert.Equal(
+            DiagramThemes.Presets(_ocean).Select(preset => (preset.Fill, preset.Line, preset.TextColor)),
+            recolored.Shapes.Select(shape => (shape.Style.Fill, shape.Style.Line, shape.Style.TextColor)));
+    }
+
+    [Fact]
     public void All_HaveTenColors_AndNamesOfTheirOwn()
     {
         // Assert
