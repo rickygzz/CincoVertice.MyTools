@@ -92,6 +92,8 @@ public sealed class VideoTimelineControl : Control
     private readonly ToolStripMenuItem _resetMarkersItem = new("&Put the markers back at the ends");
     private readonly ContextMenuStrip _segmentMenu = new();
     private readonly ToolStripMenuItem _deleteSegmentItem = new("&Delete this part") { ShortcutKeyDisplayString = "Del" };
+    private readonly ToolStripMenuItem _splitHereItem = new("&Split here") { ShortcutKeyDisplayString = "S" };
+    private readonly ToolStripMenuItem _overlaySplitHereItem = new("&Split here") { ShortcutKeyDisplayString = "S" };
     private readonly ToolStripMenuItem _splitSectionItem = new("Split at &both ends of the selection");
     private readonly ToolStripMenuItem _markerSplitSectionItem = new("Split at &both markers");
     private readonly ToolStripMenuItem _moveUpItem = new("&Move to the second track");
@@ -127,6 +129,9 @@ public sealed class VideoTimelineControl : Control
     private bool _menuMarkerIsStart;
     private int _menuIndex;
 
+    // Where a part's menu was opened, which its Split here splits at
+    private TimeSpan _menuTime;
+
     public VideoTimelineControl()
     {
         SetStyle(
@@ -145,11 +150,13 @@ public sealed class VideoTimelineControl : Control
         _cutShadedItem.Click += (_, _) => CutShadedRequested?.Invoke(this, EventArgs.Empty);
         _resetMarkersItem.Click += (_, _) => MarkersReset?.Invoke(this, EventArgs.Empty);
         _segmentMenu.Items.AddRange(
-            [_splitSectionItem, _moveUpItem, new ToolStripSeparator(), _fadeInItem, _fadeOutItem, new ToolStripSeparator(), _deleteSegmentItem]);
+            [_splitHereItem, _splitSectionItem, _moveUpItem, new ToolStripSeparator(), _fadeInItem, _fadeOutItem, new ToolStripSeparator(), _deleteSegmentItem]);
         _deleteSegmentItem.Click += (_, _) => SegmentDeleteRequested?.Invoke(this, EventArgs.Empty);
+        _splitHereItem.Click += (_, _) => SplitHere();
+        _overlaySplitHereItem.Click += (_, _) => SplitHere();
         _moveUpItem.Click += (_, _) => MoveFromMenu(fromSecondTrack: false);
         _overlayMenu.Items.AddRange(
-            [_pictureItem, _soundItem, _overlayFadeInItem, _overlayFadeOutItem, new ToolStripSeparator(), _moveDownItem, _deleteOverlayItem]);
+            [_overlaySplitHereItem, new ToolStripSeparator(), _pictureItem, _soundItem, _overlayFadeInItem, _overlayFadeOutItem, new ToolStripSeparator(), _moveDownItem, _deleteOverlayItem]);
         WireFade(_fadeInItem, onSecondTrack: false, isIn: true);
         WireFade(_fadeOutItem, onSecondTrack: false, isIn: false);
         WireFade(_overlayFadeInItem, onSecondTrack: true, isIn: true);
@@ -299,6 +306,24 @@ public sealed class VideoTimelineControl : Control
 
     /// <summary>Raised from a part's menu, after <see cref="SegmentSelected"/> selected it.</summary>
     public event EventHandler? SegmentDeleteRequested;
+
+    /// <summary>
+    ///     Raised from a part's Split here, after <see cref="PlayheadMoved"/> put the playhead where the menu was opened,
+    ///     and the part was selected.
+    /// </summary>
+    public event EventHandler? SplitRequested;
+
+    // The part a menu was opened on, split where it was opened: the playhead goes there, and the part there is split
+    private void SplitHere()
+    {
+        PlayheadMoved?.Invoke(this, _menuTime);
+        SplitRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    // The time a menu opened here splits at: the playhead's when it's this near, so a split put on a frame with the
+    // keys isn't moved by a pixel of the mouse
+    private TimeSpan SplitTimeAt(int x) =>
+        Math.Abs(x - XOf(_playhead)) <= LogicalToDeviceUnits(5) ? _playhead : TimeAt(x);
 
     /// <summary>Raised with the time the playhead is put at.</summary>
     public event EventHandler<TimeSpan>? PlayheadMoved;
@@ -1205,6 +1230,8 @@ public sealed class VideoTimelineControl : Control
 
             OverlaySelected?.Invoke(this, overlay);
             _menuIndex = overlay;
+            _menuTime = SplitTimeAt(point.X);
+            _overlaySplitHereItem.Enabled = VideoTracks.CanSplit(_overlays, overlay, _menuTime);
             ShowLook(_overlays[overlay]);
             ShowFades(_overlayFadeInItem, _overlayFadeOutItem, _overlays[overlay].Part, _overlays[overlay].Inset is null);
 
@@ -1223,6 +1250,8 @@ public sealed class VideoTimelineControl : Control
 
         SegmentSelected?.Invoke(this, index);
         _menuIndex = index;
+        _menuTime = SplitTimeAt(point.X);
+        _splitHereItem.Enabled = VideoCuts.CanSplit(_segments, _menuTime);
         _moveUpItem.Enabled = !_segments[index].IsBlank;
         ShowFades(_fadeInItem, _fadeOutItem, _segments[index], !_segments[index].IsBlank);
         _splitSectionItem.Enabled = CanSplitSection();

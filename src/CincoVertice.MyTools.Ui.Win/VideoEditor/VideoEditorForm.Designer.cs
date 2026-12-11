@@ -442,6 +442,7 @@ partial class VideoEditorForm
         Timeline.SectionDragged += Timeline_SectionDragged;
         Timeline.SplitSectionRequested += Timeline_SplitSectionRequested;
         Timeline.SegmentDeleteRequested += Timeline_SegmentDeleteRequested;
+        Timeline.SplitRequested += Timeline_SplitRequested;
         Timeline.DrawingSelected += Timeline_DrawingSelected;
         Timeline.DrawingEditRequested += Timeline_DrawingEditRequested;
         Timeline.DrawingDragged += Timeline_DrawingDragged;

@@ -270,6 +270,47 @@ public sealed class VideoEditorFormTests
     }
 
     [Fact]
+    public void Timeline_RightClickOnAPart_SplitsItWhereClicked_OrAtThePlayheadNearBy()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange: two parts, the playhead at 7 s, and a part of the second track from 1 s to 4 s
+            using var form = new VideoEditorForm { Size = new Size(1000, 600) };
+            form.Show();
+            VideoTimelineControl timeline = form.TimelineControl;
+            form.ShowSegments([new(S(0), S(4)), new(S(6), S(10))], null);
+            form.ShowOverlays([new VideoOverlayModel(new VideoSegmentModel(S(0), S(3)), S(1))], null);
+            form.ShowPlayhead(S(7));
+            var raised = new List<string>();
+            form.PlayheadMoved += (_, time) => raised.Add($"Playhead {time.TotalSeconds:0.0}");
+            form.SegmentSelected += (_, index) => raised.Add($"Select {index}");
+            form.OverlaySelected += (_, index) => raised.Add($"Select second {index}");
+            form.SplitRequested += (_, _) => raised.Add("Split");
+            int strip = timeline.Strip.Top + timeline.Strip.Height / 2;
+            int second = timeline.SecondTrack.Top + timeline.SecondTrack.Height / 2;
+            ToolStripItem SplitHere(ContextMenuStrip menu) =>
+                menu.Items.Cast<ToolStripItem>().Single(item => item.Text == "&Split here");
+
+            // Act: on the first part at 2 s, then a pixel beside the playhead, then on the second track at 2.5 s
+            SplitHere(timeline.MenuAt(new Point((int)timeline.XOf(S(2)), strip))!).PerformClick();
+            SplitHere(timeline.MenuAt(new Point((int)timeline.XOf(S(7)) + 1, strip))!).PerformClick();
+            SplitHere(timeline.MenuAt(new Point((int)timeline.XOf(S(2.5)), second))!).PerformClick();
+
+            // Assert
+            Assert.Equal(
+                [
+                    "Select 0", "Playhead 2.0", "Split",
+                    "Select 1", "Playhead 7.0", "Split",
+                    "Select second 0", "Playhead 2.5", "Split",
+                ],
+                raised);
+
+            // At a part's very edge there's nothing to split
+            Assert.False(SplitHere(timeline.MenuAt(new Point((int)timeline.XOf(S(4)) - 1, strip))!).Enabled);
+        });
+    }
+
+    [Fact]
     public void Timeline_RightClickMenus_SplitAtAMarker_AndDeleteThePartClicked()
     {
         StaThread.Run(() =>
@@ -302,12 +343,14 @@ public sealed class VideoEditorFormTests
             Assert.NotSame(marker, part);
             Assert.Equal(["Split at start", "Cut", "Select 1", "Split both", "Delete"], raised);
 
-            // One part: nothing to delete, and nothing selected to split or cut; it can still go up a track, and fade
+            // One part: nothing to delete, and nothing selected to split or cut; it can still be split where clicked, go up a
+            // track, and fade
             form.ShowSegments([new(S(0), S(10))], null);
             form.ShowMarkers(new VideoMarkersModel(S(0), S(10)));
             Assert.All(
                 timeline.MenuAt(new Point((int)timeline.XOf(S(5)), strip))!.Items.Cast<ToolStripItem>()
-                    .Where(item => item is ToolStripMenuItem && item.Text is not ("&Move to the second track" or "Fade &in" or "Fade &out")),
+                    .Where(item => item is ToolStripMenuItem
+                        && item.Text is not ("&Split here" or "&Move to the second track" or "Fade &in" or "Fade &out")),
                 item => Assert.False(item.Enabled));
             ContextMenuStrip ends = timeline.MenuAt(new Point((int)timeline.XOf(S(0)) + 1, timeline.SecondTrack.Top - 6))!;
             Assert.All(ends.Items.Cast<ToolStripItem>().Where(item => item is ToolStripMenuItem), item => Assert.False(item.Enabled));

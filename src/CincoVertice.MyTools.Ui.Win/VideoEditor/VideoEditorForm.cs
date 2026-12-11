@@ -803,6 +803,8 @@ public partial class VideoEditorForm : Form, IVideoEditorView
     // The part right-clicked is selected already
     private void Timeline_SegmentDeleteRequested(object? sender, EventArgs e) => DeleteRequested?.Invoke(this, EventArgs.Empty);
 
+    private void Timeline_SplitRequested(object? sender, EventArgs e) => SplitRequested?.Invoke(this, EventArgs.Empty);
+
 
     private void AddVideoButton_Click(object? sender, EventArgs e) => AddVideoRequested?.Invoke(this, EventArgs.Empty);
 
