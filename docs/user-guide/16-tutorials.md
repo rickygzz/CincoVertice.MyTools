@@ -184,7 +184,8 @@ minutes.
 6. Right-click the first part and choose **Fade in** > **1 s**. Right-click the last part and choose **Fade out** >
    **1 s**.
 7. Press **Space** to play it through. **Ctrl+Z** undoes any step.
-8. Click **Save as...** (**Ctrl+S**), keep **MP4 video** or choose **GIF animation**, and save.
+8. Click **Save as...** (**Ctrl+S**). Keep **MP4 video** or choose **GIF animation**, look at the size it estimates,
+   then click **Save as...** and choose where.
 
 **You should see:** a new video, shorter than the recording, starting from black with your title and ending in black.
 The video you opened is never changed.
@@ -192,7 +193,7 @@ The video you opened is never changed.
 ![The video editor with a video cut into parts, a title drawn over it, and fades at the start and the end](images/video-editor.png)
 
 **Try next:** **Add video...** puts another clip on the second track, which you can show small in a corner, and
-**Add sound...** adds music under it all. [Video editor](22-video-editor.md).
+**Add sound...** adds music under it all, and **R** records your voice over it. [Video editor](22-video-editor.md).
 
 ## Three more tools to try
 

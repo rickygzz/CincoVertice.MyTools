@@ -12,10 +12,11 @@ Try these first:
 - **Ctrl+Alt+S:** snip part of your screen and explain it with arrows and text.
 - **Ctrl+Alt+T:** capture words on screen and paste them as text.
 - **Ctrl+Alt+R:** record a selected area, then save MP4 or GIF.
-- **Tray > Video editor:** cut a recording, speed up its waits, fade, add titles and music, and save MP4 or GIF.
+- **Tray > Video editor:** cut a recording, speed up its waits, fade, add titles, music or your voice, and save
+  MP4 or GIF.
 - **Ctrl+Alt+C:** calculate or convert; try `10 km to mi`.
-- **Ctrl+Alt+D:** draw a diagram with shapes and tables, or write a Mermaid flowchart that lays itself out; save
-  editable SVG, PNG, or PDF.
+- **Ctrl+Alt+D:** draw a diagram with shapes and tables, restyled from the bar above the selection, or write a
+  Mermaid flowchart that lays itself out; save editable SVG, PNG, or PDF.
 - **Tray > Compare files...:** see changed lines and words, then edit either side.
 - **Tray > Hotkeys...:** see every shortcut, and press a new one to assign it.
 

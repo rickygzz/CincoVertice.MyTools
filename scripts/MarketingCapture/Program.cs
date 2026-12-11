@@ -100,6 +100,8 @@ internal static class Program
         Video();
         VideoEditorFades();
         VideoEditorWaits();
+        VideoSave();
+        DiagramQuickBar();
     }
 
     /// <param name="shown">What to do once the form is on the screen, such as opening one of its menus.</param>
@@ -413,12 +415,15 @@ internal static class Program
         Capture(form, "snip-editor");
     }
 
-    private static void Diagram()
+    private static readonly DiagramStyleModel WeekendBlue = new(Color.FromArgb(224, 239, 255), Color.FromArgb(39, 102, 171), 2,
+        false, Color.FromArgb(25, 53, 85), 20);
+
+    /// <summary>The weekend plan: four steps, a title and three connectors.</summary>
+    private static DiagramModel WeekendPlan()
     {
-        DiagramStyleModel blue = new(Color.FromArgb(224, 239, 255), Color.FromArgb(39, 102, 171), 2,
-            false, Color.FromArgb(25, 53, 85), 20);
+        DiagramStyleModel blue = WeekendBlue;
         DiagramStyleModel green = blue with { Fill = Color.FromArgb(226, 245, 232), Line = Color.SeaGreen };
-        DiagramModel diagram = new([
+        return new([
             new(1, DiagramShapeKind.RoundedRectangle, new Rectangle(60, 125, 190, 90), "Pick a destination", blue),
             new(2, DiagramShapeKind.RoundedRectangle, new Rectangle(330, 125, 190, 90), "Plan the journey", blue),
             new(3, DiagramShapeKind.RoundedRectangle, new Rectangle(600, 125, 190, 90), "Book the tickets", green),
@@ -430,6 +435,12 @@ internal static class Program
             new(7, 2, 3, DiagramRouting.Straight, DiagramArrowHeads.End, "", blue),
             new(8, 3, 4, DiagramRouting.Elbow, DiagramArrowHeads.End, "Ready to go", blue with { FontSize = 16 }),
         ]);
+    }
+
+    private static void Diagram()
+    {
+        DiagramStyleModel blue = WeekendBlue;
+        DiagramModel diagram = WeekendPlan();
         File.WriteAllText(Path.Combine(_root, "docs", "tutorials", "samples", "weekend-plan.svg"), DiagramSvg.Write(diagram));
         var form = new DiagramEditorForm();
         form.ShowSizes([1, 2, 3, 4, 6], [12, 14, 16, 18, 20, 24, 28], [0, 1, 2, 3]);
@@ -1080,6 +1091,9 @@ internal static class Program
         form.ShowSegments(segments, null);
         form.ShowOverlays(overlays, null);
         form.ShowSounds([new VideoSoundModel("guitar-music.mp3", Seconds(0), length, Seconds(0), Seconds(180), 0.6)], null);
+        form.ShowWaveform(null, SampleWaveform(duration, true, 1));
+        form.ShowWaveform(map, SampleWaveform(Seconds(8), false, 2));
+        form.ShowWaveform("guitar-music.mp3", SampleWaveform(Seconds(180), false, 3));
         form.ShowDrawings(
         [
             new VideoDrawingModel(
@@ -1100,7 +1114,7 @@ internal static class Program
             TripFrame(null, file, 1280, 720),
             isMapShown ? new VideoInsetFrameModel(TripFrame(map, playhead - overlays[0].At, 1280, 720), x / 1280, y / 720, width / 1280, height / 720) : null,
             VideoFades.DarknessAt(VideoFades.Of(segments, overlays), playhead));
-        form.ShowCommands(new VideoCommandsModel(true, true, true, true, false, true, null, true, 1, false, true, true, true));
+        form.ShowCommands(new VideoCommandsModel(true, true, true, true, false, true, null, true, 1, false, true, true, true, CanRecord: true));
         form.ShowStatus($"{VideoCuts.Format(playhead)} / {VideoCuts.Format(length)}   {segments.Count} parts kept of {VideoCuts.Format(duration)}");
         form.ShowTitle("weekend-trip.mp4 * - Video editor");
         return form;
@@ -1123,7 +1137,7 @@ internal static class Program
             var strip = (Rectangle)timeline.GetType().GetProperty("Strip", flags)!.GetValue(timeline)!;
             var at = new Point((int)x, strip.Top + strip.Height / 2);
             var menu = (ContextMenuStrip)timeline.GetType().GetMethod("MenuAt", flags)!.Invoke(timeline, [at])!;
-            menu.Show(timeline, new Point(at.X - 300, at.Y - 40));
+            menu.Show(timeline, new Point(at.X - 300, at.Y - 150));
             Pump();
             menu.Items.OfType<ToolStripMenuItem>().Single(item => item.Text == "Fade &out").ShowDropDown();
         });
@@ -1137,5 +1151,80 @@ internal static class Program
         var form = new VideoWaitsForm(VideoWaitOptionsModel.Default,
             options => VideoWaits.Describe(segments, waits, options));
         Capture(form, "video-waits");
+    }
+
+    // A made-up loudness: speech in bursts with pauses (the video), a steady beat (music), so the picture needs no file
+    private static VideoWaveformModel SampleWaveform(TimeSpan length, bool isSpeech, int seed)
+    {
+        var random = new Random(seed);
+        var peaks = new byte[(int)(length.TotalSeconds * VideoWaveformModel.DefaultPeaksPerSecond)];
+        for (int slot = 0; slot < peaks.Length; slot++)
+        {
+            double seconds = slot / (double)VideoWaveformModel.DefaultPeaksPerSecond;
+            double level = isSpeech
+                ? (seconds % 6 < 4 ? 0.35 + 0.45 * Math.Abs(Math.Sin(seconds * 7.3)) : 0.04)
+                : 0.45 + 0.25 * Math.Abs(Math.Sin(seconds * Math.PI * 2)) + 0.1 * Math.Sin(seconds * 0.4);
+            peaks[slot] = (byte)Math.Clamp((level + random.NextDouble() * 0.12) * 255, 0, 255);
+        }
+
+        return new VideoWaveformModel(VideoWaveformModel.DefaultPeaksPerSecond, peaks);
+    }
+
+    // The save dialog for an MP4 at high quality, with an estimate from a fixed rate rather than a sample saved
+    private static void VideoSave()
+    {
+        var video = new VideoInfoModel("weekend-trip.mp4", Seconds(36), 1920, 1080, 30);
+        TimeSpan length = Seconds(29);
+        VideoSaveChoicesModel choices = VideoSaveChoicesModel.Default with { Quality = VideoSaveQuality.High };
+        string Describe(VideoSaveChoicesModel chosen)
+        {
+            VideoSaveOptionsModel options = VideoSaveSizes.OptionsOf(video, chosen, length);
+            long most = VideoSaveSizes.MostBytes(options, length, true);
+            long size = VideoSaveSizes.Estimate(options, length, true, most / length.TotalSeconds * 0.4);
+            return $"About {VideoSaveSizes.FormatSize(size)} (at most {VideoSaveSizes.FormatSize(most)}).";
+        }
+
+        var form = new VideoSaveForm(VideoSaveSizes.DialogOf(video, choices, length), Describe,
+            (chosen, _) => Task.FromResult(Describe(chosen)));
+        Capture(form, "video-save");
+    }
+
+    // The weekend plan with one step selected: the quick style bar above it, its Styles menu open
+    private static void DiagramQuickBar()
+    {
+        DiagramModel diagram = WeekendPlan();
+        DiagramShapeModel step = diagram.Shapes.Single(shape => shape.Id == 2);
+        DiagramThemeModel theme = DiagramThemes.Of("Office");
+        var form = new DiagramEditorForm();
+        form.ShowSizes([1, 2, 3, 4, 6], [12, 14, 16, 18, 20, 24, 28], [0, 1, 2, 3]);
+        form.ShowStyle(WeekendBlue, DiagramRouting.Straight, DiagramArrowHeads.End);
+        form.ShowPalette(new DiagramPaletteModel(theme.Name, [.. DiagramThemes.All.Select(other => other.Name)],
+            DiagramThemes.Grid(theme), DiagramThemes.StandardColors, [])
+        {
+            Presets = DiagramThemes.Presets(theme),
+        });
+        form.ShowTool(DiagramTool.Select);
+        form.ShowDocument("weekend-plan.svg", false);
+        form.ShowPropertiesPanel(false);
+        form.ShowImagesPanel(false);
+        form.ShowLayersPanel(false);
+        form.ShowZoom(100);
+        void Select()
+        {
+            form.ShowProperties(new DiagramPropertiesModel("Rounded rectangle", step.Bounds, Fill: step.Style.Fill,
+                Line: step.Style.Line, LineWidth: step.Style.LineWidth, Dashed: false, TextColor: step.Style.TextColor,
+                FontSize: step.Style.FontSize, Text: step.Text, FontFamily: step.Style.FontFamily,
+                TextAlignment: step.Style.TextAlignment, TextFormat: DiagramTextFormat.None));
+            form.ShowScene(new(diagram, new HashSet<int> { 2 }, new HashSet<int>(), new(1, Point.Empty), step.Bounds, [], null, null, null));
+        }
+
+        Select();
+        Capture(form, "diagram-quick-bar", new Size(1060, 650), () =>
+        {
+            Select();
+            Pump();
+            var bar = (ToolStrip)form.Controls.Find("QuickBar", true).Single();
+            ((ToolStripDropDownButton)bar.Items["QuickStylesButton"]!).ShowDropDown();
+        });
     }
 }

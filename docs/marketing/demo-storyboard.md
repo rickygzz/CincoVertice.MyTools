@@ -28,6 +28,8 @@ captioning makes the demo understandable without audio.
 | Steps in one picture | Snip → N, click three numbered steps → S, circle a detail → C, drag, Enter → copy | [Cropping](../user-guide/04-snipping.md#cropping) |
 | A quick how-to | Select a sample window → countdown → type a heading → stop → choose GIF | [Tutorial 3](../user-guide/16-tutorials.md#3-record-a-short-how-to) |
 | A recording made short | Video editor → open a sample recording → W, speed the waits up → split and delete a wrong click → D, a title → Fade in 1 s → play → Save as | [Tutorial 9](../user-guide/16-tutorials.md#9-turn-a-recording-into-a-short-video) |
+| A voice-over | Video editor → open a sample recording → find where speech starts on its waveform → playhead there → R, speak over it → R to stop → the sound bar appears | [Sound](../user-guide/22-video-editor.md#sound) |
+| A smaller save | Save as → Picture size 720p → Quality Small → wait for the estimate → Save as | [Size and quality](../user-guide/22-video-editor.md#size-and-quality) |
 | A close-up in the corner | Add video... → drag its part along the second track → right-click → Picture → Small at the bottom right → play | [Two tracks](../user-guide/22-video-editor.md#two-tracks) |
 | A changed plan | Open the two sample notes → next change → edit → undo | [Tutorial 4](../user-guide/16-tutorials.md#4-find-what-changed-between-two-texts) |
 | A diagram that follows your changes | Open the sample SVG → move a box → show its connector → export PNG | [Tutorial 5](../user-guide/16-tutorials.md#5-draw-a-plan-you-can-share) |
@@ -39,6 +41,8 @@ captioning makes the demo understandable without audio.
 | A flowchart from text | Mermaid tool → click → type a Yes/No branch → OK → drag the box larger → Mermaid to shapes | [Mermaid flowcharts](../user-guide/05-diagram-editor.md#mermaid-flowcharts) |
 | A flowchart from a template | Mermaid tool → click → Templates → Yes or no → change a label → Apply → OK | [Mermaid flowcharts](../user-guide/05-diagram-editor.md#mermaid-flowcharts) |
 | A spreadsheet in a diagram | Copy a few sample cells in Excel → Ctrl+V on the canvas → double-click → add a row → OK → drag a column border | [Tables](../user-guide/05-diagram-editor.md#tables) |
+| A quick restyle | Open the sample SVG → select a box → the bar above it → Styles → Accent 2 → B → Ctrl+Z | [Style and properties](../user-guide/05-diagram-editor.md#style-and-properties) |
+| Copies spaced evenly | Select a box → Ctrl+drag a copy to the right → drag it until the equal-gap marks show → drop | [Working with shapes](../user-guide/05-diagram-editor.md#working-with-shapes) |
 | A shape turned around | Select a sample cylinder with text and an image → Ctrl+R → Flip horizontally → the text stays level | [Working with shapes](../user-guide/05-diagram-editor.md#working-with-shapes) |
 | JSON made readable | Ctrl+Alt+J → paste a sample one-line JSON → Format → open the tree → search `stops[].name` | [JSON editor](../user-guide/18-json-editor.md) |
 | Text fixed in place | Select sample lines in Notepad → Ctrl+Alt+X → Sort lines | [Text transforms](../user-guide/17-text-transforms.md) |

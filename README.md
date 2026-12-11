@@ -38,7 +38,7 @@ Windows may ask you to confirm an unsigned application; see [Troubleshooting](do
 | Explain something on your screen | Snip, draw arrows, add text and numbered steps, hide details, crop, and save | **Ctrl+Alt+S** · [Tutorial](docs/user-guide/16-tutorials.md#1-explain-a-screenshot) |
 | Copy words you cannot select | Capture an area and recognize its text for the clipboard | **Ctrl+Alt+T** · [Tutorial](docs/user-guide/16-tutorials.md#2-copy-text-from-a-picture) |
 | Show someone what to click | Record an area as MP4 or GIF, with optional click and shortcut overlays | **Ctrl+Alt+R** · [Tutorial](docs/user-guide/16-tutorials.md#3-record-a-short-how-to) |
-| Make a recording short and clear | Cut it, speed up the waits, fade, add titles, a close-up and music; save MP4 or GIF | Tray → **Video editor** · [Tutorial](docs/user-guide/16-tutorials.md#9-turn-a-recording-into-a-short-video) |
+| Make a recording short and clear | Cut it, speed up the waits, fade, add titles, a close-up, music and your voice; save MP4 or GIF | Tray → **Video editor** · [Tutorial](docs/user-guide/16-tutorials.md#9-turn-a-recording-into-a-short-video) |
 | Find what changed | Compare and edit two text files or pasted texts side by side | Tray → **Compare files...** · [Tutorial](docs/user-guide/16-tutorials.md#4-find-what-changed-between-two-texts) |
 | Work out a number or conversion | Calculate expressions; convert units, temperatures, time zones, and dates | **Ctrl+Alt+C** · [Tutorial](docs/user-guide/16-tutorials.md#7-calculate-and-convert-without-breaking-your-flow) |
 | Put a plan into a picture | Draw shapes, connectors, and tables, or write a Mermaid flowchart that lays itself out; save editable SVG and export PNG or PDF | **Ctrl+Alt+D** · [Tutorial](docs/user-guide/16-tutorials.md#5-draw-a-plan-you-can-share) |
@@ -98,9 +98,11 @@ and keyboard shortcuts. Recordings have no audio.
 
 Choose **Video editor** from the tray and open an MP4. Split and delete on the timeline, let **Find waits...** speed
 up or cut the stretches where nothing moves, and fade parts in and out. Draw titles, arrows, and blurs with the snip
-editor's tools, put a close-up small in a corner, and add music. Save a new MP4 or GIF; the original stays as it was.
+editor's tools, put a close-up small in a corner, add music, or record your voice over it. Waveforms show where
+speech starts. Save a new MP4 or GIF at the size and quality you choose, with an estimate first; the original stays
+as it was.
 
-![The video editor with a trip video cut into four parts, a map close-up small in the corner, a title drawn over the lake, and music under it](docs/user-guide/images/video-editor.png)
+![The video editor with a trip video cut into four parts, a map close-up small in the corner, a title drawn over the lake, and music under it, with waveforms on the parts and the music](docs/user-guide/images/video-editor.png)
 
 [Video tutorial](docs/user-guide/16-tutorials.md#9-turn-a-recording-into-a-short-video) · [Video editor guide](docs/user-guide/22-video-editor.md)
 
@@ -136,7 +138,8 @@ reuse a result or change an earlier calculation; it's still there the next time 
 
 Press **Ctrl+Alt+D**. Draw shapes and connectors, add labels, and arrange your plan. Connectors follow shapes as
 you move them. Add tables, or paste cells from Excel or Google Sheets as one. Rotate and flip shapes, group objects,
-use layers, insert SVG images, and choose colors and styles. Save editable SVG, or export PNG and PDF to share.
+use layers, insert SVG images, and restyle the selection from the bar that floats above it. Ctrl+drag copies, and
+guides show when shapes are evenly spaced. Save editable SVG, or export PNG and PDF to share.
 
 ![A four-step trip-planning diagram in the diagram editor](docs/user-guide/images/diagram-editor.png)
 
@@ -241,6 +244,10 @@ repair almost-JSON, check a schema, and convert to YAML or CSV.
   <tr>
     <td><a href="docs/user-guide/05-diagram-editor.md#tables"><img src="docs/user-guide/images/diagram-table.png" alt="A packing list drawn as a table in the diagram editor, with a header row"></a><br><b>Diagram tables</b>: rows and columns of text, pasted from a spreadsheet or edited in a grid.</td>
     <td><a href="docs/user-guide/05-diagram-editor.md#mermaid-flowcharts"><img src="docs/user-guide/images/diagram-mermaid-templates.png" alt="The Mermaid window with its Templates menu open"></a><br><b>Mermaid templates</b>: ten flowcharts to start from, previewed with <b>Apply</b>.</td>
+  </tr>
+  <tr>
+    <td><a href="docs/user-guide/05-diagram-editor.md#style-and-properties"><img src="docs/user-guide/images/diagram-quick-bar.png" alt="A selected step of a diagram with the quick style bar above it and its Styles menu open"></a><br><b>Quick style bar</b>: colors, font, and ready-made looks right above the selection.</td>
+    <td><a href="docs/user-guide/22-video-editor.md#size-and-quality"><img src="docs/user-guide/images/video-save.png" alt="The video save window with format, picture size, frame rate, quality, and a size estimate"></a><br><b>Saving a video</b>: MP4 or GIF, size and quality, and how large it will be.</td>
   </tr>
   <tr>
     <td colspan="2" align="center"><a href="docs/user-guide/01-getting-started.md#the-tray-icon-and-menu"><img src="docs/user-guide/images/help-window.png" width="70%" alt="The help window showing a page of the guide with its picture"></a><br><b>Help, built in</b>: <b>F1</b> opens the guide at the page you need, with pictures and search.</td>

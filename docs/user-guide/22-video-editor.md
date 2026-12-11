@@ -2,7 +2,7 @@
 
 A window to cut a video and draw over it: keep the parts you want, take out the rest, speed up the slow parts, put parts or other videos on a second track, add titles and notes, arrows, boxes and blurs, music or a voice, and save the result as a new MP4 or GIF. It suits a screen recording made with **Ctrl+Alt+R** (see [Recording the screen](04-snipping.md#recording-a-video)), where a pause, a wrong click or a long wait should go. Open it from the tray menu, **Video editor**; each time opens another window. It has no hotkey at first: to give it one, add a line to `hotkeys.cfg`, as `OpenVideoEditor = Ctrl+Alt+Shift+V` (see [Hotkeys](02-hotkeys.md)).
 
-![The video editor with a trip video cut into four parts on the timeline, a map close-up small in the corner from the second track, a title and an arrow drawn over the lake, and music on its own row](images/video-editor.png)
+![The video editor with a trip video cut into four parts on the timeline, a map close-up small in the corner from the second track, a title and an arrow drawn over the lake, and music on its own row; the parts and the music show their waveforms](images/video-editor.png)
 
 The video you open is never changed: **Save as...** always writes a new file.
 
@@ -131,6 +131,8 @@ Saving takes a while for a long video: the toolbar shows how far it got, and **C
 ### Size and quality
 
 A video saved can be much larger than the one you opened: Windows' encoder allows itself many more bits a second than most recordings need, and 90 seconds of a 2.5 MB lecture came out at 23 MB. Before asking where to save, a window lets you choose:
+
+![The Save the video window for a 29-second result: MP4 video chosen over GIF animation, picture size Original (1920 × 1080), frame rate Original (30 fps), quality High, the Fit in field greyed out, and the estimate "About 11.3 MB (at most 26.5 MB)." above the Save as... and Cancel buttons](images/video-save.png)
 
 - **Format:** **MP4 video** or **GIF animation**. Each keeps its own size and frame rate when you switch between them.
 - **Picture size:** the video's own, or a smaller one in the same proportions (720p, 480p, ...). For a GIF, its width.
