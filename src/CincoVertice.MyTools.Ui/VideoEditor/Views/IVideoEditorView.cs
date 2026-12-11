@@ -87,6 +87,12 @@ public interface IVideoEditorView
     /// <summary>Raised for Add sound: the presenter asks which file, and puts it at the playhead.</summary>
     event EventHandler? AddSoundRequested;
 
+    /// <summary>
+    ///     Raised for Record voice: the microphone records while the video plays without sound from the playhead, until it
+    ///     is raised again or playing stops; then the voice is a sound where it was heard.
+    /// </summary>
+    event EventHandler? RecordVoiceToggled;
+
     /// <summary>Raised with the sound clicked on the timeline; null for none.</summary>
     event EventHandler<int?>? SoundSelected;
 
@@ -160,6 +166,9 @@ public interface IVideoEditorView
     /// <summary>The sounds played with the video, on the timeline, and the one selected, if any.</summary>
     void ShowSounds(IReadOnlyList<VideoSoundModel> sounds, int? selected);
 
+    /// <summary>Where a voice being recorded started, drawn from there to the playhead on the sound row; null for none.</summary>
+    void ShowRecording(TimeSpan? start);
+
     void ShowPlayhead(TimeSpan time);
 
     /// <summary>
@@ -180,6 +189,12 @@ public interface IVideoEditorView
 
     /// <summary>A frame while playing, in place of the one shown.</summary>
     void ShowPlaybackFrame(VideoFrameModel frame);
+
+    /// <summary>
+    ///     How loud a file's sound is along it, drawn on the parts of the video it's from (null for the video opened, else
+    ///     a video added) and on the sounds of that path.
+    /// </summary>
+    void ShowWaveform(string? file, VideoWaveformModel waveform);
 
     /// <summary>Small pictures of the file's frames, by their time in the file, which the timeline's parts show.</summary>
     void ShowThumbnails(IReadOnlyList<VideoThumbnailModel> thumbnails);

@@ -23,7 +23,7 @@ public sealed class VideoTimelineControl : Control
     private const int EdgeReach = 6;
 
     // How high the sounds' row is, in pixels at 96 DPI
-    private const int SoundRowHeight = 26;
+    private const int SoundRowHeight = 34;
 
     // How high the drawings' row is, in pixels at 96 DPI
     private const int DrawingRowHeight = 26;
@@ -43,6 +43,12 @@ public sealed class VideoTimelineControl : Control
 
     private IReadOnlyList<VideoSegmentModel> _segments = [];
     private IReadOnlyList<VideoSoundModel> _sounds = [];
+
+    // How loud each file is along it, by path; the video opened as ""
+    private readonly Dictionary<string, VideoWaveformModel> _waveforms = new(StringComparer.OrdinalIgnoreCase);
+
+    // Where a voice being recorded started; null when none is
+    private TimeSpan? _recordingStart;
     private IReadOnlyList<int> _soundRows = [];
     private int? _selectedSound;
     private IReadOnlyList<VideoDrawingModel> _drawings = [];
@@ -397,7 +403,7 @@ public sealed class VideoTimelineControl : Control
     }
 
     // The sounds' row, under the drawings
-    private Rectangle SoundRow
+    internal Rectangle SoundRow
     {
         get
         {
@@ -572,6 +578,12 @@ public sealed class VideoTimelineControl : Control
         InvalidatePlayhead();
         _playhead = time;
         InvalidatePlayhead();
+
+        // The voice being recorded grows to it
+        if (_recordingStart is not null)
+        {
+            Invalidate(SoundRow);
+        }
     }
 
     /// <summary>The pictures, by their file (null for the video opened) and time in it; this control disposes them.</summary>
@@ -592,6 +604,20 @@ public sealed class VideoTimelineControl : Control
                 group => group.Key,
                 group => group.Select(thumbnail => (thumbnail.Time, thumbnail.Image)).OrderBy(thumbnail => thumbnail.Time).ToList(),
                 StringComparer.OrdinalIgnoreCase);
+        Invalidate();
+    }
+
+    /// <summary>Where a voice being recorded started, drawn up to the playhead on the sound row; null for none.</summary>
+    public void ShowRecording(TimeSpan? start)
+    {
+        _recordingStart = start;
+        Invalidate();
+    }
+
+    /// <summary>How loud a file is along it: null for the video opened, else a video added or a sound's path.</summary>
+    public void ShowWaveform(string? file, VideoWaveformModel waveform)
+    {
+        _waveforms[file ?? string.Empty] = waveform;
         Invalidate();
     }
 
@@ -1298,6 +1324,7 @@ public sealed class VideoTimelineControl : Control
 
         DrawDrawings(graphics);
         DrawSounds(graphics);
+        DrawRecording(graphics);
         DrawSnapLine(graphics);
 
         graphics.SetClip(new Rectangle(strip.Left - margin, 0, strip.Width + 2 * margin, ClientSize.Height));
@@ -1709,6 +1736,21 @@ public sealed class VideoTimelineControl : Control
             }
         }
 
+        // Its sound along the bottom, over a dark band so it reads over any picture; dimmer at another speed, which
+        // plays it but saves the part silent
+        if (!segment.IsBlank && _waveforms.TryGetValue(segment.File ?? string.Empty, out VideoWaveformModel? waveform))
+        {
+            var band = RectangleF.FromLTRB(left, box.Bottom - box.Height * 0.4f, right, box.Bottom);
+            using (var shade = new SolidBrush(Color.FromArgb(120, 0, 0, 0)))
+            {
+                graphics.FillRectangle(shade, band);
+            }
+
+            band.Inflate(0, -LogicalToDeviceUnits(2));
+            Color wave = segment.Speed == 1 ? Color.FromArgb(220, 130, 210, 255) : Color.FromArgb(110, 130, 210, 255);
+            DrawWaveform(graphics, waveform, band, segment.Start, segment.End, wave);
+        }
+
         DrawFades(graphics, segment, box);
 
         // What it is, when it isn't the video opened at its own speed, in a dark label at the top left
@@ -1780,6 +1822,36 @@ public sealed class VideoTimelineControl : Control
         }
     }
 
+    // The voice being recorded, a red bar from where it started to the playhead, over the sounds
+    private void DrawRecording(Graphics graphics)
+    {
+        if (_recordingStart is not TimeSpan start || _playhead <= start)
+        {
+            return;
+        }
+
+        Rectangle row = SoundRow;
+        float left = Math.Max(XOf(start), Strip.Left);
+        float right = Math.Min(XOf(_playhead), Strip.Right);
+
+        if (right <= left)
+        {
+            return;
+        }
+
+        var box = new RectangleF(left, row.Top + LogicalToDeviceUnits(2), right - left, row.Height - LogicalToDeviceUnits(4));
+        using var fill = new SolidBrush(Color.FromArgb(200, 198, 40, 40));
+        using var ink = new SolidBrush(Color.White);
+        using var format = new StringFormat
+        {
+            LineAlignment = StringAlignment.Center,
+            Trimming = StringTrimming.EllipsisCharacter,
+            FormatFlags = StringFormatFlags.NoWrap,
+        };
+        graphics.FillRectangle(fill, box);
+        graphics.DrawString("Recording...", Font, ink, box, format);
+    }
+
     private void DrawSounds(Graphics graphics)
     {
         Rectangle row = SoundRow;
@@ -1799,7 +1871,7 @@ public sealed class VideoTimelineControl : Control
         if (_sounds.Count == 0)
         {
             using var label = new SolidBrush(Color.FromArgb(120, 120, 120));
-            graphics.DrawString("Sounds: Add sound puts a music or voice file at the playhead", Font, label, row, format);
+            graphics.DrawString("Sounds: Add sound puts a music or voice file at the playhead, or Record voice records one", Font, label, row, format);
 
             return;
         }
@@ -1818,6 +1890,14 @@ public sealed class VideoTimelineControl : Control
             using var bar = new SolidBrush(sound.Volume > 0 ? Color.FromArgb(46, 125, 50) : Color.FromArgb(70, 80, 70));
             graphics.FillRectangle(bar, box);
 
+            // Its sound, over the part of its file it plays, under its name
+            if (_waveforms.TryGetValue(sound.Path, out VideoWaveformModel? waveform))
+            {
+                RectangleF inner = RectangleF.Inflate(box, 0, -LogicalToDeviceUnits(2));
+                Color wave = sound.Volume > 0 ? Color.FromArgb(150, 200, 255, 200) : Color.FromArgb(90, 200, 220, 200);
+                DrawWaveform(graphics, waveform, inner, sound.FileStart, sound.FileStart + (sound.End - sound.Start), wave);
+            }
+
             string name = sound.Volume == 1 ? sound.Name : $"{sound.Name} ({VideoSounds.FormatVolume(sound.Volume)})";
             var inside = RectangleF.Inflate(box, -LogicalToDeviceUnits(4), 0);
 
@@ -1829,6 +1909,30 @@ public sealed class VideoTimelineControl : Control
             if (_selectedSound == index)
             {
                 graphics.DrawRectangle(selected, box.X, box.Y, Math.Max(1, box.Width - 1), box.Height - 1);
+            }
+        }
+    }
+
+    // How loud a file is from one of its times to another, across a box: a line a pixel, up and down from the middle as
+    // high as the loudest there. Only the pixels that show, which zoomed in are a few of many
+    private void DrawWaveform(Graphics graphics, VideoWaveformModel waveform, RectangleF box, TimeSpan from, TimeSpan to, Color color)
+    {
+        float first = MathF.Floor(Math.Max(box.Left, Strip.Left));
+        float last = Math.Min(box.Right, Strip.Right);
+        float middle = box.Top + box.Height / 2;
+        float half = box.Height / 2;
+        double ticksPerPixel = (to - from).Ticks / (double)Math.Max(1, box.Width);
+        using var pen = new Pen(color, 1);
+
+        for (float x = first; x < last; x++)
+        {
+            TimeSpan start = from + TimeSpan.FromTicks((long)((x - box.Left) * ticksPerPixel));
+            TimeSpan end = start + TimeSpan.FromTicks((long)Math.Max(1, ticksPerPixel));
+            float height = (float)(waveform.PeakBetween(start, end) * half);
+
+            if (height >= 0.5f)
+            {
+                graphics.DrawLine(pen, x, middle - height, x, middle + height);
             }
         }
     }

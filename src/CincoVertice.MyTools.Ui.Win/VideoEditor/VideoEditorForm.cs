@@ -43,6 +43,7 @@ public partial class VideoEditorForm : Form, IVideoEditorView
     private readonly VideoDrawingEditor? _drawingEditor;
     private bool _canAddDrawing;
     private bool _canFindWaits;
+    private bool _canRecord;
     private IReadOnlyList<VideoDrawingModel> _drawings = [];
     private int? _selectedDrawing;
 
@@ -93,6 +94,8 @@ public partial class VideoEditorForm : Form, IVideoEditorView
     public event EventHandler<VideoDrawingDragModel>? DrawingDragged;
 
     public event EventHandler? AddSoundRequested;
+
+    public event EventHandler? RecordVoiceToggled;
 
     public event EventHandler<int?>? SoundSelected;
 
@@ -378,6 +381,8 @@ public partial class VideoEditorForm : Form, IVideoEditorView
     public void ShowThumbnails(IReadOnlyList<VideoThumbnailModel> thumbnails) =>
         Timeline.ShowThumbnails([.. thumbnails.Select(thumbnail => (thumbnail.File, thumbnail.Time, ImageOf(thumbnail.Image)))]);
 
+    public void ShowWaveform(string? file, VideoWaveformModel waveform) => Timeline.ShowWaveform(file, waveform);
+
     public void ShowCommands(VideoCommandsModel commands)
     {
         _canPlay = commands.CanPlay;
@@ -395,6 +400,10 @@ public partial class VideoEditorForm : Form, IVideoEditorView
         }
 
         AddSoundButton.Enabled = commands.CanAddSound;
+        _canRecord = commands.CanRecord;
+        RecordVoiceButton.Enabled = commands.CanRecord;
+        RecordVoiceButton.Checked = commands.IsRecording;
+        RecordVoiceButton.Text = commands.IsRecording ? "Stop recording" : "Record voice";
         _canAddDrawing = commands.CanAddDrawing && _drawingEditor is not null;
         DrawButton.Enabled = _canAddDrawing;
         AddVideoButton.Enabled = commands.CanAddVideo;
@@ -415,6 +424,8 @@ public partial class VideoEditorForm : Form, IVideoEditorView
     }
 
     public void ShowSounds(IReadOnlyList<VideoSoundModel> sounds, int? selected) => Timeline.ShowSounds(sounds, selected);
+
+    public void ShowRecording(TimeSpan? start) => Timeline.ShowRecording(start);
 
     public void ShowGaps(IReadOnlyList<VideoGapModel> gaps) => Timeline.ShowGaps(gaps);
 
@@ -647,6 +658,9 @@ public partial class VideoEditorForm : Form, IVideoEditorView
             case Keys.Escape when _isExporting:
                 ExportCancelled?.Invoke(this, EventArgs.Empty);
                 return true;
+            case Keys.Escape when RecordVoiceButton.Checked:
+                RecordVoiceToggled?.Invoke(this, EventArgs.Empty);
+                return true;
         }
 
         // Typing in a time box: its keys are its own, Ctrl's still the window's
@@ -662,6 +676,9 @@ public partial class VideoEditorForm : Form, IVideoEditorView
                 return true;
             case Keys.S:
                 SplitRequested?.Invoke(this, EventArgs.Empty);
+                return true;
+            case Keys.R when _canRecord:
+                RecordVoiceToggled?.Invoke(this, EventArgs.Empty);
                 return true;
             case Keys.W when _canFindWaits:
                 FindWaitsRequested?.Invoke(this, EventArgs.Empty);
@@ -711,6 +728,8 @@ public partial class VideoEditorForm : Form, IVideoEditorView
     private void SplitButton_Click(object? sender, EventArgs e) => SplitRequested?.Invoke(this, EventArgs.Empty);
 
     private void AddSoundButton_Click(object? sender, EventArgs e) => AddSoundRequested?.Invoke(this, EventArgs.Empty);
+
+    private void RecordVoiceButton_Click(object? sender, EventArgs e) => RecordVoiceToggled?.Invoke(this, EventArgs.Empty);
 
     private void VolumeButton_DropDownItemClicked(object? sender, ToolStripItemClickedEventArgs e)
     {

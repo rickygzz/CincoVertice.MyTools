@@ -51,6 +51,13 @@ public interface IVideoSource : IDisposable
     /// <exception cref="VideoException">It can't be played.</exception>
     IVideoPlayback Play(VideoEditModel edit, TimeSpan from, int maxWidth, int maxHeight);
 
+    /// <summary>
+    ///     How loud a file's sound is along it (<see cref="VideoWaveformModel.DefaultPeaksPerSecond"/> peaks a second), read
+    ///     from the whole file, a video's or a sound's; null for a file without sound.
+    /// </summary>
+    /// <exception cref="VideoException">Its sound couldn't be read.</exception>
+    Task<VideoWaveformModel?> WaveformAsync(string path, CancellationToken cancellationToken);
+
     /// <summary>How long a sound file plays.</summary>
     /// <exception cref="VideoException">It isn't a sound Windows can play.</exception>
     Task<TimeSpan> SoundLengthAsync(string path);

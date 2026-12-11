@@ -739,6 +739,76 @@ public sealed class VideoEditorFormTests
     }
 
     [Fact]
+    public void Timeline_DrawsTheSoundsLoudness_OnTheVideosPartsAndOnASound()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange: 10 s, a sound from 2 s to 6 s
+            using var timeline = new VideoTimelineControl { Size = new Size(800, 260) };
+            timeline.ShowSegments([new(S(0), S(10))], null);
+            timeline.ShowSounds([new VideoSoundModel(@"C:\Music\beach.mp3", S(2), S(6), S(0), S(30))], null);
+            using var before = new Bitmap(timeline.Width, timeline.Height);
+            timeline.DrawToBitmap(before, timeline.ClientRectangle);
+
+            // Act: both loud all along
+            timeline.ShowWaveform(null, new VideoWaveformModel(100, [.. Enumerable.Repeat((byte)255, 1000)]));
+            timeline.ShowWaveform(@"C:\Music\beach.mp3", new VideoWaveformModel(100, [.. Enumerable.Repeat((byte)255, 3000)]));
+            using var after = new Bitmap(timeline.Width, timeline.Height);
+            timeline.DrawToBitmap(after, timeline.ClientRectangle);
+
+            // Assert: blue along the bottom of the pictures, green across the sound
+            var onPart = new Point((int)timeline.XOf(S(1)), (int)(timeline.Strip.Bottom - timeline.Strip.Height * 0.2f));
+            Color part = after.GetPixel(onPart.X, onPart.Y);
+            Assert.NotEqual(before.GetPixel(onPart.X, onPart.Y), part);
+            Assert.True(part.B > 150 && part.B > part.R, $"{part}");
+
+            RectangleF box = timeline.SoundBoxOf(0);
+            var onSound = new Point((int)timeline.XOf(S(5)), (int)(box.Top + box.Height / 2));
+            Color sound = after.GetPixel(onSound.X, onSound.Y);
+            Assert.NotEqual(before.GetPixel(onSound.X, onSound.Y), sound);
+            Assert.True(sound.G > 150, $"{sound}");
+        });
+    }
+
+    [Fact]
+    public void RecordVoice_TheButtonRAndEsc_ToggleIt_AndTheTimelineShowsWhatIsRecorded()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange
+            using var form = new VideoEditorForm { Size = new Size(1000, 600) };
+            form.Show();
+            form.ShowVideo(_video);
+            form.ShowSegments([new(S(0), S(10))], null);
+            int raised = 0;
+            form.RecordVoiceToggled += (_, _) => raised++;
+            form.TimelineControl.Focus();
+
+            // Act & Assert: off without a microphone, then on, then stopped by Esc while recording
+            form.ShowCommands(new VideoCommandsModel(true, true, true, true, true, true));
+            Assert.False(form.Press(Keys.R));
+            form.ShowCommands(new VideoCommandsModel(true, true, true, true, true, true, CanRecord: true));
+            Assert.True(form.Press(Keys.R));
+            Assert.False(form.Press(Keys.Escape));
+            form.ShowCommands(new VideoCommandsModel(true, false, false, false, false, false, CanRecord: true, IsRecording: true));
+            Assert.True(form.Press(Keys.Escape));
+            Assert.Equal(2, raised);
+
+            // A red bar from where it started to the playhead
+            VideoTimelineControl timeline = form.TimelineControl;
+            form.ShowRecording(S(2));
+            form.ShowPlayhead(S(6));
+            using var drawn = new Bitmap(timeline.Width, timeline.Height);
+            timeline.DrawToBitmap(drawn, timeline.ClientRectangle);
+            Rectangle row = timeline.SoundRow;
+            Color inside = drawn.GetPixel((int)timeline.XOf(S(5)), row.Top + row.Height / 2);
+            Color after = drawn.GetPixel((int)timeline.XOf(S(8)), row.Top + row.Height / 2);
+            Assert.True(inside.R > 150 && inside.G < 80, $"{inside}");
+            Assert.False(after.R > 150 && after.G < 80, $"{after}");
+        });
+    }
+
+    [Fact]
     public void Draw_WithoutAnEditor_IsOff_AndTheDKeyDoesNothing()
     {
         StaThread.Run(() =>

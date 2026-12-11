@@ -42,6 +42,7 @@ partial class VideoEditorForm
         FindWaitsButton = new ToolStripButton();
         DrawButton = new ToolStripButton();
         AddSoundButton = new ToolStripButton();
+        RecordVoiceButton = new ToolStripButton();
         VolumeButton = new ToolStripDropDownButton();
         EditSeparator = new ToolStripSeparator();
         UndoButton = new ToolStripButton();
@@ -266,7 +267,7 @@ partial class VideoEditorForm
         // Tools
         //
         Tools.GripStyle = ToolStripGripStyle.Hidden;
-        Tools.Items.AddRange(new ToolStripItem[] { OpenButton, OpenSeparator, PlayButton, PlaySeparator, SplitButton, DeleteButton, SpeedButton, FindWaitsButton, AddVideoButton, DrawButton, AddSoundButton, VolumeButton, EditSeparator, UndoButton, RedoButton, UndoSeparator, ExportButton, ExportProgress, CancelExportButton });
+        Tools.Items.AddRange(new ToolStripItem[] { OpenButton, OpenSeparator, PlayButton, PlaySeparator, SplitButton, DeleteButton, SpeedButton, FindWaitsButton, AddVideoButton, DrawButton, AddSoundButton, RecordVoiceButton, VolumeButton, EditSeparator, UndoButton, RedoButton, UndoSeparator, ExportButton, ExportProgress, CancelExportButton });
         Tools.Location = new Point(0, 0);
         Tools.Name = "Tools";
         Tools.Padding = new Padding(6, 2, 6, 2);
@@ -352,6 +353,14 @@ partial class VideoEditorForm
         AddSoundButton.Text = "Add sound...";
         AddSoundButton.ToolTipText = "Add music or a voice from a sound file at the playhead; drag it on the timeline";
         AddSoundButton.Click += AddSoundButton_Click;
+        //
+        // RecordVoiceButton
+        //
+        RecordVoiceButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
+        RecordVoiceButton.Name = "RecordVoiceButton";
+        RecordVoiceButton.Text = "Record voice";
+        RecordVoiceButton.ToolTipText = "Record your voice from the microphone while the video plays without sound, from the playhead; press again to stop (R)";
+        RecordVoiceButton.Click += RecordVoiceButton_Click;
         //
         // VolumeButton
         //
@@ -536,6 +545,7 @@ partial class VideoEditorForm
     private ToolStripButton FindWaitsButton;
     private ToolStripButton DrawButton;
     private ToolStripButton AddSoundButton;
+    private ToolStripButton RecordVoiceButton;
     private ToolStripDropDownButton VolumeButton;
     private ToolStripSeparator EditSeparator;
     private ToolStripButton UndoButton;

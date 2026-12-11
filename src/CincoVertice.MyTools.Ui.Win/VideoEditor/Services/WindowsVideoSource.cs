@@ -229,6 +229,9 @@ public sealed class WindowsVideoSource : IVideoSource
         }
     }
 
+    public Task<VideoWaveformModel?> WaveformAsync(string path, CancellationToken cancellationToken) =>
+        Task.Run(() => AudioPeakReader.PeaksOf(path, VideoWaveformModel.DefaultPeaksPerSecond, cancellationToken), cancellationToken);
+
     public async Task<IReadOnlyList<byte[]>> GreysAtAsync(
         IReadOnlyList<TimeSpan> times,
         int width,

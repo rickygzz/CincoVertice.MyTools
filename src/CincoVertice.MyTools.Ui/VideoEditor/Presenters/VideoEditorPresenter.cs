@@ -32,9 +32,14 @@ public sealed class VideoEditorPresenter : IDisposable
     private readonly IVideoEditorView _view;
     private readonly IVideoSource _source;
     private readonly IVideoEditorSettingsStore? _settings;
+    private readonly IVoiceRecorder? _recorder;
+    private readonly TimeProvider _time;
     private readonly Stack<VideoEditModel> _undo = new();
     private readonly Stack<VideoEditModel> _redo = new();
     private readonly List<VideoThumbnailModel> _thumbnails = [];
+
+    // The files whose waveform was asked for, by path; the video opened as ""
+    private readonly HashSet<string> _waveforms = new(StringComparer.OrdinalIgnoreCase);
 
     private VideoInfoModel? _video;
 
@@ -64,6 +69,9 @@ public sealed class VideoEditorPresenter : IDisposable
     // What plays, while it plays
     private IVideoPlayback? _playback;
 
+    // The voice being recorded, from asking the microphone until its sound is added
+    private VoiceRecording? _recording;
+
     // One frame asked for at a time; the time wanted last is asked for when it comes
     private bool _isReadingFrame;
     private Shown? _frameWanted;
@@ -82,11 +90,20 @@ public sealed class VideoEditorPresenter : IDisposable
     private string _soundFolder = string.Empty;
 
     /// <param name="settings">Keeps the folders opened from last, across windows and restarts; none in tests by default.</param>
-    public VideoEditorPresenter(IVideoEditorView view, IVideoSource source, IVideoEditorSettingsStore? settings = null)
+    /// <param name="recorder">Records a voice-over from the microphone; none, Record voice is off. Disposed with this.</param>
+    /// <param name="time">Times the recording against the video playing; the system's by default.</param>
+    public VideoEditorPresenter(
+        IVideoEditorView view,
+        IVideoSource source,
+        IVideoEditorSettingsStore? settings = null,
+        IVoiceRecorder? recorder = null,
+        TimeProvider? time = null)
     {
         _view = view;
         _source = source;
         _settings = settings;
+        _recorder = recorder;
+        _time = time ?? TimeProvider.System;
     }
 
     private TimeSpan Length => VideoTracks.LengthOf(_segments, _overlays);
@@ -97,6 +114,9 @@ public sealed class VideoEditorPresenter : IDisposable
     private bool IsChanged => _video is not null && !Edit.IsSameAs(_saved);
 
     private bool IsExporting => _export is not null;
+
+    // Saving, looking for waits or recording a voice: nothing else changes the edit meanwhile
+    private bool IsBusy => IsExporting || _recording is not null;
 
     private bool IsPlaying => _playback is not null;
 
@@ -128,6 +148,7 @@ public sealed class VideoEditorPresenter : IDisposable
         _view.DrawingEditRequested += OnDrawingEditRequested;
         _view.DrawingDragged += OnDrawingDragged;
         _view.AddSoundRequested += OnAddSoundRequested;
+        _view.RecordVoiceToggled += OnRecordVoiceToggled;
         _view.SoundSelected += OnSoundSelected;
         _view.SoundDragged += OnSoundDragged;
         _view.VolumeRequested += OnVolumeRequested;
@@ -147,6 +168,7 @@ public sealed class VideoEditorPresenter : IDisposable
         _view.ShowOverlays(_overlays, null);
         _view.ShowPlaying(false);
         _view.ShowSounds(_sounds, null);
+        _view.ShowRecording(null);
         _view.ShowDrawings(_drawings, null);
         _view.ShowMarkers(_markers);
         _view.ShowExporting(null);
@@ -156,7 +178,7 @@ public sealed class VideoEditorPresenter : IDisposable
     /// <summary>Opens a video, asking first when the changes to the one open would be lost.</summary>
     public async Task OpenAsync(string path)
     {
-        if (IsExporting || (IsChanged && !_view.Confirm($"Open another video, without saving the changes to {Name}?")))
+        if (IsBusy || (IsChanged && !_view.Confirm($"Open another video, without saving the changes to {Name}?")))
         {
             return;
         }
@@ -194,21 +216,56 @@ public sealed class VideoEditorPresenter : IDisposable
         _selectedDrawing = null;
         _playhead = TimeSpan.Zero;
         _thumbnails.Clear();
+        _waveforms.Clear();
         ResetMarkers();
 
         _view.ShowVideo(video);
         _view.ShowThumbnails([]);
         ShowEdit();
         ShowAll();
+        _ = ReadWaveformAsync(opened, file: null, path);
         await ReadThumbnailsAsync(opened, video, file: null);
     }
 
     public void Dispose()
     {
         _export?.Cancel();
+
+        // A voice being recorded is dropped: there's no window left to add it to
+        VoiceRecording? dropped = _recording;
+        _recording = null;
+        _recorder?.Dispose();
+
+        if (dropped is not null)
+        {
+            TryDelete(dropped.Path);
+        }
+
         _playback?.Dispose();
         _playback = null;
         _source.Dispose();
+    }
+
+    // How loud a file's sound is along it, read once per file in the background, shown when it comes, if the same
+    // video is still open; a file without sound, or one Windows can't read, shows none
+    private async Task ReadWaveformAsync(int opened, string? file, string path)
+    {
+        if (!_waveforms.Add(file ?? string.Empty))
+        {
+            return;
+        }
+
+        try
+        {
+            if (await _source.WaveformAsync(path, CancellationToken.None) is VideoWaveformModel waveform && opened == _opened)
+            {
+                _view.ShowWaveform(file, waveform);
+            }
+        }
+        catch (VideoException)
+        {
+            // No waveform: the timeline draws the parts without one
+        }
     }
 
     /// <summary>The times of the file the timeline's pictures are of: evenly, about one a second.</summary>
@@ -339,7 +396,7 @@ public sealed class VideoEditorPresenter : IDisposable
     // A part's fade in or out, as long as asked or as long as it can be, selected; one step to undo
     private void OnFadeRequested(object? sender, VideoFadeRequestModel fade)
     {
-        if (_video is null || IsExporting
+        if (_video is null || IsBusy
             || fade.Index < 0 || fade.Index >= (fade.OnSecondTrack ? _overlays.Count : _segments.Count))
         {
             return;
@@ -401,7 +458,7 @@ public sealed class VideoEditorPresenter : IDisposable
     // A part of the second track shown small or heard otherwise, as one step to undo
     private void OnOverlayLookChanged(object? sender, VideoOverlayLookModel look)
     {
-        if (_video is null || IsExporting || look.Index < 0 || look.Index >= _overlays.Count)
+        if (_video is null || IsBusy || look.Index < 0 || look.Index >= _overlays.Count)
         {
             return;
         }
@@ -442,7 +499,7 @@ public sealed class VideoEditorPresenter : IDisposable
     // A part let go on a track: moved there, or along the second track; one step to undo
     private void OnPartMoved(object? sender, VideoPartMoveModel move)
     {
-        if (_video is null || IsExporting
+        if (_video is null || IsBusy
             || move.Index < 0 || move.Index >= (move.FromSecondTrack ? _overlays.Count : _segments.Count))
         {
             return;
@@ -500,7 +557,7 @@ public sealed class VideoEditorPresenter : IDisposable
 
     private async void OnAddVideoRequested(object? sender, EventArgs e)
     {
-        if (_video is null || IsExporting)
+        if (_video is null || IsBusy)
         {
             return;
         }
@@ -539,6 +596,7 @@ public sealed class VideoEditorPresenter : IDisposable
 
         if (isNew)
         {
+            _ = ReadWaveformAsync(_opened, added.Path, added.Path);
             await ReadThumbnailsAsync(_opened, added, added.Path);
         }
     }
@@ -555,7 +613,7 @@ public sealed class VideoEditorPresenter : IDisposable
 
     private void OnTrimRequested(object? sender, VideoTrimModel trim)
     {
-        if (_video is null || IsExporting)
+        if (_video is null || IsBusy)
         {
             return;
         }
@@ -602,7 +660,7 @@ public sealed class VideoEditorPresenter : IDisposable
 
     private void OnMarkerMoved(object? sender, VideoMarkerDragModel drag)
     {
-        if (_video is null || IsExporting)
+        if (_video is null || IsBusy)
         {
             return;
         }
@@ -622,7 +680,7 @@ public sealed class VideoEditorPresenter : IDisposable
     {
         TimeSpan time = isStart ? _markers.Start : _markers.End;
 
-        if (_video is not null && !IsExporting && VideoCuts.CanSplit(_segments, time))
+        if (_video is not null && !IsBusy && VideoCuts.CanSplit(_segments, time))
         {
             _selected = null;
             _selectedOverlay = null;
@@ -679,7 +737,7 @@ public sealed class VideoEditorPresenter : IDisposable
 
     private void OnSectionDragged(object? sender, VideoSectionDragModel drag)
     {
-        if (_video is null || IsExporting || Length < VideoCuts.MinLength)
+        if (_video is null || IsBusy || Length < VideoCuts.MinLength)
         {
             return;
         }
@@ -704,7 +762,7 @@ public sealed class VideoEditorPresenter : IDisposable
 
     private void OnSplitSectionRequested(object? sender, EventArgs e)
     {
-        if (_video is null || IsExporting || !_markers.IsShading(Length))
+        if (_video is null || IsBusy || !_markers.IsShading(Length))
         {
             return;
         }
@@ -731,7 +789,7 @@ public sealed class VideoEditorPresenter : IDisposable
     // Keeps only what's between the markers, which then go back to the ends
     private void CutShaded()
     {
-        if (_video is null || IsExporting || !_markers.IsShading(Length))
+        if (_video is null || IsBusy || !_markers.IsShading(Length))
         {
             return;
         }
@@ -759,14 +817,14 @@ public sealed class VideoEditorPresenter : IDisposable
 
     private void OnSpeedRequested(object? sender, double speed)
     {
-        if (_video is not null && !IsExporting && _selectedOverlay is int overlay)
+        if (_video is not null && !IsBusy && _selectedOverlay is int overlay)
         {
             Commit(Edit with { Overlays = VideoTracks.WithSpeed(_overlays, overlay, speed) });
 
             return;
         }
 
-        if (_video is null || IsExporting || SpeedTarget() is not int index)
+        if (_video is null || IsBusy || SpeedTarget() is not int index)
         {
             return;
         }
@@ -780,7 +838,7 @@ public sealed class VideoEditorPresenter : IDisposable
 
     private async void OnAddSoundRequested(object? sender, EventArgs e)
     {
-        if (_video is null || IsExporting)
+        if (_video is null || IsBusy)
         {
             return;
         }
@@ -807,7 +865,7 @@ public sealed class VideoEditorPresenter : IDisposable
         }
 
         // The video may have been closed or saved meanwhile
-        if (_video is null || IsExporting)
+        if (_video is null || IsBusy)
         {
             return;
         }
@@ -819,6 +877,166 @@ public sealed class VideoEditorPresenter : IDisposable
         _selectedSound = _sounds.Count;
         _selectedDrawing = null;
         Commit(Edit with { Sounds = [.. _sounds, VideoSounds.New(path, fileLength, _playhead, Length)] });
+        _ = ReadWaveformAsync(_opened, path, path);
+    }
+
+    // Record voice: plays from the playhead without sound while the microphone records, until it's pressed again,
+    // playing stops or reaches the end marker; then the voice is a sound, where it was heard. Pressed while recording,
+    // it stops
+    private async void OnRecordVoiceToggled(object? sender, EventArgs e)
+    {
+        if (_recording is not null)
+        {
+            StopPlaying();
+            ShowAll();
+
+            return;
+        }
+
+        if (_recorder is null || _video is null || IsBusy)
+        {
+            return;
+        }
+
+        StopPlaying();
+
+        // Between the markers, as playing
+        if (_playhead < _markers.Start || _playhead >= _markers.End)
+        {
+            _playhead = _markers.Start;
+        }
+
+        int opened = _opened;
+        var recording = new VoiceRecording(VoicePath(_video.Path), _playhead);
+        _recording = recording;
+        ShowAll();
+
+        try
+        {
+            await _recorder.StartAsync(recording.Path);
+        }
+        catch (VideoException ex)
+        {
+            _recording = null;
+            _view.ShowProblem($"Your voice can't be recorded: {ex.Message}");
+            ShowAll();
+
+            return;
+        }
+
+        // Closed meanwhile: Dispose dropped it
+        if (_recording != recording)
+        {
+            return;
+        }
+
+        recording.Started = _time.GetTimestamp();
+        recording.IsStarted = true;
+
+        if (opened == _opened && _video is VideoInfoModel video)
+        {
+            (int width, int height) = FrameSize(video);
+
+            try
+            {
+                _playback = _source.Play(Edit with { VideoVolume = 0, Sounds = [] }, recording.Start, width, height);
+                _view.ShowPlaying(true);
+                _view.ShowRecording(recording.Start);
+            }
+            catch (VideoException ex)
+            {
+                _view.ShowProblem($"{Name} can't be played: {ex.Message}");
+                StopPlaying();
+            }
+        }
+
+        ShowAll();
+    }
+
+    // Ends a recording and adds it as a sound from where it started, as heard with the video; one step to undo
+    private async Task FinishRecordingAsync(VoiceRecording recording)
+    {
+        int opened = _opened;
+        _view.ShowRecording(null);
+        TimeSpan fileLength;
+
+        try
+        {
+            await _recorder!.StopAsync();
+            fileLength = await _source.SoundLengthAsync(recording.Path);
+        }
+        catch (VideoException ex)
+        {
+            _recording = null;
+            _view.ShowProblem($"Your voice can't be added: {ex.Message}");
+            ShowAll();
+
+            return;
+        }
+
+        if (_recording != recording)
+        {
+            return;
+        }
+
+        _recording = null;
+
+        // The file's time t is heard at Start + t - VideoStartedAfter: what was recorded before the video started is
+        // skipped. It starts after the microphone, so a measure below zero (a first tick late) counts as none
+        TimeSpan late = recording.VideoStartedAfter ?? TimeSpan.Zero;
+        TimeSpan fileStart = late > TimeSpan.Zero ? late : TimeSpan.Zero;
+        TimeSpan start = recording.Start;
+        TimeSpan end = start + (fileLength - fileStart);
+        end = end > Length ? Length : end;
+
+        if (opened != _opened || _video is null || end - start < VideoCuts.MinLength)
+        {
+            TryDelete(recording.Path);
+            ShowAll();
+
+            return;
+        }
+
+        _selected = null;
+        _selectedOverlay = null;
+        _selectedSound = _sounds.Count;
+        _selectedDrawing = null;
+        Commit(Edit with { Sounds = [.. _sounds, new VideoSoundModel(recording.Path, start, end, fileStart, fileLength)] });
+        _view.ShowNotice($"Recorded {Path.GetFileName(recording.Path)}");
+        _ = ReadWaveformAsync(_opened, recording.Path, recording.Path);
+    }
+
+    // "trip voice 2.wav" beside the video, the first number free
+    private static string VoicePath(string videoPath)
+    {
+        string folder = Path.GetDirectoryName(videoPath) ?? string.Empty;
+        string name = Path.GetFileNameWithoutExtension(videoPath);
+
+        for (int number = 1; ; number++)
+        {
+            string path = Path.Combine(folder, $"{name} voice {number}.wav");
+
+            if (!File.Exists(path))
+            {
+                return path;
+            }
+        }
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (IOException)
+        {
+            // Left for the user
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Left for the user
+        }
     }
 
     private void OnSoundSelected(object? sender, int? index)
@@ -838,7 +1056,7 @@ public sealed class VideoEditorPresenter : IDisposable
 
     private async void OnAddDrawingRequested(object? sender, EventArgs e)
     {
-        if (_video is null || IsExporting)
+        if (_video is null || IsBusy)
         {
             return;
         }
@@ -860,7 +1078,7 @@ public sealed class VideoEditorPresenter : IDisposable
 
     private async void OnDrawingEditRequested(object? sender, int index)
     {
-        if (_video is null || IsExporting || index < 0 || index >= _drawings.Count)
+        if (_video is null || IsBusy || index < 0 || index >= _drawings.Count)
         {
             return;
         }
@@ -896,7 +1114,7 @@ public sealed class VideoEditorPresenter : IDisposable
 
     private void OnDrawingDragged(object? sender, VideoDrawingDragModel drag)
     {
-        if (_video is null || IsExporting || drag.Index < 0 || drag.Index >= _drawings.Count)
+        if (_video is null || IsBusy || drag.Index < 0 || drag.Index >= _drawings.Count)
         {
             return;
         }
@@ -943,7 +1161,7 @@ public sealed class VideoEditorPresenter : IDisposable
         }
 
         // Another video opened meanwhile
-        return opened == _opened && !IsExporting ? _view.AskDrawing(frame, inset, annotations) : null;
+        return opened == _opened && !IsBusy ? _view.AskDrawing(frame, inset, annotations) : null;
     }
 
     // A drawing selected, and nothing else; or none
@@ -964,7 +1182,7 @@ public sealed class VideoEditorPresenter : IDisposable
 
     private void OnSoundDragged(object? sender, VideoSoundDragModel drag)
     {
-        if (_video is null || IsExporting || drag.Index < 0 || drag.Index >= _sounds.Count)
+        if (_video is null || IsBusy || drag.Index < 0 || drag.Index >= _sounds.Count)
         {
             return;
         }
@@ -982,7 +1200,7 @@ public sealed class VideoEditorPresenter : IDisposable
 
     private void OnVolumeRequested(object? sender, double volume)
     {
-        if (_video is null || IsExporting || !VideoSounds.Volumes.Contains(volume))
+        if (_video is null || IsBusy || !VideoSounds.Volumes.Contains(volume))
         {
             return;
         }
@@ -998,7 +1216,7 @@ public sealed class VideoEditorPresenter : IDisposable
         _selectedOverlay is int overlay && VideoTracks.CanSplit(_overlays, overlay, _playhead);
 
     private bool CanSplit =>
-        _video is not null && !IsExporting && (SplitsSecondTrack || VideoCuts.CanSplit(_segments, _playhead));
+        _video is not null && !IsBusy && (SplitsSecondTrack || VideoCuts.CanSplit(_segments, _playhead));
 
     private void OnSplitRequested(object? sender, EventArgs e)
     {
@@ -1021,7 +1239,7 @@ public sealed class VideoEditorPresenter : IDisposable
 
     private void OnDeleteRequested(object? sender, EventArgs e)
     {
-        if (_video is null || IsExporting)
+        if (_video is null || IsBusy)
         {
             return;
         }
@@ -1083,7 +1301,7 @@ public sealed class VideoEditorPresenter : IDisposable
 
     private void OnUndoRequested(object? sender, EventArgs e)
     {
-        if (!IsExporting && _undo.TryPop(out VideoEditModel? before))
+        if (!IsBusy && _undo.TryPop(out VideoEditModel? before))
         {
             _redo.Push(Edit);
             Restore(before);
@@ -1092,7 +1310,7 @@ public sealed class VideoEditorPresenter : IDisposable
 
     private void OnRedoRequested(object? sender, EventArgs e)
     {
-        if (!IsExporting && _redo.TryPop(out VideoEditModel? after))
+        if (!IsBusy && _redo.TryPop(out VideoEditModel? after))
         {
             _undo.Push(Edit);
             Restore(after);
@@ -1109,7 +1327,7 @@ public sealed class VideoEditorPresenter : IDisposable
             return;
         }
 
-        if (_video is null || IsExporting)
+        if (_video is null || IsBusy)
         {
             return;
         }
@@ -1133,6 +1351,12 @@ public sealed class VideoEditorPresenter : IDisposable
 
         TimeSpan position = playback.Position;
         _playhead = position < TimeSpan.Zero ? TimeSpan.Zero : position > Length ? Length : position;
+
+        // The video starts playing a moment after the voice starts recording: the first frame past the start says when
+        if (_recording is { IsStarted: true, VideoStartedAfter: null } recording && position > recording.Start)
+        {
+            recording.VideoStartedAfter = _time.GetElapsedTime(recording.Started) - (position - recording.Start);
+        }
 
         if (playback.TakeFrame() is VideoFrameModel frame)
         {
@@ -1193,7 +1417,7 @@ public sealed class VideoEditorPresenter : IDisposable
 
     private async void OnExportRequested(object? sender, EventArgs e)
     {
-        if (_video is null || IsExporting)
+        if (_video is null || IsBusy)
         {
             return;
         }
@@ -1353,7 +1577,7 @@ public sealed class VideoEditorPresenter : IDisposable
     // timeline, and asks what to do with them: one step to undo
     private async void OnFindWaitsRequested(object? sender, EventArgs e)
     {
-        if (_video is null || IsExporting)
+        if (_video is null || IsBusy)
         {
             return;
         }
@@ -1448,6 +1672,13 @@ public sealed class VideoEditorPresenter : IDisposable
         if (_isFindingWaits)
         {
             _export?.Cancel();
+        }
+        else if (_recording is not null && !_view.Confirm("Your voice is being recorded. Stop, and close without it?"))
+        {
+            // A yes goes on closing, and Dispose drops it
+            e.Cancel = true;
+
+            return;
         }
         else if (IsExporting)
         {
@@ -1561,6 +1792,12 @@ public sealed class VideoEditorPresenter : IDisposable
 
         _playhead = time < TimeSpan.Zero ? TimeSpan.Zero : time > Length ? Length : time;
 
+        // A voice being recorded goes with what played: moving the playhead ends it
+        if (_recording is not null)
+        {
+            StopPlaying();
+        }
+
         // Playing goes on from the playhead, between the markers; put outside them, it stops there
         if (IsPlaying && (_playhead < _markers.Start || _playhead >= _markers.End))
         {
@@ -1571,6 +1808,7 @@ public sealed class VideoEditorPresenter : IDisposable
         ShowAll();
     }
 
+    // Stops playing; a voice being recorded with it ends, and is added
     private void StopPlaying()
     {
         if (_playback is IVideoPlayback playback)
@@ -1578,6 +1816,12 @@ public sealed class VideoEditorPresenter : IDisposable
             _playback = null;
             playback.Dispose();
             _view.ShowPlaying(false);
+        }
+
+        if (_recording is { IsStarted: true, IsStopping: false } recording)
+        {
+            recording.IsStopping = true;
+            _ = FinishRecordingAsync(recording);
         }
     }
 
@@ -1588,24 +1832,26 @@ public sealed class VideoEditorPresenter : IDisposable
         _view.ShowCommands(new VideoCommandsModel(
             CanPlay: _video is not null && !IsExporting,
             CanSplit: CanSplit,
-            CanDelete: _video is not null && !IsExporting
+            CanDelete: _video is not null && !IsBusy
                 && (_selectedSound is not null || _selectedDrawing is not null || _selectedOverlay is not null
                     || _segments.Count > 1),
-            CanUndo: !IsExporting && _undo.Count > 0,
-            CanRedo: !IsExporting && _redo.Count > 0,
-            CanExport: _video is not null && !IsExporting,
-            Speed: IsExporting ? null
+            CanUndo: !IsBusy && _undo.Count > 0,
+            CanRedo: !IsBusy && _redo.Count > 0,
+            CanExport: _video is not null && !IsBusy,
+            Speed: IsBusy ? null
                 : _selectedOverlay is int overlay ? _overlays[overlay].Part.Speed
                 : SpeedTarget() is int index && !_segments[index].IsBlank ? _segments[index].Speed
                 : null,
-            CanAddSound: _video is not null && !IsExporting,
-            Volume: _video is null || IsExporting ? null
+            CanAddSound: _video is not null && !IsBusy,
+            Volume: _video is null || IsBusy ? null
                 : _selectedSound is int sound ? _sounds[sound].Volume
                 : _videoVolume,
             IsSoundVolume: _selectedSound is not null,
-            CanAddDrawing: _video is not null && !IsExporting,
-            CanAddVideo: _video is not null && !IsExporting,
-            CanFindWaits: _video is not null && !IsExporting));
+            CanAddDrawing: _video is not null && !IsBusy,
+            CanAddVideo: _video is not null && !IsBusy,
+            CanFindWaits: _video is not null && !IsBusy,
+            CanRecord: _recorder is not null && _video is not null && (!IsBusy || _recording is { IsStarted: true }),
+            IsRecording: _recording is not null));
         _view.ShowStatus(Status());
 
         // While playing, the frames come from the player
@@ -1834,5 +2080,23 @@ public sealed class VideoEditorPresenter : IDisposable
     private sealed class Reporter(IVideoEditorView view) : IProgress<double>
     {
         public void Report(double value) => view.ShowExporting(Math.Clamp(value, 0, 100));
+    }
+
+    // A voice recorded from Start, the playhead when it was asked for, into Path
+    private sealed class VoiceRecording(string path, TimeSpan start)
+    {
+        public string Path { get; } = path;
+
+        public TimeSpan Start { get; } = start;
+
+        // The microphone records, and the video plays, since Started (a TimeProvider timestamp)
+        public bool IsStarted { get; set; }
+
+        public long Started { get; set; }
+
+        // How long after the recording started the video started playing; null until a frame past Start plays
+        public TimeSpan? VideoStartedAfter { get; set; }
+
+        public bool IsStopping { get; set; }
     }
 }

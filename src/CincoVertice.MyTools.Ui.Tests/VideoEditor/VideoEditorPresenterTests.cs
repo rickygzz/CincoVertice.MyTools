@@ -1074,6 +1074,161 @@ public sealed class VideoEditorPresenterTests
         Assert.Null(_view.SelectedSound);
     }
 
+    // A window with a microphone and a clock of its own, its 10 s video open
+    private static async Task<(FakeView View, FakeSource Source, FakeRecorder Recorder, ManualClock Clock, VideoEditorPresenter Presenter)>
+        RecordingWindowAsync()
+    {
+        var view = new FakeView();
+        var source = new FakeSource();
+        var recorder = new FakeRecorder();
+        var clock = new ManualClock();
+        var presenter = new VideoEditorPresenter(view, source, recorder: recorder, time: clock);
+        presenter.Start();
+        await presenter.OpenAsync(VideoPath);
+
+        return (view, source, recorder, clock, presenter);
+    }
+
+    [Fact]
+    public async Task RecordVoice_PlaysWithoutSound_AndAddsTheVoiceWhereItWasHeard_AsOneStepToUndo()
+    {
+        // Arrange
+        (FakeView view, FakeSource source, FakeRecorder recorder, ManualClock clock, _) = await RecordingWindowAsync();
+        view.MovePlayhead(S(2));
+
+        // Act: recording from 2 s, the video starting 0.15 s after the microphone
+        view.RaiseRecordVoiceToggled();
+
+        // Assert: beside the video, the video playing silent from the playhead, nothing else to change meanwhile
+        Assert.Equal([@"C:\Videos\trip voice 1.wav"], recorder.Started);
+        FakePlayback playback = source.Playbacks[^1];
+        Assert.Equal(S(2), playback.From);
+        Assert.Equal(0, playback.Edit.VideoVolume);
+        Assert.Empty(playback.Edit.Sounds);
+        Assert.True(view.IsPlaying);
+        Assert.Equal(S(2), view.Recording);
+        Assert.True(view.Commands!.IsRecording && view.Commands.CanRecord);
+        Assert.False(view.Commands.CanSplit || view.Commands.CanAddSound || view.Commands.CanExport);
+        view.RaiseAddSoundRequested();
+        Assert.Null(view.SoundAsked);
+
+        clock.Now = S(0.1);
+        view.RaisePlaybackTicked();
+        clock.Now = S(0.4);
+        playback.Position = S(2.25);
+        view.RaisePlaybackTicked();
+
+        // Act: stopped, the file 3.15 s long
+        source.SoundLength = S(3.15);
+        view.RaiseRecordVoiceToggled();
+
+        // Assert: what the microphone heard as 2 s played is at 2 s
+        Assert.Equal(1, recorder.Stops);
+        Assert.True(playback.IsDisposed);
+        Assert.False(view.IsPlaying);
+        Assert.Null(view.Recording);
+        Assert.Equal([new VideoSoundModel(@"C:\Videos\trip voice 1.wav", S(2), S(5), S(0.15), S(3.15))], view.Sounds);
+        Assert.Equal(0, view.SelectedSound);
+        Assert.False(view.Commands.IsRecording);
+        Assert.Equal("Recorded trip voice 1.wav", view.Notice);
+        Assert.Contains(@"C:\Videos\trip voice 1.wav", source.Waveforms);
+
+        view.RaiseUndoRequested();
+        Assert.Empty(view.Sounds);
+    }
+
+    [Fact]
+    public async Task RecordVoice_StopsWithPlaying_AtTheEnd_KeepingOnlyWhatTheVideoHas()
+    {
+        // Arrange: recording from 8 s
+        (FakeView view, FakeSource source, FakeRecorder recorder, ManualClock _, _) = await RecordingWindowAsync();
+        view.MovePlayhead(S(8));
+        view.RaiseRecordVoiceToggled();
+        FakePlayback playback = source.Playbacks[^1];
+        source.SoundLength = S(2.5);
+
+        // Act: playing reaches the end
+        playback.Position = S(10);
+        view.RaisePlaybackTicked();
+
+        // Assert
+        Assert.Equal(1, recorder.Stops);
+        Assert.Equal([new VideoSoundModel(@"C:\Videos\trip voice 1.wav", S(8), S(10), S(0), S(2.5))], view.Sounds);
+    }
+
+    [Fact]
+    public async Task RecordVoice_WithoutAMicrophone_SaysWhy_AndChangesNothing_AndIsOffWithoutARecorder()
+    {
+        // Arrange
+        (FakeView view, FakeSource source, FakeRecorder recorder, ManualClock _, _) = await RecordingWindowAsync();
+        recorder.Problem = "No microphone was found.";
+
+        // Act
+        view.RaiseRecordVoiceToggled();
+
+        // Assert
+        Assert.Equal("Your voice can't be recorded: No microphone was found.", view.Problems.Single());
+        Assert.Empty(source.Playbacks);
+        Assert.False(view.Commands!.IsRecording);
+        Assert.True(view.Commands.CanRecord && view.Commands.CanAddSound);
+
+        await OpenTenSeconds();
+        Assert.False(_view.Commands!.CanRecord);
+    }
+
+    [Fact]
+    public async Task RecordVoice_Closing_AsksFirst_AndDropsTheRecording()
+    {
+        // Arrange
+        (FakeView view, _, FakeRecorder recorder, ManualClock _, VideoEditorPresenter presenter) = await RecordingWindowAsync();
+        view.RaiseRecordVoiceToggled();
+
+        // Act & Assert: no keeps recording, yes closes without it
+        view.ConfirmAnswer = false;
+        Assert.True(view.Close());
+        Assert.True(view.Commands!.IsRecording);
+
+        view.ConfirmAnswer = true;
+        Assert.False(view.Close());
+        presenter.Dispose();
+        Assert.True(recorder.IsDisposed);
+        Assert.Equal(0, recorder.Stops);
+        Assert.Empty(view.Sounds);
+    }
+
+    [Fact]
+    public async Task Waveforms_AreReadOncePerFile_TheVideosSoundsAndVideosAdded()
+    {
+        // Act: the video, a sound twice and a video added
+        await OpenTenSeconds();
+        _view.RaiseAddSoundRequested();
+        _view.RaiseAddSoundRequested();
+        _view.OpenPath = @"C:\Clips\intro.mp4";
+        _view.RaiseAddVideoRequested();
+
+        // Assert: the video opened is shown as null
+        Assert.Equal([VideoPath, @"C:\Music\beach.mp3", @"C:\Clips\intro.mp4"], _source.Waveforms);
+        Assert.Equal([null, @"C:\Music\beach.mp3", @"C:\Clips\intro.mp4"], _view.WaveformsShown);
+    }
+
+    [Fact]
+    public async Task Waveforms_OfAVideoNoLongerOpen_AreNotShown_AndTheNewOnesAreRead()
+    {
+        // Arrange: the first video's waveform held back while another opens
+        _source.WaveformGate = new TaskCompletionSource();
+        await OpenTenSeconds();
+        TaskCompletionSource first = _source.WaveformGate;
+        _source.WaveformGate = null;
+        await _presenter.OpenAsync(@"C:\Videos\other.mp4");
+
+        // Act
+        first.SetResult();
+
+        // Assert: only the second's
+        Assert.Equal([VideoPath, @"C:\Videos\other.mp4"], _source.Waveforms);
+        Assert.Equal([null], _view.WaveformsShown);
+    }
+
     [Fact]
     public async Task AddSound_Cancelled_OrAFileWindowsCantPlay_AddsNothing()
     {
@@ -1581,6 +1736,48 @@ public sealed class VideoEditorPresenterTests
         Assert.Equal([Part(4, 6)], _view.Segments);
     }
 
+    private sealed class FakeRecorder : IVoiceRecorder
+    {
+        public List<string> Started { get; } = [];
+
+        public int Stops { get; private set; }
+
+        public string? Problem { get; set; }
+
+        public bool IsDisposed { get; private set; }
+
+        public Task StartAsync(string path)
+        {
+            if (Problem is string problem)
+            {
+                return Task.FromException(new VideoException(problem));
+            }
+
+            Started.Add(path);
+
+            return Task.CompletedTask;
+        }
+
+        public Task StopAsync()
+        {
+            Stops++;
+
+            return Task.CompletedTask;
+        }
+
+        public void Dispose() => IsDisposed = true;
+    }
+
+    // A clock that moves only when told, a tick a tick
+    private sealed class ManualClock : TimeProvider
+    {
+        public TimeSpan Now { get; set; }
+
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+        public override long GetTimestamp() => Now.Ticks;
+    }
+
     private sealed class FakePlayback(VideoEditModel edit, TimeSpan from) : IVideoPlayback
     {
         public VideoEditModel Edit { get; } = edit;
@@ -1648,12 +1845,32 @@ public sealed class VideoEditorPresenterTests
                 ? Task.FromException<VideoInfoModel>(new VideoException(problem))
                 : Task.FromResult(new VideoInfoModel(path, TimeSpan.FromSeconds(10), 640, 360, 25));
 
+        /// <summary>The paths whose waveform was asked, in order.</summary>
+        public List<string> Waveforms { get; } = [];
+
+        /// <summary>Holds waveforms back until set: <see cref="WaveformAsync"/> then waits for it.</summary>
+        public TaskCompletionSource? WaveformGate { get; set; }
+
+        public async Task<VideoWaveformModel?> WaveformAsync(string path, CancellationToken cancellationToken)
+        {
+            Waveforms.Add(path);
+
+            if (WaveformGate is TaskCompletionSource gate)
+            {
+                await gate.Task;
+            }
+
+            return new VideoWaveformModel(VideoWaveformModel.DefaultPeaksPerSecond, [10, 20, 30]);
+        }
+
         public string? SoundProblem { get; set; }
 
         public Task<TimeSpan> SoundLengthAsync(string path) =>
             SoundProblem is string problem
                 ? Task.FromException<TimeSpan>(new VideoException(problem))
-                : Task.FromResult(TimeSpan.FromSeconds(30));
+                : Task.FromResult(SoundLength);
+
+        public TimeSpan SoundLength { get; set; } = TimeSpan.FromSeconds(30);
 
         /// <summary>The file each frame in <see cref="Frames"/> was asked of: null for the video opened.</summary>
         public List<string?> FrameFiles { get; } = [];
@@ -1817,6 +2034,8 @@ public sealed class VideoEditorPresenterTests
         public event EventHandler<VideoDrawingDragModel>? DrawingDragged;
 
         public event EventHandler? AddSoundRequested;
+
+        public event EventHandler? RecordVoiceToggled;
 
         public event EventHandler<int?>? SoundSelected;
 
@@ -1987,6 +2206,8 @@ public sealed class VideoEditorPresenterTests
 
         public void RaiseAddSoundRequested() => AddSoundRequested?.Invoke(this, EventArgs.Empty);
 
+        public void RaiseRecordVoiceToggled() => RecordVoiceToggled?.Invoke(this, EventArgs.Empty);
+
         public void SelectSound(int? index) => SoundSelected?.Invoke(this, index);
 
         public void DragSound(VideoSoundDragModel drag) => SoundDragged?.Invoke(this, drag);
@@ -2079,9 +2300,17 @@ public sealed class VideoEditorPresenterTests
 
         public void ShowThumbnails(IReadOnlyList<VideoThumbnailModel> thumbnails) => Thumbnails = thumbnails;
 
+        public List<string?> WaveformsShown { get; } = [];
+
+        public void ShowWaveform(string? file, VideoWaveformModel waveform) => WaveformsShown.Add(file);
+
         public void ShowCommands(VideoCommandsModel commands) => Commands = commands;
 
         public void ShowPlaying(bool isPlaying) => IsPlaying = isPlaying;
+
+        public TimeSpan? Recording { get; private set; }
+
+        public void ShowRecording(TimeSpan? start) => Recording = start;
 
         public void ShowStatus(string status) => Status = status;
 

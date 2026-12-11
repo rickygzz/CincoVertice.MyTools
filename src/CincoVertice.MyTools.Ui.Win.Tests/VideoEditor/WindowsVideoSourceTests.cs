@@ -412,6 +412,36 @@ public sealed class WindowsVideoSourceTests : IDisposable
     }
 
     [Fact]
+    public async Task Waveform_IsHowLoudTheSoundIs_EveryHundredthOfASecond_AndNoneForAVideoWithoutSound()
+    {
+        // Arrange: 3 s of a tone at a quarter of full scale (8000 of 32768), and a video with no sound
+        string wav = Path.Combine(_folder, "tone.wav");
+        WriteTone(wav, 3);
+        await WriteColorsAsync(Input);
+        using var source = new WindowsVideoSource(() => RecordingSettingsModel.Default);
+
+        // Act
+        VideoWaveformModel? tone = await source.WaveformAsync(wav, TestContext.Current.CancellationToken);
+        VideoWaveformModel? silent = await source.WaveformAsync(Input, TestContext.Current.CancellationToken);
+        string withTone = Path.Combine(_folder, "with tone.mp4");
+        await WriteWithToneAsync(Input, withTone);
+        VideoWaveformModel? video = await source.WaveformAsync(withTone, TestContext.Current.CancellationToken);
+
+        // Assert: a quarter is 62 of 255
+        Assert.NotNull(tone);
+        Assert.Equal(VideoWaveformModel.DefaultPeaksPerSecond, tone.PeaksPerSecond);
+        Assert.InRange(tone.Peaks.Length, 299, 301);
+        Assert.All(tone.Peaks, peak => Assert.InRange(peak, 58, 64));
+        Assert.InRange(tone.PeakBetween(S(1), S(2)), 0.23, 0.25);
+        Assert.Null(silent);
+
+        // The video's own sound, compressed: about as loud, all along its 6 s
+        Assert.NotNull(video);
+        Assert.InRange(video.Peaks.Length, 590, 610);
+        Assert.InRange(video.PeakBetween(S(2), S(4)), 0.18, 0.32);
+    }
+
+    [Fact]
     public async Task Export_WithASound_GivesASilentVideoASoundTrack_AndKeepsItsLength()
     {
         // Arrange: 2 s of a 3 s tone, from 1 s into it, at 3 s of the video

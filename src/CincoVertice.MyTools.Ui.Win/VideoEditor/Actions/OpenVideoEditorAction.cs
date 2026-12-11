@@ -49,7 +49,8 @@ public sealed class OpenVideoEditorAction : IAppAction
         var presenter = new VideoEditorPresenter(
             form,
             new WindowsVideoSource(() => _recordingSettings.Load().Settings),
-            _settings);
+            _settings,
+            new MicrophoneRecorder());
 
         form.FormClosed += (_, _) => presenter.Dispose();
         _help.OpenOnF1(form, () => HelpTopics.VideoEditor);
