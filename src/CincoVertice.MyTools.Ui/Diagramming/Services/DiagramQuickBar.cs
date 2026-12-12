@@ -10,6 +10,13 @@ namespace CincoVertice.MyTools.Ui.Diagramming.Services;
 public static class DiagramQuickBar
 {
     /// <summary>
+    ///     Canvas pixels between the bar and what is selected: past the circles to connect from (14 out, 5 across)
+    ///     and the arrows that add the next shape (36 out, 7 more), so the bar never covers them: closer, a selected
+    ///     shape couldn't be connected from its top.
+    /// </summary>
+    public const int SelectionGap = 48;
+
+    /// <summary>
     ///     The box around what is selected, on the canvas: its shapes and its connectors' lines. Null when nothing is
     ///     selected, or while a selection band or a new connector is dragged.
     /// </summary>

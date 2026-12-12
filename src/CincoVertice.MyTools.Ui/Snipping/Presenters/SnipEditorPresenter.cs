@@ -1235,6 +1235,10 @@ public sealed class SnipEditorPresenter
             _toolBeforeCrop = _tool;
         }
 
+        // A drawing in progress stops, as with a zoom: its points would become the new tool's, a pen line of them
+        _start = null;
+        _points = [];
+        _drawing = null;
         CancelCrop();
         _tool = tool;
         Deselect();

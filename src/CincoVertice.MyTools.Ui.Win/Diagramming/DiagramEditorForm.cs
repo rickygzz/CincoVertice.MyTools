@@ -1456,7 +1456,7 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
             ? null
             : DiagramQuickBar.SelectionOnCanvas(_scene);
         Point? at = selection is Rectangle box
-            ? DiagramQuickBar.Place(box, QuickBar.PreferredSize, Canvas.ClientSize, LogicalToDeviceUnits(8))
+            ? DiagramQuickBar.Place(box, QuickBar.PreferredSize, Canvas.ClientSize, DiagramQuickBar.SelectionGap)
             : null;
 
         if (at is Point place)

@@ -586,10 +586,12 @@ public class DiagramEditorFormTests
         view.ShowProperties(shape);
         view.ShowScene(Scene(diagram, new HashSet<int> { 1 }));
 
-        // Assert: above it, at its left, all but the connectors' items; bold and centered pressed
+        // Assert: above it, clear of its top circle (186) and add arrow (157 to 171), at its left, all but the
+        // connectors' items; bold and centered pressed
         Assert.True(bar.Visible);
         Assert.Equal(200, bar.Left);
-        Assert.InRange(200 - bar.Bottom, 1, 20);
+        Assert.Equal(200 - DiagramQuickBar.SelectionGap, bar.Bottom);
+        Assert.True(bar.Bottom < 157, $"bar bottom: {bar.Bottom}");
         Assert.Equal(
             ["QuickRoutingComboBox", "QuickArrowsComboBox"],
             bar.Items.Cast<ToolStripItem>().Where(item => !item.Available).Select(item => item.Name));

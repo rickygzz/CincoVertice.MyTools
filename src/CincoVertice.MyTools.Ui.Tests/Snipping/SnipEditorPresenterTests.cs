@@ -414,6 +414,27 @@ public class SnipEditorPresenterTests
     }
 
     [Theory]
+    [InlineData(SnipTool.Select)]
+    [InlineData(SnipTool.Rectangle)]
+    [InlineData(SnipTool.Text)]
+    public void ToolChosen_WhileDrawing_DropsTheDrawing_RatherThanMakeItAPenLine(SnipTool tool)
+    {
+        // Arrange: an arrow being drawn
+        _view.SelectTool(SnipTool.Arrow);
+        _view.Press(0, 0);
+        _view.Move(30, 10);
+
+        // Act: a tool's key, before the mouse is let go
+        _view.SelectTool(tool);
+        _view.Move(50, 50);
+        _view.Release(50, 50);
+
+        // Assert
+        Assert.Empty(_presenter.Annotations);
+        Assert.Empty(_view.Annotations);
+    }
+
+    [Theory]
     [InlineData(SnipArrowHeads.End)]
     [InlineData(SnipArrowHeads.Start)]
     [InlineData(SnipArrowHeads.Both)]
