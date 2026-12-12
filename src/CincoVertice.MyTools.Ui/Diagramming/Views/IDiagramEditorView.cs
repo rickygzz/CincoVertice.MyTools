@@ -37,6 +37,9 @@ public interface IDiagramEditorView
     /// <summary>Raised with how far to move the selection, in diagram pixels.</summary>
     event EventHandler<Size>? NudgeRequested;
 
+    /// <summary>Raised by Ctrl+Alt+Arrow: the next shape on that side of the one selected, connected to it.</summary>
+    event EventHandler<DiagramAddConnectedModel>? AddConnectedRequested;
+
     event EventHandler<DiagramColorChoiceModel>? ColorSelected;
 
     /// <summary>A ready-made look chosen from the quick bar: its fill, line and text colors at once.</summary>

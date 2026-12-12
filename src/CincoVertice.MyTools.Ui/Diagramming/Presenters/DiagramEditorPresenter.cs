@@ -61,6 +61,10 @@ public sealed class DiagramEditorPresenter
     private const float AnchorOffset = 14;
     private const float AnchorGrabDistance = 8;
 
+    // Past the circles, so neither covers the other: the arrows that add the next shape of a flow
+    private const float AddArrowOffset = 36;
+    private const float AddArrowGrabDistance = 11;
+
     // The edge's width when picking its color turns it on
     private const int TurnedOnTextOutlineWidth = 2;
 
@@ -134,6 +138,10 @@ public sealed class DiagramEditorPresenter
     // The shape showing its circles, and the circle under the mouse
     private int? _hoverShape;
     private DiagramSide? _hoverSide;
+
+    // The shape showing its add arrows, and the arrow under the mouse
+    private int? _addArrowsShape;
+    private DiagramSide? _addArrowSide;
 
     private DiagramPropertiesModel? _shownProperties;
 
@@ -217,6 +225,7 @@ public sealed class DiagramEditorPresenter
         _view.ToolSelected += OnToolSelected;
         _view.CommandRequested += OnCommandRequested;
         _view.NudgeRequested += OnNudgeRequested;
+        _view.AddConnectedRequested += OnAddConnectedRequested;
         _view.ColorSelected += OnColorSelected;
         _view.StylePresetSelected += OnStylePresetSelected;
         _view.MoreColorsRequested += OnMoreColorsRequested;
@@ -987,6 +996,16 @@ public sealed class DiagramEditorPresenter
         }
 
         Point point = _viewport.ToDiagram(pointer.Location);
+
+        // An add arrow is a button: the next shape at once, no drag
+        if (!pointer.Shift && !pointer.Control && AddArrowUnder(point) is var (arrowShape, arrowSide))
+        {
+            ClearHover();
+            AddConnected(arrowShape, arrowSide, Size.Empty);
+
+            return;
+        }
+
         (DiagramShapeModel? anchorShape, DiagramSide? anchorSide) = AnchorUnder(point);
         (DiagramConnectorModel? endConnector, DiagramConnectorEnd? connectorEnd) = ConnectorEndUnder(point);
 
@@ -1309,22 +1328,7 @@ public sealed class DiagramEditorPresenter
             return null;
         }
 
-        // A container would hold nothing; a plain box of the usual size is what comes next
-        DiagramShapeModel copy = original.Kind == DiagramShapeKind.Container
-            ? new DiagramShapeModel(
-                0,
-                DiagramShapeKind.Rectangle,
-                new Rectangle(Point.Empty, _defaultShapeSize),
-                string.Empty,
-                _style)
-            : original with
-            {
-                Text = string.Empty,
-                TextSpans = null,
-                GroupId = null,
-                InnerGroupIds = null,
-                Name = null,
-            };
+        DiagramShapeModel copy = NextShapeOf(original);
         Size size = copy.Bounds.Size;
         Point middle = CenterOf(source);
         int dx = point.X - middle.X;
@@ -1604,11 +1608,18 @@ public sealed class DiagramEditorPresenter
     private void UpdateHover(Point point)
     {
         (DiagramShapeModel? shape, DiagramSide? side) = AnchorUnder(point);
+        DiagramShapeModel? arrowsShape = AddArrowsShapeNear(point);
+        DiagramSide? arrowSide = arrowsShape is null ? null : AddArrowAt(arrowsShape, point);
 
-        if (shape?.Id != _hoverShape || side != _hoverSide)
+        if (shape?.Id != _hoverShape
+            || side != _hoverSide
+            || arrowsShape?.Id != _addArrowsShape
+            || arrowSide != _addArrowSide)
         {
             _hoverShape = shape?.Id;
             _hoverSide = side;
+            _addArrowsShape = arrowsShape?.Id;
+            _addArrowSide = arrowSide;
             Refresh();
         }
     }
@@ -1617,13 +1628,155 @@ public sealed class DiagramEditorPresenter
     {
         _hoverShape = null;
         _hoverSide = null;
+        _addArrowsShape = null;
+        _addArrowSide = null;
     }
+
+    /// <summary>
+    ///     The shape whose add arrows show with the mouse here: the one shape selected, alone, with the mouse near
+    ///     enough to reach its arrows. Null while dragging, with another tool, or for a hidden or locked shape.
+    /// </summary>
+    private DiagramShapeModel? AddArrowsShapeNear(Point point)
+    {
+        if (_tool != DiagramTool.Select
+            || _drag is not null
+            || _selectedShapes.Count != 1
+            || _selectedConnectors.Count != 0)
+        {
+            return null;
+        }
+
+        int id = _selectedShapes.First();
+
+        if (_diagram.Shapes.FirstOrDefault(shape => shape.Id == id) is not { } selected
+            || !DiagramHitTester.IsClickable(selected))
+        {
+            return null;
+        }
+
+        int reach = (int)Math.Ceiling((AddArrowOffset + AddArrowGrabDistance) / _viewport.Zoom);
+        Rectangle area = Rectangle.Inflate(selected.Bounds, reach, reach);
+
+        return area.Contains(point) ? selected : null;
+    }
+
+    private DiagramSide? AddArrowAt(DiagramShapeModel shape, Point point) =>
+        DiagramHitTester.AnchorAt(
+            shape,
+            point,
+            AddArrowOffset / _viewport.Zoom,
+            AddArrowGrabDistance / _viewport.Zoom);
+
+    /// <returns>The shape whose add arrow is at the point, and its side; null when no arrow is.</returns>
+    private (DiagramShapeModel Shape, DiagramSide Side)? AddArrowUnder(Point point) =>
+        AddArrowsShapeNear(point) is { } shape && AddArrowAt(shape, point) is DiagramSide side
+            ? (shape, side)
+            : null;
+
+    private DiagramAddArrowsModel? AddArrowsOf(DiagramModel diagram)
+    {
+        if (_drag is not null
+            || _addArrowsShape is not int id
+            || !_selectedShapes.Contains(id)
+            || diagram.Shapes.FirstOrDefault(shape => shape.Id == id) is not { } shape)
+        {
+            return null;
+        }
+
+        float offset = AddArrowOffset / _viewport.Zoom;
+
+        return new DiagramAddArrowsModel(
+            Enum.GetValues<DiagramSide>().ToDictionary(side => side, side => DiagramHitTester.AnchorCenter(shape, side, offset)),
+            _addArrowSide);
+    }
+
+    private void OnAddConnectedRequested(object? sender, DiagramAddConnectedModel request)
+    {
+        if (_drag is not null
+            || _selectedShapes.Count != 1
+            || _selectedConnectors.Count != 0)
+        {
+            return;
+        }
+
+        int id = _selectedShapes.First();
+
+        if (_diagram.Shapes.FirstOrDefault(shape => shape.Id == id) is { } shape && DiagramHitTester.IsClickable(shape))
+        {
+            AddConnected(shape, request.Side, request.CanvasSize);
+        }
+    }
+
+    /// <summary>
+    ///     The next shape of a flow, in one step: a copy of the shape, empty, on that side of it
+    ///     (<see cref="DiagramNextShape.PlaceOf"/>), connected from it, selected, with its text being typed.
+    /// </summary>
+    /// <param name="canvasSize">To bring the new shape into view; empty to leave the view as it is.</param>
+    private void AddConnected(DiagramShapeModel original, DiagramSide side, Size canvasSize)
+    {
+        DiagramShapeModel copy = NextShapeOf(original);
+        Rectangle place = DiagramNextShape.PlaceOf(_diagram, original, side, copy.Bounds.Size);
+        int id = _diagram.NextId;
+        DiagramShapeModel shape = copy with { Id = id, Bounds = place };
+        var connector = new DiagramConnectorModel(
+            id + 1,
+            original.Id,
+            shape.Id,
+            _routing,
+            _heads,
+            string.Empty,
+            _style,
+            side,
+            Opposite(side));
+
+        Commit(_diagram with
+        {
+            Shapes = [.. _diagram.Shapes, shape],
+            Connectors = [.. _diagram.Connectors, connector],
+        });
+        ClearSelection();
+        _selectedShapes.Add(shape.Id);
+        SelectionChanged();
+        BringIntoView(place, canvasSize);
+        Refresh();
+        BeginShapeText(shape);
+    }
+
+    /// <summary>
+    ///     What comes after the shape in a flow: a copy of it, empty, in no group; its id and place are the caller's.
+    ///     A container would hold nothing, and a Mermaid object or a table with no text is nothing: a plain box of
+    ///     the usual size comes after those.
+    /// </summary>
+    private DiagramShapeModel NextShapeOf(DiagramShapeModel original) =>
+        original.Kind is DiagramShapeKind.Container or DiagramShapeKind.Mermaid or DiagramShapeKind.Table
+            ? new DiagramShapeModel(
+                0,
+                DiagramShapeKind.Rectangle,
+                new Rectangle(Point.Empty, _defaultShapeSize),
+                string.Empty,
+                _style)
+            : original with
+            {
+                Text = string.Empty,
+                TextSpans = null,
+                GroupId = null,
+                InnerGroupIds = null,
+                Name = null,
+            };
+
+    private static DiagramSide Opposite(DiagramSide side) => side switch
+    {
+        DiagramSide.Top => DiagramSide.Bottom,
+        DiagramSide.Right => DiagramSide.Left,
+        DiagramSide.Bottom => DiagramSide.Top,
+        _ => DiagramSide.Right,
+    };
 
     private void OnPointerLeft(object? sender, EventArgs e)
     {
         _isPointerOnCanvas = false;
 
-        if (_drag is null && _hoverShape is not null)
+        if (_drag is null && (_hoverShape is not null || _addArrowsShape is not null))
         {
             ClearHover();
             Refresh();
@@ -4192,6 +4345,12 @@ public sealed class DiagramEditorPresenter
 
     private DiagramCursor HoverCursor(Point point)
     {
+        // An add arrow is a button
+        if (AddArrowUnder(point) is not null)
+        {
+            return DiagramCursor.Default;
+        }
+
         if (_tool != DiagramTool.Select
             || AnchorUnder(point).Side is not null
             || ConnectorEndUnder(point).End is not null)
@@ -4259,7 +4418,8 @@ public sealed class DiagramEditorPresenter
             _draftConnector,
             _connectTarget,
             AnchorsOf(shown),
-            ConnectorEndsOf(shown)));
+            ConnectorEndsOf(shown),
+            AddArrowsOf(shown)));
         ShowProperties(shown);
         ShowStatus(shown);
         ShowLayers();

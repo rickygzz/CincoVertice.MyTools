@@ -81,6 +81,7 @@ All other actions have no default hotkey. Add them in `hotkeys.cfg`.
 | Ctrl++ / Ctrl+- / Ctrl+0 | Zoom in / out / reset |
 | F4 | Properties panel |
 | Arrows (Shift for 1 px) | Nudge the selection |
+| Ctrl+Alt+Arrow | Add the next shape on that side, connected, and type its text |
 
 ## Config editor
 

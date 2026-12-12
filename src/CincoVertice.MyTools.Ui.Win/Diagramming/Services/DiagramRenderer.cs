@@ -15,6 +15,10 @@ public static class DiagramRenderer
     private const float HandleSize = 8;
     private const float OverlayLineWidth = 1;
     private const float AnchorRadius = 5;
+
+    // An add arrow: how far its tip and its back are from its middle, and half its back's width
+    private const float AddArrowLength = 7;
+    private const float AddArrowHalfWidth = 7;
     private const float AnchorHighlightRadius = 7;
 
     private static readonly Color _gridColor = Color.FromArgb(235, 235, 235);
@@ -430,6 +434,35 @@ public static class DiagramRenderer
         }
 
         DrawConnectorEnds(graphics, scene.ConnectorEnds ?? [], zoom);
+
+        if (scene.AddArrows is { } arrows)
+        {
+            DrawAddArrows(graphics, arrows, zoom);
+        }
+    }
+
+    // Triangles pointing away from the shape, faint until the mouse is on one
+    private static void DrawAddArrows(Graphics graphics, DiagramAddArrowsModel arrows, float zoom)
+    {
+        using var faint = new SolidBrush(Color.FromArgb(110, _selectionColor));
+        using var strong = new SolidBrush(_selectionColor);
+        using var outline = new Pen(Color.White, OverlayLineWidth / zoom);
+        float length = AddArrowLength / zoom;
+        float halfWidth = AddArrowHalfWidth / zoom;
+
+        foreach ((DiagramSide side, PointF center) in arrows.Centers)
+        {
+            (int x, int y) = DiagramRouter.DirectionOf(side);
+            PointF[] triangle =
+            [
+                new(center.X + x * length, center.Y + y * length),
+                new(center.X - x * length - y * halfWidth, center.Y - y * length - x * halfWidth),
+                new(center.X - x * length + y * halfWidth, center.Y - y * length + x * halfWidth),
+            ];
+
+            graphics.FillPolygon(side == arrows.Highlighted ? strong : faint, triangle);
+            graphics.DrawPolygon(outline, triangle);
+        }
     }
 
     private static void DrawConnectorEnds(Graphics graphics, IReadOnlyList<PointF> ends, float zoom)

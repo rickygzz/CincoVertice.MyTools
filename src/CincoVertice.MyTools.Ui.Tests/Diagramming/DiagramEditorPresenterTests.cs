@@ -4593,6 +4593,138 @@ public class DiagramEditorPresenterTests
     }
 
     [Fact]
+    public void AddArrows_ShowAroundTheOneShapeSelected_WhileTheMouseIsNearIt()
+    {
+        // Arrange: 100 by 50 at 100, 100, selected
+        AddShape(100, 100);
+
+        // Act
+        _view.Hover(150, 125);
+        DiagramAddArrowsModel? near = _view.Scene!.AddArrows;
+        _view.Hover(236, 125);
+        DiagramAddArrowsModel? onRight = _view.Scene!.AddArrows;
+        _view.Hover(600, 600);
+        DiagramAddArrowsModel? far = _view.Scene!.AddArrows;
+
+        // Assert: 36 pixels past each edge's middle, the one under the mouse highlighted
+        Assert.NotNull(near);
+        Assert.Equal(new PointF(236, 125), near.Centers[DiagramSide.Right]);
+        Assert.Equal(new PointF(150, 64), near.Centers[DiagramSide.Top]);
+        Assert.Null(near.Highlighted);
+        Assert.Equal(DiagramSide.Right, onRight!.Highlighted);
+        Assert.Null(far);
+    }
+
+    [Fact]
+    public void AddArrows_NotWithTwoShapesSelected_NorWithNoneSelected()
+    {
+        // Arrange
+        AddShape(100, 100);
+        AddShape(400, 100);
+        _view.Command(DiagramCommand.SelectAll);
+
+        // Act
+        _view.Hover(150, 125);
+        DiagramAddArrowsModel? two = _view.Scene!.AddArrows;
+        ClickEmpty();
+        _view.Hover(150, 125);
+
+        // Assert
+        Assert.Null(two);
+        Assert.Null(_view.Scene!.AddArrows);
+    }
+
+    [Fact]
+    public void ClickOnAnAddArrow_AddsAnEmptyCopy_OneGapAway_Connected_Selected_WithItsTextBeingTyped()
+    {
+        // Arrange
+        DiagramShapeModel a = AddShape(100, 100);
+        _view.DoubleClick(150, 125);
+        _view.CommitText("Start");
+        a = Diagram.Shapes[0];
+
+        // Act
+        _view.Hover(236, 125);
+        _view.Click(236, 125);
+        DiagramRichTextModel? started = _view.TextStarted;
+        _view.CommitText("Next");
+
+        // Assert: 60 to the right, lined up, entered from the left, typed into
+        DiagramShapeModel copy = Diagram.Shapes[^1];
+        Assert.Equal(
+            (a.Kind, new Rectangle(260, 100, 100, 50), a.Style, "Next"),
+            (copy.Kind, copy.Bounds, copy.Style, copy.Text));
+        Assert.Equal(string.Empty, started!.Text);
+        DiagramConnectorModel connector = Assert.Single(Diagram.Connectors);
+        Assert.Equal(
+            (a.Id, copy.Id, DiagramSide.Right, DiagramSide.Left),
+            (connector.FromShapeId, connector.ToShapeId, connector.FromSide, connector.ToSide));
+        Assert.Equal([copy.Id], _presenter.SelectedShapeIds);
+    }
+
+    [Fact]
+    public void AddConnected_FromTheKeyboard_GoesOnFromTheNewShape_AndUndoesInSteps()
+    {
+        // Arrange
+        AddShape(100, 100);
+
+        // Act: Ctrl+Alt+Down twice, typing into each
+        _view.AddConnected(DiagramSide.Bottom);
+        _view.CommitText("Two");
+        _view.AddConnected(DiagramSide.Bottom);
+        _view.CommitText("Three");
+
+        // Assert: a column, a gap of 60 between each
+        Assert.Equal(
+            [new Rectangle(100, 100, 100, 50), new Rectangle(100, 210, 100, 50), new Rectangle(100, 320, 100, 50)],
+            Diagram.Shapes.Select(shape => shape.Bounds));
+        Assert.Equal(2, Diagram.Connectors.Count);
+        Assert.All(Diagram.Connectors, connector => Assert.Equal(DiagramSide.Bottom, connector.FromSide));
+
+        // Act / Assert: the text, then the shape and its connector
+        _view.Command(DiagramCommand.Undo);
+        Assert.Equal(string.Empty, Diagram.Shapes[^1].Text);
+        _view.Command(DiagramCommand.Undo);
+        Assert.Equal(2, Diagram.Shapes.Count);
+        Assert.Single(Diagram.Connectors);
+    }
+
+    [Fact]
+    public void AddConnected_WithNoShapeSelectedAlone_AddsNothing()
+    {
+        // Arrange
+        AddShape(100, 100);
+        AddShape(400, 100);
+        _view.Command(DiagramCommand.SelectAll);
+
+        // Act
+        _view.AddConnected(DiagramSide.Right);
+        ClickEmpty();
+        _view.AddConnected(DiagramSide.Right);
+
+        // Assert
+        Assert.Equal(2, Diagram.Shapes.Count);
+        Assert.Empty(Diagram.Connectors);
+    }
+
+    [Fact]
+    public void AddConnected_AfterAContainer_AddsAPlainBox()
+    {
+        // Arrange
+        _view.Tool(DiagramTool.Container);
+        _view.Drag(100, 100, 400, 300);
+
+        // Act
+        _view.AddConnected(DiagramSide.Right);
+
+        // Assert: the usual size, its middle on the container's
+        DiagramShapeModel added = Diagram.Shapes[^1];
+        Assert.Equal(
+            (DiagramShapeKind.Rectangle, new Rectangle(460, 170, 120, 60)),
+            (added.Kind, added.Bounds));
+    }
+
+    [Fact]
     public void Nudge_MovesWhatsSelected()
     {
         // Arrange
@@ -6552,6 +6684,8 @@ public class DiagramEditorPresenterTests
 
         public event EventHandler<Size>? NudgeRequested;
 
+        public event EventHandler<DiagramAddConnectedModel>? AddConnectedRequested;
+
         public event EventHandler<DiagramColorChoiceModel>? ColorSelected;
 
         public event EventHandler<DiagramStylePresetModel>? StylePresetSelected;
@@ -6856,6 +6990,9 @@ public class DiagramEditorPresenterTests
         public void Command(DiagramCommand command) => CommandRequested?.Invoke(this, command);
 
         public void Nudge(int x, int y) => NudgeRequested?.Invoke(this, new Size(x, y));
+
+        public void AddConnected(DiagramSide side, Size? canvasSize = null) =>
+            AddConnectedRequested?.Invoke(this, new DiagramAddConnectedModel(side, canvasSize ?? Size.Empty));
 
         public void SelectColor(DiagramColorTarget target, Color color) =>
             ColorSelected?.Invoke(this, new DiagramColorChoiceModel(target, color));

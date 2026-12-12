@@ -178,6 +178,8 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
 
     public event EventHandler<Size>? NudgeRequested;
 
+    public event EventHandler<DiagramAddConnectedModel>? AddConnectedRequested;
+
     public event EventHandler<DiagramColorChoiceModel>? ColorSelected;
 
     public event EventHandler<DiagramStylePresetModel>? StylePresetSelected;
@@ -2520,6 +2522,13 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
                 CommitText();
                 break;
 
+            // The text ends, and the next shape comes, typed next: a whole flow from the keyboard
+            case Keys.Control | Keys.Alt | Keys.Left or Keys.Control | Keys.Alt | Keys.Right
+                or Keys.Control | Keys.Alt | Keys.Up or Keys.Control | Keys.Alt | Keys.Down:
+                CommitText();
+                AddConnected(AddSideOf(e.KeyData)!.Value);
+                break;
+
             // A new line; the box itself would put a line break a diagram's text doesn't know
             case Keys.Shift | Keys.Enter:
                 TextInputBox.SelectedText = "\n";
@@ -2554,6 +2563,19 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
         e.Handled = true;
         e.SuppressKeyPress = true;
     }
+
+    /// <summary>Ctrl+Alt+Arrow: the side to add the next shape on; null for any other key.</summary>
+    private static DiagramSide? AddSideOf(Keys keys) => keys switch
+    {
+        Keys.Control | Keys.Alt | Keys.Left => DiagramSide.Left,
+        Keys.Control | Keys.Alt | Keys.Right => DiagramSide.Right,
+        Keys.Control | Keys.Alt | Keys.Up => DiagramSide.Top,
+        Keys.Control | Keys.Alt | Keys.Down => DiagramSide.Bottom,
+        _ => null,
+    };
+
+    private void AddConnected(DiagramSide side) =>
+        AddConnectedRequested?.Invoke(this, new DiagramAddConnectedModel(side, Canvas.ClientSize));
 
     private void TextInputBox_Leave(object? sender, EventArgs e)
     {
@@ -2661,6 +2683,11 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
             };
 
             return () => NudgeRequested?.Invoke(this, delta);
+        }
+
+        if (AddSideOf(e.KeyData) is DiagramSide side)
+        {
+            return () => AddConnected(side);
         }
 
         DiagramCommand? command = (e.Modifiers, e.KeyCode) switch

@@ -495,6 +495,61 @@ public class DiagramEditorFormTests
     }
 
     [Fact]
+    public void AddArrows_AreDrawnPointingAway_TheOneUnderTheMouseInFull()
+    {
+        // Arrange: a shape at 100, 50, 100 by 50; its right arrow under the mouse
+        var diagram = new DiagramModel(
+            [new DiagramShapeModel(1, DiagramShapeKind.Rectangle, new Rectangle(100, 50, 100, 50), string.Empty, _style)],
+            []);
+        var arrows = new DiagramAddArrowsModel(
+            new Dictionary<DiagramSide, PointF>
+            {
+                [DiagramSide.Right] = new(236, 75),
+                [DiagramSide.Left] = new(64, 75),
+            },
+            DiagramSide.Right);
+
+        // Act
+        using Bitmap image = Render(Scene(diagram, new HashSet<int> { 1 }) with { AddArrows = arrows });
+
+        // Assert: the highlighted one solid, the other faint; nothing past their tips
+        Color selection = Color.FromArgb(0, 120, 215);
+        Color faint = image.GetPixel(64, 75);
+        Assert.Equal(selection.ToArgb(), image.GetPixel(236, 75).ToArgb());
+        Assert.True(faint.B > faint.R + 40 && faint.R > 40, $"faint: {faint}");
+        Assert.Equal(Color.White.ToArgb(), image.GetPixel(246, 75).ToArgb());
+    }
+
+    [Fact]
+    public void AddConnected_CtrlAltArrow_AskedOnTheCanvas_AndWhileTyping_AfterTheText()
+    {
+        // Arrange
+        using var form = new DiagramEditorForm
+        {
+            StartPosition = FormStartPosition.Manual,
+            Location = new Point(-3000, 100),
+            ShowInTaskbar = false,
+        };
+        IDiagramEditorView view = form;
+        List<string> events = [];
+        view.AddConnectedRequested += (_, request) => events.Add($"add {request.Side}");
+        view.TextCommitted += (_, text) => events.Add($"text {text.Text}");
+        form.Show();
+        MethodInfo formKeyDown = typeof(DiagramEditorForm)
+            .GetMethod("DiagramEditorForm_KeyDown", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        MethodInfo textKeyDown = typeof(DiagramEditorForm)
+            .GetMethod("TextInputBox_KeyDown", BindingFlags.NonPublic | BindingFlags.Instance)!;
+
+        // Act: on the canvas, then while typing a shape's text
+        formKeyDown.Invoke(form, [form, new KeyEventArgs(Keys.Control | Keys.Alt | Keys.Right)]);
+        view.BeginTextEdit(new Rectangle(10, 10, 200, 60), DiagramRichTextModel.Plain("Start"), 16, "Roboto", Color.Black);
+        textKeyDown.Invoke(form, [form, new KeyEventArgs(Keys.Control | Keys.Alt | Keys.Down)]);
+
+        // Assert
+        Assert.Equal(["add Right", "text Start", "add Bottom"], events);
+    }
+
+    [Fact]
     public void QuickBar_FloatsAboveTheSelection_WithWhatAppliesToIt_AndRaisesTheChoices()
     {
         // Arrange: a rectangle at 200, 200 selected
