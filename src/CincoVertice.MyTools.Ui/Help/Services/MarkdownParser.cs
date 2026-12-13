@@ -29,21 +29,36 @@ public sealed partial class MarkdownParser
     // The paragraph or list item being read: its lines so far
     private readonly List<string> _pendingLines = [];
 
+    // Whether each blank line past the first between two blocks is an empty line, as a note shows it
+    private readonly bool _keepsBlankLines;
+
     private int _index;
     private bool _isAfterBlank = true;
     private MarkdownBlockKind _pendingKind = MarkdownBlockKind.Paragraph;
     private int _pendingLevel;
     private string? _pendingMarker;
 
-    private MarkdownParser(string markdown, Dictionary<string, int> anchors, Dictionary<string, string> references)
+    private MarkdownParser(
+        string markdown,
+        Dictionary<string, int> anchors,
+        Dictionary<string, string> references,
+        bool keepsBlankLines = false)
     {
         _lines = markdown.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Split('\n');
         _anchors = anchors;
         _references = references;
+        _keepsBlankLines = keepsBlankLines;
         ReadReferences();
     }
 
     public static MarkdownDocumentModel Parse(string markdown) => new MarkdownParser(markdown, [], []).Read();
+
+    /// <summary>
+    ///     Reads it as <see cref="Parse(string)" /> does, but each blank line past the first between two blocks is an
+    ///     empty line, so a note's preview keeps the space typed; Markdown takes any number as one.
+    /// </summary>
+    public static MarkdownDocumentModel ParseKeepingBlankLines(string markdown) =>
+        new MarkdownParser(markdown, [], [], keepsBlankLines: true).Read();
 
     // First, as the links before them use them too; never in code
     private void ReadReferences()
@@ -71,6 +86,8 @@ public sealed partial class MarkdownParser
 
     private MarkdownDocumentModel Read()
     {
+        int blanks = 0;
+
         while (_index < _lines.Length)
         {
             string line = LineAt(_index);
@@ -79,6 +96,7 @@ public sealed partial class MarkdownParser
             {
                 FlushPending();
                 _isAfterBlank = true;
+                blanks += string.IsNullOrWhiteSpace(line) ? 1 : 0;
                 _index++;
 
                 continue;
@@ -86,12 +104,28 @@ public sealed partial class MarkdownParser
 
             bool isAfterBlank = _isAfterBlank;
             _isAfterBlank = false;
+            AddEmptyLines(blanks);
+            blanks = 0;
             ReadLine(line, isAfterBlank);
         }
 
         FlushPending();
 
         return new MarkdownDocumentModel(_blocks);
+    }
+
+    // A blank line ends a block; when kept, each one after it is an empty paragraph, but never before the first block
+    private void AddEmptyLines(int blanks)
+    {
+        if (!_keepsBlankLines || _blocks.Count == 0)
+        {
+            return;
+        }
+
+        for (int i = 1; i < blanks; i++)
+        {
+            _blocks.Add(new MarkdownBlockModel(MarkdownBlockKind.Paragraph, [new MarkdownInlineModel(" ")]));
+        }
     }
 
     private void ReadLine(string line, bool isAfterBlank)

@@ -34,6 +34,21 @@ public class MarkdownParserTests
     }
 
     [Fact]
+    public void BlankLines_AreOneBreak_ButANotesPreviewKeepsEachPastTheFirst()
+    {
+        // Arrange
+        const string Markdown = "\n\nOne\n\n\n\nTwo\n\n- a\n\n\n- b\n\n\n";
+
+        // Act
+        string[] standard = [.. MarkdownParser.Parse(Markdown).Blocks.Select(block => block.PlainText)];
+        string[] kept = [.. MarkdownParser.ParseKeepingBlankLines(Markdown).Blocks.Select(block => block.PlainText)];
+
+        // Assert
+        Assert.Equal(["One", "Two", "a", "b"], standard);
+        Assert.Equal(["One", " ", " ", "Two", "a", " ", "b"], kept);
+    }
+
+    [Fact]
     public void AnUnderlinedLine_IsAHeading()
     {
         // Act

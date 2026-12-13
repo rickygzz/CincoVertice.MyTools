@@ -40,6 +40,8 @@ Everything a note understands, as you type it and in the [preview](#preview):
 | `![description](images/picture.png)` | A picture: its link in the note, the picture in the preview |
 | `\| a \| b \|`, then `\|---\|---\|` and rows | A table, laid out in the preview |
 | `---` | A line across |
+| A line ending in two spaces or `\` | The next line starts below it, in the same paragraph |
+| Several empty lines | One empty line starts a new paragraph; each one after it is an empty line in the preview too |
 
 The marks themselves (`#`, `**`, `~~`, `==`, `` ` ``) stay in the text, faint, so what you see is what's in the file. Marks only count around a word: `a == b` and `~/folder` stay as written. Put a `\` before a mark to keep it as written, as in `\*not italic\*`.
 

@@ -526,7 +526,7 @@ public sealed class NotesPresenter
         }
 
         NoteTab tab = _tabs[_shown];
-        MarkdownDocumentModel document = MarkdownParser.Parse(tab.Text);
+        MarkdownDocumentModel document = MarkdownParser.ParseKeepingBlankLines(tab.Text);
         Dictionary<string, byte[]> pictures = new(StringComparer.Ordinal);
 
         foreach (string link in document.ImageLinks.Where(link => !NoteLinks.IsAddress(link)))
