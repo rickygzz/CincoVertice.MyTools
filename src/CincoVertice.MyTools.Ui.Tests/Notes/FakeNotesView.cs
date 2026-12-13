@@ -45,13 +45,21 @@ internal sealed class FakeNotesView : INotesView
 
     public event EventHandler? PreviewToggled;
 
+    public event EventHandler? PreviewOnlyToggled;
+
     public event EventHandler<string>? PreviewLinkClicked;
 
     public event EventHandler? LineNumbersToggled;
 
+    public event EventHandler? WordWrapToggled;
+
+    public bool? WrapsLines { get; private set; }
+
     public bool? AreLineNumbersShown { get; private set; }
 
     public bool IsPreviewShown { get; private set; }
+
+    public bool IsPreviewOnly { get; private set; }
 
     public MarkdownDocumentModel? Preview { get; private set; }
 
@@ -252,6 +260,10 @@ internal sealed class FakeNotesView : INotesView
 
     public void ShowPreview(bool isShown) => IsPreviewShown = isShown;
 
+    public void TogglePreviewOnly() => PreviewOnlyToggled?.Invoke(this, EventArgs.Empty);
+
+    public void ShowPreviewOnly(bool isOnly) => IsPreviewOnly = isOnly;
+
     public void ShowPreviewDocument(MarkdownDocumentModel document)
     {
         Preview = document;
@@ -261,4 +273,8 @@ internal sealed class FakeNotesView : INotesView
     public void ToggleLineNumbers() => LineNumbersToggled?.Invoke(this, EventArgs.Empty);
 
     public void ShowLineNumbers(bool isShown) => AreLineNumbersShown = isShown;
+
+    public void ToggleWordWrap() => WordWrapToggled?.Invoke(this, EventArgs.Empty);
+
+    public void ShowWordWrap(bool wraps) => WrapsLines = wraps;
 }

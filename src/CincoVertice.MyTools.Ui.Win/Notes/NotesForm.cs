@@ -29,6 +29,11 @@ public partial class NotesForm : Form, INotesView
     private MarkdownDocumentModel? _pendingPreview;
     private bool _isPreviewSized;
     private bool _isPreviewShown;
+    private bool _isPreviewOnly;
+
+    // The preview's width beside the note, kept while it fills the window
+    private int _previewWidth;
+    private bool _wrapsLines = true;
 
     public NotesForm()
         : this(DarkMode.IsOn())
@@ -83,9 +88,13 @@ public partial class NotesForm : Form, INotesView
 
     public event EventHandler? PreviewToggled;
 
+    public event EventHandler? PreviewOnlyToggled;
+
     public event EventHandler<string>? PreviewLinkClicked;
 
     public event EventHandler? LineNumbersToggled;
+
+    public event EventHandler? WordWrapToggled;
 
     public bool IsDark => _isDark;
 
@@ -109,10 +118,20 @@ public partial class NotesForm : Form, INotesView
 
     internal bool IsPreviewShown => _isPreviewShown;
 
+    internal bool IsPreviewOnly => _isPreviewOnly;
+
+    internal bool IsNoteShown => EditorPanel.Visible;
+
     internal NoteLineGutter LineNumbers => Gutter;
 
     /// <summary>A click on View > Line numbers, for tests.</summary>
     internal void ClickLineNumbers() => LineNumbersItem.PerformClick();
+
+    /// <summary>A click on View > Word wrap, for tests.</summary>
+    internal void ClickWordWrap() => WordWrapItem.PerformClick();
+
+    /// <summary>A click on View > Preview only, for tests.</summary>
+    internal void ClickPreviewOnly() => PreviewOnlyItem.PerformClick();
 
     /// <summary>The preview, its page laid out now rather than once typing pauses, for tests.</summary>
     internal MarkdownPreviewControl Preview
@@ -171,7 +190,7 @@ public partial class NotesForm : Form, INotesView
     public void AddTab(string title, string text, int caret)
     {
         // Its font is the panel's, which WinForms rescales on another monitor
-        var editor = new NoteTextControl { Dock = DockStyle.Fill, Visible = false };
+        var editor = new NoteTextControl { Dock = DockStyle.Fill, Visible = false, WrapsLines = _wrapsLines };
         EditorPanel.Controls.Add(editor);
 
         // Laid out last, in what the line numbers leave
@@ -369,6 +388,20 @@ public partial class NotesForm : Form, INotesView
         LineNumbersItem.Checked = isShown;
     }
 
+    public void ShowWordWrap(bool wraps)
+    {
+        _wrapsLines = wraps;
+        WordWrapItem.Checked = wraps;
+
+        foreach (NoteTextControl editor in _editors)
+        {
+            editor.WrapsLines = wraps;
+
+            // Its window is made again, without the dark scroll bars
+            DarkMode.UseDarkScrollBars(editor.Handle, _isDark);
+        }
+    }
+
     public void ShowPreview(bool isShown)
     {
         // Half the window, the first time; then the width the user dragged it to
@@ -380,13 +413,44 @@ public partial class NotesForm : Form, INotesView
 
         _isPreviewShown = isShown;
         PreviewPanel.Visible = isShown;
-        PreviewSplitter.Visible = isShown;
+        PreviewSplitter.Visible = isShown && !_isPreviewOnly;
         PreviewButton.Checked = isShown;
         PreviewItem.Checked = isShown;
 
         if (isShown)
         {
             ShowPendingPreview();
+        }
+    }
+
+    public void ShowPreviewOnly(bool isOnly)
+    {
+        if (isOnly && !_isPreviewOnly)
+        {
+            _previewWidth = PreviewPanel.Width;
+        }
+
+        _isPreviewOnly = isOnly;
+        EditorPanel.Visible = !isOnly;
+        PreviewSplitter.Visible = _isPreviewShown && !isOnly;
+
+        // It fills what the toolbars, the search and the status bar leave, as the note does
+        PreviewPanel.Dock = isOnly ? DockStyle.Fill : DockStyle.Right;
+
+        if (!isOnly && _previewWidth > 0)
+        {
+            PreviewPanel.Width = _previewWidth;
+        }
+
+        PreviewOnlyItem.Checked = isOnly;
+
+        if (isOnly)
+        {
+            PreviewBox.Focus();
+        }
+        else
+        {
+            Editor?.Focus();
         }
     }
 
@@ -477,6 +541,12 @@ public partial class NotesForm : Form, INotesView
             case Keys.Control | Keys.F:
                 OpenFind();
                 return true;
+            case Keys.Alt | Keys.Z:
+                WordWrapToggled?.Invoke(this, EventArgs.Empty);
+                return true;
+            case Keys.Control | Keys.Shift | Keys.P:
+                PreviewOnlyToggled?.Invoke(this, EventArgs.Empty);
+                return true;
             case Keys.Control | Keys.Shift | Keys.V:
                 PreviewToggled?.Invoke(this, EventArgs.Empty);
                 return true;
@@ -485,6 +555,8 @@ public partial class NotesForm : Form, INotesView
                 return true;
             case Keys.F3:
             case Keys.Shift | Keys.F3:
+                ShowNote();
+
                 if (!FindBar.Visible)
                 {
                     OpenFind();
@@ -505,6 +577,21 @@ public partial class NotesForm : Form, INotesView
 
     // The find bar, with the text selected in the note when it's on one line, all of it selected to type over
     private void OpenFind()
+    {
+        ShowNote();
+        OpenFindBar();
+    }
+
+    // Find works in the note, so the preview alone gives it its place back
+    private void ShowNote()
+    {
+        if (_isPreviewOnly)
+        {
+            PreviewOnlyToggled?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private void OpenFindBar()
     {
         string selected = Editor?.SelectedText ?? string.Empty;
 
@@ -642,7 +729,10 @@ public partial class NotesForm : Form, INotesView
         Gutter.NumberColor = _isDark ? Color.FromArgb(110, 110, 110) : Color.FromArgb(160, 160, 160);
         DarkItem.Checked = _isDark;
 
-        // A drop-down menu doesn't take its toolbar's renderer
+        // A drop-down menu doesn't take its toolbar's renderer, nor its colors: its items' text was black on dark
+        ViewMenu.DropDown.BackColor = back;
+        ViewMenu.DropDown.ForeColor = text;
+
         if (_isDark)
         {
             ViewMenu.DropDown.Renderer = new DarkToolStripRenderer();
@@ -770,7 +860,12 @@ public partial class NotesForm : Form, INotesView
 
     private void PreviewButton_Click(object? sender, EventArgs e) => PreviewToggled?.Invoke(this, EventArgs.Empty);
 
+    private void PreviewOnlyItem_Click(object? sender, EventArgs e) => PreviewOnlyToggled?.Invoke(this, EventArgs.Empty);
+
     private void PreviewTimer_Tick(object? sender, EventArgs e) => ShowPendingPreview();
+
+    private void WordWrapItem_Click(object? sender, EventArgs e) =>
+        WordWrapToggled?.Invoke(this, EventArgs.Empty);
 
     private void LineNumbersItem_Click(object? sender, EventArgs e) =>
         LineNumbersToggled?.Invoke(this, EventArgs.Empty);

@@ -36,7 +36,9 @@ public sealed class NotesPresenter
     private bool? _isDark;
 
     private bool _isPreviewShown;
+    private bool _isPreviewOnly;
     private bool _showLineNumbers = true;
+    private bool _wrapsLines = true;
 
     // The pictures the preview showed, by file, with when each was written, so typing doesn't read them again
     private readonly Dictionary<string, (DateTime Written, byte[] Bytes)> _pictures = new(StringComparer.OrdinalIgnoreCase);
@@ -76,8 +78,10 @@ public sealed class NotesPresenter
         _view.TabMoved += OnTabMoved;
         _view.ThemeToggled += (_, _) => OnThemeToggled();
         _view.PreviewToggled += (_, _) => OnPreviewToggled();
+        _view.PreviewOnlyToggled += (_, _) => OnPreviewOnlyToggled();
         _view.PreviewLinkClicked += OnPreviewLinkClicked;
         _view.LineNumbersToggled += (_, _) => OnLineNumbersToggled();
+        _view.WordWrapToggled += (_, _) => OnWordWrapToggled();
     }
 
     /// <summary>Opens the tabs left last time, else the newest notes, else a new one.</summary>
@@ -100,11 +104,15 @@ public sealed class NotesPresenter
 
         _showLineNumbers = settings?.ShowLineNumbers ?? true;
         _view.ShowLineNumbers(_showLineNumbers);
+        _wrapsLines = settings?.WrapsLines ?? true;
+        _view.ShowWordWrap(_wrapsLines);
         _isPreviewShown = settings?.IsPreviewShown ?? false;
 
         if (_isPreviewShown)
         {
             _view.ShowPreview(true);
+            _isPreviewOnly = settings?.IsPreviewOnly ?? false;
+            _view.ShowPreviewOnly(_isPreviewOnly);
         }
 
         int shown = 0;
@@ -292,6 +300,7 @@ public sealed class NotesPresenter
 
         // The note may have changed since it was searched
         int start = Math.Clamp(hit.Start, 0, _tabs[index].Text.Length);
+        ShowNoteAgain();
         _view.ShowRange(index, new NoteRangeModel(start, Math.Min(hit.Length, _tabs[index].Text.Length - start)));
     }
 
@@ -447,12 +456,52 @@ public sealed class NotesPresenter
         SaveSession();
     }
 
+    private void OnWordWrapToggled()
+    {
+        _wrapsLines = !_wrapsLines;
+        _view.ShowWordWrap(_wrapsLines);
+        SaveSession();
+    }
+
     private void OnPreviewToggled()
     {
         _isPreviewShown = !_isPreviewShown;
+
+        // Hiding the preview shows the note, which the preview alone had hidden
+        if (!_isPreviewShown && _isPreviewOnly)
+        {
+            _isPreviewOnly = false;
+            _view.ShowPreviewOnly(false);
+        }
+
         _view.ShowPreview(_isPreviewShown);
         ShowPreviewOfShown();
         SaveSession();
+    }
+
+    /// <summary>The preview alone, shown first if it wasn't; or the note beside it again.</summary>
+    private void OnPreviewOnlyToggled()
+    {
+        _isPreviewOnly = !_isPreviewOnly;
+
+        if (_isPreviewOnly && !_isPreviewShown)
+        {
+            _isPreviewShown = true;
+            _view.ShowPreview(true);
+        }
+
+        _view.ShowPreviewOnly(_isPreviewOnly);
+        ShowPreviewOfShown();
+        SaveSession();
+    }
+
+    /// <summary>The note shown again beside the preview, for what needs it: a new note, a line found.</summary>
+    private void ShowNoteAgain()
+    {
+        if (_isPreviewOnly)
+        {
+            OnPreviewOnlyToggled();
+        }
     }
 
     /// <summary>A link clicked in the preview opens as a Ctrl+click on it does; one to a heading does nothing.</summary>
@@ -562,6 +611,7 @@ public sealed class NotesPresenter
 
     private void OnNewRequested()
     {
+        ShowNoteAgain();
         AddNew();
         Show(_tabs.Count - 1);
         SaveSession();
@@ -820,7 +870,9 @@ public sealed class NotesPresenter
             tabs.Add(new NoteTabSettingsModel(tab.Path, _view.CaretOf(index)));
         }
 
-        _settings.Save(new NotesSettingsModel(tabs, shown, _window, _isDark, _isPreviewShown, _showLineNumbers));
+        _settings.Save(new NotesSettingsModel(
+            tabs, shown, _window, _isDark, _isPreviewShown, _showLineNumbers, _wrapsLines,
+            _isPreviewOnly));
     }
 
     private void TryOpen(string path, int caret)

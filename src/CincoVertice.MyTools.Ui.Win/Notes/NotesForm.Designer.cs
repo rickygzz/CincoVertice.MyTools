@@ -39,7 +39,9 @@ partial class NotesForm
         SearchButton = new ToolStripButton();
         ViewMenu = new ToolStripDropDownButton();
         LineNumbersItem = new ToolStripMenuItem();
+        WordWrapItem = new ToolStripMenuItem();
         PreviewItem = new ToolStripMenuItem();
+        PreviewOnlyItem = new ToolStripMenuItem();
         DarkItem = new ToolStripMenuItem();
         PreviewButton = new ToolStripButton();
         ThemeButton = new ToolStripButton();
@@ -147,7 +149,7 @@ partial class NotesForm
         // ViewMenu
         //
         ViewMenu.DisplayStyle = ToolStripItemDisplayStyle.Text;
-        ViewMenu.DropDownItems.AddRange(new ToolStripItem[] { LineNumbersItem, PreviewItem, DarkItem });
+        ViewMenu.DropDownItems.AddRange(new ToolStripItem[] { LineNumbersItem, WordWrapItem, PreviewItem, PreviewOnlyItem, DarkItem });
         ViewMenu.Name = "ViewMenu";
         ViewMenu.Text = "&View";
         //
@@ -159,12 +161,28 @@ partial class NotesForm
         LineNumbersItem.Text = "&Line numbers";
         LineNumbersItem.Click += LineNumbersItem_Click;
         //
+        // WordWrapItem
+        //
+        WordWrapItem.Checked = true;
+        WordWrapItem.CheckState = CheckState.Checked;
+        WordWrapItem.Name = "WordWrapItem";
+        WordWrapItem.ShortcutKeyDisplayString = "Alt+Z";
+        WordWrapItem.Text = "&Word wrap";
+        WordWrapItem.Click += WordWrapItem_Click;
+        //
         // PreviewItem
         //
         PreviewItem.Name = "PreviewItem";
         PreviewItem.ShortcutKeyDisplayString = "Ctrl+Shift+V";
         PreviewItem.Text = "&Preview";
         PreviewItem.Click += PreviewButton_Click;
+        //
+        // PreviewOnlyItem
+        //
+        PreviewOnlyItem.Name = "PreviewOnlyItem";
+        PreviewOnlyItem.ShortcutKeyDisplayString = "Ctrl+Shift+P";
+        PreviewOnlyItem.Text = "Preview &only";
+        PreviewOnlyItem.Click += PreviewOnlyItem_Click;
         //
         // DarkItem
         //
@@ -496,7 +514,9 @@ partial class NotesForm
     private NoteLineGutter Gutter;
     private ToolStripDropDownButton ViewMenu;
     private ToolStripMenuItem LineNumbersItem;
+    private ToolStripMenuItem WordWrapItem;
     private ToolStripMenuItem PreviewItem;
+    private ToolStripMenuItem PreviewOnlyItem;
     private ToolStripMenuItem DarkItem;
     private Splitter PreviewSplitter;
     private Panel PreviewPanel;

@@ -58,11 +58,17 @@ public interface INotesView
     /// <summary>Raised to show the preview, or hide it.</summary>
     event EventHandler? PreviewToggled;
 
+    /// <summary>Raised to show the preview alone, in the whole window, or the note again.</summary>
+    event EventHandler? PreviewOnlyToggled;
+
     /// <summary>Raised for a click on a link in the preview, with its target as written.</summary>
     event EventHandler<string>? PreviewLinkClicked;
 
     /// <summary>Raised to show the line numbers, or hide them.</summary>
     event EventHandler? LineNumbersToggled;
+
+    /// <summary>Raised to wrap long lines at the window's edge, or not.</summary>
+    event EventHandler? WordWrapToggled;
 
     bool IsDark { get; }
 
@@ -122,9 +128,15 @@ public interface INotesView
     /// <summary>Shows the preview beside the note, or hides it.</summary>
     void ShowPreview(bool isShown);
 
+    /// <summary>The preview alone, the note hidden, or beside the note; only while the preview is shown.</summary>
+    void ShowPreviewOnly(bool isOnly);
+
     /// <summary>The note shown, as a formatted page, with the pictures it links to read.</summary>
     void ShowPreviewDocument(MarkdownDocumentModel document);
 
     /// <summary>Shows the line numbers beside the notes, or hides them.</summary>
     void ShowLineNumbers(bool isShown);
+
+    /// <summary>Wraps long lines at the edge of the notes, or scrolls sideways to them.</summary>
+    void ShowWordWrap(bool wraps);
 }

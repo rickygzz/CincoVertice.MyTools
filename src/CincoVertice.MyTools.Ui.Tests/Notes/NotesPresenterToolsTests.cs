@@ -275,6 +275,62 @@ public sealed class NotesPresenterToolsTests
     }
 
     [Fact]
+    public void PreviewOnly_ShowsThePreviewFirst_IsKept_AndEndsWithThePreview()
+    {
+        // Arrange
+        Start();
+        _view.Type("# Trip");
+
+        // Act
+        _view.TogglePreviewOnly();
+
+        // Assert
+        Assert.True(_view.IsPreviewShown);
+        Assert.True(_view.IsPreviewOnly);
+        Assert.Equal("Trip", _view.Preview!.Title);
+        Assert.True(_settings.Settings!.IsPreviewOnly);
+
+        // Act: the next window
+        var next = new FakeNotesView();
+        new NotesPresenter(next, _files, _settings, Folder, _time).Start();
+
+        // Assert
+        Assert.True(next.IsPreviewOnly);
+
+        // Act: hiding the preview shows the note
+        _view.TogglePreview();
+
+        // Assert
+        Assert.False(_view.IsPreviewShown);
+        Assert.False(_view.IsPreviewOnly);
+        Assert.False(_settings.Settings!.IsPreviewOnly);
+    }
+
+    [Fact]
+    public void PreviewOnly_EndsForANewNote_AndForALineFound()
+    {
+        // Arrange
+        Start();
+        _view.Type("camping tent");
+        _view.TogglePreviewOnly();
+
+        // Act
+        _view.New();
+
+        // Assert: the preview stays beside the note
+        Assert.False(_view.IsPreviewOnly);
+        Assert.True(_view.IsPreviewShown);
+
+        // Act
+        _view.TogglePreviewOnly();
+        _view.SearchAll("tent");
+        _view.ChooseHit(_view.Hits.Single());
+
+        // Assert
+        Assert.False(_view.IsPreviewOnly);
+    }
+
+    [Fact]
     public void Preview_HasThePicturesBesideTheNote()
     {
         // Arrange
@@ -342,6 +398,26 @@ public sealed class NotesPresenterToolsTests
         Assert.False(_view.AreLineNumbersShown);
         Assert.False(_settings.Settings!.ShowLineNumbers);
         Assert.False(next.AreLineNumbersShown);
+    }
+
+    [Fact]
+    public void WordWrap_IsOnAtFirst_AndKeptOffOnceTurnedOff()
+    {
+        // Act
+        Start();
+
+        // Assert
+        Assert.True(_view.WrapsLines);
+
+        // Act
+        _view.ToggleWordWrap();
+        var next = new FakeNotesView();
+        new NotesPresenter(next, _files, _settings, Folder, _time).Start();
+
+        // Assert
+        Assert.False(_view.WrapsLines);
+        Assert.False(_settings.Settings!.WrapsLines);
+        Assert.False(next.WrapsLines);
     }
 
     /// <summary>A clock stopped at a time, in UTC, so the names it gives don't depend on the computer.</summary>

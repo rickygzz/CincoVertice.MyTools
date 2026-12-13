@@ -35,7 +35,7 @@ The marks themselves (`#`, `**`, `` ` ``) stay in the text, faint, so what you s
 
 ## Preview
 
-**Preview** (**Ctrl+Shift+V**) shows the note beside it as a formatted page: headings, lists with their boxes ticked or not, tables, code, and the pictures it links to. It follows your typing, a moment after you stop, and shows the tab you're on. Click a link in it to open it, as **Ctrl+click** does in the note. Drag the line between the two to make the preview wider or narrower. Press **Ctrl+Shift+V** again to hide it; the window remembers whether it's shown.
+**Preview** (**Ctrl+Shift+V**) shows the note beside it as a formatted page: headings, lists with their boxes ticked or not, tables, code, and the pictures it links to. It follows your typing, a moment after you stop, and shows the tab you're on. Click a link in it to open it, as **Ctrl+click** does in the note. Drag the line between the two to make the preview wider or narrower. Press **Ctrl+Shift+V** again to hide it; the window remembers whether it's shown. To read a note without the Markdown beside it, choose **View > Preview only** (**Ctrl+Shift+P**): the preview takes the whole window. Press it again to bring the note back; a new note, **Ctrl+F**, or a line chosen in the search also brings it back.
 
 ## Finding
 
@@ -59,7 +59,7 @@ Paste a picture (**Ctrl+V** after a snip, for example) and it's saved as a PNG i
 
 Drag a tab along the tab bar to move it; the order is kept for next time.
 
-Line numbers run down the left of the note. A long line that wraps keeps one number, so the numbers match the file's lines. **View > Line numbers** hides or shows them; the window remembers.
+Line numbers run down the left of the note. A long line that wraps keeps one number, so the numbers match the file's lines. **View > Line numbers** hides or shows them, and **View > Word wrap** (**Alt+Z**) wraps long lines at the edge of the window or keeps each on one row, with a bar to scroll sideways; the window remembers both.
 
 **Dark** and **Light**, on the right of the toolbar (also **View > Dark colors**), switch the window's colors. It follows Windows' mode until you choose, and keeps your choice.
 
@@ -75,6 +75,8 @@ Line numbers run down the left of the note. A long line that wraps keeps one num
 | Ctrl+F, F3, Shift+F3 | Find in the note, the next match, the one before |
 | Ctrl+Shift+F | Search all notes |
 | Ctrl+Shift+V | Show or hide the preview |
+| Ctrl+Shift+P | The preview alone, in the whole window, or the note again |
+| Alt+Z | Word wrap on or off |
 | Enter, Shift+Enter | In a list, the next item; a plain new line |
 | Ctrl+Enter | Tick or untick the task on the caret's line |
 | Ctrl+click | Open the link |

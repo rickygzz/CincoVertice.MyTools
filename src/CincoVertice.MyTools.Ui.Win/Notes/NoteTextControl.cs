@@ -129,6 +129,46 @@ public class NoteTextControl : RichTextBox
     }
 
     /// <summary>
+    ///     Long lines wrapped at the edge, or kept whole with a bar to scroll sideways. RichTextBox makes its window again
+    ///     for either, keeping its text and colors: that's no change of the note, and the caret stays where it was.
+    /// </summary>
+    [System.ComponentModel.Browsable(false)]
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public bool WrapsLines
+    {
+        get => WordWrap;
+        set
+        {
+            if (value == WordWrap)
+            {
+                return;
+            }
+
+            int selectionStart = SelectionStart;
+            int selectionLength = SelectionLength;
+            _isSetting = true;
+
+            try
+            {
+                WordWrap = value;
+                ScrollBars = value ? RichTextBoxScrollBars.Vertical : RichTextBoxScrollBars.Both;
+            }
+            finally
+            {
+                _isSetting = false;
+            }
+
+            if (IsHandleCreated)
+            {
+                Select(selectionStart, selectionLength);
+                ScrollToCaret();
+            }
+
+            ViewChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>
     ///     Marks where these are, the current one brighter and selected, scrolled to (none for -1); and no longer the
     ///     matches marked before.
     /// </summary>

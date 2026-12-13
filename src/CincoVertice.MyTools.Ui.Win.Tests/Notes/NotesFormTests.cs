@@ -329,6 +329,43 @@ public sealed class NotesFormTests : IDisposable
     }
 
     [Fact]
+    public void PreviewOnly_FillsTheWindow_UntilFindNeedsTheNote_ThenGoesBackToItsWidth()
+    {
+        // Arrange
+        using NotesForm form = Open();
+        Type(form.EditorOf(0), "# Trip\n\ncamping tent");
+        form.PressKey(Keys.Control | Keys.Shift | Keys.V);
+        Control panel = form.Preview.Parent!;
+        int width = panel.Width;
+
+        // Act
+        Assert.True(form.PressKey(Keys.Control | Keys.Shift | Keys.P));
+
+        // Assert
+        Assert.True(form.IsPreviewOnly);
+        Assert.False(form.IsNoteShown);
+        Assert.Equal(DockStyle.Fill, panel.Dock);
+        Assert.Contains("camping tent", form.Preview.Text, StringComparison.Ordinal);
+
+        // Act: find works in the note
+        form.PressKey(Keys.Control | Keys.F);
+
+        // Assert
+        Assert.False(form.IsPreviewOnly);
+        Assert.True(form.IsNoteShown);
+        Assert.True(form.IsPreviewShown);
+        Assert.Equal(DockStyle.Right, panel.Dock);
+        Assert.Equal(width, panel.Width);
+
+        // Act: by the View menu, kept for next time
+        form.ClickPreviewOnly();
+        form.Close();
+
+        // Assert
+        Assert.True(_settings.Saved!.IsPreviewOnly);
+    }
+
+    [Fact]
     public void LineNumbers_NumberTheFilesLines_NotTheWrappedRows_AndViewHidesThem()
     {
         // Arrange
@@ -353,6 +390,39 @@ public sealed class NotesFormTests : IDisposable
         // Assert
         Assert.False(form.LineNumbers.Visible);
         Assert.False(_settings.Saved!.ShowLineNumbers);
+    }
+
+    [Fact]
+    public void WordWrap_Off_KeepsTheNoteItsStylesAndCaret_AndIsSaved()
+    {
+        // Arrange
+        using NotesForm form = Open();
+        NoteTextControl editor = form.EditorOf(0);
+        string wrapped = string.Join(" ", Enumerable.Repeat("a long line that wraps", 30));
+        Type(editor, "# Title\n" + wrapped + "\nthird");
+        editor.Select(12, 0);
+        float plain = editor.Font.Size;
+        int changes = 0;
+        editor.NoteChanged += (_, _) => changes++;
+
+        // Act
+        form.ClickWordWrap();
+
+        // Assert: one row per line now, nothing changed in the note, the heading still large
+        Assert.False(editor.WrapsLines);
+        Assert.Equal("# Title\n" + wrapped + "\nthird", editor.Text);
+        Assert.Equal(0, changes);
+        Assert.Equal(12, editor.SelectionStart);
+        Assert.Equal(2, editor.GetLineFromCharIndex(editor.LineStarts[2]));
+        editor.Select(3, 1);
+        Assert.True(editor.SelectionFont!.Size > plain);
+        Assert.Equal([1, 2, 3], form.LineNumbers.Numbers().Select(line => line.Number));
+
+        // Act
+        form.Close();
+
+        // Assert
+        Assert.False(_settings.Saved!.WrapsLines);
     }
 
     private sealed class MemorySettings : INotesSettingsStore
