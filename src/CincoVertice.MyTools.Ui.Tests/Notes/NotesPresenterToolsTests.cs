@@ -246,6 +246,84 @@ public sealed class NotesPresenterToolsTests
         Assert.True(next.IsDark);
     }
 
+    [Fact]
+    public void Preview_IsShownOnlyOnceAsked_AsTheNoteIs_AndKeptForNextTime()
+    {
+        // Arrange
+        Start();
+        _view.Type("# Trip");
+
+        // Assert: hidden, nothing made for it
+        Assert.Equal(0, _view.PreviewsShown);
+
+        // Act
+        _view.TogglePreview();
+        _view.Type("# Trip\n\n- tent");
+
+        // Assert
+        Assert.True(_view.IsPreviewShown);
+        Assert.Equal("Trip", _view.Preview!.Title);
+        Assert.True(_settings.Settings!.IsPreviewShown);
+
+        // Act: the next window
+        var next = new FakeNotesView();
+        new NotesPresenter(next, _files, _settings, Folder, _time).Start();
+
+        // Assert
+        Assert.True(next.IsPreviewShown);
+        Assert.NotNull(next.Preview);
+    }
+
+    [Fact]
+    public void Preview_HasThePicturesBesideTheNote()
+    {
+        // Arrange
+        Start();
+        _view.TogglePreview();
+        _view.PasteImage([1, 2, 3]);
+        string link = "images/Note-1-20261213-143005.png";
+
+        // Act
+        _view.Type(_view.Texts[0] + " more");
+
+        // Assert
+        Assert.Equal([1, 2, 3], _view.Preview!.Images![link]);
+    }
+
+    [Fact]
+    public void Preview_APictureNotThere_IsLeftOut()
+    {
+        // Arrange
+        Start();
+        _view.TogglePreview();
+
+        // Act
+        _view.Type("![map](images/gone.png)");
+
+        // Assert
+        Assert.Empty(_view.Preview!.Images!);
+    }
+
+    [Fact]
+    public void PreviewLink_OpensAsCtrlClickDoes_ButAHeadingsLinkDoesNothing()
+    {
+        // Arrange
+        _files.Put(NoteAt("Plan.md"), "plan");
+        _settings.Settings = new NotesSettingsModel([new NoteTabSettingsModel(NoteAt("Plan.md"), 0)], 0);
+        Start();
+        _view.New();
+
+        // Act
+        _view.ClickPreviewLink("#packing");
+        _view.ClickPreviewLink("www.example.com");
+        _view.ClickPreviewLink("Plan.md");
+
+        // Assert
+        Assert.Equal(["https://www.example.com"], _view.OpenedExternally);
+        Assert.Equal("Plan", _view.Titles[_view.Shown]);
+        Assert.Empty(_view.Errors);
+    }
+
     /// <summary>A clock stopped at a time, in UTC, so the names it gives don't depend on the computer.</summary>
     private sealed class FixedTime(DateTimeOffset now) : TimeProvider
     {

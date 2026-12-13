@@ -48,6 +48,9 @@ internal sealed class FakeNoteFiles : INoteFiles
 
     public Dictionary<string, byte[]> Pictures { get; } = new(StringComparer.OrdinalIgnoreCase);
 
+    public byte[] ReadBytes(string path) =>
+        Pictures.TryGetValue(path, out byte[]? bytes) ? bytes : throw new FileNotFoundException("Not found", path);
+
     public void WriteBytes(string path, byte[] bytes)
     {
         if (Locked.Contains(path))

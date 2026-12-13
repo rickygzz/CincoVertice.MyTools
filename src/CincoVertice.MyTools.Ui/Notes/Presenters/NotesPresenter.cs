@@ -1,5 +1,7 @@
 ﻿using System.Text;
 using CincoVertice.MyTools.Ui.Diff.Models;
+using CincoVertice.MyTools.Ui.Help.Models;
+using CincoVertice.MyTools.Ui.Help.Services;
 using CincoVertice.MyTools.Ui.Notes.Interfaces;
 using CincoVertice.MyTools.Ui.Notes.Models;
 using CincoVertice.MyTools.Ui.Notes.Services;
@@ -32,6 +34,11 @@ public sealed class NotesPresenter
 
     // Dark or light once chosen here; null follows Windows
     private bool? _isDark;
+
+    private bool _isPreviewShown;
+
+    // The pictures the preview showed, by file, with when each was written, so typing doesn't read them again
+    private readonly Dictionary<string, (DateTime Written, byte[] Bytes)> _pictures = new(StringComparer.OrdinalIgnoreCase);
 
     // What the find bar looks for in the note shown; null while it's closed
     private NoteFindModel? _find;
@@ -67,6 +74,8 @@ public sealed class NotesPresenter
         _view.ImagePasted += OnImagePasted;
         _view.TabMoved += OnTabMoved;
         _view.ThemeToggled += (_, _) => OnThemeToggled();
+        _view.PreviewToggled += (_, _) => OnPreviewToggled();
+        _view.PreviewLinkClicked += OnPreviewLinkClicked;
     }
 
     /// <summary>Opens the tabs left last time, else the newest notes, else a new one.</summary>
@@ -85,6 +94,13 @@ public sealed class NotesPresenter
         if (_isDark is bool isDark)
         {
             _view.ShowTheme(isDark);
+        }
+
+        _isPreviewShown = settings?.IsPreviewShown ?? false;
+
+        if (_isPreviewShown)
+        {
+            _view.ShowPreview(true);
         }
 
         int shown = 0;
@@ -140,6 +156,7 @@ public sealed class NotesPresenter
 
             // The matches move with the text; the selection stays where it's being typed
             ShowFind(select: false);
+            ShowPreviewOfShown();
         }
     }
 
@@ -154,6 +171,7 @@ public sealed class NotesPresenter
         _shown = index;
         ShowStatus();
         ShowFind(select: false);
+        ShowPreviewOfShown();
     }
 
     private void OnFindChanged(object? sender, NoteFindModel find)
@@ -273,7 +291,7 @@ public sealed class NotesPresenter
         _view.ShowRange(index, new NoteRangeModel(start, Math.Min(hit.Length, _tabs[index].Text.Length - start)));
     }
 
-    /// <summary>Opens a web address with the browser, a note in a tab, any other file with its program.</summary>
+    /// <summary>A Ctrl+click in a note: the link there, if it's on one.</summary>
     private void OnLinkClicked(object? sender, NoteClickModel click)
     {
         if (click.Tab < 0 || click.Tab >= _tabs.Count
@@ -282,6 +300,12 @@ public sealed class NotesPresenter
             return;
         }
 
+        OpenLink(_tabs[click.Tab], target);
+    }
+
+    /// <summary>Opens a web address with the browser, a note in a tab, any other file with its program.</summary>
+    private void OpenLink(NoteTab tab, string target)
+    {
         if (NoteLinks.IsAddress(target))
         {
             _view.OpenExternal(target);
@@ -289,7 +313,7 @@ public sealed class NotesPresenter
             return;
         }
 
-        string? path = PathOfLink(_tabs[click.Tab], target);
+        string? path = PathOfLink(tab, target);
 
         if (path is null || _files.WrittenUtc(path) is null)
         {
@@ -410,6 +434,76 @@ public sealed class NotesPresenter
         _isDark = isDark;
         _view.ShowTheme(isDark);
         SaveSession();
+    }
+
+    private void OnPreviewToggled()
+    {
+        _isPreviewShown = !_isPreviewShown;
+        _view.ShowPreview(_isPreviewShown);
+        ShowPreviewOfShown();
+        SaveSession();
+    }
+
+    /// <summary>A link clicked in the preview opens as a Ctrl+click on it does; one to a heading does nothing.</summary>
+    private void OnPreviewLinkClicked(object? sender, string target)
+    {
+        if (target.Length == 0 || target.StartsWith('#'))
+        {
+            return;
+        }
+
+        OpenLink(
+            _tabs[_shown],
+            target.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? "https://" + target : target);
+    }
+
+    /// <summary>The note shown as a page, its pictures read from beside it; nothing while the preview is hidden.</summary>
+    private void ShowPreviewOfShown()
+    {
+        if (!_isPreviewShown || _shown >= _tabs.Count)
+        {
+            return;
+        }
+
+        NoteTab tab = _tabs[_shown];
+        MarkdownDocumentModel document = MarkdownParser.Parse(tab.Text);
+        Dictionary<string, byte[]> pictures = new(StringComparer.Ordinal);
+
+        foreach (string link in document.ImageLinks.Where(link => !NoteLinks.IsAddress(link)))
+        {
+            if (PathOfLink(tab, link) is string path && PictureOf(path) is byte[] bytes)
+            {
+                pictures[link] = bytes;
+            }
+        }
+
+        _view.ShowPreviewDocument(document with { Images = pictures });
+    }
+
+    // A picture's bytes, read again only when its file changed; null when it isn't there or can't be read
+    private byte[]? PictureOf(string path)
+    {
+        if (_files.WrittenUtc(path) is not DateTime written)
+        {
+            return null;
+        }
+
+        if (_pictures.TryGetValue(path, out var kept) && kept.Written == written)
+        {
+            return kept.Bytes;
+        }
+
+        try
+        {
+            byte[] bytes = _files.ReadBytes(path);
+            _pictures[path] = (written, bytes);
+
+            return bytes;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     private void OnTabCloseRequested(object? sender, int index)
@@ -602,6 +696,7 @@ public sealed class NotesPresenter
         }
 
         ShowStatus();
+        ShowPreviewOfShown();
     }
 
     private void OnClosing(object? sender, NotesClosingModel closing)
@@ -714,7 +809,7 @@ public sealed class NotesPresenter
             tabs.Add(new NoteTabSettingsModel(tab.Path, _view.CaretOf(index)));
         }
 
-        _settings.Save(new NotesSettingsModel(tabs, shown, _window, _isDark));
+        _settings.Save(new NotesSettingsModel(tabs, shown, _window, _isDark, _isPreviewShown));
     }
 
     private void TryOpen(string path, int caret)
@@ -784,6 +879,7 @@ public sealed class NotesPresenter
         _view.SelectTab(index);
         ShowStatus();
         ShowFind(select: false);
+        ShowPreviewOfShown();
     }
 
     /// <summary>A text as the box has it: each line ending with \n.</summary>

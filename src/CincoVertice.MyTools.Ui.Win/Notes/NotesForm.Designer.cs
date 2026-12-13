@@ -37,6 +37,7 @@ partial class NotesForm
         ToolsSeparator = new ToolStripSeparator();
         FindButton = new ToolStripButton();
         SearchButton = new ToolStripButton();
+        PreviewButton = new ToolStripButton();
         ThemeButton = new ToolStripButton();
         TabStrip = new ToolStrip();
         FindBar = new ToolStrip();
@@ -48,6 +49,9 @@ partial class NotesForm
         FindStatusLabel = new ToolStripLabel();
         FindCloseButton = new ToolStripButton();
         EditorPanel = new Panel();
+        PreviewSplitter = new Splitter();
+        PreviewPanel = new Panel();
+        PreviewBox = new MarkdownPreviewControl();
         SearchSplitter = new Splitter();
         SearchPanel = new Panel();
         SearchList = new ListView();
@@ -64,9 +68,11 @@ partial class NotesForm
         StatusLabel = new ToolStripStatusLabel();
         AutosaveTimer = new System.Windows.Forms.Timer(components);
         SearchTimer = new System.Windows.Forms.Timer(components);
+        PreviewTimer = new System.Windows.Forms.Timer(components);
         Tools.SuspendLayout();
         FindBar.SuspendLayout();
         SearchPanel.SuspendLayout();
+        PreviewPanel.SuspendLayout();
         SearchTools.SuspendLayout();
         StatusBar.SuspendLayout();
         SuspendLayout();
@@ -74,7 +80,7 @@ partial class NotesForm
         // Tools
         //
         Tools.GripStyle = ToolStripGripStyle.Hidden;
-        Tools.Items.AddRange(new ToolStripItem[] { NewButton, OpenButton, RenameButton, CloseTabButton, ToolsSeparator, FindButton, SearchButton, ThemeButton });
+        Tools.Items.AddRange(new ToolStripItem[] { NewButton, OpenButton, RenameButton, CloseTabButton, ToolsSeparator, FindButton, SearchButton, PreviewButton, ThemeButton });
         Tools.Location = new Point(0, 0);
         Tools.Name = "Tools";
         Tools.Size = new Size(900, 25);
@@ -132,6 +138,14 @@ partial class NotesForm
         SearchButton.ToolTipText = "Find in every note, as a list of the lines (Ctrl+Shift+F)";
         SearchButton.Click += SearchButton_Click;
         //
+        // PreviewButton
+        //
+        PreviewButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
+        PreviewButton.Name = "PreviewButton";
+        PreviewButton.Text = "&Preview";
+        PreviewButton.ToolTipText = "Show the note as a formatted page beside it (Ctrl+Shift+V)";
+        PreviewButton.Click += PreviewButton_Click;
+        //
         // ThemeButton
         //
         ThemeButton.Alignment = ToolStripItemAlignment.Right;
@@ -147,7 +161,6 @@ partial class NotesForm
         TabStrip.Name = "TabStrip";
         TabStrip.Size = new Size(900, 25);
         TabStrip.TabIndex = 1;
-        TabStrip.MouseDown += TabStrip_MouseDown;
         TabStrip.MouseMove += TabStrip_MouseMove;
         TabStrip.MouseUp += TabStrip_MouseUp;
         //
@@ -222,6 +235,37 @@ partial class NotesForm
         EditorPanel.Padding = new Padding(8, 6, 0, 0);
         EditorPanel.Size = new Size(900, 503);
         EditorPanel.TabIndex = 3;
+        //
+        // PreviewSplitter
+        //
+        PreviewSplitter.Dock = DockStyle.Right;
+        PreviewSplitter.Location = new Point(476, 75);
+        PreviewSplitter.Name = "PreviewSplitter";
+        PreviewSplitter.Size = new Size(4, 300);
+        PreviewSplitter.TabStop = false;
+        PreviewSplitter.Visible = false;
+        //
+        // PreviewPanel
+        //
+        PreviewPanel.BackColor = SystemColors.Window;
+        PreviewPanel.Controls.Add(PreviewBox);
+        PreviewPanel.Dock = DockStyle.Right;
+        PreviewPanel.Location = new Point(480, 75);
+        PreviewPanel.Name = "PreviewPanel";
+        PreviewPanel.Padding = new Padding(12, 8, 0, 0);
+        PreviewPanel.Size = new Size(420, 300);
+        PreviewPanel.TabIndex = 6;
+        PreviewPanel.Visible = false;
+        //
+        // PreviewBox
+        //
+        PreviewBox.Dock = DockStyle.Fill;
+        PreviewBox.Location = new Point(12, 8);
+        PreviewBox.Name = "PreviewBox";
+        PreviewBox.Size = new Size(408, 292);
+        PreviewBox.TabIndex = 0;
+        PreviewBox.Text = "";
+        PreviewBox.PageLinkClicked += PreviewBox_PageLinkClicked;
         //
         // SearchSplitter
         //
@@ -344,12 +388,19 @@ partial class NotesForm
         SearchTimer.Interval = 300;
         SearchTimer.Tick += SearchTimer_Tick;
         //
+        // PreviewTimer
+        //
+        PreviewTimer.Interval = 250;
+        PreviewTimer.Tick += PreviewTimer_Tick;
+        //
         // NotesForm
         //
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
         ClientSize = new Size(900, 600);
         Controls.Add(EditorPanel);
+        Controls.Add(PreviewSplitter);
+        Controls.Add(PreviewPanel);
         Controls.Add(SearchSplitter);
         Controls.Add(SearchPanel);
         Controls.Add(StatusBar);
@@ -368,6 +419,7 @@ partial class NotesForm
         FindBar.PerformLayout();
         SearchTools.ResumeLayout(false);
         SearchTools.PerformLayout();
+        PreviewPanel.ResumeLayout(false);
         SearchPanel.ResumeLayout(false);
         SearchPanel.PerformLayout();
         StatusBar.ResumeLayout(false);
@@ -397,6 +449,10 @@ partial class NotesForm
     private ToolStripLabel FindStatusLabel;
     private ToolStripButton FindCloseButton;
     private Panel EditorPanel;
+    private Splitter PreviewSplitter;
+    private Panel PreviewPanel;
+    private MarkdownPreviewControl PreviewBox;
+    private ToolStripButton PreviewButton;
     private Splitter SearchSplitter;
     private Panel SearchPanel;
     private ListView SearchList;
@@ -413,4 +469,5 @@ partial class NotesForm
     private ToolStripStatusLabel StatusLabel;
     private System.Windows.Forms.Timer AutosaveTimer;
     private System.Windows.Forms.Timer SearchTimer;
+    private System.Windows.Forms.Timer PreviewTimer;
 }

@@ -1,4 +1,5 @@
-﻿using CincoVertice.MyTools.Ui.Notes.Models;
+﻿using CincoVertice.MyTools.Ui.Help.Models;
+using CincoVertice.MyTools.Ui.Notes.Models;
 
 namespace CincoVertice.MyTools.Ui.Notes.Views;
 
@@ -54,6 +55,12 @@ public interface INotesView
 
     event EventHandler? ThemeToggled;
 
+    /// <summary>Raised to show the preview, or hide it.</summary>
+    event EventHandler? PreviewToggled;
+
+    /// <summary>Raised for a click on a link in the preview, with its target as written.</summary>
+    event EventHandler<string>? PreviewLinkClicked;
+
     bool IsDark { get; }
 
     /// <summary>Adds a tab at the end with this text, shown, its caret there.</summary>
@@ -108,4 +115,10 @@ public interface INotesView
     void OpenExternal(string target);
 
     void ShowTheme(bool isDark);
+
+    /// <summary>Shows the preview beside the note, or hides it.</summary>
+    void ShowPreview(bool isShown);
+
+    /// <summary>The note shown, as a formatted page, with the pictures it links to read.</summary>
+    void ShowPreviewDocument(MarkdownDocumentModel document);
 }

@@ -26,6 +26,8 @@ public sealed class DiskNoteFiles : INoteFiles
         return _writer.Write(path, text, encoding);
     }
 
+    public byte[] ReadBytes(string path) => File.ReadAllBytes(path);
+
     public void WriteBytes(string path, byte[] bytes)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);

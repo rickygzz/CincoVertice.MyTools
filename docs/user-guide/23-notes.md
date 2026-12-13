@@ -1,6 +1,6 @@
 # Notes
 
-A window to write notes in, as you would in Notepad++: write, close it, and next time it opens with your notes as you left them. Nothing to save: each note is saved a second after you stop typing. Notes are written in Markdown, which shows as you type: headings are larger, bold is bold, code is in a fixed-width font.
+A window to write notes in, as you would in Notepad++: write, close it, and next time it opens with your notes as you left them. Nothing to save: each note is saved a second after you stop typing. Notes are written in Markdown, which shows as you type: headings are larger, bold is bold, code is in a fixed-width font. The preview shows a note as a formatted page beside it.
 
 Open it with **Ctrl+Alt+N**, or from the tray menu, **Notes**. Asking again while it's open brings it to the front. Press **F1** in the window to open this page.
 
@@ -32,6 +32,10 @@ If a note can't be saved (its file is in use by another program, say), the statu
 | `---` | A line across |
 
 The marks themselves (`#`, `**`, `` ` ``) stay in the text, faint, so what you see is what's in the file.
+
+## Preview
+
+**Preview** (**Ctrl+Shift+V**) shows the note beside it as a formatted page: headings, lists with their boxes ticked or not, tables, code, and the pictures it links to. It follows your typing, a moment after you stop, and shows the tab you're on. Click a link in it to open it, as **Ctrl+click** does in the note. Drag the line between the two to make the preview wider or narrower. Press **Ctrl+Shift+V** again to hide it; the window remembers whether it's shown.
 
 ## Finding
 
@@ -68,6 +72,7 @@ Drag a tab along the tab bar to move it; the order is kept for next time.
 | Ctrl+Tab, Ctrl+Shift+Tab | Next or previous tab (also Ctrl+PageDown, Ctrl+PageUp) |
 | Ctrl+F, F3, Shift+F3 | Find in the note, the next match, the one before |
 | Ctrl+Shift+F | Search all notes |
+| Ctrl+Shift+V | Show or hide the preview |
 | Enter, Shift+Enter | In a list, the next item; a plain new line |
 | Ctrl+Enter | Tick or untick the task on the caret's line |
 | Ctrl+click | Open the link |

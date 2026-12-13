@@ -1,6 +1,7 @@
 ﻿using System.ComponentModel;
 using System.Diagnostics;
 using CincoVertice.Common.WinApi.Helpers;
+using CincoVertice.MyTools.Ui.Help.Models;
 using CincoVertice.MyTools.Ui.Notes.Models;
 using CincoVertice.MyTools.Ui.Notes.Views;
 using CincoVertice.MyTools.Ui.Win.Behaviors;
@@ -23,6 +24,11 @@ public partial class NotesForm : Form, INotesView
     // The tab being dragged along the tab bar, and where the press was; -1 while none is
     private int _draggedTab = -1;
     private Point _pressedAt;
+
+    // The page for the preview, shown once typing pauses; and whether the preview was given its width yet
+    private MarkdownDocumentModel? _pendingPreview;
+    private bool _isPreviewSized;
+    private bool _isPreviewShown;
 
     public NotesForm()
         : this(DarkMode.IsOn())
@@ -75,6 +81,10 @@ public partial class NotesForm : Form, INotesView
 
     public event EventHandler? ThemeToggled;
 
+    public event EventHandler? PreviewToggled;
+
+    public event EventHandler<string>? PreviewLinkClicked;
+
     public bool IsDark => _isDark;
 
     /// <summary>The tabs' titles, for tests.</summary>
@@ -94,6 +104,19 @@ public partial class NotesForm : Form, INotesView
     internal ListView SearchResults => SearchList;
 
     internal string SearchStatus => SearchStatusLabel.Text ?? string.Empty;
+
+    internal bool IsPreviewShown => _isPreviewShown;
+
+    /// <summary>The preview, its page laid out now rather than once typing pauses, for tests.</summary>
+    internal MarkdownPreviewControl Preview
+    {
+        get
+        {
+            ShowPendingPreview();
+
+            return PreviewBox;
+        }
+    }
 
     private NoteTextControl? Editor => _shown < _editors.Count ? _editors[_shown] : null;
 
@@ -132,6 +155,9 @@ public partial class NotesForm : Form, INotesView
         ChooseSelectedHit();
     }
 
+    /// <summary>Where a tab's button is on the screen, for tests that drag it with the mouse.</summary>
+    internal Rectangle TabOnScreen(int index) => TabStrip.RectangleToScreen(_tabButtons[index].Bounds);
+
     /// <summary>A tab dragged to another place, for tests.</summary>
     internal void DragTab(int from, int to) => MoveTab(from, to);
 
@@ -154,7 +180,10 @@ public partial class NotesForm : Form, INotesView
             ToolTipText = "Drag to move; middle-click or Ctrl+W to close; Ctrl+Tab for the next tab",
         };
         button.Click += TabButton_Click;
+        button.MouseDown += TabButton_MouseDown;
+        button.MouseMove += TabButton_MouseMove;
         button.MouseUp += TabButton_MouseUp;
+        button.MouseUp += TabStrip_MouseUp;
         TabStrip.Items.Add(button);
         _tabButtons.Add(button);
 
@@ -317,6 +346,53 @@ public partial class NotesForm : Form, INotesView
         }
     }
 
+
+    public void ShowPreview(bool isShown)
+    {
+        // Half the window, the first time; then the width the user dragged it to
+        if (isShown && !_isPreviewSized)
+        {
+            PreviewPanel.Width = EditorPanel.Width / 2;
+            _isPreviewSized = true;
+        }
+
+        _isPreviewShown = isShown;
+        PreviewPanel.Visible = isShown;
+        PreviewSplitter.Visible = isShown;
+        PreviewButton.Checked = isShown;
+
+        if (isShown)
+        {
+            ShowPendingPreview();
+        }
+    }
+
+    public void ShowPreviewDocument(MarkdownDocumentModel document)
+    {
+        bool isFirst = _pendingPreview is null && PreviewBox.TextLength == 0;
+        _pendingPreview = document;
+        PreviewTimer.Stop();
+
+        if (isFirst)
+        {
+            ShowPendingPreview();
+        }
+        else
+        {
+            PreviewTimer.Start();
+        }
+    }
+
+    private void ShowPendingPreview()
+    {
+        PreviewTimer.Stop();
+
+        if (_pendingPreview is MarkdownDocumentModel document && _isPreviewShown)
+        {
+            _pendingPreview = null;
+            PreviewBox.ShowDocument(document);
+        }
+    }
     public void ShowTheme(bool isDark)
     {
         _isDark = isDark;
@@ -326,6 +402,7 @@ public partial class NotesForm : Form, INotesView
         {
             editor.IsDark = isDark;
         }
+
 
         if (IsHandleCreated)
         {
@@ -376,6 +453,9 @@ public partial class NotesForm : Form, INotesView
                 return true;
             case Keys.Control | Keys.F:
                 OpenFind();
+                return true;
+            case Keys.Control | Keys.Shift | Keys.V:
+                PreviewToggled?.Invoke(this, EventArgs.Empty);
                 return true;
             case Keys.Control | Keys.Shift | Keys.F:
                 OpenSearch();
@@ -534,6 +614,9 @@ public partial class NotesForm : Form, INotesView
         SearchList.BackColor = box;
         SearchList.ForeColor = text;
         SearchSplitter.BackColor = back;
+        PreviewSplitter.BackColor = back;
+        PreviewBox.IsDark = _isDark;
+        PreviewPanel.BackColor = PreviewBox.BackColor;
         ThemeButton.Text = _isDark ? "&Light" : "&Dark";
         ThemeButton.ToolTipText = _isDark ? "Show the notes in light colors" : "Show the notes in dark colors";
     }
@@ -542,6 +625,7 @@ public partial class NotesForm : Form, INotesView
     {
         DarkMode.UseDarkTitleBar(Handle, _isDark);
         DarkMode.UseDarkListView(SearchList.Handle, _isDark);
+        DarkMode.UseDarkScrollBars(PreviewBox.Handle, _isDark);
 
         foreach (NoteTextControl editor in _editors)
         {
@@ -589,24 +673,43 @@ public partial class NotesForm : Form, INotesView
         }
     }
 
-    private void TabStrip_MouseDown(object? sender, MouseEventArgs e)
+    // A ToolStrip raises its own mouse events only away from its items: a press on a tab is the button's, and moves
+    // are the button's under the mouse. Both are followed, in the strip's own coordinates, from the pointer.
+    private void TabButton_MouseDown(object? sender, MouseEventArgs e)
     {
-        _draggedTab = e.Button == MouseButtons.Left && TabStrip.GetItemAt(e.Location) is ToolStripButton button
-            ? _tabButtons.IndexOf(button)
-            : -1;
-        _pressedAt = e.Location;
+        _draggedTab = e.Button == MouseButtons.Left && sender is ToolStripButton button ? _tabButtons.IndexOf(button) : -1;
+        _pressedAt = TabStrip.PointToClient(Cursor.Position);
     }
 
+    private void TabButton_MouseMove(object? sender, MouseEventArgs e) => DragTabToPointer();
+
+    private void TabStrip_MouseMove(object? sender, MouseEventArgs e) => DragTabToPointer();
+
+    private void TabStrip_MouseUp(object? sender, MouseEventArgs e) => _draggedTab = -1;
+
     // Dragged over another tab, the tab takes its place at once, as in a browser
-    private void TabStrip_MouseMove(object? sender, MouseEventArgs e)
+    private void DragTabToPointer()
     {
-        if (_draggedTab < 0 || e.Button != MouseButtons.Left
-            || Math.Abs(e.X - _pressedAt.X) < SystemInformation.DragSize.Width)
+        if (_draggedTab < 0)
         {
             return;
         }
 
-        if (TabStrip.GetItemAt(e.X, _pressedAt.Y) is ToolStripButton over
+        if (MouseButtons != MouseButtons.Left)
+        {
+            _draggedTab = -1;
+
+            return;
+        }
+
+        Point pointer = TabStrip.PointToClient(Cursor.Position);
+
+        if (Math.Abs(pointer.X - _pressedAt.X) < SystemInformation.DragSize.Width)
+        {
+            return;
+        }
+
+        if (TabStrip.GetItemAt(pointer.X, _pressedAt.Y) is ToolStripButton over
             && _tabButtons.IndexOf(over) is int target and >= 0
             && target != _draggedTab)
         {
@@ -614,8 +717,6 @@ public partial class NotesForm : Form, INotesView
             _draggedTab = target;
         }
     }
-
-    private void TabStrip_MouseUp(object? sender, MouseEventArgs e) => _draggedTab = -1;
 
     private void NewButton_Click(object? sender, EventArgs e) => NewRequested?.Invoke(this, EventArgs.Empty);
 
@@ -630,6 +731,12 @@ public partial class NotesForm : Form, INotesView
     private void SearchButton_Click(object? sender, EventArgs e) => OpenSearch();
 
     private void ThemeButton_Click(object? sender, EventArgs e) => ThemeToggled?.Invoke(this, EventArgs.Empty);
+
+    private void PreviewButton_Click(object? sender, EventArgs e) => PreviewToggled?.Invoke(this, EventArgs.Empty);
+
+    private void PreviewTimer_Tick(object? sender, EventArgs e) => ShowPendingPreview();
+
+    private void PreviewBox_PageLinkClicked(object? sender, string target) => PreviewLinkClicked?.Invoke(this, target);
 
     private void FindBox_TextChanged(object? sender, EventArgs e)
     {
@@ -716,6 +823,7 @@ public partial class NotesForm : Form, INotesView
         {
             AutosaveTimer.Stop();
             SearchTimer.Stop();
+            PreviewTimer.Stop();
         }
     }
 }

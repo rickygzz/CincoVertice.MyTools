@@ -62,6 +62,9 @@
     <Compile Update="Keyboard\KeyboardForm.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Update="Notes\MarkdownPreviewControl.cs">
+      <SubType>Component</SubType>
+    </Compile>
     <Compile Update="Notes\NotesForm.cs">
       <SubType>Form</SubType>
     </Compile>

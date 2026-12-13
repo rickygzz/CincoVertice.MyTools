@@ -292,6 +292,42 @@ public sealed class NotesFormTests : IDisposable
         Assert.Equal(editor.ForeColor.ToArgb(), editor.SelectionColor.ToArgb());
     }
 
+    [Fact]
+    public void CtrlShiftV_ShowsTheNoteAsAPage_FollowingTyping()
+    {
+        // Arrange
+        using NotesForm form = Open();
+        NoteTextControl editor = form.EditorOf(0);
+        Type(editor, "# Trip\n\n- [ ] **tent**\n\nSee [the map](https://example.com/map).");
+
+        // Act
+        Assert.True(form.PressKey(Keys.Control | Keys.Shift | Keys.V));
+
+        // Assert: the marks are gone, the link is a link
+        Assert.True(form.IsPreviewShown);
+        MarkdownPreviewControl preview = form.Preview;
+        Assert.Contains("Trip", preview.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("**", preview.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("#", preview.Text, StringComparison.Ordinal);
+        (int start, int length, string target) = Assert.Single(preview.Links);
+        Assert.Equal("the map", preview.Text.Substring(start, length));
+        Assert.Equal("https://example.com/map", target);
+
+        // Act: typed on
+        Type(editor, "\n\nmore");
+
+        // Assert
+        Assert.Contains("more", form.Preview.Text, StringComparison.Ordinal);
+
+        // Act: hidden, kept so
+        form.PressKey(Keys.Control | Keys.Shift | Keys.V);
+        form.Close();
+
+        // Assert
+        Assert.False(form.IsPreviewShown);
+        Assert.False(_settings.Saved!.IsPreviewShown);
+    }
+
     private sealed class MemorySettings : INotesSettingsStore
     {
         public NotesSettingsModel? Saved { get; private set; }

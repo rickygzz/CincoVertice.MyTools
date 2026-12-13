@@ -1,4 +1,5 @@
-﻿using CincoVertice.MyTools.Ui.Notes.Models;
+﻿using CincoVertice.MyTools.Ui.Help.Models;
+using CincoVertice.MyTools.Ui.Notes.Models;
 using CincoVertice.MyTools.Ui.Notes.Views;
 
 namespace CincoVertice.MyTools.Ui.Tests.Notes;
@@ -41,6 +42,16 @@ internal sealed class FakeNotesView : INotesView
     public event EventHandler<NoteTabMoveModel>? TabMoved;
 
     public event EventHandler? ThemeToggled;
+
+    public event EventHandler? PreviewToggled;
+
+    public event EventHandler<string>? PreviewLinkClicked;
+
+    public bool IsPreviewShown { get; private set; }
+
+    public MarkdownDocumentModel? Preview { get; private set; }
+
+    public int PreviewsShown { get; private set; }
 
     public bool IsDark { get; private set; }
 
@@ -230,4 +241,16 @@ internal sealed class FakeNotesView : INotesView
     public void OpenExternal(string target) => OpenedExternally.Add(target);
 
     public void ShowTheme(bool isDark) => IsDark = isDark;
+
+    public void TogglePreview() => PreviewToggled?.Invoke(this, EventArgs.Empty);
+
+    public void ClickPreviewLink(string target) => PreviewLinkClicked?.Invoke(this, target);
+
+    public void ShowPreview(bool isShown) => IsPreviewShown = isShown;
+
+    public void ShowPreviewDocument(MarkdownDocumentModel document)
+    {
+        Preview = document;
+        PreviewsShown++;
+    }
 }

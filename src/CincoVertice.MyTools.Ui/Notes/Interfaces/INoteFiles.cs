@@ -16,6 +16,11 @@ public interface INoteFiles
     /// <exception cref="UnauthorizedAccessException">When the user may not write it.</exception>
     DateTime Write(string path, string text, Encoding encoding);
 
+    /// <summary>A file's bytes, as a picture the preview shows.</summary>
+    /// <exception cref="IOException">When it can't be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">When the user may not read it.</exception>
+    byte[] ReadBytes(string path);
+
     /// <summary>Writes a new file of these bytes, its folder made first: a picture pasted.</summary>
     /// <exception cref="IOException">When it can't be written.</exception>
     /// <exception cref="UnauthorizedAccessException">When the user may not write it.</exception>
