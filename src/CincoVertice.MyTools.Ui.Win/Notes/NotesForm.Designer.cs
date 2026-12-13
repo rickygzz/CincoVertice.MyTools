@@ -43,7 +43,6 @@ partial class NotesForm
         PreviewItem = new ToolStripMenuItem();
         PreviewOnlyItem = new ToolStripMenuItem();
         DarkItem = new ToolStripMenuItem();
-        PreviewButton = new ToolStripButton();
         ThemeButton = new ToolStripButton();
         TabStrip = new ToolStrip();
         FindBar = new ToolStrip();
@@ -88,7 +87,7 @@ partial class NotesForm
         // Tools
         //
         Tools.GripStyle = ToolStripGripStyle.Hidden;
-        Tools.Items.AddRange(new ToolStripItem[] { NewButton, OpenButton, RenameButton, CloseTabButton, ToolsSeparator, FindButton, SearchButton, ViewMenu, PreviewButton, ThemeButton });
+        Tools.Items.AddRange(new ToolStripItem[] { NewButton, OpenButton, RenameButton, CloseTabButton, ToolsSeparator, FindButton, SearchButton, ViewMenu, ThemeButton });
         Tools.Location = new Point(0, 0);
         Tools.Name = "Tools";
         Tools.Size = new Size(900, 25);
@@ -173,9 +172,9 @@ partial class NotesForm
         // PreviewItem
         //
         PreviewItem.Name = "PreviewItem";
-        PreviewItem.ShortcutKeyDisplayString = "Ctrl+Shift+V";
+        PreviewItem.ShortcutKeyDisplayString = "Ctrl+P";
         PreviewItem.Text = "&Preview";
-        PreviewItem.Click += PreviewButton_Click;
+        PreviewItem.Click += PreviewItem_Click;
         //
         // PreviewOnlyItem
         //
@@ -189,14 +188,6 @@ partial class NotesForm
         DarkItem.Name = "DarkItem";
         DarkItem.Text = "&Dark colors";
         DarkItem.Click += ThemeButton_Click;
-        //
-        // PreviewButton
-        //
-        PreviewButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
-        PreviewButton.Name = "PreviewButton";
-        PreviewButton.Text = "&Preview";
-        PreviewButton.ToolTipText = "Show the note as a formatted page beside it (Ctrl+Shift+V)";
-        PreviewButton.Click += PreviewButton_Click;
         //
         // ThemeButton
         //
@@ -521,7 +512,6 @@ partial class NotesForm
     private Splitter PreviewSplitter;
     private Panel PreviewPanel;
     private MarkdownPreviewControl PreviewBox;
-    private ToolStripButton PreviewButton;
     private Splitter SearchSplitter;
     private Panel SearchPanel;
     private ListView SearchList;

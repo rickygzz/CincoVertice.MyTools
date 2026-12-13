@@ -301,7 +301,7 @@ public sealed class NotesFormTests : IDisposable
         Type(editor, "# Trip\n\n- [ ] **tent**\n\nSee [the map](https://example.com/map).");
 
         // Act
-        Assert.True(form.PressKey(Keys.Control | Keys.Shift | Keys.V));
+        Assert.True(form.PressKey(Keys.Control | Keys.P));
 
         // Assert: the marks are gone, the link is a link
         Assert.True(form.IsPreviewShown);
@@ -320,7 +320,7 @@ public sealed class NotesFormTests : IDisposable
         Assert.Contains("more", form.Preview.Text, StringComparison.Ordinal);
 
         // Act: hidden, kept so
-        form.PressKey(Keys.Control | Keys.Shift | Keys.V);
+        form.PressKey(Keys.Control | Keys.P);
         form.Close();
 
         // Assert
@@ -334,7 +334,7 @@ public sealed class NotesFormTests : IDisposable
         // Arrange
         using NotesForm form = Open();
         Type(form.EditorOf(0), "# Trip\n\ncamping tent");
-        form.PressKey(Keys.Control | Keys.Shift | Keys.V);
+        form.PressKey(Keys.Control | Keys.P);
         Control panel = form.Preview.Parent!;
         int width = panel.Width;
 

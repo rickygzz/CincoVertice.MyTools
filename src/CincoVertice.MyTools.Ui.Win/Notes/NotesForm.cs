@@ -414,7 +414,6 @@ public partial class NotesForm : Form, INotesView
         _isPreviewShown = isShown;
         PreviewPanel.Visible = isShown;
         PreviewSplitter.Visible = isShown && !_isPreviewOnly;
-        PreviewButton.Checked = isShown;
         PreviewItem.Checked = isShown;
 
         if (isShown)
@@ -547,7 +546,7 @@ public partial class NotesForm : Form, INotesView
             case Keys.Control | Keys.Shift | Keys.P:
                 PreviewOnlyToggled?.Invoke(this, EventArgs.Empty);
                 return true;
-            case Keys.Control | Keys.Shift | Keys.V:
+            case Keys.Control | Keys.P:
                 PreviewToggled?.Invoke(this, EventArgs.Empty);
                 return true;
             case Keys.Control | Keys.Shift | Keys.F:
@@ -858,7 +857,7 @@ public partial class NotesForm : Form, INotesView
 
     private void ThemeButton_Click(object? sender, EventArgs e) => ThemeToggled?.Invoke(this, EventArgs.Empty);
 
-    private void PreviewButton_Click(object? sender, EventArgs e) => PreviewToggled?.Invoke(this, EventArgs.Empty);
+    private void PreviewItem_Click(object? sender, EventArgs e) => PreviewToggled?.Invoke(this, EventArgs.Empty);
 
     private void PreviewOnlyItem_Click(object? sender, EventArgs e) => PreviewOnlyToggled?.Invoke(this, EventArgs.Empty);
 

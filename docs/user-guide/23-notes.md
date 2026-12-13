@@ -35,7 +35,7 @@ The marks themselves (`#`, `**`, `` ` ``) stay in the text, faint, so what you s
 
 ## Preview
 
-**Preview** (**Ctrl+Shift+V**) shows the note beside it as a formatted page: headings, lists with their boxes ticked or not, tables, code, and the pictures it links to. It follows your typing, a moment after you stop, and shows the tab you're on. Click a link in it to open it, as **Ctrl+click** does in the note. Drag the line between the two to make the preview wider or narrower. Press **Ctrl+Shift+V** again to hide it; the window remembers whether it's shown. To read a note without the Markdown beside it, choose **View > Preview only** (**Ctrl+Shift+P**): the preview takes the whole window. Press it again to bring the note back; a new note, **Ctrl+F**, or a line chosen in the search also brings it back.
+**View > Preview** (**Ctrl+P**) shows the note beside it as a formatted page: headings, lists with their boxes ticked or not, tables, code, and the pictures it links to. It follows your typing, a moment after you stop, and shows the tab you're on. Click a link in it to open it, as **Ctrl+click** does in the note. Drag the line between the two to make the preview wider or narrower. Press **Ctrl+P** again to hide it; the window remembers whether it's shown. To read a note without the Markdown beside it, choose **View > Preview only** (**Ctrl+Shift+P**): the preview takes the whole window. Press it again to bring the note back; a new note, **Ctrl+F**, or a line chosen in the search also brings it back.
 
 ## Finding
 
@@ -74,7 +74,7 @@ Line numbers run down the left of the note. A long line that wraps keeps one num
 | Ctrl+Tab, Ctrl+Shift+Tab | Next or previous tab (also Ctrl+PageDown, Ctrl+PageUp) |
 | Ctrl+F, F3, Shift+F3 | Find in the note, the next match, the one before |
 | Ctrl+Shift+F | Search all notes |
-| Ctrl+Shift+V | Show or hide the preview |
+| Ctrl+P | Show or hide the preview |
 | Ctrl+Shift+P | The preview alone, in the whole window, or the note again |
 | Alt+Z | Word wrap on or off |
 | Enter, Shift+Enter | In a list, the next item; a plain new line |
