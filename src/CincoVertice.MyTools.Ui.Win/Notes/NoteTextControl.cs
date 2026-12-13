@@ -2,6 +2,7 @@
 using CincoVertice.Common.WinApi.Libs;
 using CincoVertice.Common.WinApi.Libs.Structs;
 using CincoVertice.MyTools.Ui.Notes.Models;
+using CincoVertice.MyTools.Ui.Notes.Services;
 
 namespace CincoVertice.MyTools.Ui.Win.Notes;
 
@@ -18,18 +19,37 @@ public class NoteTextControl : RichTextBox
     private const uint EM_GETSCROLLPOS = 0x04DD;
     private const uint EM_SETSCROLLPOS = 0x04DE;
 
-    private static readonly Color HeadingColor = Color.FromArgb(31, 56, 100);
-    private static readonly Color CodeColor = Color.FromArgb(160, 30, 30);
-    private static readonly Color CodeBack = Color.FromArgb(240, 240, 240);
-    private static readonly Color LinkColor = Color.FromArgb(0, 102, 204);
-    private static readonly Color QuoteColor = Color.FromArgb(100, 100, 100);
-    private static readonly Color MarkupColor = Color.FromArgb(170, 170, 170);
+    private static readonly Palette Light = new(
+        Back: SystemColors.Window,
+        Text: SystemColors.WindowText,
+        Heading: Color.FromArgb(31, 56, 100),
+        Code: Color.FromArgb(160, 30, 30),
+        CodeBack: Color.FromArgb(240, 240, 240),
+        Link: Color.FromArgb(0, 102, 204),
+        Quote: Color.FromArgb(100, 100, 100),
+        Markup: Color.FromArgb(170, 170, 170),
+        Match: Color.FromArgb(255, 238, 128),
+        CurrentMatch: Color.FromArgb(255, 165, 60));
+
+    private static readonly Palette Dark = new(
+        Back: Color.FromArgb(30, 30, 30),
+        Text: Color.FromArgb(220, 220, 220),
+        Heading: Color.FromArgb(110, 170, 230),
+        Code: Color.FromArgb(214, 157, 133),
+        CodeBack: Color.FromArgb(45, 45, 45),
+        Link: Color.FromArgb(90, 160, 230),
+        Quote: Color.FromArgb(160, 160, 160),
+        Markup: Color.FromArgb(105, 105, 105),
+        Match: Color.FromArgb(90, 80, 30),
+        CurrentMatch: Color.FromArgb(160, 105, 20));
 
     private readonly CodeUndoHistory _history = new();
     private readonly Dictionary<NoteSpanKind, Font> _fonts = [];
 
     private IReadOnlyList<NoteSpanModel> _styled = [];
+    private IReadOnlyList<NoteRangeModel> _matches = [];
     private int _styledLength;
+    private Palette _palette = Light;
 
     // While styles are applied, which selects text; while a text is put here, not typed; and while undo puts one back
     private bool _isStyling;
@@ -50,8 +70,125 @@ public class NoteTextControl : RichTextBox
     /// <summary>Raised at each change the user makes, undo included; not for <see cref="SetNote" /> nor styles.</summary>
     public event EventHandler? NoteChanged;
 
+    /// <summary>Raised for a Ctrl+click, with the character clicked, to open the link there if there's one.</summary>
+    public event EventHandler<int>? LinkCtrlClicked;
+
+    /// <summary>Raised when what's pasted is a picture, as a PNG file's bytes.</summary>
+    public event EventHandler<byte[]>? ImagePasted;
+
     /// <summary>The styles given last, for tests.</summary>
     internal IReadOnlyList<NoteSpanModel> Styles => _styled;
+
+    /// <summary>The matches marked, for tests.</summary>
+    internal IReadOnlyList<NoteRangeModel> Matches => _matches;
+
+    /// <summary>Dark colors, or light; every style again in them.</summary>
+    [System.ComponentModel.Browsable(false)]
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public bool IsDark
+    {
+        get => ReferenceEquals(_palette, Dark);
+        set
+        {
+            _palette = value ? Dark : Light;
+            BackColor = _palette.Back;
+            ForeColor = _palette.Text;
+            StyleAgain();
+        }
+    }
+
+    /// <summary>
+    ///     Marks where these are, the current one brighter and selected, scrolled to (none for -1); and no longer the
+    ///     matches marked before.
+    /// </summary>
+    public void SetMatches(IReadOnlyList<NoteRangeModel> matches, int current)
+    {
+        int selectionStart = SelectionStart;
+        int selectionLength = SelectionLength;
+        var scroll = default(POINT);
+
+        _ = User32.SendMessage(Handle, EM_GETSCROLLPOS, 0, ref scroll);
+        bool isDrawn = StopDrawing();
+        _isStyling = true;
+
+        try
+        {
+            foreach (NoteRangeModel old in _matches)
+            {
+                Unmark(old);
+            }
+
+            for (int i = 0; i < matches.Count; i++)
+            {
+                if (SelectWithin(matches[i]))
+                {
+                    SelectionBackColor = i == current ? _palette.CurrentMatch : _palette.Match;
+                }
+            }
+
+            _matches = matches;
+
+            if (current >= 0 && current < matches.Count)
+            {
+                Select(matches[current].Start, matches[current].Length);
+            }
+            else
+            {
+                Select(selectionStart, selectionLength);
+                _ = User32.SendMessage(Handle, EM_SETSCROLLPOS, 0, ref scroll);
+            }
+        }
+        finally
+        {
+            _isStyling = false;
+            DrawAgain(isDrawn);
+            Invalidate();
+        }
+
+        if (current >= 0 && current < matches.Count)
+        {
+            ScrollToCaret();
+        }
+    }
+
+    /// <summary>Makes a change to the text as typing would: a step of undo, and <see cref="NoteChanged" />.</summary>
+    public void ApplyChange(NoteTextChangeModel change)
+    {
+        int start = Math.Clamp(change.Start, 0, TextLength);
+
+        Select(start, Math.Clamp(change.Length, 0, TextLength - start));
+        SelectedText = change.Text;
+        Select(Math.Clamp(change.Caret, 0, TextLength), 0);
+    }
+
+    /// <summary>Enter: the next item of a list, or the list ended; false for a plain new line.</summary>
+    public bool ContinueList()
+    {
+        if (SelectionLength > 0 || NoteLists.Enter(Text, SelectionStart) is not NoteTextChangeModel change)
+        {
+            return false;
+        }
+
+        ApplyChange(change);
+
+        return true;
+    }
+
+    /// <summary>Ticks or unticks the task on the caret's line, as Ctrl+Enter does.</summary>
+    public bool ToggleTask()
+    {
+        if (NoteTasks.Toggle(Text, SelectionStart, SelectionStart, onBox: false) is not NoteTextChangeModel change)
+        {
+            return false;
+        }
+
+        int selectionLength = SelectionLength;
+
+        ApplyChange(change);
+        SelectionLength = selectionLength;
+
+        return true;
+    }
 
     /// <summary>Shows a note's text, its caret there; its undo starts here.</summary>
     public void SetNote(string text, int caret)
@@ -124,9 +261,23 @@ public class NoteTextControl : RichTextBox
 
     public void PasteText()
     {
-        if (!ReadOnly && Clipboard.ContainsText())
+        if (ReadOnly)
+        {
+            return;
+        }
+
+        if (Clipboard.ContainsText())
         {
             SelectedText = Clipboard.GetText().Replace("\r\n", "\n").Replace('\r', '\n');
+        }
+        else if (Clipboard.ContainsImage() && Clipboard.GetImage() is Image image)
+        {
+            using (image)
+            {
+                using var png = new MemoryStream();
+                image.Save(png, System.Drawing.Imaging.ImageFormat.Png);
+                ImagePasted?.Invoke(this, png.ToArray());
+            }
         }
     }
 
@@ -166,6 +317,18 @@ public class NoteTextControl : RichTextBox
                 WrapSelection("*");
                 return true;
 
+            case Keys.Enter:
+                return ContinueList();
+
+            // A plain new line: RichEdit's own may be a soft break, which the file would keep as another character
+            case Keys.Shift | Keys.Enter:
+                SelectedText = "\n";
+                return true;
+
+            case Keys.Control | Keys.Enter:
+                ToggleTask();
+                return true;
+
             // RichTextBox's own shortcuts to align the text, and for line spacing: markdown has its own
             case Keys.Control | Keys.L:
             case Keys.Control | Keys.R:
@@ -199,13 +362,104 @@ public class NoteTextControl : RichTextBox
 
         // RichTextBox sets the new font over all its text, as when WinForms rescales it on another monitor: all the
         // styles again, at the new size
-        if (IsHandleCreated)
-        {
-            IReadOnlyList<NoteSpanModel> spans = _styled;
+        StyleAgain();
+    }
 
-            _styled = [];
-            SetStyles(spans);
+    protected override void OnMouseUp(MouseEventArgs mevent)
+    {
+        base.OnMouseUp(mevent);
+
+        if (mevent.Button != MouseButtons.Left || TextLength == 0)
+        {
+            return;
         }
+
+        int index = GetCharIndexFromPosition(mevent.Location);
+
+        if (ModifierKeys == Keys.Control)
+        {
+            LinkCtrlClicked?.Invoke(this, index);
+        }
+        else if (ModifierKeys == Keys.None && SelectionLength == 0
+            && NoteTasks.Toggle(Text, index, SelectionStart, onBox: true) is NoteTextChangeModel change
+            && IsOnBox(change.Start - 1, mevent.X))
+        {
+            ApplyChange(change);
+        }
+    }
+
+    // Whether a click at this x is on the task's box, [ ], not only nearest to it, as past the end of its line
+    private bool IsOnBox(int box, int x)
+    {
+        int left = GetPositionFromCharIndex(box).X;
+        int right = box + 3 < TextLength
+            ? GetPositionFromCharIndex(box + 3).X
+            : left + (3 * TextRenderer.MeasureText("x", Font).Width);
+
+        return x >= left && x < Math.Max(right, left + 1);
+    }
+
+    /// <summary>All the styles given last, and the matches, on all the text, not only where they changed.</summary>
+    private void StyleAgain()
+    {
+        if (!IsHandleCreated)
+        {
+            return;
+        }
+
+        IReadOnlyList<NoteSpanModel> spans = _styled;
+        IReadOnlyList<NoteRangeModel> matches = _matches;
+
+        _styled = [];
+        _matches = [];
+        SetStyles(spans);
+
+        if (matches.Count > 0)
+        {
+            int selectionStart = SelectionStart;
+            int selectionLength = SelectionLength;
+
+            SetMatches(matches, -1);
+            Select(selectionStart, selectionLength);
+        }
+    }
+
+    // A match's background back to what its styles give: the code's, or none
+    private void Unmark(NoteRangeModel match)
+    {
+        if (!SelectWithin(match))
+        {
+            return;
+        }
+
+        SelectionBackColor = BackColor;
+
+        foreach (NoteSpanModel span in _styled.Where(span => span.Kind == NoteSpanKind.Code
+            && span.Start < match.Start + match.Length && match.Start < span.Start + span.Length))
+        {
+            int start = Math.Max(span.Start, match.Start);
+
+            if (SelectWithin(new NoteRangeModel(start, Math.Min(span.Start + span.Length, match.Start + match.Length) - start)))
+            {
+                SelectionBackColor = _palette.CodeBack;
+            }
+        }
+    }
+
+    // Selects the part of the range inside the text; false when none is
+    private bool SelectWithin(NoteRangeModel range)
+    {
+        int start = Math.Clamp(range.Start, 0, TextLength);
+        int length = Math.Clamp(range.Length, 0, TextLength - start);
+
+        if (length == 0)
+        {
+            return false;
+        }
+
+        Select(start, length);
+
+        return true;
     }
 
     protected override void OnTextChanged(EventArgs e)
@@ -276,7 +530,7 @@ public class NoteTextControl : RichTextBox
             Select(spanStart, Math.Clamp(spans[i].Length, 0, TextLength - spanStart));
             SelectionFont = FontOf(spans[i].Kind);
             SelectionColor = ColorOf(spans[i].Kind);
-            SelectionBackColor = spans[i].Kind == NoteSpanKind.Code ? CodeBack : BackColor;
+            SelectionBackColor = spans[i].Kind == NoteSpanKind.Code ? _palette.CodeBack : BackColor;
         }
     }
 
@@ -316,11 +570,11 @@ public class NoteTextControl : RichTextBox
 
     private Color ColorOf(NoteSpanKind kind) => kind switch
     {
-        NoteSpanKind.Heading1 or NoteSpanKind.Heading2 or NoteSpanKind.Heading3 => HeadingColor,
-        NoteSpanKind.Code => CodeColor,
-        NoteSpanKind.Link or NoteSpanKind.ListMarker => LinkColor,
-        NoteSpanKind.Quote => QuoteColor,
-        NoteSpanKind.Markup => MarkupColor,
+        NoteSpanKind.Heading1 or NoteSpanKind.Heading2 or NoteSpanKind.Heading3 => _palette.Heading,
+        NoteSpanKind.Code => _palette.Code,
+        NoteSpanKind.Link or NoteSpanKind.ListMarker => _palette.Link,
+        NoteSpanKind.Quote => _palette.Quote,
+        NoteSpanKind.Markup => _palette.Markup,
         _ => ForeColor,
     };
 
@@ -392,4 +646,16 @@ public class NoteTextControl : RichTextBox
         Select(prefix + replacement.Length, 0);
         ScrollToCaret();
     }
+
+    private sealed record Palette(
+        Color Back,
+        Color Text,
+        Color Heading,
+        Color Code,
+        Color CodeBack,
+        Color Link,
+        Color Quote,
+        Color Markup,
+        Color Match,
+        Color CurrentMatch);
 }

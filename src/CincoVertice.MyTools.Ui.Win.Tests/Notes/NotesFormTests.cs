@@ -25,7 +25,7 @@ public sealed class NotesFormTests : IDisposable
 
     private NotesForm Open()
     {
-        var form = new NotesForm
+        var form = new NotesForm(isDark: false)
         {
             ShowInTaskbar = false,
             StartPosition = FormStartPosition.Manual,
@@ -169,6 +169,127 @@ public sealed class NotesFormTests : IDisposable
         Assert.Equal(["Note 1"], form.TabTitles);
         Assert.Equal("# kept", form.EditorOf(0).Text);
         Assert.True(FontAt(form.EditorOf(0), 3).Bold);
+    }
+
+    [Fact]
+    public void Enter_InAList_StartsTheNextItem_AndCtrlEnter_TicksTheTask()
+    {
+        // Arrange
+        using NotesForm form = Open();
+        NoteTextControl editor = form.EditorOf(0);
+        Type(editor, "- [ ] tent");
+
+        // Act
+        Assert.True(editor.ContinueList());
+        Type(editor, "stove");
+        editor.Select(2, 0);
+        editor.ToggleTask();
+
+        // Assert
+        Assert.Equal("- [x] tent\n- [ ] stove", editor.Text);
+        Assert.Equal(2, editor.SelectionStart);
+    }
+
+    [Fact]
+    public void CtrlF_MarksTheMatches_AndSelectsTheFirst()
+    {
+        // Arrange
+        using NotesForm form = Open();
+        NoteTextControl editor = form.EditorOf(0);
+        Type(editor, "tent, stove, tent");
+        editor.Select(0, 0);
+
+        // Act
+        Assert.True(form.PressKey(Keys.Control | Keys.F));
+        form.TypeFind("tent");
+
+        // Assert
+        Assert.True(form.IsFindShown);
+        Assert.Equal(2, editor.Matches.Count);
+        Assert.Equal("1 of 2", form.FindStatus);
+        Assert.Equal((0, 4), (editor.SelectionStart, editor.SelectionLength));
+
+        // Act: F3, then Esc
+        form.PressKey(Keys.F3);
+        Assert.Equal("2 of 2", form.FindStatus);
+        Assert.Equal((13, 4), (editor.SelectionStart, editor.SelectionLength));
+        editor.Select(1, 1);
+        Assert.NotEqual(editor.BackColor.ToArgb(), editor.SelectionBackColor.ToArgb());
+        form.PressKey(Keys.Escape);
+
+        // Assert: the marks are gone
+        Assert.False(form.IsFindShown);
+        Assert.Empty(editor.Matches);
+        editor.Select(1, 1);
+        Assert.Equal(editor.BackColor.ToArgb(), editor.SelectionBackColor.ToArgb());
+    }
+
+    [Fact]
+    public void SearchAllNotes_ListsTheLines_AndAClickOpensTheNoteThere()
+    {
+        // Arrange: a note not open
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(Path.Combine(_folder, "Trip.md"), "# Trip\r\npack the tent");
+        _settings.Save(new NotesSettingsModel([], 0));
+        using NotesForm form = Open();
+
+        // Act
+        Assert.True(form.PressKey(Keys.Control | Keys.Shift | Keys.F));
+        form.TypeSearch("tent");
+
+        // Assert
+        Assert.True(form.IsSearchShown);
+        Assert.Equal("1 match in 1 note", form.SearchStatus);
+        Assert.Equal("pack the tent", form.SearchResults.Items[0].SubItems[2].Text);
+
+        // Act
+        form.ChooseSearchHit(0);
+
+        // Assert
+        Assert.Equal("Trip", form.TabTitles[form.ShownTab]);
+        NoteTextControl editor = form.EditorOf(form.ShownTab);
+        Assert.Equal("tent", editor.SelectedText);
+    }
+
+    [Fact]
+    public void DraggingATab_MovesIt_AndTheOrderIsKept()
+    {
+        // Arrange
+        using NotesForm form = Open();
+        Type(form.EditorOf(0), "one");
+        form.PressKey(Keys.Control | Keys.N);
+        Type(form.EditorOf(1), "two");
+
+        // Act
+        form.DragTab(1, 0);
+        form.Close();
+
+        // Assert
+        Assert.Equal(["Note 2", "Note 1"], form.TabTitles);
+        NotesSettingsModel saved = Assert.IsType<NotesSettingsModel>(_settings.Saved);
+        Assert.Equal(
+            [Path.Combine(_folder, "Note 2.md"), Path.Combine(_folder, "Note 1.md")],
+            saved.Tabs.Select(tab => tab.Path));
+        Assert.Equal(0, saved.Shown);
+    }
+
+    [Fact]
+    public void Dark_ColorsTheNote_KeepingItsStyles()
+    {
+        // Arrange
+        using NotesForm form = Open();
+        NoteTextControl editor = form.EditorOf(0);
+        Type(editor, "# Title\nplain");
+
+        // Act
+        form.ShowTheme(isDark: true);
+
+        // Assert
+        Assert.True(editor.IsDark);
+        Assert.True(editor.BackColor.GetBrightness() < 0.2f);
+        Assert.True(FontAt(editor, 3).Bold);
+        editor.Select(9, 1);
+        Assert.Equal(editor.ForeColor.ToArgb(), editor.SelectionColor.ToArgb());
     }
 
     private sealed class MemorySettings : INotesSettingsStore

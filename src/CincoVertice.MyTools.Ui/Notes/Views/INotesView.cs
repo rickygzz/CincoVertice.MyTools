@@ -31,6 +31,31 @@ public interface INotesView
     /// <summary>Raised however the window closes, the app exiting or Windows shutting down too, with its size.</summary>
     event EventHandler<NotesClosingModel>? WindowClosing;
 
+    /// <summary>Raised when the text to find in the note shown changes, or the find bar opens with one.</summary>
+    event EventHandler<NoteFindModel>? FindChanged;
+
+    /// <summary>Raised for the next match (1) or the one before (-1), from the caret.</summary>
+    event EventHandler<int>? FindStepRequested;
+
+    event EventHandler? FindClosed;
+
+    /// <summary>Raised when the text to find in all the notes changes.</summary>
+    event EventHandler<NoteFindModel>? SearchRequested;
+
+    event EventHandler<NoteSearchHitModel>? SearchHitChosen;
+
+    /// <summary>Raised for a Ctrl+click in a note's text.</summary>
+    event EventHandler<NoteClickModel>? LinkClicked;
+
+    /// <summary>Raised when a picture is pasted, rather than text.</summary>
+    event EventHandler<NoteImageModel>? ImagePasted;
+
+    event EventHandler<NoteTabMoveModel>? TabMoved;
+
+    event EventHandler? ThemeToggled;
+
+    bool IsDark { get; }
+
     /// <summary>Adds a tab at the end with this text, shown, its caret there.</summary>
     void AddTab(string title, string text, int caret);
 
@@ -62,4 +87,25 @@ public interface INotesView
 
     /// <returns>True to close even so, losing what couldn't be saved.</returns>
     bool AskCloseUnsaved(string message);
+
+    /// <summary>
+    ///     Marks these matches in a tab's text, and selects the current one, scrolled to; none selected for -1.
+    /// </summary>
+    void ShowMatches(int index, IReadOnlyList<NoteRangeModel> matches, int current);
+
+    /// <summary>How many matches the find bar has, and which one is selected.</summary>
+    void ShowFindStatus(string status);
+
+    void ShowSearchHits(IReadOnlyList<NoteSearchHitModel> hits, string status);
+
+    /// <summary>Selects that part of a tab's text, scrolled to.</summary>
+    void ShowRange(int index, NoteRangeModel range);
+
+    /// <summary>Types a text at the caret of a tab, over what is selected, as the user would.</summary>
+    void InsertText(int index, string text);
+
+    /// <summary>Opens an address or a file with the program Windows has for it.</summary>
+    void OpenExternal(string target);
+
+    void ShowTheme(bool isDark);
 }

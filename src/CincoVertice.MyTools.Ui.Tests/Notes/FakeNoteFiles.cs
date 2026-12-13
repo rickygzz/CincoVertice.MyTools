@@ -46,6 +46,19 @@ internal sealed class FakeNoteFiles : INoteFiles
         return Files[path].Written;
     }
 
+    public Dictionary<string, byte[]> Pictures { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public void WriteBytes(string path, byte[] bytes)
+    {
+        if (Locked.Contains(path))
+        {
+            throw new IOException("The folder is read-only.");
+        }
+
+        Pictures[path] = bytes;
+        Files[path] = (string.Empty, Tick(), Encoding.UTF8);
+    }
+
     public DateTime? WrittenUtc(string path) => Files.TryGetValue(path, out var file) ? file.Written : null;
 
     public void Delete(string path) => Files.Remove(path);

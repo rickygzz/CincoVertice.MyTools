@@ -33,6 +33,30 @@ If a note can't be saved (its file is in use by another program, say), the statu
 
 The marks themselves (`#`, `**`, `` ` ``) stay in the text, faint, so what you see is what's in the file.
 
+## Finding
+
+**Find** (**Ctrl+F**) opens a bar over the note: type, and every match is marked, the first after the caret selected. **Enter** or **F3** goes to the next, **Shift+Enter** or **Shift+F3** to the one before, round past the end. **Aa** matches capitals and small letters as typed. **Esc** closes it. What's typed is found as it is: `*` or `.` are just those characters.
+
+**Search all notes** (**Ctrl+Shift+F**) opens a list under the note of every line with the text, in every note in the `notes` folder and every tab open, notes not yet saved included. Click a line, or press **Enter** on it, and its note opens there, the text selected. From the search box, **Down** goes to the list.
+
+## Lists, tasks and links
+
+Press **Enter** at the end of a list item and the next one starts: `- ` again, the next number after `1. `, an empty box after a task. **Enter** on an empty item ends the list, taking its mark away. **Shift+Enter** is a plain new line.
+
+Click a task's box, `[ ]`, to tick it, `[x]`; click again to untick it. **Ctrl+Enter** does the same for the task the caret is on.
+
+**Ctrl+click** a link to open it: a web address in your browser, a note (`[plan](Trip%20plan.md)`, from the note's folder) in a tab, any other file with its program.
+
+## Pictures
+
+Paste a picture (**Ctrl+V** after a snip, for example) and it's saved as a PNG in an `images` folder beside the note, named after the note and the time, and its link is written where you pasted: `![screenshot](images/Note-1-20261213-143005.png)`. The note shows the link, not the picture; **Ctrl+click** it to open the picture. Any Markdown viewer shows it.
+
+## Tabs and colors
+
+Drag a tab along the tab bar to move it; the order is kept for next time.
+
+**Dark** and **Light**, on the right of the toolbar, switch the window's colors. It follows Windows' mode until you choose, and keeps your choice.
+
 ## Keys
 
 | Key | Effect |
@@ -42,6 +66,11 @@ The marks themselves (`#`, `**`, `` ` ``) stay in the text, faint, so what you s
 | F2 | Rename the note shown |
 | Ctrl+W or Ctrl+F4 | Close the note's tab |
 | Ctrl+Tab, Ctrl+Shift+Tab | Next or previous tab (also Ctrl+PageDown, Ctrl+PageUp) |
+| Ctrl+F, F3, Shift+F3 | Find in the note, the next match, the one before |
+| Ctrl+Shift+F | Search all notes |
+| Enter, Shift+Enter | In a list, the next item; a plain new line |
+| Ctrl+Enter | Tick or untick the task on the caret's line |
+| Ctrl+click | Open the link |
 | Ctrl+B | Bold: puts `**` around the selection |
 | Ctrl+I | Italic: puts `*` around the selection |
 | Ctrl+Z, Ctrl+Y | Undo, redo |

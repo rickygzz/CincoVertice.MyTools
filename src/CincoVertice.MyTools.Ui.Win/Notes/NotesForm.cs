@@ -1,4 +1,7 @@
-﻿using CincoVertice.MyTools.Ui.Notes.Models;
+﻿using System.ComponentModel;
+using System.Diagnostics;
+using CincoVertice.Common.WinApi.Helpers;
+using CincoVertice.MyTools.Ui.Notes.Models;
 using CincoVertice.MyTools.Ui.Notes.Views;
 using CincoVertice.MyTools.Ui.Win.Behaviors;
 using CincoVertice.MyTools.Ui.Win.Scripting;
@@ -6,21 +9,34 @@ using CincoVertice.MyTools.Ui.Win.Scripting;
 namespace CincoVertice.MyTools.Ui.Win.Notes;
 
 /// <summary>
-///     The notes window: a tab per note, each a <see cref="NoteTextControl" /> with its own undo and scroll, and
-///     where the note shown is kept. <see cref="Ui.Notes.Presenters.NotesPresenter" /> decides everything, saving
-///     included: there's no Save.
+///     The notes window: a tab per note, each a <see cref="NoteTextControl" /> with its own undo and scroll, a find
+///     bar for the note shown (Ctrl+F) and a search of all the notes (Ctrl+Shift+F) under them.
+///     <see cref="Ui.Notes.Presenters.NotesPresenter" /> decides everything, saving included: there's no Save.
 /// </summary>
 public partial class NotesForm : Form, INotesView
 {
     private readonly List<NoteTextControl> _editors = [];
     private readonly List<ToolStripButton> _tabButtons = [];
     private int _shown;
+    private bool _isDark;
+
+    // The tab being dragged along the tab bar, and where the press was; -1 while none is
+    private int _draggedTab = -1;
+    private Point _pressedAt;
 
     public NotesForm()
+        : this(DarkMode.IsOn())
+    {
+    }
+
+    /// <param name="isDark">Dark, whatever Windows' mode is; for the tests.</param>
+    internal NotesForm(bool isDark)
     {
         InitializeComponent();
         VersionInTitle.Attach(this);
         DpiRescaleOnDrop.Attach(this);
+        _isDark = isDark;
+        ApplyColors();
     }
 
     public event EventHandler<NoteEditModel>? TextEdited;
@@ -41,16 +57,48 @@ public partial class NotesForm : Form, INotesView
 
     public event EventHandler<NotesClosingModel>? WindowClosing;
 
+    public event EventHandler<NoteFindModel>? FindChanged;
+
+    public event EventHandler<int>? FindStepRequested;
+
+    public event EventHandler? FindClosed;
+
+    public event EventHandler<NoteFindModel>? SearchRequested;
+
+    public event EventHandler<NoteSearchHitModel>? SearchHitChosen;
+
+    public event EventHandler<NoteClickModel>? LinkClicked;
+
+    public event EventHandler<NoteImageModel>? ImagePasted;
+
+    public event EventHandler<NoteTabMoveModel>? TabMoved;
+
+    public event EventHandler? ThemeToggled;
+
+    public bool IsDark => _isDark;
+
     /// <summary>The tabs' titles, for tests.</summary>
     internal IReadOnlyList<string> TabTitles => [.. _tabButtons.Select(button => button.Text ?? string.Empty)];
 
     /// <summary>The index of the tab shown, for tests.</summary>
     internal int ShownTab => _shown;
 
+    internal string Status => StatusLabel.Text ?? string.Empty;
+
+    internal string FindStatus => FindStatusLabel.Text ?? string.Empty;
+
+    internal bool IsFindShown => FindBar.Visible;
+
+    internal bool IsSearchShown => SearchPanel.Visible;
+
+    internal ListView SearchResults => SearchList;
+
+    internal string SearchStatus => SearchStatusLabel.Text ?? string.Empty;
+
+    private NoteTextControl? Editor => _shown < _editors.Count ? _editors[_shown] : null;
+
     /// <summary>A tab's text box, for tests.</summary>
     internal NoteTextControl EditorOf(int index) => _editors[index];
-
-    internal string Status => StatusLabel.Text ?? string.Empty;
 
     /// <summary>A click on a tab, for tests.</summary>
     internal void ClickTab(int index) => _tabButtons[index].PerformClick();
@@ -66,21 +114,44 @@ public partial class NotesForm : Form, INotesView
     /// <summary>The autosave timer's tick, for tests.</summary>
     internal void Autosave() => AutosaveDue?.Invoke(this, EventArgs.Empty);
 
-    private NoteTextControl? Editor => _shown < _editors.Count ? _editors[_shown] : null;
+    /// <summary>Text typed in the find bar, for tests.</summary>
+    internal void TypeFind(string text) => FindBox.Text = text;
+
+    /// <summary>Text typed in the search of all notes, searched at once, for tests.</summary>
+    internal void TypeSearch(string text)
+    {
+        SearchBox.Text = text;
+        SearchTimer.Stop();
+        Search();
+    }
+
+    /// <summary>A click on a line of the search's results, for tests.</summary>
+    internal void ChooseSearchHit(int index)
+    {
+        SearchList.Items[index].Selected = true;
+        ChooseSelectedHit();
+    }
+
+    /// <summary>A tab dragged to another place, for tests.</summary>
+    internal void DragTab(int from, int to) => MoveTab(from, to);
 
     public void AddTab(string title, string text, int caret)
     {
         // Its font is the panel's, which WinForms rescales on another monitor
         var editor = new NoteTextControl { Dock = DockStyle.Fill, Visible = false };
         EditorPanel.Controls.Add(editor);
+        editor.IsDark = _isDark;
         editor.SetNote(text, caret);
         editor.NoteChanged += Editor_NoteChanged;
+        editor.LinkCtrlClicked += Editor_LinkClicked;
+        editor.ImagePasted += Editor_ImagePasted;
+        DarkMode.UseDarkScrollBars(editor.Handle, _isDark);
         _editors.Add(editor);
 
         var button = new ToolStripButton(title)
         {
             DisplayStyle = ToolStripItemDisplayStyle.Text,
-            ToolTipText = "Middle-click or Ctrl+W to close; Ctrl+Tab for the next tab",
+            ToolTipText = "Drag to move; middle-click or Ctrl+W to close; Ctrl+Tab for the next tab",
         };
         button.Click += TabButton_Click;
         button.MouseUp += TabButton_MouseUp;
@@ -113,7 +184,11 @@ public partial class NotesForm : Form, INotesView
             other.Visible = false;
         }
 
-        editor.Focus();
+        if (!FindBox.Focused && !SearchBox.Focused)
+        {
+            editor.Focus();
+        }
+
         editor.ScrollToCaret();
     }
 
@@ -189,6 +264,86 @@ public partial class NotesForm : Form, INotesView
     public bool AskCloseUnsaved(string message) =>
         MessageBox.Show(this, message, "Notes", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes;
 
+    public void ShowMatches(int index, IReadOnlyList<NoteRangeModel> matches, int current)
+    {
+        if (index >= 0 && index < _editors.Count)
+        {
+            _editors[index].SetMatches(matches, current);
+        }
+    }
+
+    public void ShowFindStatus(string status) => FindStatusLabel.Text = status;
+
+    public void ShowSearchHits(IReadOnlyList<NoteSearchHitModel> hits, string status)
+    {
+        SearchStatusLabel.Text = status;
+        SearchList.BeginUpdate();
+        SearchList.Items.Clear();
+
+        foreach (NoteSearchHitModel hit in hits)
+        {
+            SearchList.Items.Add(new ListViewItem([hit.Title, hit.Line.ToString(), hit.LineText]) { Tag = hit });
+        }
+
+        SearchList.EndUpdate();
+    }
+
+    public void ShowRange(int index, NoteRangeModel range)
+    {
+        NoteTextControl editor = _editors[index];
+
+        editor.Select(range.Start, range.Length);
+        editor.ScrollToCaret();
+        editor.Focus();
+    }
+
+    public void InsertText(int index, string text)
+    {
+        NoteTextControl editor = _editors[index];
+
+        editor.ApplyChange(new NoteTextChangeModel(
+            editor.SelectionStart, editor.SelectionLength, text, editor.SelectionStart + text.Length));
+    }
+
+    public void OpenExternal(string target)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(target) { UseShellExecute = true })?.Dispose();
+        }
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
+        {
+            ShowError($"{target} couldn't be opened: {ex.Message}");
+        }
+    }
+
+    public void ShowTheme(bool isDark)
+    {
+        _isDark = isDark;
+        ApplyColors();
+
+        foreach (NoteTextControl editor in _editors)
+        {
+            editor.IsDark = isDark;
+        }
+
+        if (IsHandleCreated)
+        {
+            ApplyWindowTheme();
+        }
+    }
+
+    /// <summary>Windows draws the title bar and the scroll bars; dark, it's told so once they're there.</summary>
+    protected override void OnLoad(EventArgs e)
+    {
+        base.OnLoad(e);
+
+        if (_isDark)
+        {
+            ApplyWindowTheme();
+        }
+    }
+
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
         switch (keyData)
@@ -219,9 +374,94 @@ public partial class NotesForm : Form, INotesView
             case Keys.Control | Keys.PageUp:
                 ChooseTab((_shown + _editors.Count - 1) % _editors.Count);
                 return true;
+            case Keys.Control | Keys.F:
+                OpenFind();
+                return true;
+            case Keys.Control | Keys.Shift | Keys.F:
+                OpenSearch();
+                return true;
+            case Keys.F3:
+            case Keys.Shift | Keys.F3:
+                if (!FindBar.Visible)
+                {
+                    OpenFind();
+                }
+
+                FindStepRequested?.Invoke(this, keyData == Keys.F3 ? 1 : -1);
+                return true;
+            case Keys.Escape when FindBar.Visible:
+                CloseFind();
+                return true;
+            case Keys.Escape when SearchPanel.Visible:
+                CloseSearch();
+                return true;
         }
 
         return base.ProcessCmdKey(ref msg, keyData);
+    }
+
+    // The find bar, with the text selected in the note when it's on one line, all of it selected to type over
+    private void OpenFind()
+    {
+        string selected = Editor?.SelectedText ?? string.Empty;
+
+        FindBar.Visible = true;
+
+        if (selected.Length > 0 && !selected.Contains('\n'))
+        {
+            FindBox.Text = selected;
+        }
+
+        FindBox.Focus();
+        FindBox.SelectAll();
+        FindChanged?.Invoke(this, FindOf(FindBox.Text, MatchCaseButton.Checked));
+    }
+
+    private void CloseFind()
+    {
+        FindBar.Visible = false;
+        FindClosed?.Invoke(this, EventArgs.Empty);
+        Editor?.Focus();
+    }
+
+    private void OpenSearch()
+    {
+        string selected = Editor?.SelectedText ?? string.Empty;
+
+        SearchPanel.Visible = true;
+        SearchSplitter.Visible = true;
+
+        if (selected.Length > 0 && !selected.Contains('\n'))
+        {
+            SearchBox.Text = selected;
+        }
+
+        SearchBox.Focus();
+        SearchBox.SelectAll();
+        Search();
+    }
+
+    private void CloseSearch()
+    {
+        SearchPanel.Visible = false;
+        SearchSplitter.Visible = false;
+        Editor?.Focus();
+    }
+
+    private void Search()
+    {
+        SearchTimer.Stop();
+        SearchRequested?.Invoke(this, FindOf(SearchBox.Text, SearchMatchCaseButton.Checked));
+    }
+
+    private static NoteFindModel FindOf(string? text, bool matchCase) => new(text ?? string.Empty, matchCase);
+
+    private void ChooseSelectedHit()
+    {
+        if (SearchList.SelectedItems.Count == 1 && SearchList.SelectedItems[0].Tag is NoteSearchHitModel hit)
+        {
+            SearchHitChosen?.Invoke(this, hit);
+        }
     }
 
     // The user's choice of a tab: shown here, then the presenter knows
@@ -234,11 +474,102 @@ public partial class NotesForm : Form, INotesView
         }
     }
 
+    // A tab moved, its button and text box with it, the same one shown
+    private void MoveTab(int from, int to)
+    {
+        if (from == to || from < 0 || to < 0 || from >= _editors.Count || to >= _editors.Count)
+        {
+            return;
+        }
+
+        NoteTextControl editor = _editors[from];
+        ToolStripButton button = _tabButtons[from];
+        NoteTextControl shown = _editors[_shown];
+
+        _editors.RemoveAt(from);
+        _editors.Insert(to, editor);
+        _tabButtons.RemoveAt(from);
+        _tabButtons.Insert(to, button);
+        TabStrip.Items.Remove(button);
+        TabStrip.Items.Insert(to, button);
+        _shown = _editors.IndexOf(shown);
+
+        TabMoved?.Invoke(this, new NoteTabMoveModel(from, to));
+    }
+
+    // The toolbar, tab bar, find bar, search and status bar; the notes draw their own
+    private void ApplyColors()
+    {
+        Color back = _isDark ? DarkColorTable.Background : SystemColors.Control;
+        Color box = _isDark ? Color.FromArgb(30, 30, 30) : SystemColors.Window;
+        Color text = _isDark ? DarkColorTable.Text : SystemColors.ControlText;
+
+        BackColor = back;
+        ForeColor = text;
+
+        foreach (ToolStrip strip in new ToolStrip[] { Tools, TabStrip, FindBar, SearchTools, StatusBar })
+        {
+            if (_isDark)
+            {
+                strip.Renderer = new DarkToolStripRenderer();
+            }
+            else
+            {
+                strip.RenderMode = ToolStripRenderMode.ManagerRenderMode;
+            }
+
+            strip.BackColor = back;
+            strip.ForeColor = text;
+        }
+
+        // A toolbar's text box takes its colors only on the box inside, and draws no border of its own when dark
+        foreach (ToolStripTextBox input in new[] { FindBox, SearchBox })
+        {
+            input.BorderStyle = _isDark ? BorderStyle.FixedSingle : BorderStyle.Fixed3D;
+            input.TextBox.BackColor = box;
+            input.TextBox.ForeColor = text;
+        }
+
+        EditorPanel.BackColor = box;
+        SearchList.BackColor = box;
+        SearchList.ForeColor = text;
+        SearchSplitter.BackColor = back;
+        ThemeButton.Text = _isDark ? "&Light" : "&Dark";
+        ThemeButton.ToolTipText = _isDark ? "Show the notes in light colors" : "Show the notes in dark colors";
+    }
+
+    private void ApplyWindowTheme()
+    {
+        DarkMode.UseDarkTitleBar(Handle, _isDark);
+        DarkMode.UseDarkListView(SearchList.Handle, _isDark);
+
+        foreach (NoteTextControl editor in _editors)
+        {
+            DarkMode.UseDarkScrollBars(editor.Handle, _isDark);
+        }
+    }
+
     private void Editor_NoteChanged(object? sender, EventArgs e)
     {
         if (sender is NoteTextControl editor)
         {
             TextEdited?.Invoke(this, new NoteEditModel(_editors.IndexOf(editor), editor.Text, editor.SelectionStart));
+        }
+    }
+
+    private void Editor_LinkClicked(object? sender, int index)
+    {
+        if (sender is NoteTextControl editor)
+        {
+            LinkClicked?.Invoke(this, new NoteClickModel(_editors.IndexOf(editor), index));
+        }
+    }
+
+    private void Editor_ImagePasted(object? sender, byte[] png)
+    {
+        if (sender is NoteTextControl editor)
+        {
+            ImagePasted?.Invoke(this, new NoteImageModel(_editors.IndexOf(editor), png));
         }
     }
 
@@ -258,6 +589,34 @@ public partial class NotesForm : Form, INotesView
         }
     }
 
+    private void TabStrip_MouseDown(object? sender, MouseEventArgs e)
+    {
+        _draggedTab = e.Button == MouseButtons.Left && TabStrip.GetItemAt(e.Location) is ToolStripButton button
+            ? _tabButtons.IndexOf(button)
+            : -1;
+        _pressedAt = e.Location;
+    }
+
+    // Dragged over another tab, the tab takes its place at once, as in a browser
+    private void TabStrip_MouseMove(object? sender, MouseEventArgs e)
+    {
+        if (_draggedTab < 0 || e.Button != MouseButtons.Left
+            || Math.Abs(e.X - _pressedAt.X) < SystemInformation.DragSize.Width)
+        {
+            return;
+        }
+
+        if (TabStrip.GetItemAt(e.X, _pressedAt.Y) is ToolStripButton over
+            && _tabButtons.IndexOf(over) is int target and >= 0
+            && target != _draggedTab)
+        {
+            MoveTab(_draggedTab, target);
+            _draggedTab = target;
+        }
+    }
+
+    private void TabStrip_MouseUp(object? sender, MouseEventArgs e) => _draggedTab = -1;
+
     private void NewButton_Click(object? sender, EventArgs e) => NewRequested?.Invoke(this, EventArgs.Empty);
 
     private void OpenButton_Click(object? sender, EventArgs e) => OpenRequested?.Invoke(this, EventArgs.Empty);
@@ -265,6 +624,78 @@ public partial class NotesForm : Form, INotesView
     private void RenameButton_Click(object? sender, EventArgs e) => RenameRequested?.Invoke(this, EventArgs.Empty);
 
     private void CloseTabButton_Click(object? sender, EventArgs e) => TabCloseRequested?.Invoke(this, _shown);
+
+    private void FindButton_Click(object? sender, EventArgs e) => OpenFind();
+
+    private void SearchButton_Click(object? sender, EventArgs e) => OpenSearch();
+
+    private void ThemeButton_Click(object? sender, EventArgs e) => ThemeToggled?.Invoke(this, EventArgs.Empty);
+
+    private void FindBox_TextChanged(object? sender, EventArgs e)
+    {
+        if (FindBar.Visible)
+        {
+            FindChanged?.Invoke(this, FindOf(FindBox.Text, MatchCaseButton.Checked));
+        }
+    }
+
+    private void FindBox_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.KeyCode == Keys.Enter)
+        {
+            e.SuppressKeyPress = true;
+            FindStepRequested?.Invoke(this, e.Shift ? -1 : 1);
+        }
+    }
+
+    private void FindPreviousButton_Click(object? sender, EventArgs e) => FindStepRequested?.Invoke(this, -1);
+
+    private void FindNextButton_Click(object? sender, EventArgs e) => FindStepRequested?.Invoke(this, 1);
+
+    private void MatchCaseButton_Click(object? sender, EventArgs e) =>
+        FindChanged?.Invoke(this, FindOf(FindBox.Text, MatchCaseButton.Checked));
+
+    private void FindCloseButton_Click(object? sender, EventArgs e) => CloseFind();
+
+    // A search a moment after typing stops, not at every letter: it reads every note
+    private void SearchBox_TextChanged(object? sender, EventArgs e)
+    {
+        SearchTimer.Stop();
+        SearchTimer.Start();
+    }
+
+    private void SearchBox_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.KeyCode == Keys.Enter)
+        {
+            e.SuppressKeyPress = true;
+            Search();
+        }
+        else if (e.KeyCode == Keys.Down && SearchList.Items.Count > 0)
+        {
+            e.SuppressKeyPress = true;
+            SearchList.Focus();
+            SearchList.Items[0].Selected = true;
+            SearchList.Items[0].Focused = true;
+        }
+    }
+
+    private void SearchTimer_Tick(object? sender, EventArgs e) => Search();
+
+    private void SearchMatchCaseButton_Click(object? sender, EventArgs e) => Search();
+
+    private void SearchCloseButton_Click(object? sender, EventArgs e) => CloseSearch();
+
+    private void SearchList_MouseClick(object? sender, MouseEventArgs e) => ChooseSelectedHit();
+
+    private void SearchList_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.KeyCode == Keys.Enter)
+        {
+            e.SuppressKeyPress = true;
+            ChooseSelectedHit();
+        }
+    }
 
     private void AutosaveTimer_Tick(object? sender, EventArgs e) => AutosaveDue?.Invoke(this, EventArgs.Empty);
 
@@ -284,6 +715,7 @@ public partial class NotesForm : Form, INotesView
         if (!e.Cancel)
         {
             AutosaveTimer.Stop();
+            SearchTimer.Stop();
         }
     }
 }

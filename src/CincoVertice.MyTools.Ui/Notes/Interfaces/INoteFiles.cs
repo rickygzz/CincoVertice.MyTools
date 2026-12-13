@@ -16,6 +16,11 @@ public interface INoteFiles
     /// <exception cref="UnauthorizedAccessException">When the user may not write it.</exception>
     DateTime Write(string path, string text, Encoding encoding);
 
+    /// <summary>Writes a new file of these bytes, its folder made first: a picture pasted.</summary>
+    /// <exception cref="IOException">When it can't be written.</exception>
+    /// <exception cref="UnauthorizedAccessException">When the user may not write it.</exception>
+    void WriteBytes(string path, byte[] bytes);
+
     /// <returns>When the file was last written, or null when it isn't there.</returns>
     DateTime? WrittenUtc(string path);
 

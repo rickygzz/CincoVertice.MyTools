@@ -24,6 +24,39 @@ internal sealed class FakeNotesView : INotesView
 
     public event EventHandler<NotesClosingModel>? WindowClosing;
 
+    public event EventHandler<NoteFindModel>? FindChanged;
+
+    public event EventHandler<int>? FindStepRequested;
+
+    public event EventHandler? FindClosed;
+
+    public event EventHandler<NoteFindModel>? SearchRequested;
+
+    public event EventHandler<NoteSearchHitModel>? SearchHitChosen;
+
+    public event EventHandler<NoteClickModel>? LinkClicked;
+
+    public event EventHandler<NoteImageModel>? ImagePasted;
+
+    public event EventHandler<NoteTabMoveModel>? TabMoved;
+
+    public event EventHandler? ThemeToggled;
+
+    public bool IsDark { get; private set; }
+
+    /// <summary>The matches marked in each tab, and the current one; none until shown.</summary>
+    public Dictionary<int, (IReadOnlyList<NoteRangeModel> Matches, int Current)> Marked { get; } = [];
+
+    public string FindStatus { get; private set; } = string.Empty;
+
+    public IReadOnlyList<NoteSearchHitModel> Hits { get; private set; } = [];
+
+    public string SearchStatus { get; private set; } = string.Empty;
+
+    public NoteRangeModel? ShownRange { get; private set; }
+
+    public List<string> OpenedExternally { get; } = [];
+
     public List<string> Titles { get; } = [];
 
     public List<string> Texts { get; } = [];
@@ -123,4 +156,78 @@ internal sealed class FakeNotesView : INotesView
 
         return CloseUnsaved;
     }
+
+    public void Find(string query, bool matchCase = false) => FindChanged?.Invoke(this, new NoteFindModel(query, matchCase));
+
+    public void FindStep(int direction) => FindStepRequested?.Invoke(this, direction);
+
+    public void CloseFind() => FindClosed?.Invoke(this, EventArgs.Empty);
+
+    public void SearchAll(string query, bool matchCase = false) =>
+        SearchRequested?.Invoke(this, new NoteFindModel(query, matchCase));
+
+    public void ChooseHit(NoteSearchHitModel hit) => SearchHitChosen?.Invoke(this, hit);
+
+    public void CtrlClick(int tab, int index) => LinkClicked?.Invoke(this, new NoteClickModel(tab, index));
+
+    public void PasteImage(byte[] png) => ImagePasted?.Invoke(this, new NoteImageModel(Shown, png));
+
+    /// <summary>A tab dragged, moved here first as the form does.</summary>
+    public void MoveTab(int from, int to)
+    {
+        void Move<T>(List<T> list)
+        {
+            T item = list[from];
+            list.RemoveAt(from);
+            list.Insert(to, item);
+        }
+
+        Move(Titles);
+        Move(Texts);
+        Move(Carets);
+        Move(Styles);
+        Shown = Shown == from ? to : Shown;
+        TabMoved?.Invoke(this, new NoteTabMoveModel(from, to));
+    }
+
+    public void ToggleTheme() => ThemeToggled?.Invoke(this, EventArgs.Empty);
+
+    public void ShowMatches(int index, IReadOnlyList<NoteRangeModel> matches, int current)
+    {
+        Marked[index] = (matches, current);
+
+        if (current >= 0)
+        {
+            Carets[index] = matches[current].Start;
+        }
+    }
+
+    public void ShowFindStatus(string status) => FindStatus = status;
+
+    public void ShowSearchHits(IReadOnlyList<NoteSearchHitModel> hits, string status)
+    {
+        Hits = hits;
+        SearchStatus = status;
+    }
+
+    public void ShowRange(int index, NoteRangeModel range)
+    {
+        ShownRange = range;
+        Carets[index] = range.Start;
+    }
+
+    public void InsertText(int index, string text)
+    {
+        string before = Texts[index];
+        int caret = Math.Min(Carets[index], before.Length);
+        string after = before.Insert(caret, text);
+
+        Texts[index] = after;
+        Carets[index] = caret + text.Length;
+        TextEdited?.Invoke(this, new NoteEditModel(index, after, caret + text.Length));
+    }
+
+    public void OpenExternal(string target) => OpenedExternally.Add(target);
+
+    public void ShowTheme(bool isDark) => IsDark = isDark;
 }

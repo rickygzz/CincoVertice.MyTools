@@ -16,21 +16,38 @@ public sealed class NotesPresenter
     /// <summary>Notes opened when there's no session to restore, the newest first.</summary>
     public const int MaxNotesOpenedAtFirst = 10;
 
+    /// <summary>The folder beside a note where pictures pasted into it go.</summary>
+    public const string ImagesFolder = "images";
+
     private readonly INotesView _view;
     private readonly INoteFiles _files;
     private readonly INotesSettingsStore _settings;
     private readonly string _folder;
     private readonly List<NoteTab> _tabs = [];
 
+    private readonly TimeProvider _time;
+
     private int _shown;
     private NotesWindowModel? _window;
 
-    public NotesPresenter(INotesView view, INoteFiles files, INotesSettingsStore settings, string folder)
+    // Dark or light once chosen here; null follows Windows
+    private bool? _isDark;
+
+    // What the find bar looks for in the note shown; null while it's closed
+    private NoteFindModel? _find;
+
+    public NotesPresenter(
+        INotesView view,
+        INoteFiles files,
+        INotesSettingsStore settings,
+        string folder,
+        TimeProvider? time = null)
     {
         _view = view;
         _files = files;
         _settings = settings;
         _folder = Path.GetFullPath(folder);
+        _time = time ?? TimeProvider.System;
 
         _view.TextEdited += OnTextEdited;
         _view.TabChosen += OnTabChosen;
@@ -41,6 +58,15 @@ public sealed class NotesPresenter
         _view.AutosaveDue += (_, _) => SaveAll();
         _view.WindowActivated += (_, _) => OnWindowActivated();
         _view.WindowClosing += OnClosing;
+        _view.FindChanged += OnFindChanged;
+        _view.FindStepRequested += OnFindStepRequested;
+        _view.FindClosed += (_, _) => OnFindClosed();
+        _view.SearchRequested += OnSearchRequested;
+        _view.SearchHitChosen += OnSearchHitChosen;
+        _view.LinkClicked += OnLinkClicked;
+        _view.ImagePasted += OnImagePasted;
+        _view.TabMoved += OnTabMoved;
+        _view.ThemeToggled += (_, _) => OnThemeToggled();
     }
 
     /// <summary>Opens the tabs left last time, else the newest notes, else a new one.</summary>
@@ -52,6 +78,13 @@ public sealed class NotesPresenter
         if (_window is not null)
         {
             _view.ShowWindowSize(_window);
+        }
+
+        _isDark = settings?.IsDark;
+
+        if (_isDark is bool isDark)
+        {
+            _view.ShowTheme(isDark);
         }
 
         int shown = 0;
@@ -104,6 +137,9 @@ public sealed class NotesPresenter
         if (edit.Tab == _shown)
         {
             ShowStatus();
+
+            // The matches move with the text; the selection stays where it's being typed
+            ShowFind(select: false);
         }
     }
 
@@ -114,8 +150,266 @@ public sealed class NotesPresenter
             return;
         }
 
+        ClearFind();
         _shown = index;
         ShowStatus();
+        ShowFind(select: false);
+    }
+
+    private void OnFindChanged(object? sender, NoteFindModel find)
+    {
+        _find = find;
+        ShowFind(select: true);
+    }
+
+    private void OnFindStepRequested(object? sender, int direction)
+    {
+        if (_find is null)
+        {
+            return;
+        }
+
+        IReadOnlyList<NoteRangeModel> matches = NoteFind.Matches(_tabs[_shown].Text, _find);
+        int current = NoteFind.Step(matches, _view.CaretOf(_shown), direction);
+
+        _view.ShowMatches(_shown, matches, current);
+        _view.ShowFindStatus(FindStatusOf(matches, current));
+    }
+
+    private void OnFindClosed()
+    {
+        ClearFind();
+        _find = null;
+    }
+
+    /// <param name="select">Selects the first match from the caret, as while the text to find is typed.</param>
+    private void ShowFind(bool select)
+    {
+        if (_find is null)
+        {
+            return;
+        }
+
+        IReadOnlyList<NoteRangeModel> matches = NoteFind.Matches(_tabs[_shown].Text, _find);
+        int current = select ? NoteFind.AtOrAfter(matches, _view.CaretOf(_shown)) : -1;
+
+        _view.ShowMatches(_shown, matches, current);
+        _view.ShowFindStatus(FindStatusOf(matches, current));
+    }
+
+    private void ClearFind()
+    {
+        if (_find is not null && _shown < _tabs.Count)
+        {
+            _view.ShowMatches(_shown, [], -1);
+        }
+    }
+
+    private string FindStatusOf(IReadOnlyList<NoteRangeModel> matches, int current) =>
+        _find is null || _find.Query.Length == 0 ? string.Empty
+        : matches.Count == 0 ? "No matches"
+        : current < 0 ? (matches.Count == 1 ? "1 match" : $"{matches.Count} matches")
+        : $"{current + 1} of {matches.Count}";
+
+    /// <summary>Lists the lines the text is on in every note: those open as they're typed, the others as saved.</summary>
+    private void OnSearchRequested(object? sender, NoteFindModel find)
+    {
+        if (find.Query.Length == 0)
+        {
+            _view.ShowSearchHits([], string.Empty);
+
+            return;
+        }
+
+        IReadOnlyList<NoteSearchHitModel> hits = NotesSearch.Find(NotesToSearch(), find);
+        int notes = hits.Select(hit => hit.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+        string status = hits.Count == 0 ? "No matches"
+            : hits.Count > NotesSearch.MaxHits ? $"The first {NotesSearch.MaxHits} matches"
+            : $"{hits.Count} {(hits.Count == 1 ? "match" : "matches")} in {notes} {(notes == 1 ? "note" : "notes")}";
+
+        _view.ShowSearchHits([.. hits.Take(NotesSearch.MaxHits)], status);
+    }
+
+    private IEnumerable<(string Path, string Title, string Text)> NotesToSearch()
+    {
+        foreach (NoteTab tab in _tabs)
+        {
+            yield return (tab.Path, tab.Title, tab.Text);
+        }
+
+        foreach (string path in _files.NotesIn(_folder))
+        {
+            if (IndexOf(path) >= 0)
+            {
+                continue;
+            }
+
+            string text;
+
+            try
+            {
+                text = Normalized(_files.Read(path).Text);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                continue;
+            }
+
+            yield return (path, new NoteTab(path).Title, text);
+        }
+    }
+
+    private void OnSearchHitChosen(object? sender, NoteSearchHitModel hit)
+    {
+        int index = OpenOrShow(hit.Path);
+
+        if (index < 0)
+        {
+            return;
+        }
+
+        // The note may have changed since it was searched
+        int start = Math.Clamp(hit.Start, 0, _tabs[index].Text.Length);
+        _view.ShowRange(index, new NoteRangeModel(start, Math.Min(hit.Length, _tabs[index].Text.Length - start)));
+    }
+
+    /// <summary>Opens a web address with the browser, a note in a tab, any other file with its program.</summary>
+    private void OnLinkClicked(object? sender, NoteClickModel click)
+    {
+        if (click.Tab < 0 || click.Tab >= _tabs.Count
+            || NoteLinks.TargetAt(_tabs[click.Tab].Text, click.Index) is not string target)
+        {
+            return;
+        }
+
+        if (NoteLinks.IsAddress(target))
+        {
+            _view.OpenExternal(target);
+
+            return;
+        }
+
+        string? path = PathOfLink(_tabs[click.Tab], target);
+
+        if (path is null || _files.WrittenUtc(path) is null)
+        {
+            _view.ShowError($"{target} isn't there.");
+
+            return;
+        }
+
+        if (IsText(path))
+        {
+            OpenOrShow(path);
+        }
+        else
+        {
+            _view.OpenExternal(path);
+        }
+    }
+
+    // A file the link names, as an address writes it (%20 for a space), from the note's folder; null when it can't be one
+    private static string? PathOfLink(NoteTab tab, string target)
+    {
+        try
+        {
+            string file = Uri.UnescapeDataString(target.Split('#')[0]);
+
+            if (file.Length == 0)
+            {
+                return null;
+            }
+
+            return Path.GetFullPath(Path.Combine(Path.GetDirectoryName(tab.Path)!, file));
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
+    }
+
+    private static bool IsText(string path) =>
+        Path.GetExtension(path).ToLowerInvariant() is DiskNoteFiles.Extension or ".markdown" or ".txt";
+
+    /// <summary>
+    ///     Saves a picture pasted in the images folder beside the note, named after it and the time, and writes its link
+    ///     where it was pasted, so the note shows where it goes and Ctrl+click opens it.
+    /// </summary>
+    private void OnImagePasted(object? sender, NoteImageModel image)
+    {
+        if (image.Tab < 0 || image.Tab >= _tabs.Count)
+        {
+            return;
+        }
+
+        NoteTab tab = _tabs[image.Tab];
+        string folder = Path.Combine(Path.GetDirectoryName(tab.Path)!, ImagesFolder);
+        string name = $"{SafeName(tab.Title)}-{_time.GetLocalNow():yyyyMMdd-HHmmss}";
+        string file = name + ".png";
+
+        for (int number = 2; _files.WrittenUtc(Path.Combine(folder, file)) is not null; number++)
+        {
+            file = $"{name}-{number}.png";
+        }
+
+        try
+        {
+            _files.WriteBytes(Path.Combine(folder, file), image.Png);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _view.ShowError($"The picture couldn't be saved: {ex.Message}");
+
+            return;
+        }
+
+        _view.InsertText(image.Tab, $"![screenshot]({ImagesFolder}/{file})");
+    }
+
+    // Letters, digits, - and _ only, so the link needs no %20 and works in any Markdown viewer
+    private static string SafeName(string title)
+    {
+        string name = new([.. title.Select(c => char.IsLetterOrDigit(c) || c is '-' or '_' ? c : '-')]);
+        name = name.Trim('-');
+
+        return name.Length == 0 ? "image" : name;
+    }
+
+    private void OnTabMoved(object? sender, NoteTabMoveModel move)
+    {
+        if (move.From < 0 || move.From >= _tabs.Count || move.To < 0 || move.To >= _tabs.Count || move.From == move.To)
+        {
+            return;
+        }
+
+        NoteTab tab = _tabs[move.From];
+        _tabs.RemoveAt(move.From);
+        _tabs.Insert(move.To, tab);
+
+        // The tab shown is the same one, maybe at another place
+        if (_shown == move.From)
+        {
+            _shown = move.To;
+        }
+        else if (move.From < _shown && move.To >= _shown)
+        {
+            _shown--;
+        }
+        else if (move.From > _shown && move.To <= _shown)
+        {
+            _shown++;
+        }
+
+        SaveSession();
+    }
+
+    private void OnThemeToggled()
+    {
+        bool isDark = !_view.IsDark;
+
+        _isDark = isDark;
+        _view.ShowTheme(isDark);
+        SaveSession();
     }
 
     private void OnTabCloseRequested(object? sender, int index)
@@ -177,28 +471,38 @@ public sealed class NotesPresenter
             return;
         }
 
+        OpenOrShow(path);
+    }
+
+    /// <summary>Shows the file's tab, opening it first when it has none.</summary>
+    /// <returns>Its tab; -1 when it couldn't be opened, which the user is told.</returns>
+    private int OpenOrShow(string path)
+    {
         int open = IndexOf(path);
 
-        if (open >= 0)
+        if (open < 0)
+        {
+            try
+            {
+                Open(path, 0);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _view.ShowError($"{path} couldn't be opened: {ex.Message}");
+
+                return -1;
+            }
+
+            open = _tabs.Count - 1;
+            SaveSession();
+        }
+
+        if (open != _shown)
         {
             Show(open);
-
-            return;
         }
 
-        try
-        {
-            Open(path, 0);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            _view.ShowError($"{path} couldn't be opened: {ex.Message}");
-
-            return;
-        }
-
-        Show(_tabs.Count - 1);
-        SaveSession();
+        return open;
     }
 
     private void OnRenameRequested()
@@ -410,7 +714,7 @@ public sealed class NotesPresenter
             tabs.Add(new NoteTabSettingsModel(tab.Path, _view.CaretOf(index)));
         }
 
-        _settings.Save(new NotesSettingsModel(tabs, shown, _window));
+        _settings.Save(new NotesSettingsModel(tabs, shown, _window, _isDark));
     }
 
     private void TryOpen(string path, int caret)
@@ -442,7 +746,7 @@ public sealed class NotesPresenter
     {
         DiffFileModel file = _files.Read(tab.Path);
 
-        tab.Text = file.Text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
+        tab.Text = Normalized(file.Text);
         tab.Format = DiffTextFormatModel.Of(file.Text, file.Encoding);
         tab.WrittenUtc = file.WrittenUtc;
         tab.IsPending = false;
@@ -475,10 +779,16 @@ public sealed class NotesPresenter
 
     private void Show(int index)
     {
+        ClearFind();
         _shown = index;
         _view.SelectTab(index);
         ShowStatus();
+        ShowFind(select: false);
     }
+
+    /// <summary>A text as the box has it: each line ending with \n.</summary>
+    private static string Normalized(string text) =>
+        text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
 
     private void ShowStatus()
     {

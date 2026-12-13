@@ -1,4 +1,5 @@
 ﻿using System.Text;
+using CincoVertice.Common.Utils.Helpers;
 using CincoVertice.MyTools.Ui.Diff.Models;
 using CincoVertice.MyTools.Ui.Diff.Services;
 using CincoVertice.MyTools.Ui.Notes.Interfaces;
@@ -23,6 +24,12 @@ public sealed class DiskNoteFiles : INoteFiles
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
 
         return _writer.Write(path, text, encoding);
+    }
+
+    public void WriteBytes(string path, byte[] bytes)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        AtomicFile.Write(path, temporary => File.WriteAllBytes(temporary, bytes), overwrite: false);
     }
 
     public DateTime? WrittenUtc(string path) => _reader.WrittenUtc(path);

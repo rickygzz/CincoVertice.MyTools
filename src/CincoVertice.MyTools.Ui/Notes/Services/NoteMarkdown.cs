@@ -27,7 +27,7 @@ public static class NoteMarkdown
         + @"|(?<bold>(?<b>\*\*|__)(?=\S)(?<boldText>.+?)(?<=\S)\k<b>)"
         + @"|(?<italic>\*(?=[^\s*])(?<italicText>.+?)(?<=[^\s*])\*)"
         + @"|(?<underscored>(?<![\p{L}\p{N}_])_(?=[^\s_])(?<underscoredText>.+?)(?<=[^\s_])_(?![\p{L}\p{N}_]))"
-        + @"|(?<link>\[(?<linkText>[^\]\n]+)\]\((?<linkTarget>[^)\s]*)\))"
+        + @"|(?<link>!?\[(?<linkText>[^\]\n]*)\]\((?<linkTarget>[^)\s]*)\))"
         + @"|(?<url>(?:https?://|www\.)[^\s<>()\[\]]+[^\s<>()\[\].,;:!?'""])",
         RegexOptions.None,
         _timeout);
@@ -151,11 +151,13 @@ public static class NoteMarkdown
             }
             else if (match.Groups["link"].Success)
             {
+                // An image is a link with a ! before it: the ! is a mark too
+                int open = match.Value[0] == '!' ? 2 : 1;
                 int text = match.Groups["linkText"].Length;
 
-                Add(spans, at, 1, NoteSpanKind.Markup);
-                Add(spans, at + 1, text, NoteSpanKind.Link);
-                Add(spans, at + 1 + text, match.Length - 1 - text, NoteSpanKind.Markup);
+                Add(spans, at, open, NoteSpanKind.Markup);
+                Add(spans, at + open, text, NoteSpanKind.Link);
+                Add(spans, at + open + text, match.Length - open - text, NoteSpanKind.Markup);
             }
             else
             {

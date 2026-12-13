@@ -34,19 +34,47 @@ partial class NotesForm
         OpenButton = new ToolStripButton();
         RenameButton = new ToolStripButton();
         CloseTabButton = new ToolStripButton();
+        ToolsSeparator = new ToolStripSeparator();
+        FindButton = new ToolStripButton();
+        SearchButton = new ToolStripButton();
+        ThemeButton = new ToolStripButton();
         TabStrip = new ToolStrip();
+        FindBar = new ToolStrip();
+        FindLabel = new ToolStripLabel();
+        FindBox = new ToolStripTextBox();
+        FindPreviousButton = new ToolStripButton();
+        FindNextButton = new ToolStripButton();
+        MatchCaseButton = new ToolStripButton();
+        FindStatusLabel = new ToolStripLabel();
+        FindCloseButton = new ToolStripButton();
         EditorPanel = new Panel();
+        SearchSplitter = new Splitter();
+        SearchPanel = new Panel();
+        SearchList = new ListView();
+        NoteColumn = new ColumnHeader();
+        LineColumn = new ColumnHeader();
+        TextColumn = new ColumnHeader();
+        SearchTools = new ToolStrip();
+        SearchLabel = new ToolStripLabel();
+        SearchBox = new ToolStripTextBox();
+        SearchMatchCaseButton = new ToolStripButton();
+        SearchStatusLabel = new ToolStripLabel();
+        SearchCloseButton = new ToolStripButton();
         StatusBar = new StatusStrip();
         StatusLabel = new ToolStripStatusLabel();
         AutosaveTimer = new System.Windows.Forms.Timer(components);
+        SearchTimer = new System.Windows.Forms.Timer(components);
         Tools.SuspendLayout();
+        FindBar.SuspendLayout();
+        SearchPanel.SuspendLayout();
+        SearchTools.SuspendLayout();
         StatusBar.SuspendLayout();
         SuspendLayout();
         //
         // Tools
         //
         Tools.GripStyle = ToolStripGripStyle.Hidden;
-        Tools.Items.AddRange(new ToolStripItem[] { NewButton, OpenButton, RenameButton, CloseTabButton });
+        Tools.Items.AddRange(new ToolStripItem[] { NewButton, OpenButton, RenameButton, CloseTabButton, ToolsSeparator, FindButton, SearchButton, ThemeButton });
         Tools.Location = new Point(0, 0);
         Tools.Name = "Tools";
         Tools.Size = new Size(900, 25);
@@ -84,6 +112,34 @@ partial class NotesForm
         CloseTabButton.ToolTipText = "Close the note shown; it stays in its file, and an empty note is deleted (Ctrl+W)";
         CloseTabButton.Click += CloseTabButton_Click;
         //
+        // ToolsSeparator
+        //
+        ToolsSeparator.Name = "ToolsSeparator";
+        //
+        // FindButton
+        //
+        FindButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
+        FindButton.Name = "FindButton";
+        FindButton.Text = "&Find";
+        FindButton.ToolTipText = "Find in the note shown (Ctrl+F; F3 for the next)";
+        FindButton.Click += FindButton_Click;
+        //
+        // SearchButton
+        //
+        SearchButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
+        SearchButton.Name = "SearchButton";
+        SearchButton.Text = "&Search all notes";
+        SearchButton.ToolTipText = "Find in every note, as a list of the lines (Ctrl+Shift+F)";
+        SearchButton.Click += SearchButton_Click;
+        //
+        // ThemeButton
+        //
+        ThemeButton.Alignment = ToolStripItemAlignment.Right;
+        ThemeButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
+        ThemeButton.Name = "ThemeButton";
+        ThemeButton.Text = "&Dark";
+        ThemeButton.Click += ThemeButton_Click;
+        //
         // TabStrip
         //
         TabStrip.GripStyle = ToolStripGripStyle.Hidden;
@@ -91,17 +147,177 @@ partial class NotesForm
         TabStrip.Name = "TabStrip";
         TabStrip.Size = new Size(900, 25);
         TabStrip.TabIndex = 1;
+        TabStrip.MouseDown += TabStrip_MouseDown;
+        TabStrip.MouseMove += TabStrip_MouseMove;
+        TabStrip.MouseUp += TabStrip_MouseUp;
+        //
+        // FindBar
+        //
+        FindBar.GripStyle = ToolStripGripStyle.Hidden;
+        FindBar.Items.AddRange(new ToolStripItem[] { FindLabel, FindBox, FindPreviousButton, FindNextButton, MatchCaseButton, FindStatusLabel, FindCloseButton });
+        FindBar.Location = new Point(0, 50);
+        FindBar.Name = "FindBar";
+        FindBar.Size = new Size(900, 25);
+        FindBar.TabIndex = 2;
+        FindBar.Visible = false;
+        //
+        // FindLabel
+        //
+        FindLabel.Name = "FindLabel";
+        FindLabel.Text = "Find:";
+        //
+        // FindBox
+        //
+        FindBox.Name = "FindBox";
+        FindBox.Size = new Size(250, 25);
+        FindBox.ToolTipText = "Enter for the next match, Shift+Enter for the one before, Esc to close";
+        FindBox.KeyDown += FindBox_KeyDown;
+        FindBox.TextChanged += FindBox_TextChanged;
+        //
+        // FindPreviousButton
+        //
+        FindPreviousButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
+        FindPreviousButton.Name = "FindPreviousButton";
+        FindPreviousButton.Text = "Previous";
+        FindPreviousButton.ToolTipText = "The match before (Shift+F3)";
+        FindPreviousButton.Click += FindPreviousButton_Click;
+        //
+        // FindNextButton
+        //
+        FindNextButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
+        FindNextButton.Name = "FindNextButton";
+        FindNextButton.Text = "Next";
+        FindNextButton.ToolTipText = "The next match (F3)";
+        FindNextButton.Click += FindNextButton_Click;
+        //
+        // MatchCaseButton
+        //
+        MatchCaseButton.CheckOnClick = true;
+        MatchCaseButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
+        MatchCaseButton.Name = "MatchCaseButton";
+        MatchCaseButton.Text = "Aa";
+        MatchCaseButton.ToolTipText = "Match case";
+        MatchCaseButton.Click += MatchCaseButton_Click;
+        //
+        // FindStatusLabel
+        //
+        FindStatusLabel.Name = "FindStatusLabel";
+        //
+        // FindCloseButton
+        //
+        FindCloseButton.Alignment = ToolStripItemAlignment.Right;
+        FindCloseButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
+        FindCloseButton.Name = "FindCloseButton";
+        FindCloseButton.Text = "✕";
+        FindCloseButton.ToolTipText = "Close (Esc)";
+        FindCloseButton.Click += FindCloseButton_Click;
         //
         // EditorPanel
         //
         EditorPanel.BackColor = SystemColors.Window;
         EditorPanel.Dock = DockStyle.Fill;
         EditorPanel.Font = new Font("Segoe UI", 11F);
-        EditorPanel.Location = new Point(0, 50);
+        EditorPanel.Location = new Point(0, 75);
         EditorPanel.Name = "EditorPanel";
         EditorPanel.Padding = new Padding(8, 6, 0, 0);
-        EditorPanel.Size = new Size(900, 528);
-        EditorPanel.TabIndex = 2;
+        EditorPanel.Size = new Size(900, 503);
+        EditorPanel.TabIndex = 3;
+        //
+        // SearchSplitter
+        //
+        SearchSplitter.Dock = DockStyle.Bottom;
+        SearchSplitter.Location = new Point(0, 375);
+        SearchSplitter.Name = "SearchSplitter";
+        SearchSplitter.Size = new Size(900, 4);
+        SearchSplitter.TabStop = false;
+        SearchSplitter.Visible = false;
+        //
+        // SearchPanel
+        //
+        SearchPanel.Controls.Add(SearchList);
+        SearchPanel.Controls.Add(SearchTools);
+        SearchPanel.Dock = DockStyle.Bottom;
+        SearchPanel.Location = new Point(0, 379);
+        SearchPanel.Name = "SearchPanel";
+        SearchPanel.Size = new Size(900, 199);
+        SearchPanel.TabIndex = 4;
+        SearchPanel.Visible = false;
+        //
+        // SearchList
+        //
+        SearchList.BorderStyle = BorderStyle.None;
+        SearchList.Columns.AddRange(new ColumnHeader[] { NoteColumn, LineColumn, TextColumn });
+        SearchList.Dock = DockStyle.Fill;
+        SearchList.FullRowSelect = true;
+        SearchList.Location = new Point(0, 25);
+        SearchList.MultiSelect = false;
+        SearchList.Name = "SearchList";
+        SearchList.Size = new Size(900, 174);
+        SearchList.TabIndex = 1;
+        SearchList.UseCompatibleStateImageBehavior = false;
+        SearchList.View = View.Details;
+        SearchList.KeyDown += SearchList_KeyDown;
+        SearchList.MouseClick += SearchList_MouseClick;
+        //
+        // NoteColumn
+        //
+        NoteColumn.Text = "Note";
+        NoteColumn.Width = 160;
+        //
+        // LineColumn
+        //
+        LineColumn.Text = "Line";
+        LineColumn.TextAlign = HorizontalAlignment.Right;
+        LineColumn.Width = 50;
+        //
+        // TextColumn
+        //
+        TextColumn.Text = "Text";
+        TextColumn.Width = 660;
+        //
+        // SearchTools
+        //
+        SearchTools.GripStyle = ToolStripGripStyle.Hidden;
+        SearchTools.Items.AddRange(new ToolStripItem[] { SearchLabel, SearchBox, SearchMatchCaseButton, SearchStatusLabel, SearchCloseButton });
+        SearchTools.Location = new Point(0, 0);
+        SearchTools.Name = "SearchTools";
+        SearchTools.Size = new Size(900, 25);
+        SearchTools.TabIndex = 0;
+        //
+        // SearchLabel
+        //
+        SearchLabel.Name = "SearchLabel";
+        SearchLabel.Text = "Search all notes:";
+        //
+        // SearchBox
+        //
+        SearchBox.Name = "SearchBox";
+        SearchBox.Size = new Size(250, 25);
+        SearchBox.ToolTipText = "Down to go to the results; Enter on one, or a click, opens its note there";
+        SearchBox.KeyDown += SearchBox_KeyDown;
+        SearchBox.TextChanged += SearchBox_TextChanged;
+        //
+        // SearchMatchCaseButton
+        //
+        SearchMatchCaseButton.CheckOnClick = true;
+        SearchMatchCaseButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
+        SearchMatchCaseButton.Name = "SearchMatchCaseButton";
+        SearchMatchCaseButton.Text = "Aa";
+        SearchMatchCaseButton.ToolTipText = "Match case";
+        SearchMatchCaseButton.Click += SearchMatchCaseButton_Click;
+        //
+        // SearchStatusLabel
+        //
+        SearchStatusLabel.Name = "SearchStatusLabel";
+        //
+        // SearchCloseButton
+        //
+        SearchCloseButton.Alignment = ToolStripItemAlignment.Right;
+        SearchCloseButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
+        SearchCloseButton.Name = "SearchCloseButton";
+        SearchCloseButton.Text = "✕";
+        SearchCloseButton.ToolTipText = "Close (Esc)";
+        SearchCloseButton.Click += SearchCloseButton_Click;
         //
         // StatusBar
         //
@@ -109,7 +325,7 @@ partial class NotesForm
         StatusBar.Location = new Point(0, 578);
         StatusBar.Name = "StatusBar";
         StatusBar.Size = new Size(900, 22);
-        StatusBar.TabIndex = 3;
+        StatusBar.TabIndex = 5;
         //
         // StatusLabel
         //
@@ -123,13 +339,21 @@ partial class NotesForm
         AutosaveTimer.Interval = 1000;
         AutosaveTimer.Tick += AutosaveTimer_Tick;
         //
+        // SearchTimer
+        //
+        SearchTimer.Interval = 300;
+        SearchTimer.Tick += SearchTimer_Tick;
+        //
         // NotesForm
         //
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
         ClientSize = new Size(900, 600);
         Controls.Add(EditorPanel);
+        Controls.Add(SearchSplitter);
+        Controls.Add(SearchPanel);
         Controls.Add(StatusBar);
+        Controls.Add(FindBar);
         Controls.Add(TabStrip);
         Controls.Add(Tools);
         MinimumSize = new Size(400, 300);
@@ -140,6 +364,12 @@ partial class NotesForm
         FormClosing += NotesForm_FormClosing;
         Tools.ResumeLayout(false);
         Tools.PerformLayout();
+        FindBar.ResumeLayout(false);
+        FindBar.PerformLayout();
+        SearchTools.ResumeLayout(false);
+        SearchTools.PerformLayout();
+        SearchPanel.ResumeLayout(false);
+        SearchPanel.PerformLayout();
         StatusBar.ResumeLayout(false);
         StatusBar.PerformLayout();
         ResumeLayout(false);
@@ -153,9 +383,34 @@ partial class NotesForm
     private ToolStripButton OpenButton;
     private ToolStripButton RenameButton;
     private ToolStripButton CloseTabButton;
+    private ToolStripSeparator ToolsSeparator;
+    private ToolStripButton FindButton;
+    private ToolStripButton SearchButton;
+    private ToolStripButton ThemeButton;
     private ToolStrip TabStrip;
+    private ToolStrip FindBar;
+    private ToolStripLabel FindLabel;
+    private ToolStripTextBox FindBox;
+    private ToolStripButton FindPreviousButton;
+    private ToolStripButton FindNextButton;
+    private ToolStripButton MatchCaseButton;
+    private ToolStripLabel FindStatusLabel;
+    private ToolStripButton FindCloseButton;
     private Panel EditorPanel;
+    private Splitter SearchSplitter;
+    private Panel SearchPanel;
+    private ListView SearchList;
+    private ColumnHeader NoteColumn;
+    private ColumnHeader LineColumn;
+    private ColumnHeader TextColumn;
+    private ToolStrip SearchTools;
+    private ToolStripLabel SearchLabel;
+    private ToolStripTextBox SearchBox;
+    private ToolStripButton SearchMatchCaseButton;
+    private ToolStripLabel SearchStatusLabel;
+    private ToolStripButton SearchCloseButton;
     private StatusStrip StatusBar;
     private ToolStripStatusLabel StatusLabel;
     private System.Windows.Forms.Timer AutosaveTimer;
+    private System.Windows.Forms.Timer SearchTimer;
 }
