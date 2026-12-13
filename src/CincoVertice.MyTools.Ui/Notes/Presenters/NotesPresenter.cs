@@ -582,18 +582,7 @@ public sealed class NotesPresenter
             return;
         }
 
-        if (tab.Text.Length == 0 && tab.WrittenUtc is not null && IsInFolder(tab.Path))
-        {
-            // An empty note is no note: its file goes with its tab, as a new one never written does
-            try
-            {
-                _files.Delete(tab.Path);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                // Left on disk: an empty file harms nothing
-            }
-        }
+        DeleteIfEmpty(tab);
 
         _tabs.RemoveAt(index);
         _view.RemoveTab(index);
@@ -607,6 +596,49 @@ public sealed class NotesPresenter
         int shown = index < _shown ? _shown - 1 : index == _shown ? index : _shown;
         Show(Math.Clamp(shown, 0, _tabs.Count - 1));
         SaveSession();
+    }
+
+    /// <summary>
+    ///     A new note shown, to type in at once: the new one already open, if there's one with nothing in it yet; else a
+    ///     new tab.
+    /// </summary>
+    public void NewNote()
+    {
+        int empty = _tabs.FindIndex(tab => tab.WrittenUtc is null && tab.Text.Length == 0);
+
+        if (empty < 0)
+        {
+            OnNewRequested();
+
+            return;
+        }
+
+        ShowNoteAgain();
+
+        if (empty != _shown)
+        {
+            Show(empty);
+            SaveSession();
+        }
+    }
+
+    // An empty note is no note: its file goes with its tab, as a new one never written does
+    private void DeleteIfEmpty(NoteTab tab)
+    {
+        if (tab.Text.Length > 0 || tab.WrittenUtc is null || !IsInFolder(tab.Path))
+        {
+            return;
+        }
+
+        try
+        {
+            _files.Delete(tab.Path);
+            tab.WrittenUtc = null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Left on disk: an empty file harms nothing
+        }
     }
 
     private void OnNewRequested()
@@ -779,6 +811,12 @@ public sealed class NotesPresenter
             }
         }
 
+        // An emptied note isn't opened again: its file goes, as closing its tab does
+        foreach (NoteTab tab in _tabs)
+        {
+            DeleteIfEmpty(tab);
+        }
+
         SaveSession();
     }
 
@@ -856,9 +894,9 @@ public sealed class NotesPresenter
         {
             NoteTab tab = _tabs[index];
 
-            if (tab.WrittenUtc is null)
+            if (tab.WrittenUtc is null || tab.Text.Length == 0)
             {
-                // Never written: nothing to open again
+                // Never written, or emptied: nothing to open again
                 continue;
             }
 

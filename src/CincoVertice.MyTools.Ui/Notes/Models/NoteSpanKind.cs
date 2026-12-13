@@ -18,6 +18,12 @@ public enum NoteSpanKind
     /// <summary>Code in backticks, or a line of a block between ``` lines, the ``` lines too.</summary>
     Code,
 
+    /// <summary>~~Crossed out~~, or ~with one~, as GitHub's.</summary>
+    Strikethrough,
+
+    /// <summary>==Marked==, as with a highlighter.</summary>
+    Highlight,
+
     /// <summary>A link's text, or an address written out.</summary>
     Link,
 

@@ -17,6 +17,7 @@ public sealed class NotesWindowService
     private readonly HelpWindowService _help;
 
     private NotesForm? _form;
+    private NotesPresenter? _presenter;
 
     public NotesWindowService(AppIconService appIcon, HelpWindowService help)
     {
@@ -33,12 +34,14 @@ public sealed class NotesWindowService
             _form = new NotesForm { Icon = _appIcon.Current };
             _form.FormClosed += Form_FormClosed;
             _help.OpenOnF1(_form, () => HelpTopics.Notes);
+            _form.GuideRequested += Form_GuideRequested;
             _form.CenterOnCursorScreen();
-            new NotesPresenter(
+            _presenter = new NotesPresenter(
                 _form,
                 new DiskNoteFiles(),
                 new JsonFileNotesSettingsStore(Path.Combine(AppContext.BaseDirectory, "config", "notes.json")),
-                Folder).Start();
+                Folder);
+            _presenter.Start();
             _form.CenterOnCursorScreen();
             _form.ActivateWhenShown();
             _form.Show();
@@ -52,8 +55,19 @@ public sealed class NotesWindowService
         _form.Activate();
     }
 
+    /// <summary>The notes window, shown with a new note to type in.</summary>
+    public void OpenNew()
+    {
+        Open();
+        _presenter?.NewNote();
+    }
+
+    // Its Help menu: the guide at the place chosen, on top as the notes window is, as F1 opens it
+    private void Form_GuideRequested(object? sender, string topic) => _help.Open(topic, _form);
+
     private void Form_FormClosed(object? sender, FormClosedEventArgs e)
     {
         _form = null;
+        _presenter = null;
     }
 }

@@ -8,4 +8,10 @@ public enum MarkdownInlineStyle
     Bold = 1,
     Italic = 2,
     Code = 4,
+
+    /// <summary>~~Crossed out~~, or ~with one~.</summary>
+    Strikethrough = 8,
+
+    /// <summary>==Marked==, as with a highlighter.</summary>
+    Highlight = 16,
 }

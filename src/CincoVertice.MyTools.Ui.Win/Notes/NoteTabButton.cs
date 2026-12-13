@@ -1,0 +1,79 @@
+﻿using System.Drawing.Drawing2D;
+
+namespace CincoVertice.MyTools.Ui.Win.Notes;
+
+/// <summary>
+///     A note's tab: its title, and on its left the number Ctrl and it choose it (1 to 9, then 0), white on red. Sized
+///     from its font, so it follows the monitor's scaling with the title.
+/// </summary>
+public sealed class NoteTabButton : ToolStripButton
+{
+    private static readonly Color BadgeColor = Color.FromArgb(200, 35, 35);
+
+    private string? _number;
+
+    public NoteTabButton(string title)
+        : base(title)
+    {
+        DisplayStyle = ToolStripItemDisplayStyle.Text;
+        TextAlign = ContentAlignment.MiddleRight;
+    }
+
+    /// <summary>The number shown before the title; null for none, as past the tenth tab.</summary>
+    [System.ComponentModel.Browsable(false)]
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public string? Number
+    {
+        get => _number;
+        set
+        {
+            if (_number == value)
+            {
+                return;
+            }
+
+            _number = value;
+            Invalidate();
+        }
+    }
+
+    // As wide as the title and the badge, with a gap between them
+    public override Size GetPreferredSize(Size constrainingSize)
+    {
+        Size size = base.GetPreferredSize(constrainingSize);
+
+        return _number is null ? size : new Size(size.Width + BadgeSize + Gap, size.Height);
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+
+        if (_number is null)
+        {
+            return;
+        }
+
+        int size = BadgeSize;
+        var badge = new Rectangle(Padding.Left + 3, (Height - size) / 2, size, size);
+        using var font = new Font(Font.FontFamily, Font.Size * 0.8f, FontStyle.Bold, Font.Unit);
+        using var brush = new SolidBrush(BadgeColor);
+        SmoothingMode smoothing = e.Graphics.SmoothingMode;
+
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        e.Graphics.FillEllipse(brush, badge);
+        e.Graphics.SmoothingMode = smoothing;
+        TextRenderer.DrawText(
+            e.Graphics,
+            _number,
+            font,
+            badge,
+            Color.White,
+            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+    }
+
+    // A circle about as high as a capital letter and a half: a digit fits in it at any scaling
+    private int BadgeSize => (int)Math.Round(Font.GetHeight() * 1.05f);
+
+    private int Gap => Math.Max(2, BadgeSize / 4);
+}

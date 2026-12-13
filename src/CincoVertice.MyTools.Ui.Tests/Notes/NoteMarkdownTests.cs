@@ -39,6 +39,27 @@ public sealed class NoteMarkdownTests
             spans);
     }
 
+
+    [Theory]
+    [InlineData("a ~~b c~~", "Markup:~~", "Strikethrough:b c", "Markup:~~")]
+    [InlineData("~done~", "Markup:~", "Strikethrough:done", "Markup:~")]
+    [InlineData("a ==b== c", "Markup:==", "Highlight:b", "Markup:==")]
+    public void CrossedOutAndMarked_TheirMarksFaint(string text, params string[] expected)
+    {
+        // Act and Assert
+        Assert.Equal(expected, Spans(text));
+    }
+
+    [Theory]
+    [InlineData("if a == b")]
+    [InlineData("cd ~/notes and ~/images")]
+    [InlineData("from ~5 to ~10 minutes")]
+    [InlineData("~~ not ~~")]
+    public void TildesAndEqualsSigns_NotAroundAWord_StayPlain(string text)
+    {
+        // Act and Assert
+        Assert.Empty(Spans(text));
+    }
     [Fact]
     public void NothingInsideCode_Counts()
     {

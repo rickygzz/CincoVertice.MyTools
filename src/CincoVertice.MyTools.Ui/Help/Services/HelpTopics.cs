@@ -20,6 +20,7 @@ public static class HelpTopics
     public const string Keyboard = "21-keyboard.md";
     public const string VideoEditor = "22-video-editor.md";
     public const string Notes = "23-notes.md";
+    public const string NotesMarkdown = Notes + "#markdown";
     public const string HotkeyEditor = "02-hotkeys.md#the-hotkeys-window";
     public const string ColorPicker = Snipping + "#picking-a-color-from-the-screen";
     public const string SettingsBackup = "10-files-and-updates.md#back-up-or-restore-settings";
@@ -28,7 +29,7 @@ public static class HelpTopics
     public static IReadOnlyList<string> All { get; } =
     [
         Calculator, Snipping, DiagramEditor, ConfigEditor, Scripts, CodeReview, WindowZones, ColorPicker, CompareFiles,
-        JsonEditor, SettingsBackup, RegexTester, Keyboard, VideoEditor, Notes, HotkeyEditor,
+        JsonEditor, SettingsBackup, RegexTester, Keyboard, VideoEditor, Notes, NotesMarkdown, HotkeyEditor,
         ForFile("hotkeys.cfg"), ForFile("activity.cfg"), ForFile("recording.cfg"), ForFile("startup.cfg"),
         ForFile("hotstrings.cfg"),
     ];

@@ -268,6 +268,7 @@ public static class UiWinSetupExtensions
         services.AddSingleton<ShowKeyboardAction>();
         services.AddSingleton<NotesWindowService>();
         services.AddSingleton<OpenNotesAction>();
+        services.AddSingleton<OpenNewNotesAction>();
 
         // Settings backup: the config folder to a zip and back; before a restore, the settings go to backups
         services.AddSingleton(_ => new SettingsBackupService(
@@ -331,6 +332,7 @@ public static class UiWinSetupExtensions
         services.AddSingleton<IAppAction>(sp => sp.GetRequiredService<OpenVideoEditorAction>());
         services.AddSingleton<IAppAction>(sp => sp.GetRequiredService<ShowKeyboardAction>());
         services.AddSingleton<IAppAction>(sp => sp.GetRequiredService<OpenNotesAction>());
+        services.AddSingleton<IAppAction>(sp => sp.GetRequiredService<OpenNewNotesAction>());
         services.AddSingleton<IAppAction>(sp => sp.GetRequiredService<BackUpSettingsAction>());
         services.AddSingleton<IAppAction>(sp => sp.GetRequiredService<RestoreSettingsAction>());
         services.AddSingleton<IAppAction>(sp => sp.GetRequiredService<OpenDiagramEditorAction>());

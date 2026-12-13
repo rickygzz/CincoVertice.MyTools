@@ -29,14 +29,15 @@ public static class MarkdownRtfWriter
 
     private static readonly Dictionary<string, byte[]> _noImages = [];
 
-    // In the color tables: 1 text, 2 links, 3 code's background, 4 quiet text, 5 lines, 6 a table header's background
+    // In the color tables: 1 text, 2 links, 3 code's background, 4 quiet text, 5 lines, 6 a table header's background,
+    // 7 a highlighter's, ==marked==
     private const string LightColors =
         @"{\colortbl ;\red32\green32\blue32;\red0\green95\blue184;\red243\green243\blue243;\red96\green96\blue96;"
-        + @"\red208\green208\blue208;\red234\green238\blue242;}";
+        + @"\red208\green208\blue208;\red234\green238\blue242;\red204\green240\blue196;}";
 
     private const string DarkColors =
         @"{\colortbl ;\red222\green222\blue222;\red110\green170\blue255;\red48\green48\blue48;\red160\green160\blue160;"
-        + @"\red80\green80\blue80;\red45\green52\blue62;}";
+        + @"\red80\green80\blue80;\red45\green52\blue62;\red40\green80\blue45;}";
 
     /// <summary>The page's background, under the RTF's colors.</summary>
     public static Color BackgroundOf(bool isDark) => isDark ? Color.FromArgb(30, 30, 30) : SystemColors.Window;
@@ -291,6 +292,17 @@ public static class MarkdownRtfWriter
             if (piece.Style.HasFlag(MarkdownInlineStyle.Code))
             {
                 Append(format, $@"\f1\fs{size - 2}\highlight3");
+            }
+
+            if (piece.Style.HasFlag(MarkdownInlineStyle.Strikethrough))
+            {
+                format.Append(@"\strike");
+            }
+
+            // Code keeps its own background
+            if (piece.Style.HasFlag(MarkdownInlineStyle.Highlight) && !piece.Style.HasFlag(MarkdownInlineStyle.Code))
+            {
+                format.Append(@"\highlight7");
             }
 
             // The space ends the last control word; without one, it would be text

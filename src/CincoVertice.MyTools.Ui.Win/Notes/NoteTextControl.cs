@@ -27,6 +27,7 @@ public class NoteTextControl : RichTextBox
         Heading: Color.FromArgb(31, 56, 100),
         Code: Color.FromArgb(160, 30, 30),
         CodeBack: Color.FromArgb(240, 240, 240),
+        HighlightBack: Color.FromArgb(204, 240, 196),
         Link: Color.FromArgb(0, 102, 204),
         Quote: Color.FromArgb(100, 100, 100),
         Markup: Color.FromArgb(170, 170, 170),
@@ -39,6 +40,7 @@ public class NoteTextControl : RichTextBox
         Heading: Color.FromArgb(110, 170, 230),
         Code: Color.FromArgb(214, 157, 133),
         CodeBack: Color.FromArgb(45, 45, 45),
+        HighlightBack: Color.FromArgb(40, 80, 45),
         Link: Color.FromArgb(90, 160, 230),
         Quote: Color.FromArgb(160, 160, 160),
         Markup: Color.FromArgb(105, 105, 105),
@@ -410,11 +412,15 @@ public class NoteTextControl : RichTextBox
             case Keys.Control | Keys.E:
             case Keys.Control | Keys.J:
             case Keys.Control | Keys.U:
+            case Keys.Control | Keys.Shift | Keys.Oemplus:
+            case Keys.Control | Keys.Oemplus:
+                return true;
+
+            // Line spacing too; the form, its parent, may want them (the notes window's tabs), but RichEdit never
             case Keys.Control | Keys.D1:
             case Keys.Control | Keys.D2:
             case Keys.Control | Keys.D5:
-            case Keys.Control | Keys.Shift | Keys.Oemplus:
-            case Keys.Control | Keys.Oemplus:
+                _ = base.ProcessCmdKey(ref msg, keyData);
                 return true;
         }
 
@@ -533,7 +539,7 @@ public class NoteTextControl : RichTextBox
         }
     }
 
-    // A match's background back to what its styles give: the code's, or none
+    // A match's background back to what its styles give: the code's or the highlighter's, or none
     private void Unmark(NoteRangeModel match)
     {
         if (!SelectWithin(match))
@@ -543,14 +549,14 @@ public class NoteTextControl : RichTextBox
 
         SelectionBackColor = BackColor;
 
-        foreach (NoteSpanModel span in _styled.Where(span => span.Kind == NoteSpanKind.Code
+        foreach (NoteSpanModel span in _styled.Where(span => BackOf(span.Kind) != BackColor
             && span.Start < match.Start + match.Length && match.Start < span.Start + span.Length))
         {
             int start = Math.Max(span.Start, match.Start);
 
             if (SelectWithin(new NoteRangeModel(start, Math.Min(span.Start + span.Length, match.Start + match.Length) - start)))
             {
-                SelectionBackColor = _palette.CodeBack;
+                SelectionBackColor = BackOf(span.Kind);
             }
         }
     }
@@ -641,7 +647,7 @@ public class NoteTextControl : RichTextBox
             Select(spanStart, Math.Clamp(spans[i].Length, 0, TextLength - spanStart));
             SelectionFont = FontOf(spans[i].Kind);
             SelectionColor = ColorOf(spans[i].Kind);
-            SelectionBackColor = spans[i].Kind == NoteSpanKind.Code ? _palette.CodeBack : BackColor;
+            SelectionBackColor = BackOf(spans[i].Kind);
         }
     }
 
@@ -670,6 +676,7 @@ public class NoteTextControl : RichTextBox
                 NoteSpanKind.Bold or NoteSpanKind.ListMarker => new Font(Font, FontStyle.Bold),
                 NoteSpanKind.Italic or NoteSpanKind.Quote => new Font(Font, FontStyle.Italic),
                 NoteSpanKind.Link => new Font(Font, FontStyle.Underline),
+                NoteSpanKind.Strikethrough => new Font(Font, FontStyle.Strikeout),
                 NoteSpanKind.Code => new Font("Consolas", Font.Size * 0.95f, FontStyle.Regular, Font.Unit),
                 _ => new Font(Font, Font.Style),
             };
@@ -687,6 +694,13 @@ public class NoteTextControl : RichTextBox
         NoteSpanKind.Quote => _palette.Quote,
         NoteSpanKind.Markup => _palette.Markup,
         _ => ForeColor,
+    };
+
+    private Color BackOf(NoteSpanKind kind) => kind switch
+    {
+        NoteSpanKind.Code => _palette.CodeBack,
+        NoteSpanKind.Highlight => _palette.HighlightBack,
+        _ => BackColor,
     };
 
     private void DisposeFonts()
@@ -764,6 +778,7 @@ public class NoteTextControl : RichTextBox
         Color Heading,
         Color Code,
         Color CodeBack,
+        Color HighlightBack,
         Color Link,
         Color Quote,
         Color Markup,

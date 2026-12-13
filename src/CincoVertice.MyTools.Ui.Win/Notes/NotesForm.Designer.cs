@@ -43,6 +43,9 @@ partial class NotesForm
         PreviewItem = new ToolStripMenuItem();
         PreviewOnlyItem = new ToolStripMenuItem();
         DarkItem = new ToolStripMenuItem();
+        HelpMenu = new ToolStripDropDownButton();
+        MarkdownHelpItem = new ToolStripMenuItem();
+        NotesHelpItem = new ToolStripMenuItem();
         ThemeButton = new ToolStripButton();
         TabStrip = new ToolStrip();
         FindBar = new ToolStrip();
@@ -87,7 +90,7 @@ partial class NotesForm
         // Tools
         //
         Tools.GripStyle = ToolStripGripStyle.Hidden;
-        Tools.Items.AddRange(new ToolStripItem[] { NewButton, OpenButton, RenameButton, CloseTabButton, ToolsSeparator, FindButton, SearchButton, ViewMenu, ThemeButton });
+        Tools.Items.AddRange(new ToolStripItem[] { NewButton, OpenButton, RenameButton, CloseTabButton, ToolsSeparator, FindButton, SearchButton, ViewMenu, HelpMenu, ThemeButton });
         Tools.Location = new Point(0, 0);
         Tools.Name = "Tools";
         Tools.Size = new Size(900, 25);
@@ -188,6 +191,26 @@ partial class NotesForm
         DarkItem.Name = "DarkItem";
         DarkItem.Text = "&Dark colors";
         DarkItem.Click += ThemeButton_Click;
+        //
+        // HelpMenu
+        //
+        HelpMenu.DisplayStyle = ToolStripItemDisplayStyle.Text;
+        HelpMenu.DropDownItems.AddRange(new ToolStripItem[] { MarkdownHelpItem, NotesHelpItem });
+        HelpMenu.Name = "HelpMenu";
+        HelpMenu.Text = "&Help";
+        //
+        // MarkdownHelpItem
+        //
+        MarkdownHelpItem.Name = "MarkdownHelpItem";
+        MarkdownHelpItem.Text = "&Markdown in notes";
+        MarkdownHelpItem.Click += MarkdownHelpItem_Click;
+        //
+        // NotesHelpItem
+        //
+        NotesHelpItem.Name = "NotesHelpItem";
+        NotesHelpItem.ShortcutKeyDisplayString = "F1";
+        NotesHelpItem.Text = "&Notes guide";
+        NotesHelpItem.Click += NotesHelpItem_Click;
         //
         // ThemeButton
         //
@@ -509,6 +532,9 @@ partial class NotesForm
     private ToolStripMenuItem PreviewItem;
     private ToolStripMenuItem PreviewOnlyItem;
     private ToolStripMenuItem DarkItem;
+    private ToolStripDropDownButton HelpMenu;
+    private ToolStripMenuItem MarkdownHelpItem;
+    private ToolStripMenuItem NotesHelpItem;
     private Splitter PreviewSplitter;
     private Panel PreviewPanel;
     private MarkdownPreviewControl PreviewBox;

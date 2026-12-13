@@ -247,6 +247,56 @@ public sealed class NotesPresenterTests
         Assert.Equal(new NotesWindowModel(800, 500, false), saved.Window);
     }
 
+
+    [Fact]
+    public void Closing_WithAnEmptiedNote_DeletesItsFile_AndLeavesItOutOfTheSession()
+    {
+        // Arrange
+        _files.Put(NoteAt("a.md"), "alpha");
+        _files.Put(NoteAt("b.md"), "beta");
+        Start();
+        _view.Choose(_view.Titles.IndexOf("b"));
+        _view.Type(string.Empty);
+
+        // Act
+        _view.CloseWindow();
+
+        // Assert
+        Assert.False(_files.Files.ContainsKey(NoteAt("b.md")));
+        Assert.Equal([NoteAt("a.md")], _settings.Settings!.Tabs.Select(tab => tab.Path));
+    }
+
+    [Fact]
+    public void NewNote_ShowsTheEmptyNewOne_ElseAddsOne()
+    {
+        // Arrange
+        _files.Put(NoteAt("a.md"), "alpha");
+        var presenter = new NotesPresenter(_view, _files, _settings, Folder);
+        presenter.Start();
+
+        // Act
+        presenter.NewNote();
+
+        // Assert
+        Assert.Equal(["a", "Note 1"], _view.Titles);
+        Assert.Equal(1, _view.Shown);
+
+        // Act: again, from another tab, nothing typed in it
+        _view.Choose(0);
+        presenter.NewNote();
+
+        // Assert: the same one
+        Assert.Equal(["a", "Note 1"], _view.Titles);
+        Assert.Equal(1, _view.Shown);
+
+        // Act: once it has text, a new one
+        _view.Type("idea");
+        presenter.NewNote();
+
+        // Assert
+        Assert.Equal(["a", "Note 1", "Note 2"], _view.Titles);
+        Assert.Equal(2, _view.Shown);
+    }
     [Fact]
     public void CloseTab_OfAnEmptiedNote_DeletesItsFile()
     {

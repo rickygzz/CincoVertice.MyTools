@@ -24,6 +24,7 @@ public static class ActionHelp
         ["OpenVideoEditor"] = "Opens a video editor: split, trim, delete and speed up parts of a video, put text, drawings (the snip editor's tools) and music or a voice over it, then save it as MP4 or GIF",
         ["ShowKeyboard"] = "Shows a keyboard with your hotkeys on its keys, or what your keyboard layout types",
         ["OpenNotes"] = "Opens your notes: markdown, a tab per note, saved as you type and open again next time",
+        ["OpenNewNotes"] = "Opens your notes with a new note to type in; one left empty isn't opened again",
         ["OpenHotkeyEditor"] = "Opens the hotkeys window: each action's shortcut, to assign by pressing it or remove",
         ["CheckFolder"] = "Picks a folder and checks the C# standard",
         ["FixFolder"] = "Picks a folder and fixes it in place, with the fixers ticked in the tray menu",

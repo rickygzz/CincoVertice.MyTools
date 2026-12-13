@@ -1,7 +1,9 @@
 ﻿using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using CincoVertice.Common.WinApi.Helpers;
 using CincoVertice.MyTools.Ui.Help.Models;
+using CincoVertice.MyTools.Ui.Help.Services;
 using CincoVertice.MyTools.Ui.Notes.Models;
 using CincoVertice.MyTools.Ui.Notes.Views;
 using CincoVertice.MyTools.Ui.Win.Behaviors;
@@ -17,7 +19,7 @@ namespace CincoVertice.MyTools.Ui.Win.Notes;
 public partial class NotesForm : Form, INotesView
 {
     private readonly List<NoteTextControl> _editors = [];
-    private readonly List<ToolStripButton> _tabButtons = [];
+    private readonly List<NoteTabButton> _tabButtons = [];
     private int _shown;
     private bool _isDark;
 
@@ -90,6 +92,9 @@ public partial class NotesForm : Form, INotesView
 
     public event EventHandler? PreviewOnlyToggled;
 
+    /// <summary>Raised to open the user guide at a place, as a link (<see cref="HelpTopics" />).</summary>
+    public event EventHandler<string>? GuideRequested;
+
     public event EventHandler<string>? PreviewLinkClicked;
 
     public event EventHandler? LineNumbersToggled;
@@ -100,6 +105,9 @@ public partial class NotesForm : Form, INotesView
 
     /// <summary>The tabs' titles, for tests.</summary>
     internal IReadOnlyList<string> TabTitles => [.. _tabButtons.Select(button => button.Text ?? string.Empty)];
+
+    /// <summary>The number each tab shows, for tests.</summary>
+    internal IReadOnlyList<string?> TabNumbers => [.. _tabButtons.Select(button => button.Number)];
 
     /// <summary>The index of the tab shown, for tests.</summary>
     internal int ShownTab => _shown;
@@ -132,6 +140,9 @@ public partial class NotesForm : Form, INotesView
 
     /// <summary>A click on View > Preview only, for tests.</summary>
     internal void ClickPreviewOnly() => PreviewOnlyItem.PerformClick();
+
+    /// <summary>A click on Help > Markdown in notes, for tests.</summary>
+    internal void ClickMarkdownHelp() => MarkdownHelpItem.PerformClick();
 
     /// <summary>The preview, its page laid out now rather than once typing pauses, for tests.</summary>
     internal MarkdownPreviewControl Preview
@@ -203,10 +214,10 @@ public partial class NotesForm : Form, INotesView
         DarkMode.UseDarkScrollBars(editor.Handle, _isDark);
         _editors.Add(editor);
 
-        var button = new ToolStripButton(title)
+        var button = new NoteTabButton(title)
         {
-            DisplayStyle = ToolStripItemDisplayStyle.Text,
-            ToolTipText = "Drag to move; middle-click or Ctrl+W to close; Ctrl+Tab for the next tab",
+            ToolTipText = "Drag to move; middle-click or Ctrl+W to close; Ctrl+Tab for the next tab, Ctrl and its number"
+                + " for one of the first ten",
         };
         button.Click += TabButton_Click;
         button.MouseDown += TabButton_MouseDown;
@@ -215,6 +226,7 @@ public partial class NotesForm : Form, INotesView
         button.MouseUp += TabStrip_MouseUp;
         TabStrip.Items.Add(button);
         _tabButtons.Add(button);
+        NumberTabs();
 
         SelectTab(_editors.Count - 1);
     }
@@ -259,9 +271,10 @@ public partial class NotesForm : Form, INotesView
         }
 
         NoteTextControl editor = _editors[index];
-        ToolStripButton button = _tabButtons[index];
+        NoteTabButton button = _tabButtons[index];
         _editors.RemoveAt(index);
         _tabButtons.RemoveAt(index);
+        NumberTabs();
         TabStrip.Items.Remove(button);
         button.Dispose();
         EditorPanel.Controls.Remove(editor);
@@ -509,6 +522,15 @@ public partial class NotesForm : Form, INotesView
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
+        // Ctrl and a number: one of the first ten tabs. Always taken, even past the last tab: RichEdit would change the
+        // line spacing
+        if ((keyData & Keys.Modifiers) == Keys.Control && TabOfKey(keyData & Keys.KeyCode) is int tab)
+        {
+            ChooseTab(tab);
+
+            return true;
+        }
+
         switch (keyData)
         {
             case Keys.Control | Keys.N:
@@ -653,6 +675,24 @@ public partial class NotesForm : Form, INotesView
         }
     }
 
+    // Each of the first ten tabs shows the number Ctrl and it choose: 1 to 9, then 0
+    private void NumberTabs()
+    {
+        for (int i = 0; i < _tabButtons.Count; i++)
+        {
+            _tabButtons[i].Number = i < 10 ? ((i + 1) % 10).ToString(CultureInfo.InvariantCulture) : null;
+        }
+    }
+
+    /// <returns>The tab Ctrl and this key choose, from 0 (the 1 key) to 9 (the 0 key); null for another key.</returns>
+    private static int? TabOfKey(Keys key) => key switch
+    {
+        >= Keys.D1 and <= Keys.D9 => key - Keys.D1,
+        >= Keys.NumPad1 and <= Keys.NumPad9 => key - Keys.NumPad1,
+        Keys.D0 or Keys.NumPad0 => 9,
+        _ => null,
+    };
+
     // The user's choice of a tab: shown here, then the presenter knows
     private void ChooseTab(int index)
     {
@@ -672,13 +712,14 @@ public partial class NotesForm : Form, INotesView
         }
 
         NoteTextControl editor = _editors[from];
-        ToolStripButton button = _tabButtons[from];
+        NoteTabButton button = _tabButtons[from];
         NoteTextControl shown = _editors[_shown];
 
         _editors.RemoveAt(from);
         _editors.Insert(to, editor);
         _tabButtons.RemoveAt(from);
         _tabButtons.Insert(to, button);
+        NumberTabs();
         TabStrip.Items.Remove(button);
         TabStrip.Items.Insert(to, button);
         _shown = _editors.IndexOf(shown);
@@ -729,17 +770,21 @@ public partial class NotesForm : Form, INotesView
         DarkItem.Checked = _isDark;
 
         // A drop-down menu doesn't take its toolbar's renderer, nor its colors: its items' text was black on dark
-        ViewMenu.DropDown.BackColor = back;
-        ViewMenu.DropDown.ForeColor = text;
+        foreach (ToolStripDropDownButton menu in new[] { ViewMenu, HelpMenu })
+        {
+            menu.DropDown.BackColor = back;
+            menu.DropDown.ForeColor = text;
 
-        if (_isDark)
-        {
-            ViewMenu.DropDown.Renderer = new DarkToolStripRenderer();
+            if (_isDark)
+            {
+                menu.DropDown.Renderer = new DarkToolStripRenderer();
+            }
+            else
+            {
+                menu.DropDown.RenderMode = ToolStripRenderMode.ManagerRenderMode;
+            }
         }
-        else
-        {
-            ViewMenu.DropDown.RenderMode = ToolStripRenderMode.ManagerRenderMode;
-        }
+
         PreviewBox.IsDark = _isDark;
         PreviewPanel.BackColor = PreviewBox.BackColor;
         ThemeButton.Text = _isDark ? "&Light" : "&Dark";
@@ -784,7 +829,7 @@ public partial class NotesForm : Form, INotesView
 
     private void TabButton_Click(object? sender, EventArgs e)
     {
-        if (sender is ToolStripButton button)
+        if (sender is NoteTabButton button)
         {
             ChooseTab(_tabButtons.IndexOf(button));
         }
@@ -792,7 +837,7 @@ public partial class NotesForm : Form, INotesView
 
     private void TabButton_MouseUp(object? sender, MouseEventArgs e)
     {
-        if (e.Button == MouseButtons.Middle && sender is ToolStripButton button)
+        if (e.Button == MouseButtons.Middle && sender is NoteTabButton button)
         {
             TabCloseRequested?.Invoke(this, _tabButtons.IndexOf(button));
         }
@@ -802,7 +847,7 @@ public partial class NotesForm : Form, INotesView
     // are the button's under the mouse. Both are followed, in the strip's own coordinates, from the pointer.
     private void TabButton_MouseDown(object? sender, MouseEventArgs e)
     {
-        _draggedTab = e.Button == MouseButtons.Left && sender is ToolStripButton button ? _tabButtons.IndexOf(button) : -1;
+        _draggedTab = e.Button == MouseButtons.Left && sender is NoteTabButton button ? _tabButtons.IndexOf(button) : -1;
         _pressedAt = TabStrip.PointToClient(Cursor.Position);
     }
 
@@ -834,7 +879,7 @@ public partial class NotesForm : Form, INotesView
             return;
         }
 
-        if (TabStrip.GetItemAt(pointer.X, _pressedAt.Y) is ToolStripButton over
+        if (TabStrip.GetItemAt(pointer.X, _pressedAt.Y) is NoteTabButton over
             && _tabButtons.IndexOf(over) is int target and >= 0
             && target != _draggedTab)
         {
@@ -860,6 +905,11 @@ public partial class NotesForm : Form, INotesView
     private void PreviewItem_Click(object? sender, EventArgs e) => PreviewToggled?.Invoke(this, EventArgs.Empty);
 
     private void PreviewOnlyItem_Click(object? sender, EventArgs e) => PreviewOnlyToggled?.Invoke(this, EventArgs.Empty);
+
+    private void MarkdownHelpItem_Click(object? sender, EventArgs e) =>
+        GuideRequested?.Invoke(this, HelpTopics.NotesMarkdown);
+
+    private void NotesHelpItem_Click(object? sender, EventArgs e) => GuideRequested?.Invoke(this, HelpTopics.Notes);
 
     private void PreviewTimer_Tick(object? sender, EventArgs e) => ShowPendingPreview();
 

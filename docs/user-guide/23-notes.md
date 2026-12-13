@@ -4,6 +4,8 @@ A window to write notes in, as you would in Notepad++: write, close it, and next
 
 Open it with **Ctrl+Alt+N**, or from the tray menu, **Notes**. Asking again while it's open brings it to the front. Press **F1** in the window to open this page.
 
+To jot something down at once, the action `OpenNewNotes` opens the window with a new note to type in, or the new one already there if you haven't typed in it yet. It has no hotkey at first: to give it one, add a line to `hotkeys.cfg`, as `OpenNewNotes = Ctrl+Alt+Shift+N` (see [Hotkeys](02-hotkeys.md)).
+
 ## Where the notes are
 
 Each note is a Markdown file (`.md`) in the `notes` folder next to `MyTools.exe`. They're ordinary text files: open them in any editor, back them up, or keep the folder in a synced drive. Rename a note (**Rename...** or **F2**) and its file is renamed too.
@@ -12,26 +14,35 @@ A new note is called `Note 1`, `Note 2` and so on, and gets its file once you ty
 
 **Open...** (**Ctrl+O**) opens any note or text file, also outside the `notes` folder. It's saved as you type too, keeping its encoding and its line endings.
 
-The tabs open the next time as you left them, each at the place you were writing, with the same tab shown. If a note is changed by another program while the window is open, it's read again when the window comes to the front.
+The tabs open the next time as you left them, each at the place you were writing, with the same tab shown. A note left empty isn't opened again: when the window closes, its tab goes, and its file too if it had one in the `notes` folder. If a note is changed by another program while the window is open, it's read again when the window comes to the front.
 
 If a note can't be saved (its file is in use by another program, say), the status bar says why and it's tried again every second. Closing the window then asks before your changes are lost.
 
 ## Markdown
+
+Everything a note understands, as you type it and in the [preview](#preview):
 
 | Type | Shows |
 |---|---|
 | `# Title`, `## Section`, `### Part` | A heading, larger the fewer the `#` |
 | `**bold**` or `__bold__` | **bold** |
 | `*italic*` or `_italic_` | *italic* |
+| `~~crossed out~~` or `~crossed out~` | ~~crossed out~~ |
+| `==marked==` | ==marked==, as with a highlighter |
 | `` `code` `` | `code` in a fixed-width font |
 | ```` ``` ```` on a line, then lines, then ```` ``` ```` | A block of code: nothing inside counts as Markdown |
-| `- item`, `* item`, `1. item` | A list, its mark in blue |
-| `- [ ] to do`, `- [x] done` | A task list |
+| `- item`, `* item`, `1. item` | A list, its mark in blue; **Enter** starts the next item |
+| `- [ ] to do`, `- [x] done` | A task list; click the box or press **Ctrl+Enter** to tick it |
 | `> quoted` | A quote, in gray |
-| `[text](https://example.com)` | A link; addresses starting with `https://` or `www.` too |
+| `[text](https://example.com)` | A link; addresses starting with `https://` or `www.` too. **Ctrl+click** opens it |
+| `[text](Other note.md)` | A link to another note, opened in a tab |
+| `![description](images/picture.png)` | A picture: its link in the note, the picture in the preview |
+| `\| a \| b \|`, then `\|---\|---\|` and rows | A table, laid out in the preview |
 | `---` | A line across |
 
-The marks themselves (`#`, `**`, `` ` ``) stay in the text, faint, so what you see is what's in the file.
+The marks themselves (`#`, `**`, `~~`, `==`, `` ` ``) stay in the text, faint, so what you see is what's in the file. Marks only count around a word: `a == b` and `~/folder` stay as written. Put a `\` before a mark to keep it as written, as in `\*not italic\*`.
+
+**Help > Markdown in notes** in the notes window opens this section.
 
 ## Preview
 
@@ -57,7 +68,7 @@ Paste a picture (**Ctrl+V** after a snip, for example) and it's saved as a PNG i
 
 ## Tabs and view
 
-Drag a tab along the tab bar to move it; the order is kept for next time.
+Each of the first ten tabs shows its number on its left, in red: **Ctrl+1** to **Ctrl+9** show those tabs, and **Ctrl+0** the tenth. Drag a tab along the tab bar to move it; the numbers follow the new order, which is kept for next time.
 
 Line numbers run down the left of the note. A long line that wraps keeps one number, so the numbers match the file's lines. **View > Line numbers** hides or shows them, and **View > Word wrap** (**Alt+Z**) wraps long lines at the edge of the window or keeps each on one row, with a bar to scroll sideways; the window remembers both.
 
@@ -72,6 +83,7 @@ Line numbers run down the left of the note. A long line that wraps keeps one num
 | F2 | Rename the note shown |
 | Ctrl+W or Ctrl+F4 | Close the note's tab |
 | Ctrl+Tab, Ctrl+Shift+Tab | Next or previous tab (also Ctrl+PageDown, Ctrl+PageUp) |
+| Ctrl+1 to Ctrl+9, Ctrl+0 | The tab with that number; 0 is the tenth |
 | Ctrl+F, F3, Shift+F3 | Find in the note, the next match, the one before |
 | Ctrl+Shift+F | Search all notes |
 | Ctrl+P | Show or hide the preview |

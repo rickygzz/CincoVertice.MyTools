@@ -79,6 +79,29 @@ public class MarkdownParserTests
             blocks.Select(block => (block.Kind, block.Level, block.PlainText)));
     }
 
+
+    [Fact]
+    public void CrossedOutAndMarked_AreStyles_AroundAWordOnly()
+    {
+        // Act
+        IReadOnlyList<MarkdownInlineModel> pieces = MarkdownInlineParser.Parse(
+            "~~old~~ ~one~ ==key **bold**== `~~code~~` a == b ~/x ~/y");
+
+        // Assert
+        Assert.Equal(
+            [
+                ("old", MarkdownInlineStyle.Strikethrough),
+                (" ", MarkdownInlineStyle.None),
+                ("one", MarkdownInlineStyle.Strikethrough),
+                (" ", MarkdownInlineStyle.None),
+                ("key ", MarkdownInlineStyle.Highlight),
+                ("bold", MarkdownInlineStyle.Highlight | MarkdownInlineStyle.Bold),
+                (" ", MarkdownInlineStyle.None),
+                ("~~code~~", MarkdownInlineStyle.Code),
+                (" a == b ~/x ~/y", MarkdownInlineStyle.None),
+            ],
+            pieces.Select(piece => (piece.Text, piece.Style)));
+    }
     [Fact]
     public void ACodeBlock_KeepsItsLinesAsWritten_WithItsLanguage()
     {

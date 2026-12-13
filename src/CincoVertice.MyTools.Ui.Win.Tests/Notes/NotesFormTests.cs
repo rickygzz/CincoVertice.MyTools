@@ -425,6 +425,51 @@ public sealed class NotesFormTests : IDisposable
         Assert.False(_settings.Saved!.WrapsLines);
     }
 
+    [Fact]
+    public void HelpMenu_AsksForTheGuidesMarkdownSection()
+    {
+        // Arrange
+        using NotesForm form = Open();
+        string? asked = null;
+        form.GuideRequested += (_, topic) => asked = topic;
+
+        // Act
+        form.ClickMarkdownHelp();
+
+        // Assert
+        Assert.Equal("23-notes.md#markdown", asked);
+    }
+
+    [Fact]
+    public void Tabs_ShowTheirNumber_AndCtrlAndItChoosesOne()
+    {
+        // Arrange: eleven tabs
+        using NotesForm form = Open();
+
+        for (int i = 0; i < 10; i++)
+        {
+            form.PressKey(Keys.Control | Keys.N);
+        }
+
+        // Assert: 1 to 9, then 0, and none past the tenth
+        Assert.Equal(["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", null], form.TabNumbers);
+
+        // Act
+        Assert.True(form.PressKey(Keys.Control | Keys.D2));
+
+        // Assert
+        Assert.Equal(1, form.ShownTab);
+
+        // Act: 0 is the tenth; the number pad too
+        form.PressKey(Keys.Control | Keys.D0);
+        int tenth = form.ShownTab;
+        form.PressKey(Keys.Control | Keys.NumPad1);
+
+        // Assert
+        Assert.Equal(9, tenth);
+        Assert.Equal(0, form.ShownTab);
+    }
+
     private sealed class MemorySettings : INotesSettingsStore
     {
         public NotesSettingsModel? Saved { get; private set; }

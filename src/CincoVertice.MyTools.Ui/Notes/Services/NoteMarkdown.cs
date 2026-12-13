@@ -4,8 +4,9 @@ using CincoVertice.MyTools.Ui.Notes.Models;
 namespace CincoVertice.MyTools.Ui.Notes.Services;
 
 /// <summary>
-///     Finds how a note's markdown shows while it's typed: headings, bold, italic, code, links, lists, quotes, and
-///     the marks themselves faint. Line by line, as written, so a text being typed, half markdown, shows what it has.
+///     Finds how a note's markdown shows while it's typed: headings, bold, italic, crossed out, marked, code, links,
+///     lists, quotes, and the marks themselves faint. Line by line, as written, so a text being typed, half markdown,
+///     shows what it has.
 ///     It never throws.
 /// </summary>
 public static class NoteMarkdown
@@ -27,6 +28,8 @@ public static class NoteMarkdown
         + @"|(?<bold>(?<b>\*\*|__)(?=\S)(?<boldText>.+?)(?<=\S)\k<b>)"
         + @"|(?<italic>\*(?=[^\s*])(?<italicText>.+?)(?<=[^\s*])\*)"
         + @"|(?<underscored>(?<![\p{L}\p{N}_])_(?=[^\s_])(?<underscoredText>.+?)(?<=[^\s_])_(?![\p{L}\p{N}_]))"
+        + @"|(?<strike>(?<!~)(?<s>~~?)(?=[^\s~])(?<strikeText>.+?)(?<=[^\s~])\k<s>(?!~))"
+        + @"|(?<marked>(?<!=)==(?=[^\s=])(?<markedText>.+?)(?<=[^\s=])==(?!=))"
         + @"|(?<link>!?\[(?<linkText>[^\]\n]*)\]\((?<linkTarget>[^)\s]*)\))"
         + @"|(?<url>(?:https?://|www\.)[^\s<>()\[\]]+[^\s<>()\[\].,;:!?'""])",
         RegexOptions.None,
@@ -148,6 +151,14 @@ public static class NoteMarkdown
             else if (match.Groups["italic"].Success || match.Groups["underscored"].Success)
             {
                 Marked(spans, at, match.Length, 1, NoteSpanKind.Italic);
+            }
+            else if (match.Groups["strike"].Success)
+            {
+                Marked(spans, at, match.Length, match.Groups["s"].Length, NoteSpanKind.Strikethrough);
+            }
+            else if (match.Groups["marked"].Success)
+            {
+                Marked(spans, at, match.Length, 2, NoteSpanKind.Highlight);
             }
             else if (match.Groups["link"].Success)
             {

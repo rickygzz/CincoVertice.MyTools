@@ -6,7 +6,8 @@ using CincoVertice.MyTools.Ui.Help.Models;
 namespace CincoVertice.MyTools.Ui.Help.Services;
 
 /// <summary>
-///     The text of a Markdown block, as pieces of one style each: **bold**, *italic*, `code`, [links](page.md),
+///     The text of a Markdown block, as pieces of one style each: **bold**, *italic*, ~~crossed out~~, ==marked==,
+///     `code`, [links](page.md),
 ///     [links][by-name] to a page's link list, web addresses, &lt;br&gt; and line breaks. Anything it doesn't know
 ///     stays as written.
 /// </summary>
@@ -45,7 +46,7 @@ public sealed partial class MarkdownInlineParser
         while (level.Index < level.Text.Length)
         {
             if (!TryEscape(level) && !TryCode(level) && !TryTag(level) && !TryLink(level) && !TryBareLink(level)
-                && !TryEmphasis(level) && !TryEntity(level))
+                && !TryEmphasis(level) && !TryPair(level) && !TryEntity(level))
             {
                 level.Plain.Append(level.Text[level.Index++]);
             }
@@ -241,6 +242,76 @@ public sealed partial class MarkdownInlineParser
         level.Index = close + length;
 
         return true;
+    }
+
+    // ~~crossed out~~ (or ~one~, as GitHub's) and ==marked==: opened before a word, closed after one by as many marks;
+    // marks that don't close stay as written, as "a == b" and "~/folder" do
+    private bool TryPair(InlineLevel level)
+    {
+        string text = level.Text;
+        int i = level.Index;
+        char mark = text[i];
+
+        if (mark is not ('~' or '='))
+        {
+            return false;
+        }
+
+        int run = RunLength(text, i);
+        bool isPair = mark == '~' ? run <= 2 : run == 2;
+        int close = isPair && i + run < text.Length && !char.IsWhiteSpace(text[i + run])
+            ? FindPairEnd(text, i + run, mark, run)
+            : -1;
+
+        if (close < 0)
+        {
+            level.Plain.Append(mark, run);
+            level.Index += run;
+
+            return true;
+        }
+
+        Flush(level);
+        MarkdownInlineStyle style = mark == '~' ? MarkdownInlineStyle.Strikethrough : MarkdownInlineStyle.Highlight;
+        Read(new InlineLevel(text[(i + run)..close], level.Style | style, level.Link));
+        level.Index = close + run;
+
+        return true;
+    }
+
+    // Where a run of exactly as many marks begins after a word, never inside a code span
+    private static int FindPairEnd(string text, int start, char mark, int run)
+    {
+        int i = start;
+
+        while (i < text.Length)
+        {
+            if (text[i] == '\\')
+            {
+                i += 2;
+            }
+            else if (text[i] == '`')
+            {
+                i = SkipCode(text, i);
+            }
+            else if (text[i] == mark)
+            {
+                int marks = RunLength(text, i);
+
+                if (marks == run && !char.IsWhiteSpace(text[i - 1]))
+                {
+                    return i;
+                }
+
+                i += marks;
+            }
+            else
+            {
+                i++;
+            }
+        }
+
+        return -1;
     }
 
     // &amp; and the like
