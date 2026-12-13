@@ -28,6 +28,12 @@ public class NoteTextControl : RichTextBox
         Code: Color.FromArgb(160, 30, 30),
         CodeBack: Color.FromArgb(240, 240, 240),
         HighlightBack: Color.FromArgb(204, 240, 196),
+        CodeComment: Color.FromArgb(0, 128, 0),
+        CodeKeyword: Color.FromArgb(0, 0, 255),
+        CodeString: Color.FromArgb(163, 21, 21),
+        CodeNumber: Color.FromArgb(9, 134, 88),
+        CodeFunction: Color.FromArgb(116, 83, 31),
+        CodeKey: Color.FromArgb(4, 81, 165),
         Link: Color.FromArgb(0, 102, 204),
         Quote: Color.FromArgb(100, 100, 100),
         Markup: Color.FromArgb(170, 170, 170),
@@ -41,6 +47,12 @@ public class NoteTextControl : RichTextBox
         Code: Color.FromArgb(214, 157, 133),
         CodeBack: Color.FromArgb(45, 45, 45),
         HighlightBack: Color.FromArgb(40, 80, 45),
+        CodeComment: Color.FromArgb(106, 153, 85),
+        CodeKeyword: Color.FromArgb(86, 156, 214),
+        CodeString: Color.FromArgb(206, 145, 120),
+        CodeNumber: Color.FromArgb(181, 206, 168),
+        CodeFunction: Color.FromArgb(220, 220, 170),
+        CodeKey: Color.FromArgb(156, 220, 254),
         Link: Color.FromArgb(90, 160, 230),
         Quote: Color.FromArgb(160, 160, 160),
         Markup: Color.FromArgb(105, 105, 105),
@@ -677,7 +689,7 @@ public class NoteTextControl : RichTextBox
                 NoteSpanKind.Italic or NoteSpanKind.Quote => new Font(Font, FontStyle.Italic),
                 NoteSpanKind.Link => new Font(Font, FontStyle.Underline),
                 NoteSpanKind.Strikethrough => new Font(Font, FontStyle.Strikeout),
-                NoteSpanKind.Code => new Font("Consolas", Font.Size * 0.95f, FontStyle.Regular, Font.Unit),
+                _ when IsCode(kind) => new Font("Consolas", Font.Size * 0.95f, FontStyle.Regular, Font.Unit),
                 _ => new Font(Font, Font.Style),
             };
             _fonts[kind] = font;
@@ -690,6 +702,12 @@ public class NoteTextControl : RichTextBox
     {
         NoteSpanKind.Heading1 or NoteSpanKind.Heading2 or NoteSpanKind.Heading3 => _palette.Heading,
         NoteSpanKind.Code => _palette.Code,
+        NoteSpanKind.CodeComment => _palette.CodeComment,
+        NoteSpanKind.CodeKeyword => _palette.CodeKeyword,
+        NoteSpanKind.CodeString => _palette.CodeString,
+        NoteSpanKind.CodeNumber => _palette.CodeNumber,
+        NoteSpanKind.CodeFunction => _palette.CodeFunction,
+        NoteSpanKind.CodeKey => _palette.CodeKey,
         NoteSpanKind.Link or NoteSpanKind.ListMarker => _palette.Link,
         NoteSpanKind.Quote => _palette.Quote,
         NoteSpanKind.Markup => _palette.Markup,
@@ -698,10 +716,15 @@ public class NoteTextControl : RichTextBox
 
     private Color BackOf(NoteSpanKind kind) => kind switch
     {
-        NoteSpanKind.Code => _palette.CodeBack,
+        _ when IsCode(kind) => _palette.CodeBack,
         NoteSpanKind.Highlight => _palette.HighlightBack,
         _ => BackColor,
     };
+
+    // Code, plain or in its language's colors: its font and background
+    private static bool IsCode(NoteSpanKind kind) => kind is NoteSpanKind.Code or NoteSpanKind.CodePlain
+        or NoteSpanKind.CodeComment or NoteSpanKind.CodeKeyword or NoteSpanKind.CodeString or NoteSpanKind.CodeNumber
+        or NoteSpanKind.CodeFunction or NoteSpanKind.CodeKey;
 
     private void DisposeFonts()
     {
@@ -779,6 +802,12 @@ public class NoteTextControl : RichTextBox
         Color Code,
         Color CodeBack,
         Color HighlightBack,
+        Color CodeComment,
+        Color CodeKeyword,
+        Color CodeString,
+        Color CodeNumber,
+        Color CodeFunction,
+        Color CodeKey,
         Color Link,
         Color Quote,
         Color Markup,

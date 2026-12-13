@@ -3,7 +3,9 @@ using System.Drawing.Imaging;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
+using CincoVertice.Common.Utils.Highlighting;
 using CincoVertice.MyTools.Ui.Help.Models;
+using CincoVertice.MyTools.Ui.Help.Services.Highlighting;
 using CincoVertice.MyTools.Ui.Win.Help.Models;
 
 namespace CincoVertice.MyTools.Ui.Win.Help.Services;
@@ -30,14 +32,20 @@ public static class MarkdownRtfWriter
     private static readonly Dictionary<string, byte[]> _noImages = [];
 
     // In the color tables: 1 text, 2 links, 3 code's background, 4 quiet text, 5 lines, 6 a table header's background,
-    // 7 a highlighter's, ==marked==
+    // 7 a highlighter's, ==marked==; then code's, as CodeSpanKind orders them: 8 comments, 9 keywords, 10 strings,
+    // 11 numbers, 12 functions, 13 keys. A code block is a table cell filled with 3: RichEdit draws all the text of a
+    // cell filled darker than about 50 in one color, so the dark one is 60 (measured: 48 lost them, 56 kept them)
     private const string LightColors =
         @"{\colortbl ;\red32\green32\blue32;\red0\green95\blue184;\red243\green243\blue243;\red96\green96\blue96;"
-        + @"\red208\green208\blue208;\red234\green238\blue242;\red204\green240\blue196;}";
+        + @"\red208\green208\blue208;\red234\green238\blue242;\red204\green240\blue196;"
+        + @"\red0\green128\blue0;\red0\green0\blue255;\red163\green21\blue21;\red9\green134\blue88;"
+        + @"\red116\green83\blue31;\red4\green81\blue165;}";
 
     private const string DarkColors =
-        @"{\colortbl ;\red222\green222\blue222;\red110\green170\blue255;\red48\green48\blue48;\red160\green160\blue160;"
-        + @"\red80\green80\blue80;\red45\green52\blue62;\red40\green80\blue45;}";
+        @"{\colortbl ;\red222\green222\blue222;\red110\green170\blue255;\red60\green60\blue60;\red160\green160\blue160;"
+        + @"\red80\green80\blue80;\red45\green52\blue62;\red40\green80\blue45;"
+        + @"\red106\green153\blue85;\red86\green156\blue214;\red206\green145\blue120;\red181\green206\blue168;"
+        + @"\red220\green220\blue170;\red156\green220\blue254;}";
 
     /// <summary>The page's background, under the RTF's colors.</summary>
     public static Color BackgroundOf(bool isDark) => isDark ? Color.FromArgb(30, 30, 30) : SystemColors.Window;
@@ -143,10 +151,37 @@ public static class MarkdownRtfWriter
         Append(rtf, $@"\trowd\trgaph120\trleft{indent}\trpaddl120\trpaddr120\trpaddfl3\trpaddfr3");
         Append(rtf, $@"\clcbpat3{Borders()}\cellx{width}");
         Append(rtf, $@"\pard\intbl\sb80\sa80\f1\fs{CodeSize} ");
-        rtf.Append(Escape(block.PlainText));
+        WriteCodeText(rtf, block.PlainText, CodeBlockHighlighters.For(block.Language));
         Append(rtf, $@"\f0\fs{TextSize}\cell\row").AppendLine();
         Spacer(rtf);
     }
+
+    // A code block's text, in its language's colors when it's one known
+    private static void WriteCodeText(StringBuilder rtf, string code, ICodeHighlighter? highlighter)
+    {
+        int at = 0;
+
+        foreach (CodeSpan span in highlighter?.Find(code) ?? [])
+        {
+            rtf.Append(Escape(code[at..span.Start]));
+            Append(rtf, $@"{{\cf{ColorOf(span.Kind)} ");
+            rtf.Append(Escape(code.Substring(span.Start, span.Length))).Append('}');
+            at = span.Start + span.Length;
+        }
+
+        rtf.Append(Escape(code[at..]));
+    }
+
+    private static int ColorOf(CodeSpanKind kind) => kind switch
+    {
+        CodeSpanKind.Comment => 8,
+        CodeSpanKind.Keyword => 9,
+        CodeSpanKind.Text => 10,
+        CodeSpanKind.Number => 11,
+        CodeSpanKind.Function => 12,
+        CodeSpanKind.Key => 13,
+        _ => 1,
+    };
 
     private static void WriteTable(
         StringBuilder rtf,

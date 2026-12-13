@@ -31,6 +31,7 @@ Everything a note understands, as you type it and in the [preview](#preview):
 | `==marked==` | ==marked==, as with a highlighter |
 | `` `code` `` | `code` in a fixed-width font |
 | ```` ``` ```` on a line, then lines, then ```` ``` ```` | A block of code: nothing inside counts as Markdown |
+| ```` ```json ````, then lines, then ```` ``` ```` | A block of code in its language's colors: keywords, strings, numbers, comments. For `json`, `cs` (or `csharp`, `c#`), `ts` (or `typescript`, `js`, `javascript`), `bash` (or `sh`, `shell`), `curl`, and `powershell` (or `ps1`, `pwsh`); any other shows in one color |
 | `- item`, `* item`, `1. item` | A list, its mark in blue; **Enter** starts the next item |
 | `- [ ] to do`, `- [x] done` | A task list; click the box or press **Ctrl+Enter** to tick it |
 | `> quoted` | A quote, in gray |

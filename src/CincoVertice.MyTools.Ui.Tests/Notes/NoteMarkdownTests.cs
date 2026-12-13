@@ -60,6 +60,38 @@ public sealed class NoteMarkdownTests
         // Act and Assert
         Assert.Empty(Spans(text));
     }
+
+    [Fact]
+    public void ACodeBlock_OfALanguageItKnows_IsInItsColors_LineByLine()
+    {
+        // Act
+        IReadOnlyList<string> spans = Spans("```json\n{ \"a\": 1,\n  \"b\": \"x\" }\n```\nafter **bold**");
+
+        // Assert: the code between the colors is plain code, no span over a line break
+        Assert.Equal(
+            [
+                "Code:```json", "CodePlain:{ ", "CodeKey:\"a\"", "CodePlain:: ", "CodeNumber:1", "CodePlain:,",
+                "CodePlain:  ", "CodeKey:\"b\"", "CodePlain:: ", "CodeString:\"x\"", "CodePlain: }", "Code:```",
+                "Markup:**", "Bold:bold", "Markup:**",
+            ],
+            spans);
+    }
+
+    [Fact]
+    public void ACodeBlock_StillBeingTyped_IsColoredToTheEnd()
+    {
+        // Act and Assert
+        Assert.Equal(
+            ["Code:```powershell", "CodeFunction:Get-Date", "CodePlain: ", "CodeKeyword:-Format"],
+            Spans("```powershell\nGet-Date -Format"));
+    }
+
+    [Fact]
+    public void ACodeBlock_OfAnotherLanguage_IsPlainCode()
+    {
+        // Act and Assert
+        Assert.Equal(["Code:```text", "Code:if x", "Code:```"], Spans("```text\nif x\n```"));
+    }
     [Fact]
     public void NothingInsideCode_Counts()
     {

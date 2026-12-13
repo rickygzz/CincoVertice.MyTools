@@ -181,6 +181,27 @@ public sealed class HelpFormTests
         Assert.Contains(@"{\colortbl ;" + textColor, rtf);
     }
 
+
+    [Theory]
+    [InlineData(false, 4, 81, 165, 9, 134, 88)]
+    [InlineData(true, 156, 220, 254, 181, 206, 168)]
+    public void ACodeBlock_OfALanguageItKnows_IsInItsColors(
+        bool isDark, int keyRed, int keyGreen, int keyBlue, int numberRed, int numberGreen, int numberBlue)
+    {
+        // Arrange
+        string rtf = MarkdownRtfWriter.Write(MarkdownParser.Parse("```json\n{ \"a\": 1 }\n```"), 9000, isDark).Rtf;
+        using var box = new RichTextBox { Rtf = rtf };
+
+        // Act
+        box.Select(box.Find("\"a\""), 3);
+        Color key = box.SelectionColor;
+        box.Select(box.Find("1"), 1);
+        Color number = box.SelectionColor;
+
+        // Assert
+        Assert.Equal(Color.FromArgb(keyRed, keyGreen, keyBlue).ToArgb(), key.ToArgb());
+        Assert.Equal(Color.FromArgb(numberRed, numberGreen, numberBlue).ToArgb(), number.ToArgb());
+    }
     [Fact]
     public void QuotesAreQuieter_AndTableColumnsLineUpAsWritten()
     {

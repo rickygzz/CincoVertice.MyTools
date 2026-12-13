@@ -18,6 +18,27 @@ public enum NoteSpanKind
     /// <summary>Code in backticks, or a line of a block between ``` lines, the ``` lines too.</summary>
     Code,
 
+    /// <summary>In a code block of a language it knows (```json, ```cs, ...): what isn't colored, as punctuation.</summary>
+    CodePlain,
+
+    /// <summary>In a code block of a language it knows: a comment.</summary>
+    CodeComment,
+
+    /// <summary>In a code block: a keyword, or a command's option.</summary>
+    CodeKeyword,
+
+    /// <summary>In a code block: a string.</summary>
+    CodeString,
+
+    /// <summary>In a code block: a number.</summary>
+    CodeNumber,
+
+    /// <summary>In a code block: a function called, a command, a cmdlet.</summary>
+    CodeFunction,
+
+    /// <summary>In a code block: a JSON name, a shell's or PowerShell's variable.</summary>
+    CodeKey,
+
     /// <summary>~~Crossed out~~, or ~with one~, as GitHub's.</summary>
     Strikethrough,
 

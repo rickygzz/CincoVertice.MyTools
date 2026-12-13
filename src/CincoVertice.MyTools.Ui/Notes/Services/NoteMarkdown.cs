@@ -1,20 +1,22 @@
 ﻿using System.Text.RegularExpressions;
+using CincoVertice.Common.Utils.Highlighting;
+using CincoVertice.MyTools.Ui.Help.Services.Highlighting;
 using CincoVertice.MyTools.Ui.Notes.Models;
 
 namespace CincoVertice.MyTools.Ui.Notes.Services;
 
 /// <summary>
 ///     Finds how a note's markdown shows while it's typed: headings, bold, italic, crossed out, marked, code, links,
-///     lists, quotes, and the marks themselves faint. Line by line, as written, so a text being typed, half markdown,
-///     shows what it has.
-///     It never throws.
+///     lists, quotes, and the marks themselves faint; a code block in its language's colors when it's one it knows
+///     (<see cref="CodeBlockHighlighters" />). Line by line, as written, so a text being typed, half markdown, shows what
+///     it has. It never throws.
 /// </summary>
 public static class NoteMarkdown
 {
     private static readonly TimeSpan _timeout = TimeSpan.FromMilliseconds(200);
 
     private static readonly Regex _heading = new(@"^ {0,3}(#{1,6})(?:[ \t]+|$)", RegexOptions.None, _timeout);
-    private static readonly Regex _fence = new(@"^ {0,3}(```|~~~)", RegexOptions.None, _timeout);
+    private static readonly Regex _fence = new(@"^ {0,3}(```|~~~)[ \t]*([^\s`]*)", RegexOptions.None, _timeout);
     private static readonly Regex _rule = new(@"^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$", RegexOptions.None, _timeout);
     private static readonly Regex _quote = new(@"^ {0,3}>[ \t]?", RegexOptions.None, _timeout);
     private static readonly Regex _list = new(
@@ -38,8 +40,9 @@ public static class NoteMarkdown
     public static IReadOnlyList<NoteSpanModel> Find(string text)
     {
         var spans = new List<NoteSpanModel>();
-        bool isInFence = false;
         string? fence = null;
+        ICodeHighlighter? highlighter = null;
+        int codeStart = 0;
         int start = 0;
 
         try
@@ -56,19 +59,22 @@ public static class NoteMarkdown
                 string line = text[start..end];
                 Match fenceMatch = _fence.Match(line);
 
-                if (isInFence || fenceMatch.Success)
+                if (fence is null && fenceMatch.Success)
                 {
+                    // A block starts: its lines are styled together once it ends, a comment may span several
+                    fence = fenceMatch.Groups[1].Value;
+                    highlighter = CodeBlockHighlighters.For(fenceMatch.Groups[2].Value);
+                    codeStart = end + 1;
                     Add(spans, start, line.Length, NoteSpanKind.Code);
-
+                }
+                else if (fence is not null)
+                {
                     // The block ends at a line with the same mark it started with
-                    if (!isInFence)
+                    if (fenceMatch.Success && fenceMatch.Groups[1].Value == fence)
                     {
-                        isInFence = true;
-                        fence = fenceMatch.Groups[1].Value;
-                    }
-                    else if (fenceMatch.Success && fenceMatch.Groups[1].Value == fence)
-                    {
-                        isInFence = false;
+                        AddCode(spans, text, codeStart, start - 1, highlighter);
+                        Add(spans, start, line.Length, NoteSpanKind.Code);
+                        fence = null;
                     }
                 }
                 else
@@ -78,6 +84,12 @@ public static class NoteMarkdown
 
                 start = end + 1;
             }
+
+            // A block not ended yet, as while it's typed: the rest of the note
+            if (fence is not null)
+            {
+                AddCode(spans, text, codeStart, text.Length, highlighter);
+            }
         }
         catch (RegexMatchTimeoutException)
         {
@@ -86,6 +98,53 @@ public static class NoteMarkdown
 
         return spans;
     }
+
+    // A code block's lines, from start to end: in its language's colors, else plain code
+    private static void AddCode(List<NoteSpanModel> spans, string text, int start, int end, ICodeHighlighter? highlighter)
+    {
+        if (end <= start)
+        {
+            return;
+        }
+
+        int at = start;
+
+        // Between colors, the text's own: the code color, as in a block of another language, read as a string
+        NoteSpanKind plain = highlighter is null ? NoteSpanKind.Code : NoteSpanKind.CodePlain;
+
+        foreach (CodeSpan span in highlighter?.Find(text[start..end]) ?? [])
+        {
+            AddLines(spans, text, at, start + span.Start, plain);
+            AddLines(spans, text, start + span.Start, start + span.Start + span.Length, KindOf(span.Kind));
+            at = start + span.Start + span.Length;
+        }
+
+        AddLines(spans, text, at, end, plain);
+    }
+
+    // A span per line, leaving out the line breaks, as the box styles lines
+    private static void AddLines(List<NoteSpanModel> spans, string text, int start, int end, NoteSpanKind kind)
+    {
+        while (start < end)
+        {
+            int lineEnd = text.IndexOf('\n', start, end - start);
+            int stop = lineEnd < 0 ? end : lineEnd;
+
+            Add(spans, start, stop - start, kind);
+            start = stop + 1;
+        }
+    }
+
+    private static NoteSpanKind KindOf(CodeSpanKind kind) => kind switch
+    {
+        CodeSpanKind.Comment => NoteSpanKind.CodeComment,
+        CodeSpanKind.Keyword => NoteSpanKind.CodeKeyword,
+        CodeSpanKind.Text => NoteSpanKind.CodeString,
+        CodeSpanKind.Number => NoteSpanKind.CodeNumber,
+        CodeSpanKind.Function => NoteSpanKind.CodeFunction,
+        CodeSpanKind.Key => NoteSpanKind.CodeKey,
+        _ => NoteSpanKind.Code,
+    };
 
     private static void FindInLine(List<NoteSpanModel> spans, string line, int offset)
     {
