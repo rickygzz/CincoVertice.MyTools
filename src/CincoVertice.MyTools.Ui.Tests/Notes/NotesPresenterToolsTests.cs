@@ -324,6 +324,26 @@ public sealed class NotesPresenterToolsTests
         Assert.Empty(_view.Errors);
     }
 
+    [Fact]
+    public void LineNumbers_AreShownAtFirst_AndKeptHiddenOnceHidden()
+    {
+        // Act
+        Start();
+
+        // Assert
+        Assert.True(_view.AreLineNumbersShown);
+
+        // Act
+        _view.ToggleLineNumbers();
+        var next = new FakeNotesView();
+        new NotesPresenter(next, _files, _settings, Folder, _time).Start();
+
+        // Assert
+        Assert.False(_view.AreLineNumbersShown);
+        Assert.False(_settings.Settings!.ShowLineNumbers);
+        Assert.False(next.AreLineNumbersShown);
+    }
+
     /// <summary>A clock stopped at a time, in UTC, so the names it gives don't depend on the computer.</summary>
     private sealed class FixedTime(DateTimeOffset now) : TimeProvider
     {

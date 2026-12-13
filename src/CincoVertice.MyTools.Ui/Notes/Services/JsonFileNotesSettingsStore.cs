@@ -44,7 +44,8 @@ public sealed class JsonFileNotesSettingsStore : INotesSettingsStore
                 ? new NotesWindowModel(file.Width, file.Height, file.Maximized)
                 : null;
 
-            return new NotesSettingsModel(tabs, Math.Max(file.Shown, 0), window, file.Dark, file.Preview);
+            return new NotesSettingsModel(
+                tabs, Math.Max(file.Shown, 0), window, file.Dark, file.Preview, file.LineNumbers ?? true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -64,7 +65,8 @@ public sealed class JsonFileNotesSettingsStore : INotesSettingsStore
                 settings.Window?.Height ?? 0,
                 settings.Window?.IsMaximized ?? false,
                 settings.IsDark,
-                settings.IsPreviewShown);
+                settings.IsPreviewShown,
+                settings.ShowLineNumbers);
             AtomicFile.WriteAllText(FilePath, JsonSerializer.Serialize(file, _options));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -80,7 +82,8 @@ public sealed class JsonFileNotesSettingsStore : INotesSettingsStore
         int Height = 0,
         bool Maximized = false,
         bool? Dark = null,
-        bool Preview = false);
+        bool Preview = false,
+        bool? LineNumbers = null);
 
     private sealed record TabFile(string? Path = null, int Caret = 0);
 }

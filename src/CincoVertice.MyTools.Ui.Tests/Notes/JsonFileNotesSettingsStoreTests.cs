@@ -24,7 +24,10 @@ public sealed class JsonFileNotesSettingsStoreTests : IDisposable
         var settings = new NotesSettingsModel(
             [new NoteTabSettingsModel(Path.Combine(_folder, "a.md"), 3), new NoteTabSettingsModel("b.md", 0)],
             1,
-            new NotesWindowModel(900, 600, true));
+            new NotesWindowModel(900, 600, true),
+            IsDark: true,
+            IsPreviewShown: true,
+            ShowLineNumbers: false);
 
         // Act
         new JsonFileNotesSettingsStore(path).Save(settings);
@@ -35,6 +38,7 @@ public sealed class JsonFileNotesSettingsStoreTests : IDisposable
         Assert.Equal(settings.Tabs, read.Tabs);
         Assert.Equal(1, read.Shown);
         Assert.Equal(settings.Window, read.Window);
+        Assert.Equal(settings with { Tabs = read.Tabs }, read);
     }
 
     [Theory]
@@ -69,5 +73,7 @@ public sealed class JsonFileNotesSettingsStoreTests : IDisposable
         // Assert
         Assert.NotNull(read);
         Assert.Equal([new NoteTabSettingsModel("a.md", 0)], read.Tabs);
+        Assert.True(read.ShowLineNumbers);
+        Assert.Null(read.IsDark);
     }
 }

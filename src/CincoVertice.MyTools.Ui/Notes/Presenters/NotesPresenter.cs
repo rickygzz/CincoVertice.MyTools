@@ -36,6 +36,7 @@ public sealed class NotesPresenter
     private bool? _isDark;
 
     private bool _isPreviewShown;
+    private bool _showLineNumbers = true;
 
     // The pictures the preview showed, by file, with when each was written, so typing doesn't read them again
     private readonly Dictionary<string, (DateTime Written, byte[] Bytes)> _pictures = new(StringComparer.OrdinalIgnoreCase);
@@ -76,6 +77,7 @@ public sealed class NotesPresenter
         _view.ThemeToggled += (_, _) => OnThemeToggled();
         _view.PreviewToggled += (_, _) => OnPreviewToggled();
         _view.PreviewLinkClicked += OnPreviewLinkClicked;
+        _view.LineNumbersToggled += (_, _) => OnLineNumbersToggled();
     }
 
     /// <summary>Opens the tabs left last time, else the newest notes, else a new one.</summary>
@@ -96,6 +98,8 @@ public sealed class NotesPresenter
             _view.ShowTheme(isDark);
         }
 
+        _showLineNumbers = settings?.ShowLineNumbers ?? true;
+        _view.ShowLineNumbers(_showLineNumbers);
         _isPreviewShown = settings?.IsPreviewShown ?? false;
 
         if (_isPreviewShown)
@@ -433,6 +437,13 @@ public sealed class NotesPresenter
 
         _isDark = isDark;
         _view.ShowTheme(isDark);
+        SaveSession();
+    }
+
+    private void OnLineNumbersToggled()
+    {
+        _showLineNumbers = !_showLineNumbers;
+        _view.ShowLineNumbers(_showLineNumbers);
         SaveSession();
     }
 
@@ -809,7 +820,7 @@ public sealed class NotesPresenter
             tabs.Add(new NoteTabSettingsModel(tab.Path, _view.CaretOf(index)));
         }
 
-        _settings.Save(new NotesSettingsModel(tabs, shown, _window, _isDark, _isPreviewShown));
+        _settings.Save(new NotesSettingsModel(tabs, shown, _window, _isDark, _isPreviewShown, _showLineNumbers));
     }
 
     private void TryOpen(string path, int caret)

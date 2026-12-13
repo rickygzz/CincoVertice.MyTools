@@ -65,6 +65,9 @@
     <Compile Update="Notes\MarkdownPreviewControl.cs">
       <SubType>Component</SubType>
     </Compile>
+    <Compile Update="Notes\NoteLineGutter.cs">
+      <SubType>Component</SubType>
+    </Compile>
     <Compile Update="Notes\NotesForm.cs">
       <SubType>Form</SubType>
     </Compile>

@@ -328,6 +328,33 @@ public sealed class NotesFormTests : IDisposable
         Assert.False(_settings.Saved!.IsPreviewShown);
     }
 
+    [Fact]
+    public void LineNumbers_NumberTheFilesLines_NotTheWrappedRows_AndViewHidesThem()
+    {
+        // Arrange
+        using NotesForm form = Open();
+        NoteTextControl editor = form.EditorOf(0);
+        string wrapped = string.Join(" ", Enumerable.Repeat("a long line that wraps", 30));
+
+        // Act
+        Type(editor, "# Title\n" + wrapped + "\nthird");
+
+        // Assert: three numbers, the third below all the rows of the second
+        IReadOnlyList<(int Number, int Top, int Y)> shown = form.LineNumbers.Numbers();
+        Assert.Equal([1, 2, 3], shown.Select(line => line.Number));
+        int rows = editor.GetLineFromCharIndex(editor.LineStarts[2]) - editor.GetLineFromCharIndex(editor.LineStarts[1]);
+        Assert.True(rows > 1, "The second line doesn't wrap.");
+        Assert.Equal(editor.GetPositionFromCharIndex(editor.LineStarts[2]).Y, shown[2].Top);
+
+        // Act
+        form.ClickLineNumbers();
+        form.Close();
+
+        // Assert
+        Assert.False(form.LineNumbers.Visible);
+        Assert.False(_settings.Saved!.ShowLineNumbers);
+    }
+
     private sealed class MemorySettings : INotesSettingsStore
     {
         public NotesSettingsModel? Saved { get; private set; }

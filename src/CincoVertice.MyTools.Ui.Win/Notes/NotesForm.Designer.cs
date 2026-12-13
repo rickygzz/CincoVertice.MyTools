@@ -37,6 +37,10 @@ partial class NotesForm
         ToolsSeparator = new ToolStripSeparator();
         FindButton = new ToolStripButton();
         SearchButton = new ToolStripButton();
+        ViewMenu = new ToolStripDropDownButton();
+        LineNumbersItem = new ToolStripMenuItem();
+        PreviewItem = new ToolStripMenuItem();
+        DarkItem = new ToolStripMenuItem();
         PreviewButton = new ToolStripButton();
         ThemeButton = new ToolStripButton();
         TabStrip = new ToolStrip();
@@ -49,6 +53,7 @@ partial class NotesForm
         FindStatusLabel = new ToolStripLabel();
         FindCloseButton = new ToolStripButton();
         EditorPanel = new Panel();
+        Gutter = new NoteLineGutter();
         PreviewSplitter = new Splitter();
         PreviewPanel = new Panel();
         PreviewBox = new MarkdownPreviewControl();
@@ -70,6 +75,7 @@ partial class NotesForm
         SearchTimer = new System.Windows.Forms.Timer(components);
         PreviewTimer = new System.Windows.Forms.Timer(components);
         Tools.SuspendLayout();
+        EditorPanel.SuspendLayout();
         FindBar.SuspendLayout();
         SearchPanel.SuspendLayout();
         PreviewPanel.SuspendLayout();
@@ -80,7 +86,7 @@ partial class NotesForm
         // Tools
         //
         Tools.GripStyle = ToolStripGripStyle.Hidden;
-        Tools.Items.AddRange(new ToolStripItem[] { NewButton, OpenButton, RenameButton, CloseTabButton, ToolsSeparator, FindButton, SearchButton, PreviewButton, ThemeButton });
+        Tools.Items.AddRange(new ToolStripItem[] { NewButton, OpenButton, RenameButton, CloseTabButton, ToolsSeparator, FindButton, SearchButton, ViewMenu, PreviewButton, ThemeButton });
         Tools.Location = new Point(0, 0);
         Tools.Name = "Tools";
         Tools.Size = new Size(900, 25);
@@ -137,6 +143,34 @@ partial class NotesForm
         SearchButton.Text = "&Search all notes";
         SearchButton.ToolTipText = "Find in every note, as a list of the lines (Ctrl+Shift+F)";
         SearchButton.Click += SearchButton_Click;
+        //
+        // ViewMenu
+        //
+        ViewMenu.DisplayStyle = ToolStripItemDisplayStyle.Text;
+        ViewMenu.DropDownItems.AddRange(new ToolStripItem[] { LineNumbersItem, PreviewItem, DarkItem });
+        ViewMenu.Name = "ViewMenu";
+        ViewMenu.Text = "&View";
+        //
+        // LineNumbersItem
+        //
+        LineNumbersItem.Checked = true;
+        LineNumbersItem.CheckState = CheckState.Checked;
+        LineNumbersItem.Name = "LineNumbersItem";
+        LineNumbersItem.Text = "&Line numbers";
+        LineNumbersItem.Click += LineNumbersItem_Click;
+        //
+        // PreviewItem
+        //
+        PreviewItem.Name = "PreviewItem";
+        PreviewItem.ShortcutKeyDisplayString = "Ctrl+Shift+V";
+        PreviewItem.Text = "&Preview";
+        PreviewItem.Click += PreviewButton_Click;
+        //
+        // DarkItem
+        //
+        DarkItem.Name = "DarkItem";
+        DarkItem.Text = "&Dark colors";
+        DarkItem.Click += ThemeButton_Click;
         //
         // PreviewButton
         //
@@ -228,6 +262,7 @@ partial class NotesForm
         // EditorPanel
         //
         EditorPanel.BackColor = SystemColors.Window;
+        EditorPanel.Controls.Add(Gutter);
         EditorPanel.Dock = DockStyle.Fill;
         EditorPanel.Font = new Font("Segoe UI", 11F);
         EditorPanel.Location = new Point(0, 75);
@@ -235,6 +270,14 @@ partial class NotesForm
         EditorPanel.Padding = new Padding(8, 6, 0, 0);
         EditorPanel.Size = new Size(900, 503);
         EditorPanel.TabIndex = 3;
+        //
+        // Gutter
+        //
+        Gutter.Dock = DockStyle.Left;
+        Gutter.Location = new Point(8, 6);
+        Gutter.Name = "Gutter";
+        Gutter.Size = new Size(40, 497);
+        Gutter.TabIndex = 0;
         //
         // PreviewSplitter
         //
@@ -420,6 +463,7 @@ partial class NotesForm
         SearchTools.ResumeLayout(false);
         SearchTools.PerformLayout();
         PreviewPanel.ResumeLayout(false);
+        EditorPanel.ResumeLayout(false);
         SearchPanel.ResumeLayout(false);
         SearchPanel.PerformLayout();
         StatusBar.ResumeLayout(false);
@@ -449,6 +493,11 @@ partial class NotesForm
     private ToolStripLabel FindStatusLabel;
     private ToolStripButton FindCloseButton;
     private Panel EditorPanel;
+    private NoteLineGutter Gutter;
+    private ToolStripDropDownButton ViewMenu;
+    private ToolStripMenuItem LineNumbersItem;
+    private ToolStripMenuItem PreviewItem;
+    private ToolStripMenuItem DarkItem;
     private Splitter PreviewSplitter;
     private Panel PreviewPanel;
     private MarkdownPreviewControl PreviewBox;

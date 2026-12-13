@@ -47,6 +47,10 @@ internal sealed class FakeNotesView : INotesView
 
     public event EventHandler<string>? PreviewLinkClicked;
 
+    public event EventHandler? LineNumbersToggled;
+
+    public bool? AreLineNumbersShown { get; private set; }
+
     public bool IsPreviewShown { get; private set; }
 
     public MarkdownDocumentModel? Preview { get; private set; }
@@ -253,4 +257,8 @@ internal sealed class FakeNotesView : INotesView
         Preview = document;
         PreviewsShown++;
     }
+
+    public void ToggleLineNumbers() => LineNumbersToggled?.Invoke(this, EventArgs.Empty);
+
+    public void ShowLineNumbers(bool isShown) => AreLineNumbersShown = isShown;
 }

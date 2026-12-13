@@ -55,11 +55,13 @@ Click a task's box, `[ ]`, to tick it, `[x]`; click again to untick it. **Ctrl+E
 
 Paste a picture (**Ctrl+V** after a snip, for example) and it's saved as a PNG in an `images` folder beside the note, named after the note and the time, and its link is written where you pasted: `![screenshot](images/Note-1-20261213-143005.png)`. The note shows the link, not the picture; **Ctrl+click** it to open the picture. Any Markdown viewer shows it.
 
-## Tabs and colors
+## Tabs and view
 
 Drag a tab along the tab bar to move it; the order is kept for next time.
 
-**Dark** and **Light**, on the right of the toolbar, switch the window's colors. It follows Windows' mode until you choose, and keeps your choice.
+Line numbers run down the left of the note. A long line that wraps keeps one number, so the numbers match the file's lines. **View > Line numbers** hides or shows them; the window remembers.
+
+**Dark** and **Light**, on the right of the toolbar (also **View > Dark colors**), switch the window's colors. It follows Windows' mode until you choose, and keeps your choice.
 
 ## Keys
 

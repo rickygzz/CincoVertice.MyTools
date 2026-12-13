@@ -61,6 +61,9 @@ public interface INotesView
     /// <summary>Raised for a click on a link in the preview, with its target as written.</summary>
     event EventHandler<string>? PreviewLinkClicked;
 
+    /// <summary>Raised to show the line numbers, or hide them.</summary>
+    event EventHandler? LineNumbersToggled;
+
     bool IsDark { get; }
 
     /// <summary>Adds a tab at the end with this text, shown, its caret there.</summary>
@@ -121,4 +124,7 @@ public interface INotesView
 
     /// <summary>The note shown, as a formatted page, with the pictures it links to read.</summary>
     void ShowPreviewDocument(MarkdownDocumentModel document);
+
+    /// <summary>Shows the line numbers beside the notes, or hides them.</summary>
+    void ShowLineNumbers(bool isShown);
 }

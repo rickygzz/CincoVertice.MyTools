@@ -15,6 +15,8 @@ namespace CincoVertice.MyTools.Ui.Win.Notes;
 public class NoteTextControl : RichTextBox
 {
     private const uint WM_SETREDRAW = 0x000B;
+    private const int WM_VSCROLL = 0x0115;
+    private const int WM_MOUSEWHEEL = 0x020A;
     private const uint EM_SETUNDOLIMIT = 0x0452;
     private const uint EM_GETSCROLLPOS = 0x04DD;
     private const uint EM_SETSCROLLPOS = 0x04DE;
@@ -51,6 +53,9 @@ public class NoteTextControl : RichTextBox
     private int _styledLength;
     private Palette _palette = Light;
 
+    // Where each line of the text starts, as \n splits it; null until asked for after a change
+    private List<int>? _lineStarts;
+
     // While styles are applied, which selects text; while a text is put here, not typed; and while undo puts one back
     private bool _isStyling;
     private bool _isSetting;
@@ -75,6 +80,32 @@ public class NoteTextControl : RichTextBox
 
     /// <summary>Raised when what's pasted is a picture, as a PNG file's bytes.</summary>
     public event EventHandler<byte[]>? ImagePasted;
+
+    /// <summary>
+    ///     Raised when what shows may have moved: scrolled, typed, styled (a heading is taller), wrapped again; for the line
+    ///     numbers beside it.
+    /// </summary>
+    public event EventHandler? ViewChanged;
+
+    /// <summary>Where each line starts, the first at 0: lines as the file has them, not as they wrap.</summary>
+    public IReadOnlyList<int> LineStarts
+    {
+        get
+        {
+            if (_lineStarts is null)
+            {
+                string text = Text;
+                _lineStarts = [0];
+
+                for (int at = text.IndexOf('\n'); at >= 0; at = text.IndexOf('\n', at + 1))
+                {
+                    _lineStarts.Add(at + 1);
+                }
+            }
+
+            return _lineStarts;
+        }
+    }
 
     /// <summary>The styles given last, for tests.</summary>
     internal IReadOnlyList<NoteSpanModel> Styles => _styled;
@@ -149,6 +180,8 @@ public class NoteTextControl : RichTextBox
         {
             ScrollToCaret();
         }
+
+        ViewChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Makes a change to the text as typing would: a step of undo, and <see cref="NoteChanged" />.</summary>
@@ -241,6 +274,8 @@ public class NoteTextControl : RichTextBox
             DrawAgain(isDrawn);
             Invalidate();
         }
+
+        ViewChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public void UndoEdit()
@@ -346,6 +381,40 @@ public class NoteTextControl : RichTextBox
         return base.ProcessCmdKey(ref msg, keyData);
     }
 
+
+    protected override void WndProc(ref Message m)
+    {
+        base.WndProc(ref m);
+
+        // Scrolling by the bar or the wheel moves the lines without changing the text or the caret
+        if (m.Msg is WM_VSCROLL or WM_MOUSEWHEEL)
+        {
+            ViewChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    protected override void OnVScroll(EventArgs e)
+    {
+        base.OnVScroll(e);
+        ViewChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    protected override void OnSelectionChanged(EventArgs e)
+    {
+        base.OnSelectionChanged(e);
+
+        // The caret moved by keys scrolls the box to it
+        if (!_isStyling)
+        {
+            ViewChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    protected override void OnClientSizeChanged(EventArgs e)
+    {
+        base.OnClientSizeChanged(e);
+        ViewChanged?.Invoke(this, EventArgs.Empty);
+    }
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
@@ -469,7 +538,9 @@ public class NoteTextControl : RichTextBox
             return;
         }
 
+        _lineStarts = null;
         base.OnTextChanged(e);
+        ViewChanged?.Invoke(this, EventArgs.Empty);
 
         if (_isSetting)
         {

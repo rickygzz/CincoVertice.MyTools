@@ -85,6 +85,8 @@ public partial class NotesForm : Form, INotesView
 
     public event EventHandler<string>? PreviewLinkClicked;
 
+    public event EventHandler? LineNumbersToggled;
+
     public bool IsDark => _isDark;
 
     /// <summary>The tabs' titles, for tests.</summary>
@@ -106,6 +108,11 @@ public partial class NotesForm : Form, INotesView
     internal string SearchStatus => SearchStatusLabel.Text ?? string.Empty;
 
     internal bool IsPreviewShown => _isPreviewShown;
+
+    internal NoteLineGutter LineNumbers => Gutter;
+
+    /// <summary>A click on View > Line numbers, for tests.</summary>
+    internal void ClickLineNumbers() => LineNumbersItem.PerformClick();
 
     /// <summary>The preview, its page laid out now rather than once typing pauses, for tests.</summary>
     internal MarkdownPreviewControl Preview
@@ -166,6 +173,9 @@ public partial class NotesForm : Form, INotesView
         // Its font is the panel's, which WinForms rescales on another monitor
         var editor = new NoteTextControl { Dock = DockStyle.Fill, Visible = false };
         EditorPanel.Controls.Add(editor);
+
+        // Laid out last, in what the line numbers leave
+        editor.BringToFront();
         editor.IsDark = _isDark;
         editor.SetNote(text, caret);
         editor.NoteChanged += Editor_NoteChanged;
@@ -219,6 +229,7 @@ public partial class NotesForm : Form, INotesView
         }
 
         editor.ScrollToCaret();
+        Gutter.Editor = editor;
     }
 
     public void RemoveTab(int index)
@@ -235,6 +246,12 @@ public partial class NotesForm : Form, INotesView
         TabStrip.Items.Remove(button);
         button.Dispose();
         EditorPanel.Controls.Remove(editor);
+
+        if (Gutter.Editor == editor)
+        {
+            Gutter.Editor = null;
+        }
+
         editor.Dispose();
 
         if (_shown > index || _shown >= _editors.Count)
@@ -346,6 +363,11 @@ public partial class NotesForm : Form, INotesView
         }
     }
 
+    public void ShowLineNumbers(bool isShown)
+    {
+        Gutter.Visible = isShown;
+        LineNumbersItem.Checked = isShown;
+    }
 
     public void ShowPreview(bool isShown)
     {
@@ -360,6 +382,7 @@ public partial class NotesForm : Form, INotesView
         PreviewPanel.Visible = isShown;
         PreviewSplitter.Visible = isShown;
         PreviewButton.Checked = isShown;
+        PreviewItem.Checked = isShown;
 
         if (isShown)
         {
@@ -615,6 +638,19 @@ public partial class NotesForm : Form, INotesView
         SearchList.ForeColor = text;
         SearchSplitter.BackColor = back;
         PreviewSplitter.BackColor = back;
+        Gutter.BackColor = box;
+        Gutter.NumberColor = _isDark ? Color.FromArgb(110, 110, 110) : Color.FromArgb(160, 160, 160);
+        DarkItem.Checked = _isDark;
+
+        // A drop-down menu doesn't take its toolbar's renderer
+        if (_isDark)
+        {
+            ViewMenu.DropDown.Renderer = new DarkToolStripRenderer();
+        }
+        else
+        {
+            ViewMenu.DropDown.RenderMode = ToolStripRenderMode.ManagerRenderMode;
+        }
         PreviewBox.IsDark = _isDark;
         PreviewPanel.BackColor = PreviewBox.BackColor;
         ThemeButton.Text = _isDark ? "&Light" : "&Dark";
@@ -735,6 +771,9 @@ public partial class NotesForm : Form, INotesView
     private void PreviewButton_Click(object? sender, EventArgs e) => PreviewToggled?.Invoke(this, EventArgs.Empty);
 
     private void PreviewTimer_Tick(object? sender, EventArgs e) => ShowPendingPreview();
+
+    private void LineNumbersItem_Click(object? sender, EventArgs e) =>
+        LineNumbersToggled?.Invoke(this, EventArgs.Empty);
 
     private void PreviewBox_PageLinkClicked(object? sender, string target) => PreviewLinkClicked?.Invoke(this, target);
 
