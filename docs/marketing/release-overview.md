@@ -14,6 +14,8 @@ Try these first:
 - **Ctrl+Alt+R:** record a selected area, then save MP4 or GIF.
 - **Tray > Video editor:** cut a recording, speed up its waits, fade, add titles, music or your voice, and save
   MP4 or GIF.
+- **Ctrl+Alt+N:** keep notes in Markdown tabs, saved as you type, with tasks, tables, colored code blocks, a
+  preview, and search across all notes.
 - **Ctrl+Alt+C:** calculate or convert; try `10 km to mi`.
 - **Ctrl+Alt+D:** draw a diagram with shapes and tables, restyled from the bar above the selection, or write a
   Mermaid flowchart that lays itself out; save editable SVG, PNG, or PDF.

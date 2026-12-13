@@ -3,7 +3,7 @@
 **Everyday Windows tools, one shortcut away.**
 
 Capture a screenshot and explain it with arrows. Record a quick how-to and trim it into a short video. Find what
-changed between two documents. Arrange your windows, convert a measurement, or turn a repeated task into a
+changed between two documents. Keep notes, arrange your windows, convert a measurement, or turn a repeated task into a
 shortcut—all from your system tray.
 
 **Free and open source. No installer.** Download the Windows ZIP, extract it, and run MyTools.
@@ -43,7 +43,7 @@ Windows may ask you to confirm an unsigned application; see [Troubleshooting](do
 | Work out a number or conversion | Calculate expressions; convert units, temperatures, time zones, and dates | **Ctrl+Alt+C** · [Tutorial](docs/user-guide/16-tutorials.md#7-calculate-and-convert-without-breaking-your-flow) |
 | Put a plan into a picture | Draw shapes, connectors, and tables, or write a Mermaid flowchart that lays itself out; save editable SVG and export PNG or PDF | **Ctrl+Alt+D** · [Tutorial](docs/user-guide/16-tutorials.md#5-draw-a-plan-you-can-share) |
 | Fix the text you selected | Change its case, sort or trim lines, encode or decode it, format JSON, in any program | **Ctrl+Alt+X** · [Guide](docs/user-guide/17-text-transforms.md) |
-| Keep notes that are always there | Write in Markdown, a tab per note; each is saved as you type and opens again next time | **Ctrl+Alt+N** · [Guide](docs/user-guide/23-notes.md) |
+| Keep notes that are always there | Write in Markdown, a tab per note, with tasks, tables, colored code, a preview, and search; each is saved as you type | **Ctrl+Alt+N** · [Guide](docs/user-guide/23-notes.md) |
 | Stop typing the same phrase | Type a short name, such as `btw`, and get the full text | Tray → **Edit hotkeys...**, then `hotstrings.cfg` · [Guide](docs/user-guide/19-hotstrings.md) |
 | Keep your workspace organized | Design window zones and drop windows into them | **Shift while dragging a window** · [Tutorial](docs/user-guide/16-tutorials.md#6-set-up-a-workspace-that-fits-your-task) |
 | Reuse a color you see | Pick a screen color, copy its values, and explore matching shades | **Ctrl+Alt+P** · [Guide](docs/user-guide/04-snipping.md#picking-a-color-from-the-screen) |
@@ -118,6 +118,21 @@ synchronized scrolling, difference navigation, and options to ignore whitespace 
 ![Side-by-side text comparison showing changes to a weekend trip plan](docs/user-guide/images/compare-files.png)
 
 [Comparison tutorial](docs/user-guide/16-tutorials.md#4-find-what-changed-between-two-texts) · [Sample texts](docs/tutorials/README.md)
+
+### Keep notes that are always there
+
+**Useful for:** a to-do list, trip plans, meeting notes, or a command you need again.
+
+Press **Ctrl+Alt+N** and write. Each note is a tab and a Markdown file, saved as you type, and the window opens
+again as you left it. Headings, bold, lists, tasks to tick, tables, and code blocks in their language's colors
+show as you type; **Ctrl+P** shows the note as a formatted page beside it. **Ctrl+Shift+F** searches every note,
+**Ctrl+1** to **Ctrl+0** switch tabs, and **Help > Markdown in notes** lists everything a note understands.
+
+![The Notes window with a weekend-trip note in Markdown on the left and its formatted preview, with ticked tasks and a table, on the right](docs/user-guide/images/notes.png)
+
+![Notes in dark colors, with a JSON block and a PowerShell block in their colors, in the note and in its preview](docs/user-guide/images/notes-dark.png)
+
+[Notes guide](docs/user-guide/23-notes.md) · [Markdown in notes](docs/user-guide/23-notes.md#markdown) · [Code blocks](docs/user-guide/23-notes.md#code-blocks)
 
 ### Calculate, convert, and get back to work
 
@@ -240,7 +255,7 @@ repair almost-JSON, check a schema, and convert to YAML or CSV.
   </tr>
   <tr>
     <td><a href="docs/user-guide/19-hotstrings.md"><img src="docs/user-guide/images/hotstrings.png" alt="Sample hotstrings such as btw and omw in hotstrings.cfg"></a><br><b>Hotstrings</b>: type <code>btw</code>, get "by the way".</td>
-    <td><a href="docs/user-guide/18-json-editor.md#dark-or-light"><img src="docs/user-guide/images/json-editor-dark.png" alt="The JSON editor in dark colors"></a><br><b>Dark or light</b>: the JSON editor, config editor, hotkeys, and help windows switch.</td>
+    <td><a href="docs/user-guide/18-json-editor.md#dark-or-light"><img src="docs/user-guide/images/json-editor-dark.png" alt="The JSON editor in dark colors"></a><br><b>Dark or light</b>: the JSON editor, notes, config editor, hotkeys, and help windows switch.</td>
   </tr>
   <tr>
     <td><a href="docs/user-guide/05-diagram-editor.md#tables"><img src="docs/user-guide/images/diagram-table.png" alt="A packing list drawn as a table in the diagram editor, with a header row"></a><br><b>Diagram tables</b>: rows and columns of text, pasted from a spreadsheet or edited in a grid.</td>

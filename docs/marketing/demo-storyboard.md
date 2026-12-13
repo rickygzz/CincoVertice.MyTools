@@ -32,6 +32,9 @@ captioning makes the demo understandable without audio.
 | A smaller save | Save as → Picture size 720p → Quality Small → wait for the estimate → Save as | [Size and quality](../user-guide/22-video-editor.md#size-and-quality) |
 | A close-up in the corner | Add video... → drag its part along the second track → right-click → Picture → Small at the bottom right → play | [Two tracks](../user-guide/22-video-editor.md#two-tracks) |
 | A changed plan | Open the two sample notes → next change → edit → undo | [Tutorial 4](../user-guide/16-tutorials.md#4-find-what-changed-between-two-texts) |
+| A note that keeps itself | Ctrl+Alt+N → type a heading and two tasks → click a box to tick it → Ctrl+P, the preview → close the window → Ctrl+Alt+N, the note is back | [Notes](../user-guide/23-notes.md) |
+| Code in its colors | In a note, type ```` ```json ````, a sample booking, ```` ``` ```` → the colors appear as you type → Ctrl+P → Light/Dark | [Code blocks](../user-guide/23-notes.md#code-blocks) |
+| Found in every note | Three sample notes → Ctrl+Shift+F → type `lake` → Enter on a line → its note opens there | [Finding](../user-guide/23-notes.md#finding) |
 | A diagram that follows your changes | Open the sample SVG → move a box → show its connector → export PNG | [Tutorial 5](../user-guide/16-tutorials.md#5-draw-a-plan-you-can-share) |
 | A calmer workspace | Choose 2 columns → adjust the border → save → drop two windows into the zones | [Tutorial 6](../user-guide/16-tutorials.md#6-set-up-a-workspace-that-fits-your-task) |
 | A useful first shortcut | Add PasteAsText binding → save → copy formatted text → paste it plain | [Tutorial 8](../user-guide/16-tutorials.md#8-make-a-shortcut-for-a-repeated-task) |

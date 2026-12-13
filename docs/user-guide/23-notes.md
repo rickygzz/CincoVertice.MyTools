@@ -2,6 +2,8 @@
 
 A window to write notes in, as you would in Notepad++: write, close it, and next time it opens with your notes as you left them. Nothing to save: each note is saved a second after you stop typing. Notes are written in Markdown, which shows as you type: headings are larger, bold is bold, code is in a fixed-width font. The preview shows a note as a formatted page beside it.
 
+![The Notes window with a weekend-trip note, its tasks, table and crossed-out line in Markdown on the left, and its preview as a formatted page on the right](images/notes.png)
+
 Open it with **Ctrl+Alt+N**, or from the tray menu, **Notes**. Asking again while it's open brings it to the front. Press **F1** in the window to open this page.
 
 To jot something down at once, the action `OpenNewNotes` opens the window with a new note to type in, or the new one already there if you haven't typed in it yet. It has no hotkey at first: to give it one, add a line to `hotkeys.cfg`, as `OpenNewNotes = Ctrl+Alt+Shift+N` (see [Hotkeys](02-hotkeys.md)).
@@ -59,6 +61,8 @@ A block of code starts with a line of three backticks and ends with another. Wri
 
 The name can be written in any case. A block with no name, or a name not in the table, shows in one color, as code. A block not closed yet is colored to the end of the note.
 
+![The Notes window in dark colors, with a JSON block and a PowerShell block in their colors, in the note and in its preview](images/notes-dark.png)
+
 | Language | Names | What's colored |
 |---|---|---|
 | JSON | `json`, `jsonc` | Names, strings, numbers, `true`, `false`, `null`, comments |
@@ -113,6 +117,8 @@ Get-ChildItem -Path $env:TEMP | Where-Object { $_.Length -gt 1MB } # large files
 **Find** (**Ctrl+F**) opens a bar over the note: type, and every match is marked, the first after the caret selected. **Enter** or **F3** goes to the next, **Shift+Enter** or **Shift+F3** to the one before, round past the end. **Aa** matches capitals and small letters as typed. **Esc** closes it. What's typed is found as it is: `*` or `.` are just those characters.
 
 **Search all notes** (**Ctrl+Shift+F**) opens a list under the note of every line with the text, in every note in the `notes` folder and every tab open, notes not yet saved included. Click a line, or press **Enter** on it, and its note opens there, the text selected. From the search box, **Down** goes to the list.
+
+![Search all notes listing the lines with "lake" in two notes, with each note's name and line number](images/notes-search.png)
 
 ## Lists, tasks and links
 

@@ -50,6 +50,11 @@ using CincoVertice.MyTools.Ui.VideoEditor.Models;
 using CincoVertice.MyTools.Ui.VideoEditor.Presenters;
 using CincoVertice.MyTools.Ui.VideoEditor.Services;
 using CincoVertice.MyTools.Ui.Win.VideoEditor;
+using CincoVertice.MyTools.Ui.Notes.Interfaces;
+using CincoVertice.MyTools.Ui.Notes.Models;
+using CincoVertice.MyTools.Ui.Notes.Presenters;
+using CincoVertice.MyTools.Ui.Notes.Services;
+using CincoVertice.MyTools.Ui.Win.Notes;
 
 // This is a screenshot fixture, not another tray application. It shows real product forms with sample data.
 // It does not register hotkeys, run scripts, read the clipboard, capture the desktop, or change user settings.
@@ -102,6 +107,9 @@ internal static class Program
         VideoEditorWaits();
         VideoSave();
         DiagramQuickBar();
+        Notes("notes", shown: 0, isDark: false);
+        Notes("notes-dark", shown: 2, isDark: true);
+        Notes("notes-search", shown: 0, isDark: false, search: "lake");
     }
 
     /// <param name="shown">What to do once the form is on the screen, such as opening one of its menus.</param>
@@ -1226,5 +1234,104 @@ internal static class Program
             var bar = (ToolStrip)form.Controls.Find("QuickBar", true).Single();
             ((ToolStripDropDownButton)bar.Items["QuickStylesButton"]!).ShowDropDown();
         });
+    }
+
+    // Sample notes in a folder of their own under the system's temporary folder, deleted after; never the app's notes
+    private static string SampleNotes()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "mytools-marketing-notes");
+        if (Directory.Exists(folder)) Directory.Delete(folder, true);
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "Weekend by the lake.md"), """
+            # Weekend by the lake
+
+            Train leaves at **08:15**, platform 4. Back on ==Sunday evening==.
+
+            ## To do
+
+            - [x] Book the cabin
+            - [x] Buy train tickets
+            - [ ] Check the forecast
+            - [ ] Pack the camera
+
+            ## Stops
+
+            | Day | Stop | Time |
+            |---|---|---|
+            | Sat | Lake trail | 11:00 |
+            | Sat | Cafe by the pier | 15:30 |
+            | Sun | Boat rental | 10:00 |
+
+            ~~Picnic at the old mill~~: closed this weekend. See the [packing list](Packing%20list.md).
+
+            """.ReplaceLineEndings("\n"));
+        File.WriteAllText(Path.Combine(folder, "Packing list.md"), """
+            # Packing list
+
+            1. Rain jacket
+            2. Hiking boots
+            3. Camera and charger
+            4. Snacks for the trail
+
+            """.ReplaceLineEndings("\n"));
+        File.WriteAllText(Path.Combine(folder, "Booking.md"), """
+            # Cabin booking
+
+            What the booking site sent back:
+
+            ```json
+            {
+              "cabin": "Pine 3",
+              "nights": 2,
+              "guests": 3,
+              "paid": true
+            }
+            ```
+
+            Copy the photos when we're back:
+
+            ```powershell
+            # Photos from the camera to the trip folder
+            Copy-Item "E:\DCIM\*.jpg" "D:\Trips\Lake" -Force
+            ```
+
+            """.ReplaceLineEndings("\n"));
+        return folder;
+    }
+
+    private static void Notes(string name, int shown, bool isDark, string? search = null)
+    {
+        string folder = SampleNotes();
+        string[] files = ["Weekend by the lake.md", "Packing list.md", "Booking.md"];
+        var settings = new SampleNotesSettings(new NotesSettingsModel(
+            [.. files.Select(file => new NoteTabSettingsModel(Path.Combine(folder, file), 0))], shown,
+            IsDark: isDark, IsPreviewShown: search is null));
+        var form = new NotesForm();
+        var presenter = new NotesPresenter(form, new DiskNoteFiles(), settings, folder);
+        presenter.Start();
+        Capture(form, name, new Size(1060, 640), () =>
+        {
+            if (search is not null)
+            {
+                ((ToolStrip)form.Controls.Find("Tools", true).Single()).Items["SearchButton"]!.PerformClick();
+                ((ToolStrip)form.Controls.Find("SearchTools", true).Single()).Items["SearchBox"]!.Text = search;
+            }
+            // The preview and the search follow a moment after typing stops
+            for (int i = 0; i < 4; i++) Pump();
+            // The status bar shows the note's whole path: only its name here, so no folder of this computer shows
+            var status = (StatusStrip)form.Controls.Find("StatusBar", true).Single();
+            ToolStripItem label = status.Items["StatusLabel"]!;
+            label.Text = label.Text?.Replace(folder + Path.DirectorySeparatorChar, string.Empty, StringComparison.Ordinal);
+        });
+        Directory.Delete(folder, true);
+    }
+
+    private sealed class SampleNotesSettings(NotesSettingsModel settings) : INotesSettingsStore
+    {
+        public NotesSettingsModel? Load() => settings;
+
+        public void Save(NotesSettingsModel saved)
+        {
+        }
     }
 }
