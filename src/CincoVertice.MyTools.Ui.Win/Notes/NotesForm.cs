@@ -109,6 +109,10 @@ public partial class NotesForm : Form, INotesView
     /// <summary>The number each tab shows, for tests.</summary>
     internal IReadOnlyList<string?> TabNumbers => [.. _tabButtons.Select(button => button.Number)];
 
+    /// <summary>How wide each tab is, and how wide its title and number need it, for tests.</summary>
+    internal IReadOnlyList<(int Width, int Needed)> TabWidths =>
+        [.. _tabButtons.Select(button => (button.Width, button.GetPreferredSize(Size.Empty).Width))];
+
     /// <summary>The index of the tab shown, for tests.</summary>
     internal int ShownTab => _shown;
 

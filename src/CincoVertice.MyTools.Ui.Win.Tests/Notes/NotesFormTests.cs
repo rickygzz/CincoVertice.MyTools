@@ -440,6 +440,19 @@ public sealed class NotesFormTests : IDisposable
         Assert.Equal("23-notes.md#markdown", asked);
     }
 
+
+    [Fact]
+    public void ANewTab_IsAsWideAsItsTitleAndNumber_TheNumberNeverOverTheTitle()
+    {
+        // Arrange
+        using NotesForm form = Open();
+
+        // Act: the window shown, then a tab added, numbered once it's on the bar
+        form.PressKey(Keys.Control | Keys.N);
+
+        // Assert
+        Assert.All(form.TabWidths, tab => Assert.True(tab.Width >= tab.Needed, $"{tab.Width} < {tab.Needed}"));
+    }
     [Fact]
     public void Tabs_ShowTheirNumber_AndCtrlAndItChoosesOne()
     {

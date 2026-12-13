@@ -32,7 +32,15 @@ public sealed class NoteTabButton : ToolStripButton
                 return;
             }
 
+            bool resizes = (_number is null) != (value is null);
             _number = value;
+
+            // With a badge or without, it's wider or narrower: laid out again, or the badge covered the title's start
+            if (resizes && Owner is ToolStrip strip)
+            {
+                strip.PerformLayout();
+            }
+
             Invalidate();
         }
     }
