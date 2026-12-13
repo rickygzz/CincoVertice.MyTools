@@ -426,7 +426,7 @@ public sealed class NotesFormTests : IDisposable
     }
 
     [Fact]
-    public void HelpMenu_AsksForTheGuidesMarkdownSection()
+    public void HelpMenu_AsksForTheGuidesSections()
     {
         // Arrange
         using NotesForm form = Open();
@@ -438,6 +438,12 @@ public sealed class NotesFormTests : IDisposable
 
         // Assert
         Assert.Equal("23-notes.md#markdown", asked);
+
+        // Act
+        form.ClickCodeBlocksHelp();
+
+        // Assert
+        Assert.Equal("23-notes.md#code-blocks", asked);
     }
 
 

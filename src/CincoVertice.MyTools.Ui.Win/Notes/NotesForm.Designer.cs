@@ -45,6 +45,7 @@ partial class NotesForm
         DarkItem = new ToolStripMenuItem();
         HelpMenu = new ToolStripDropDownButton();
         MarkdownHelpItem = new ToolStripMenuItem();
+        CodeBlocksHelpItem = new ToolStripMenuItem();
         NotesHelpItem = new ToolStripMenuItem();
         ThemeButton = new ToolStripButton();
         TabStrip = new ToolStrip();
@@ -195,7 +196,7 @@ partial class NotesForm
         // HelpMenu
         //
         HelpMenu.DisplayStyle = ToolStripItemDisplayStyle.Text;
-        HelpMenu.DropDownItems.AddRange(new ToolStripItem[] { MarkdownHelpItem, NotesHelpItem });
+        HelpMenu.DropDownItems.AddRange(new ToolStripItem[] { MarkdownHelpItem, CodeBlocksHelpItem, NotesHelpItem });
         HelpMenu.Name = "HelpMenu";
         HelpMenu.Text = "&Help";
         //
@@ -204,6 +205,12 @@ partial class NotesForm
         MarkdownHelpItem.Name = "MarkdownHelpItem";
         MarkdownHelpItem.Text = "&Markdown in notes";
         MarkdownHelpItem.Click += MarkdownHelpItem_Click;
+        //
+        // CodeBlocksHelpItem
+        //
+        CodeBlocksHelpItem.Name = "CodeBlocksHelpItem";
+        CodeBlocksHelpItem.Text = "&Code blocks";
+        CodeBlocksHelpItem.Click += CodeBlocksHelpItem_Click;
         //
         // NotesHelpItem
         //
@@ -534,6 +541,7 @@ partial class NotesForm
     private ToolStripMenuItem DarkItem;
     private ToolStripDropDownButton HelpMenu;
     private ToolStripMenuItem MarkdownHelpItem;
+    private ToolStripMenuItem CodeBlocksHelpItem;
     private ToolStripMenuItem NotesHelpItem;
     private Splitter PreviewSplitter;
     private Panel PreviewPanel;

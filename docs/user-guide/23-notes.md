@@ -31,7 +31,7 @@ Everything a note understands, as you type it and in the [preview](#preview):
 | `==marked==` | ==marked==, as with a highlighter |
 | `` `code` `` | `code` in a fixed-width font |
 | ```` ``` ```` on a line, then lines, then ```` ``` ```` | A block of code: nothing inside counts as Markdown |
-| ```` ```json ````, then lines, then ```` ``` ```` | A block of code in its language's colors: keywords, strings, numbers, comments. For `json`, `cs` (or `csharp`, `c#`), `ts` (or `typescript`, `js`, `javascript`), `bash` (or `sh`, `shell`), `curl`, and `powershell` (or `ps1`, `pwsh`); any other shows in one color |
+| ```` ```json ````, then lines, then ```` ``` ```` | A block of code in its language's colors: see [Code blocks](#code-blocks) |
 | `- item`, `* item`, `1. item` | A list, its mark in blue; **Enter** starts the next item |
 | `- [ ] to do`, `- [x] done` | A task list; click the box or press **Ctrl+Enter** to tick it |
 | `> quoted` | A quote, in gray |
@@ -44,6 +44,63 @@ Everything a note understands, as you type it and in the [preview](#preview):
 The marks themselves (`#`, `**`, `~~`, `==`, `` ` ``) stay in the text, faint, so what you see is what's in the file. Marks only count around a word: `a == b` and `~/folder` stay as written. Put a `\` before a mark to keep it as written, as in `\*not italic\*`.
 
 **Help > Markdown in notes** in the notes window opens this section.
+
+## Code blocks
+
+A block of code starts with a line of three backticks and ends with another. Write the language's name right after the first three, and the block shows in that language's colors, as you type and in the preview:
+
+````
+```json
+{ "name": "Ann", "age": 42 }
+```
+````
+
+The name can be written in any case. A block with no name, or a name not in the table, shows in one color, as code. A block not closed yet is colored to the end of the note.
+
+| Language | Names | What's colored |
+|---|---|---|
+| JSON | `json`, `jsonc` | Names, strings, numbers, `true`, `false`, `null`, comments |
+| C# | `cs`, `csharp`, `c#` | Keywords, strings of every kind (`"..."`, `@"..."`, `$"..."`, `"""..."""`), characters, numbers, comments, functions called |
+| TypeScript and JavaScript | `ts`, `typescript`, `tsx`, `js`, `javascript`, `jsx` | Keywords, strings and templates (`` `...` ``), numbers, comments, functions called |
+| Bash and other shells | `bash`, `sh`, `shell`, `zsh` | The command, its options (`-f`, `--all`), variables (`$HOME`, `${USER}`), keywords, strings, comments |
+| curl | `curl` | As Bash: `curl`, its options (`-X`, `-H`, `--data`), the strings sent |
+| PowerShell | `powershell`, `pwsh`, `ps1`, `ps` | Cmdlets (`Get-ChildItem`), parameters and operators (`-Path`, `-gt`), variables (`$env:TEMP`), keywords in any case, strings and here-strings, numbers (`1KB`), comments (`#` and `<# #>`) |
+
+What's between the colored parts, as brackets and commas, keeps the text's color. The colors follow the window's: light or dark.
+
+An example of each, as the notes window and this window show them:
+
+```json
+{
+  "trip": "Weekend",
+  "people": 4,
+  "booked": true,
+  "notes": null
+}
+```
+
+```cs
+// Counts the days left
+public static int DaysLeft(DateTime trip) => (trip - DateTime.Today).Days;
+```
+
+```ts
+const items = await fetch(`/api/trips/${id}`); // load the trip
+```
+
+```bash
+if test -f "$HOME/packing.txt"; then cat "$HOME/packing.txt"; fi # the list
+```
+
+```curl
+curl -X POST "https://example.com/api/trips" -H 'Content-Type: application/json' --data '{"days": 2}'
+```
+
+```powershell
+Get-ChildItem -Path $env:TEMP | Where-Object { $_.Length -gt 1MB } # large files
+```
+
+**Help > Code blocks** in the notes window opens this section.
 
 ## Preview
 

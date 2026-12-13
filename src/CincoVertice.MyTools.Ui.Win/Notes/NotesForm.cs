@@ -148,6 +148,9 @@ public partial class NotesForm : Form, INotesView
     /// <summary>A click on Help > Markdown in notes, for tests.</summary>
     internal void ClickMarkdownHelp() => MarkdownHelpItem.PerformClick();
 
+    /// <summary>A click on Help > Code blocks, for tests.</summary>
+    internal void ClickCodeBlocksHelp() => CodeBlocksHelpItem.PerformClick();
+
     /// <summary>The preview, its page laid out now rather than once typing pauses, for tests.</summary>
     internal MarkdownPreviewControl Preview
     {
@@ -912,6 +915,9 @@ public partial class NotesForm : Form, INotesView
 
     private void MarkdownHelpItem_Click(object? sender, EventArgs e) =>
         GuideRequested?.Invoke(this, HelpTopics.NotesMarkdown);
+
+    private void CodeBlocksHelpItem_Click(object? sender, EventArgs e) =>
+        GuideRequested?.Invoke(this, HelpTopics.NotesCodeBlocks);
 
     private void NotesHelpItem_Click(object? sender, EventArgs e) => GuideRequested?.Invoke(this, HelpTopics.Notes);
 
