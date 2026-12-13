@@ -489,6 +489,39 @@ public sealed class NotesFormTests : IDisposable
         Assert.Equal(0, form.ShownTab);
     }
 
+    [Fact]
+    public void CtrlAltLeftAndRight_MoveTheTabShown_NotPastEitherEnd()
+    {
+        // Arrange: three tabs, the last one shown
+        using NotesForm form = Open();
+        form.PressKey(Keys.Control | Keys.N);
+        form.PressKey(Keys.Control | Keys.N);
+        string[] titles = [.. form.TabTitles];
+
+        // Act
+        Assert.True(form.PressKey(Keys.Control | Keys.Alt | Keys.Left));
+
+        // Assert: it's second, still shown, numbered by its new place
+        Assert.Equal([titles[0], titles[2], titles[1]], form.TabTitles);
+        Assert.Equal(1, form.ShownTab);
+        Assert.Equal(["1", "2", "3"], form.TabNumbers);
+
+        // Act: first, then nowhere further
+        form.PressKey(Keys.Control | Keys.Alt | Keys.Left);
+        form.PressKey(Keys.Control | Keys.Alt | Keys.Left);
+
+        // Assert
+        Assert.Equal([titles[2], titles[0], titles[1]], form.TabTitles);
+        Assert.Equal(0, form.ShownTab);
+
+        // Act
+        form.PressKey(Keys.Control | Keys.Alt | Keys.Right);
+
+        // Assert
+        Assert.Equal([titles[0], titles[2], titles[1]], form.TabTitles);
+        Assert.Equal(1, form.ShownTab);
+    }
+
     private sealed class MemorySettings : INotesSettingsStore
     {
         public NotesSettingsModel? Saved { get; private set; }

@@ -128,7 +128,7 @@ Paste a picture (**Ctrl+V** after a snip, for example) and it's saved as a PNG i
 
 ## Tabs and view
 
-Each of the first ten tabs shows its number on its left, in red: **Ctrl+1** to **Ctrl+9** show those tabs, and **Ctrl+0** the tenth. Drag a tab along the tab bar to move it; the numbers follow the new order, which is kept for next time.
+Each of the first ten tabs shows its number on its left, in red: **Ctrl+1** to **Ctrl+9** show those tabs, and **Ctrl+0** the tenth. Drag a tab along the tab bar to move it, or press **Ctrl+Alt+Left** or **Ctrl+Alt+Right** to move the tab shown one place; the numbers follow the new order, which is kept for next time.
 
 Line numbers run down the left of the note. A long line that wraps keeps one number, so the numbers match the file's lines. **View > Line numbers** hides or shows them, and **View > Word wrap** (**Alt+Z**) wraps long lines at the edge of the window or keeps each on one row, with a bar to scroll sideways; the window remembers both.
 
@@ -144,6 +144,7 @@ Line numbers run down the left of the note. A long line that wraps keeps one num
 | Ctrl+W or Ctrl+F4 | Close the note's tab |
 | Ctrl+Tab, Ctrl+Shift+Tab | Next or previous tab (also Ctrl+PageDown, Ctrl+PageUp) |
 | Ctrl+1 to Ctrl+9, Ctrl+0 | The tab with that number; 0 is the tenth |
+| Ctrl+Alt+Left, Ctrl+Alt+Right | Move the tab shown one place left or right |
 | Ctrl+F, F3, Shift+F3 | Find in the note, the next match, the one before |
 | Ctrl+Shift+F | Search all notes |
 | Ctrl+P | Show or hide the preview |

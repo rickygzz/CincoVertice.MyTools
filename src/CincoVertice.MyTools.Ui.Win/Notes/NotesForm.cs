@@ -547,6 +547,13 @@ public partial class NotesForm : Form, INotesView
             case Keys.Control | Keys.O:
                 OpenRequested?.Invoke(this, EventArgs.Empty);
                 return true;
+            case Keys.Control | Keys.Alt | Keys.Left:
+                // Not Ctrl+Left and Right, which move the caret a word
+                MoveTab(_shown, _shown - 1);
+                return true;
+            case Keys.Control | Keys.Alt | Keys.Right:
+                MoveTab(_shown, _shown + 1);
+                return true;
             case Keys.F2:
                 RenameRequested?.Invoke(this, EventArgs.Empty);
                 return true;
