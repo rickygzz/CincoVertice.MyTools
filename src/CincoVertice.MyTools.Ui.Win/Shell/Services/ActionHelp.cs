@@ -23,6 +23,7 @@ public static class ActionHelp
         ["OpenRegexTester"] = "Opens a regex tester: a pattern, a text with its matches colored, groups and replacing",
         ["OpenVideoEditor"] = "Opens a video editor: split, trim, delete and speed up parts of a video, put text, drawings (the snip editor's tools) and music or a voice over it, then save it as MP4 or GIF",
         ["ShowKeyboard"] = "Shows a keyboard with your hotkeys on its keys, or what your keyboard layout types",
+        ["OpenNotes"] = "Opens your notes: markdown, a tab per note, saved as you type and open again next time",
         ["OpenHotkeyEditor"] = "Opens the hotkeys window: each action's shortcut, to assign by pressing it or remove",
         ["CheckFolder"] = "Picks a folder and checks the C# standard",
         ["FixFolder"] = "Picks a folder and fixes it in place, with the fixers ticked in the tray menu",

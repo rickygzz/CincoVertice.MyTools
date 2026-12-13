@@ -188,7 +188,7 @@ keyboard.press("Ctrl+Shift+P")
 To go to a program with a hotkey, starting it when it isn't open:
 
 ```mts
-# Bound in hotkeys.cfg, e.g. GoToNotepad = Ctrl+Alt+N
+# Bound in hotkeys.cfg, e.g. GoToNotepad = Ctrl+Alt+Shift+N
 if not window.activateoropen("Notepad", "notepad.exe")
     tray.notify("Notepad didn't open")
 end

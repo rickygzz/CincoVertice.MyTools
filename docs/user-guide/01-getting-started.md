@@ -56,6 +56,7 @@ Only one copy runs at a time. If you start the exe while it is already running, 
 | Item | What it does |
 |---|---|
 | **Open** (bold) | Shows the main window |
+| **Notes** | Opens your notes: Markdown, a tab per note, saved as you type. See [Notes](23-notes.md). |
 | **Diagram editor** | Opens a new diagram editor window |
 | **Compare files...** | Opens a new window comparing two files, or pasted texts, side by side. See [Compare Files](15-compare-files.md). |
 | **JSON editor** | Opens a new JSON editor window. See [JSON Editor](18-json-editor.md). |

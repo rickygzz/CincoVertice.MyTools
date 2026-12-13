@@ -27,6 +27,7 @@ Everything below is in the `config` folder next to the exe unless noted.
 | `hotkeyeditor.json` | When you click **Dark** or **Light** in the hotkeys window | Whether the hotkeys window is dark or light (see [The hotkeys window](02-hotkeys.md#the-hotkeys-window)) |
 | `regextester.json` | When you change anything in the regex tester | The pattern, options, text and replacement the next regex tester starts with (see [Regex Tester](20-regex-tester.md)) |
 | `help.json` | When the help window closes | Where the help window was, the page it showed last, and dark or light if you chose one with its button |
+| `notes.json` | When the notes window closes, or a note is opened, closed or renamed | Which notes are open in the notes window, where you were writing in each, and its size. The notes themselves are in the `notes` folder next to the exe (see [Notes](23-notes.md)) |
 | `fixers.json` | When you change a choice under **Fix folder for standard** | The fixers that **Fix a folder...** doesn't run, and the line ending and encoding it gives the files |
 | `updates.json` | The first time you click **Check for updates at start** | Whether to look for a newer version at start |
 | `keepawake.json` | The first time you turn keep awake on or off | Whether keep awake is on, so it's on again when My Tools starts (see [Keeping the computer awake](06-mouse-mover.md#keeping-the-computer-awake)) |

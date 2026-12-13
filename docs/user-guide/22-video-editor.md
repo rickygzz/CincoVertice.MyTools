@@ -145,4 +145,4 @@ A GIF is often far larger than an MP4 of the same video, and takes much longer t
 
 ---
 
-← Previous: [Keyboard](21-keyboard.md) | [Contents](README.md)
+← Previous: [Keyboard](21-keyboard.md) | [Contents](README.md) | Next: [Notes](23-notes.md) →
