@@ -1,5 +1,4 @@
-﻿using System.Text.Json;
-using CincoVertice.Common.Utils.Helpers;
+﻿using CincoVertice.Common.Utils.Helpers;
 using CincoVertice.MyTools.Ui.ConfigEditor.Interfaces;
 using CincoVertice.MyTools.Ui.ConfigEditor.Models;
 
@@ -11,14 +10,6 @@ namespace CincoVertice.MyTools.Ui.ConfigEditor.Services;
 /// </summary>
 public sealed class JsonFileConfigEditorSettingsStore : IConfigEditorSettingsStore
 {
-    private static readonly JsonSerializerOptions _options = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        WriteIndented = true,
-        ReadCommentHandling = JsonCommentHandling.Skip,
-        AllowTrailingCommas = true,
-    };
-
     public JsonFileConfigEditorSettingsStore(string filePath)
     {
         FilePath = Path.GetFullPath(filePath);
@@ -26,33 +17,14 @@ public sealed class JsonFileConfigEditorSettingsStore : IConfigEditorSettingsSto
 
     public string FilePath { get; }
 
-    public ConfigEditorSettingsModel? Load()
-    {
-        try
-        {
-            return File.Exists(FilePath)
-                && JsonSerializer.Deserialize<SettingsFile>(File.ReadAllText(FilePath), _options) is SettingsFile file
-                ? new ConfigEditorSettingsModel(file.Dark)
-                : null;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
-        {
-            return null;
-        }
-    }
+    public ConfigEditorSettingsModel? Load() =>
+        JsonSettingsFile.Read<SettingsFile>(FilePath) is SettingsFile file
+            ? new ConfigEditorSettingsModel(file.Dark)
+            : null;
 
-    public void Save(ConfigEditorSettingsModel settings)
-    {
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            AtomicFile.WriteAllText(FilePath, JsonSerializer.Serialize(new SettingsFile(settings.IsDark), _options));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Kept for this window only
-        }
-    }
+    // Kept for this window only when it can't be written
+    public void Save(ConfigEditorSettingsModel settings) =>
+        JsonSettingsFile.Write(FilePath, new SettingsFile(settings.IsDark));
 
     private sealed record SettingsFile(bool? Dark = null);
 }

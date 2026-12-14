@@ -1,6 +1,5 @@
 ﻿using System.Drawing;
 using System.Globalization;
-using System.Text.Json;
 using System.Text.Json.Serialization;
 using CincoVertice.Common.Utils.Helpers;
 using CincoVertice.MyTools.Ui.Snipping.Interfaces;
@@ -19,15 +18,6 @@ namespace CincoVertice.MyTools.Ui.Snipping.Services;
 /// </summary>
 public sealed class JsonFileSnipEditorSettingsStore : ISnipEditorSettingsStore
 {
-    private static readonly JsonSerializerOptions _options = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        Converters = { new JsonStringEnumConverter() },
-        WriteIndented = true,
-        ReadCommentHandling = JsonCommentHandling.Skip,
-        AllowTrailingCommas = true,
-    };
-
     public JsonFileSnipEditorSettingsStore(string filePath)
     {
         FilePath = Path.GetFullPath(filePath);
@@ -37,45 +27,32 @@ public sealed class JsonFileSnipEditorSettingsStore : ISnipEditorSettingsStore
 
     public SnipEditorSettingsModel? Load()
     {
-        try
-        {
-            if (!File.Exists(FilePath))
-            {
-                return null;
-            }
-
-            var file = JsonSerializer.Deserialize<SettingsFile>(File.ReadAllText(FilePath), _options);
-
-            if (file is null || file.Tools?.Values.Any(tool => tool is null) == true)
-            {
-                return null;
-            }
-
-            return new SnipEditorSettingsModel(
-                file.Tool,
-                (file.Tools ?? []).ToDictionary(
-                    tool => tool.Key,
-                    tool => new SnipToolSettingsModel(
-                        tool.Value.Size,
-                        tool.Value.Transparency,
-                        ParseColor(tool.Value.Color))),
-                [.. (file.CustomColors ?? []).Select(ParseColor).Where(color => !color.IsEmpty)],
-                file.ArrowHeads,
-                file.TextOutline is { } outline
-                    ? new SnipTextOutlineModel(outline.Width, ParseColor(outline.Color))
-                    : null,
-                file.CornerRadius,
-                file.HideWhileSnipping ?? true,
-                file.Emoji,
-                file.RecentEmojis is { } recent ? [.. recent.OfType<string>()] : null,
-                file.AdjustBeforeSnipping ?? false,
-                file.AlwaysOnTop ?? false,
-                file.LastSavePath);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        if (JsonSettingsFile.Read<SettingsFile>(FilePath) is not SettingsFile file
+            || file.Tools?.Values.Any(tool => tool is null) == true)
         {
             return null;
         }
+
+        return new SnipEditorSettingsModel(
+            file.Tool,
+            (file.Tools ?? []).ToDictionary(
+                tool => tool.Key,
+                tool => new SnipToolSettingsModel(
+                    tool.Value.Size,
+                    tool.Value.Transparency,
+                    ParseColor(tool.Value.Color))),
+            [.. (file.CustomColors ?? []).Select(ParseColor).Where(color => !color.IsEmpty)],
+            file.ArrowHeads,
+            file.TextOutline is { } outline
+                ? new SnipTextOutlineModel(outline.Width, ParseColor(outline.Color))
+                : null,
+            file.CornerRadius,
+            file.HideWhileSnipping ?? true,
+            file.Emoji,
+            file.RecentEmojis is { } recent ? [.. recent.OfType<string>()] : null,
+            file.AdjustBeforeSnipping ?? false,
+            file.AlwaysOnTop ?? false,
+            file.LastSavePath);
     }
 
     public void Save(SnipEditorSettingsModel settings)
@@ -98,16 +75,8 @@ public sealed class JsonFileSnipEditorSettingsStore : ISnipEditorSettingsStore
             settings.AlwaysOnTop,
             settings.LastSavePath);
 
-        try
-        {
-            // A new file first, then it replaces the old one, so a failure never leaves half a file
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            AtomicFile.WriteAllText(FilePath, JsonSerializer.Serialize(file, _options));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Losing the settings is better than stopping the editor, e.g. when another editor is saving them too
-        }
+        // Losing the settings is better than stopping the editor, e.g. when another editor is saving them too
+        JsonSettingsFile.Write(FilePath, file);
     }
 
     /// <summary>Writes "#RRGGBB"; an empty color as null, so it's left out.</summary>

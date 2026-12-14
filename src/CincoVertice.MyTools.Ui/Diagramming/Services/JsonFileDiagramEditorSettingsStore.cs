@@ -15,14 +15,10 @@ namespace CincoVertice.MyTools.Ui.Diagramming.Services;
 /// </summary>
 public sealed class JsonFileDiagramEditorSettingsStore : IDiagramEditorSettingsStore
 {
-    private static readonly JsonSerializerOptions _options = new()
+    // The usual settings file, leaving out what isn't set
+    private static readonly JsonSerializerOptions _options = new(JsonSettingsFile.Options)
     {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        Converters = { new JsonStringEnumConverter() },
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        WriteIndented = true,
-        ReadCommentHandling = JsonCommentHandling.Skip,
-        AllowTrailingCommas = true,
     };
 
     /// <param name="filePath">The user's settings, written on every change.</param>
@@ -46,38 +42,24 @@ public sealed class JsonFileDiagramEditorSettingsStore : IDiagramEditorSettingsS
 
     private static DiagramEditorSettingsModel? Read(string path)
     {
-        try
-        {
-            if (!File.Exists(path))
-            {
-                return null;
-            }
-
-            var file = JsonSerializer.Deserialize<SettingsFile>(File.ReadAllText(path), _options);
-
-            if (file?.Style is null)
-            {
-                return null;
-            }
-
-            return new DiagramEditorSettingsModel(
-                DiagramJson.ToStyle(file.Style),
-                file.Routing,
-                file.Heads,
-                file.PropertiesPanel,
-                file.Window is { } window
-                    ? new DiagramWindowSizeModel(new Size(window.Width, window.Height), window.Maximized)
-                    : null,
-                file.ImagesPanel,
-                file.LayersPanel,
-                file.Theme,
-                file.RecentColors?.Select(ParseColor).OfType<Color>().ToList(),
-                file.RecentFiles?.Where(path => !string.IsNullOrWhiteSpace(path)).ToList());
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        if (JsonSettingsFile.Read<SettingsFile>(path, _options) is not { Style: not null } file)
         {
             return null;
         }
+
+        return new DiagramEditorSettingsModel(
+            DiagramJson.ToStyle(file.Style),
+            file.Routing,
+            file.Heads,
+            file.PropertiesPanel,
+            file.Window is { } window
+                ? new DiagramWindowSizeModel(new Size(window.Width, window.Height), window.Maximized)
+                : null,
+            file.ImagesPanel,
+            file.LayersPanel,
+            file.Theme,
+            file.RecentColors?.Select(ParseColor).OfType<Color>().ToList(),
+            file.RecentFiles?.Where(path => !string.IsNullOrWhiteSpace(path)).ToList());
     }
 
     public void Save(DiagramEditorSettingsModel settings)
@@ -95,16 +77,8 @@ public sealed class JsonFileDiagramEditorSettingsStore : IDiagramEditorSettingsS
             settings.RecentColors?.Select(ColorText.Hex).ToList(),
             settings.RecentFiles?.ToList());
 
-        try
-        {
-            // A new file first, then it replaces the old one, so a failure never leaves half a file
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            AtomicFile.WriteAllText(FilePath, JsonSerializer.Serialize(file, _options));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Losing the settings is better than stopping the editor, e.g. when another editor is saving them too
-        }
+        // Losing the settings is better than stopping the editor, e.g. when another editor is saving them too
+        JsonSettingsFile.Write(FilePath, file, _options);
     }
 
     private sealed record SettingsFile(

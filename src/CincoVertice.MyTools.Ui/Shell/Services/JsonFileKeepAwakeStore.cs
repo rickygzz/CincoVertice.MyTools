@@ -1,5 +1,4 @@
-﻿using System.Text.Json;
-using CincoVertice.Common.Utils.Helpers;
+﻿using CincoVertice.Common.Utils.Helpers;
 using CincoVertice.MyTools.Ui.Shell.Interfaces;
 
 namespace CincoVertice.MyTools.Ui.Shell.Services;
@@ -11,14 +10,6 @@ namespace CincoVertice.MyTools.Ui.Shell.Services;
 /// </summary>
 public sealed class JsonFileKeepAwakeStore : IKeepAwakeStore
 {
-    private static readonly JsonSerializerOptions _options = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        WriteIndented = true,
-        ReadCommentHandling = JsonCommentHandling.Skip,
-        AllowTrailingCommas = true,
-    };
-
     public JsonFileKeepAwakeStore(string filePath)
     {
         FilePath = Path.GetFullPath(filePath);
@@ -26,31 +17,10 @@ public sealed class JsonFileKeepAwakeStore : IKeepAwakeStore
 
     public string FilePath { get; }
 
-    public bool Load()
-    {
-        try
-        {
-            return File.Exists(FilePath)
-                && JsonSerializer.Deserialize<SettingsFile>(File.ReadAllText(FilePath), _options)?.IsOn == true;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
-        {
-            return false;
-        }
-    }
+    public bool Load() => JsonSettingsFile.Read<SettingsFile>(FilePath)?.IsOn == true;
 
-    public void Save(bool isOn)
-    {
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            AtomicFile.WriteAllText(FilePath, JsonSerializer.Serialize(new SettingsFile(isOn), _options));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Turning it on again by hand after a restart is better than stopping the app
-        }
-    }
+    // Turning it on again by hand after a restart is better than stopping the app
+    public void Save(bool isOn) => JsonSettingsFile.Write(FilePath, new SettingsFile(isOn));
 
     private sealed record SettingsFile(bool? IsOn);
 }

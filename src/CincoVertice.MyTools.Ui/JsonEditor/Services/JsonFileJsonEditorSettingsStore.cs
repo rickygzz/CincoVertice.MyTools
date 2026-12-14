@@ -1,5 +1,4 @@
-﻿using System.Text.Json;
-using CincoVertice.Common.Utils.Helpers;
+﻿using CincoVertice.Common.Utils.Helpers;
 using CincoVertice.MyTools.Ui.JsonEditor.Interfaces;
 using CincoVertice.MyTools.Ui.JsonEditor.Models;
 
@@ -11,14 +10,6 @@ namespace CincoVertice.MyTools.Ui.JsonEditor.Services;
 /// </summary>
 public sealed class JsonFileJsonEditorSettingsStore : IJsonEditorSettingsStore
 {
-    private static readonly JsonSerializerOptions _options = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        WriteIndented = true,
-        ReadCommentHandling = JsonCommentHandling.Skip,
-        AllowTrailingCommas = true,
-    };
-
     public JsonFileJsonEditorSettingsStore(string filePath)
     {
         FilePath = Path.GetFullPath(filePath);
@@ -26,34 +17,14 @@ public sealed class JsonFileJsonEditorSettingsStore : IJsonEditorSettingsStore
 
     public string FilePath { get; }
 
-    public JsonEditorSettingsModel? Load()
-    {
-        try
-        {
-            return File.Exists(FilePath)
-                && JsonSerializer.Deserialize<SettingsFile>(File.ReadAllText(FilePath), _options) is SettingsFile file
-                ? new JsonEditorSettingsModel(file.Dark, file.Tree)
-                : null;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
-        {
-            return null;
-        }
-    }
+    public JsonEditorSettingsModel? Load() =>
+        JsonSettingsFile.Read<SettingsFile>(FilePath) is SettingsFile file
+            ? new JsonEditorSettingsModel(file.Dark, file.Tree)
+            : null;
 
-    public void Save(JsonEditorSettingsModel settings)
-    {
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            var file = new SettingsFile(settings.IsDark, settings.IsTreeShown);
-            AtomicFile.WriteAllText(FilePath, JsonSerializer.Serialize(file, _options));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Kept for this window only
-        }
-    }
+    // Kept for this window only when it can't be written
+    public void Save(JsonEditorSettingsModel settings) =>
+        JsonSettingsFile.Write(FilePath, new SettingsFile(settings.IsDark, settings.IsTreeShown));
 
     private sealed record SettingsFile(bool? Dark = null, bool Tree = false);
 }

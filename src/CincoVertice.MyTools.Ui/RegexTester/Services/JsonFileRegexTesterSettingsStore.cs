@@ -1,5 +1,4 @@
-﻿using System.Text.Json;
-using CincoVertice.Common.Utils.Helpers;
+﻿using CincoVertice.Common.Utils.Helpers;
 using CincoVertice.MyTools.Ui.RegexTester.Interfaces;
 using CincoVertice.MyTools.Ui.RegexTester.Models;
 
@@ -11,14 +10,6 @@ namespace CincoVertice.MyTools.Ui.RegexTester.Services;
 /// </summary>
 public sealed class JsonFileRegexTesterSettingsStore : IRegexTesterSettingsStore
 {
-    private static readonly JsonSerializerOptions _options = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        WriteIndented = true,
-        ReadCommentHandling = JsonCommentHandling.Skip,
-        AllowTrailingCommas = true,
-    };
-
     public JsonFileRegexTesterSettingsStore(string filePath)
     {
         FilePath = Path.GetFullPath(filePath);
@@ -26,46 +17,28 @@ public sealed class JsonFileRegexTesterSettingsStore : IRegexTesterSettingsStore
 
     public string FilePath { get; }
 
-    public RegexInputModel? Load()
-    {
-        try
-        {
-            return File.Exists(FilePath)
-                && JsonSerializer.Deserialize<SettingsFile>(File.ReadAllText(FilePath), _options) is SettingsFile file
-                ? new RegexInputModel(
-                    file.Pattern ?? string.Empty,
-                    file.Text ?? string.Empty,
-                    file.Replacement ?? string.Empty,
-                    file.IgnoreCase,
-                    file.Multiline,
-                    file.DotAll)
-                : null;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
-        {
-            return null;
-        }
-    }
+    public RegexInputModel? Load() =>
+        JsonSettingsFile.Read<SettingsFile>(FilePath) is SettingsFile file
+            ? new RegexInputModel(
+                file.Pattern ?? string.Empty,
+                file.Text ?? string.Empty,
+                file.Replacement ?? string.Empty,
+                file.IgnoreCase,
+                file.Multiline,
+                file.DotAll)
+            : null;
 
-    public void Save(RegexInputModel input)
-    {
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            var file = new SettingsFile(
+    // Kept in the window only when it can't be written
+    public void Save(RegexInputModel input) =>
+        JsonSettingsFile.Write(
+            FilePath,
+            new SettingsFile(
                 input.Pattern,
                 input.Text,
                 input.Replacement,
                 input.IgnoreCase,
                 input.Multiline,
-                input.DotAll);
-            AtomicFile.WriteAllText(FilePath, JsonSerializer.Serialize(file, _options));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Kept in the window only
-        }
-    }
+                input.DotAll));
 
     private sealed record SettingsFile(
         string? Pattern,

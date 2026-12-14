@@ -1,5 +1,4 @@
-﻿using System.Text.Json;
-using CincoVertice.Common.Utils.Helpers;
+﻿using CincoVertice.Common.Utils.Helpers;
 using CincoVertice.MyTools.Ui.Calculator.Interfaces;
 using CincoVertice.MyTools.Ui.Calculator.Models;
 
@@ -12,14 +11,6 @@ namespace CincoVertice.MyTools.Ui.Calculator.Services;
 /// </summary>
 public sealed class JsonFileCalculatorRecallStore : ICalculatorRecallStore
 {
-    private static readonly JsonSerializerOptions _options = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        WriteIndented = true,
-        ReadCommentHandling = JsonCommentHandling.Skip,
-        AllowTrailingCommas = true,
-    };
-
     public JsonFileCalculatorRecallStore(string filePath)
     {
         FilePath = Path.GetFullPath(filePath);
@@ -47,32 +38,10 @@ public sealed class JsonFileCalculatorRecallStore : ICalculatorRecallStore
         });
 
     // Null when there's no file, or it can't be read
-    private RecallFile? Read()
-    {
-        try
-        {
-            return File.Exists(FilePath)
-                ? JsonSerializer.Deserialize<RecallFile>(File.ReadAllText(FilePath), _options)
-                : null;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
-        {
-            return null;
-        }
-    }
+    private RecallFile? Read() => JsonSettingsFile.Read<RecallFile>(FilePath);
 
-    private void Write(RecallFile file)
-    {
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            AtomicFile.WriteAllText(FilePath, JsonSerializer.Serialize(file, _options));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Up and the history show this run's all the same
-        }
-    }
+    // Up and the history show this run's all the same when it can't be written
+    private void Write(RecallFile file) => JsonSettingsFile.Write(FilePath, file);
 
     private sealed record RecallFile(List<string>? Lines = null, List<HistoryEntry?>? History = null);
 

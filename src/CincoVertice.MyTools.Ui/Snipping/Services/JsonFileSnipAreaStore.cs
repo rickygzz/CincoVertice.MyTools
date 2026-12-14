@@ -1,5 +1,4 @@
 ﻿using System.Drawing;
-using System.Text.Json;
 using CincoVertice.Common.Utils.Helpers;
 using CincoVertice.MyTools.Ui.Snipping.Interfaces;
 
@@ -12,14 +11,6 @@ namespace CincoVertice.MyTools.Ui.Snipping.Services;
 /// </summary>
 public sealed class JsonFileSnipAreaStore : ISnipAreaStore
 {
-    private static readonly JsonSerializerOptions _options = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        WriteIndented = true,
-        ReadCommentHandling = JsonCommentHandling.Skip,
-        AllowTrailingCommas = true,
-    };
-
     public JsonFileSnipAreaStore(string filePath)
     {
         FilePath = Path.GetFullPath(filePath);
@@ -27,40 +18,14 @@ public sealed class JsonFileSnipAreaStore : ISnipAreaStore
 
     public string FilePath { get; }
 
-    public Rectangle? Load()
-    {
-        try
-        {
-            if (!File.Exists(FilePath)
-                || JsonSerializer.Deserialize<AreaFile>(File.ReadAllText(FilePath), _options)?.LastArea is not { } area
-                || area.Width <= 0
-                || area.Height <= 0)
-            {
-                return null;
-            }
+    public Rectangle? Load() =>
+        JsonSettingsFile.Read<AreaFile>(FilePath)?.LastArea is { Width: > 0, Height: > 0 } area
+            ? new Rectangle(area.X, area.Y, area.Width, area.Height)
+            : null;
 
-            return new Rectangle(area.X, area.Y, area.Width, area.Height);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
-        {
-            return null;
-        }
-    }
-
-    public void Save(Rectangle area)
-    {
-        var file = new AreaFile(new RectangleFile(area.X, area.Y, area.Width, area.Height));
-
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            AtomicFile.WriteAllText(FilePath, JsonSerializer.Serialize(file, _options));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Losing the area is better than losing the snip
-        }
-    }
+    // Losing the area is better than losing the snip
+    public void Save(Rectangle area) =>
+        JsonSettingsFile.Write(FilePath, new AreaFile(new RectangleFile(area.X, area.Y, area.Width, area.Height)));
 
     private sealed record AreaFile(RectangleFile? LastArea);
 

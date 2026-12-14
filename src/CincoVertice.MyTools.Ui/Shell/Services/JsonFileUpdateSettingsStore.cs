@@ -1,5 +1,4 @@
-﻿using System.Text.Json;
-using CincoVertice.Common.Utils.Helpers;
+﻿using CincoVertice.Common.Utils.Helpers;
 using CincoVertice.MyTools.Ui.Shell.Interfaces;
 
 namespace CincoVertice.MyTools.Ui.Shell.Services;
@@ -10,14 +9,6 @@ namespace CincoVertice.MyTools.Ui.Shell.Services;
 /// </summary>
 public sealed class JsonFileUpdateSettingsStore : IUpdateSettingsStore
 {
-    private static readonly JsonSerializerOptions _options = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        WriteIndented = true,
-        ReadCommentHandling = JsonCommentHandling.Skip,
-        AllowTrailingCommas = true,
-    };
-
     public JsonFileUpdateSettingsStore(string filePath)
     {
         FilePath = Path.GetFullPath(filePath);
@@ -25,31 +16,10 @@ public sealed class JsonFileUpdateSettingsStore : IUpdateSettingsStore
 
     public string FilePath { get; }
 
-    public bool LoadCheckAtStart()
-    {
-        try
-        {
-            return File.Exists(FilePath)
-                && JsonSerializer.Deserialize<SettingsFile>(File.ReadAllText(FilePath), _options)?.CheckAtStart == true;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
-        {
-            return false;
-        }
-    }
+    public bool LoadCheckAtStart() => JsonSettingsFile.Read<SettingsFile>(FilePath)?.CheckAtStart == true;
 
-    public void SaveCheckAtStart(bool checkAtStart)
-    {
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            AtomicFile.WriteAllText(FilePath, JsonSerializer.Serialize(new SettingsFile(checkAtStart), _options));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Asking again next time is better than stopping the app
-        }
-    }
+    // Asking again next time is better than stopping the app
+    public void SaveCheckAtStart(bool checkAtStart) => JsonSettingsFile.Write(FilePath, new SettingsFile(checkAtStart));
 
     private sealed record SettingsFile(bool? CheckAtStart);
 }
