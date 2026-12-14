@@ -1,8 +1,6 @@
-# Makes a draft release when a tag v<version> is pushed, as the /release command's steps end:
-#   git push origin dev
-#   git tag v0.0.20
-#   git push origin v0.0.20
-# The tag must be the csproj's <Version>. The Core tests must pass; then scripts/Publish.ps1 makes the zip and its
+# Makes a draft release when a tag v<version> is pushed, which scripts/Publish.ps1 does once the tests pass here:
+#   .\scripts\Publish.ps1 -Bump None
+# The tag must be the csproj's <Version>. The Core tests must pass; then scripts/Package.ps1 makes the zip and its
 # SHA-256, and a draft release gets both, with the hash in its text. Nothing is public until the draft is published by
 # hand, after pasting the release notes.
 name: Release
@@ -46,7 +44,7 @@ jobs:
 
       - name: Publish and zip
         shell: pwsh
-        run: ./scripts/Publish.ps1 -Bump None
+        run: ./scripts/Package.ps1
 
       - name: Make a draft release
         shell: pwsh

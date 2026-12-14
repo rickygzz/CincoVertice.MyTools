@@ -1,22 +1,28 @@
 <#
 .SYNOPSIS
-    Publishes the app as one self-contained exe and zips it for a release.
+    Releases the next version: runs the tests, then commits the version, tags it and pushes, so GitHub Actions makes
+    the release.
 
 .DESCRIPTION
-    Changes <Version> in the Ui.Win csproj (unless -Bump None), then runs dotnet publish into
-    artifacts\MyTools-<version>. If the publish fails, the csproj goes back to the old version. The exe, its licenses,
-    the user guide (docs\user-guide) and the shape libraries then go in artifacts\MyTools-<version>-win-x64.zip, and
-    the zip's SHA-256 hash is saved beside it (MyTools-<version>-win-x64.zip.sha256).
+    In this order, stopping at the first problem:
 
-    It commits, tags and pushes nothing. Releases are made by GitHub Actions (.github\workflows\release.yml) when a tag
-    v<version> is pushed: it runs the tests, calls this script with -Bump None, and makes a draft release with the zip.
-    Run it here to try a build, or to make a zip by hand.
+    1. Checks it can release: on the dev branch, no tracked file changed but the csproj's version (untracked files
+       don't count), common with no changes, and no tag v<version> yet, here or on GitHub.
+    2. Sets <Version> in the Ui.Win csproj (unless -Bump None), keeping its BOM and line endings.
+    3. Runs the tests (scripts\Test.ps1 -NoDesktop). If any fails, the csproj goes back to the old version and nothing
+       is committed.
+    4. Commits the csproj as "Version <version>." (only that file, when it changed), tags that commit v<version>,
+       pushes common when it has commits GitHub hasn't, then pushes dev and the tag.
 
-    Files already in the output folder are kept, so a config folder from trying the app there isn't lost.
+    The tag starts the release workflow (.github\workflows\release.yml), which runs the tests again, builds the zip
+    with Package.ps1 and makes a draft release with it. Publishing the draft, with its notes, is done on GitHub.
 
 .PARAMETER Bump
     Which part of the version to increase: Major (1.2.3 to 2.0.0), Minor (1.3.0), Patch (1.2.4, the default), or None
-    to publish the current version again.
+    to release the version the csproj has, as after /release, which sets it.
+
+.PARAMETER WithDesktopTests
+    Also runs the tests that need the desktop to themselves (the real mouse and keyboard): don't touch them meanwhile.
 
 .EXAMPLE
     .\scripts\Publish.ps1 -Bump None
@@ -27,19 +33,37 @@
 [CmdletBinding()]
 param(
     [ValidateSet('Major', 'Minor', 'Patch', 'None')]
-    [string] $Bump = 'Patch'
+    [string] $Bump = 'Patch',
+
+    [switch] $WithDesktopTests
 )
 
 $ErrorActionPreference = 'Stop'
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$project = Join-Path $repoRoot 'src\CincoVertice.MyTools.Ui.Win\CincoVertice.MyTools.Ui.Win.csproj'
+$commonFolder = Join-Path $repoRoot 'common'
+$projectPath = 'src/CincoVertice.MyTools.Ui.Win/CincoVertice.MyTools.Ui.Win.csproj'
+$project = Join-Path $repoRoot $projectPath
+
+function Invoke-Git([string] $folder) {
+    & git -C $folder @args
+
+    if ($LASTEXITCODE -ne 0) {
+        throw "git $($args -join ' ') failed with exit code $LASTEXITCODE"
+    }
+}
+
+function Write-Step([string] $text) {
+    Write-Host ''
+    Write-Host $text -ForegroundColor Cyan
+}
 
 function Write-Project([string] $text, [bool] $hasBom) {
     [System.IO.File]::WriteAllText($project, $text, [System.Text.UTF8Encoding]::new($hasBom))
 }
 
-# Written back with the same BOM and line endings, so the only change in the file is the number
+# The version, read and worked out before anything changes
+
 $bytes = [System.IO.File]::ReadAllBytes($project)
 $hasBom = $bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF
 $original = [System.IO.File]::ReadAllText($project)
@@ -63,79 +87,113 @@ $version = switch ($Bump) {
     'None' { $oldVersion }
 }
 
-$outputFolder = Join-Path $repoRoot "artifacts\MyTools-$version"
+$tag = "v$version"
 
-Write-Host "Version: $oldVersion -> $version"
-Write-Project ([regex]::new($versionPattern).Replace($original, "<Version>$version</Version>", 1)) $hasBom
+# 1. Whether it can be released: the tag gets what's committed, so the tests must run on just that
 
-$published = $false
+Write-Step "Checking that $tag can be released"
+
+$branch = (& git -C $repoRoot branch --show-current).Trim()
+
+if ($branch -ne 'dev') {
+    throw "This is branch '$branch': releases come from dev."
+}
+
+# Tracked files only: notes and scratch files nobody committed don't go in the tag, and don't stop it
+$changed = @(& git -C $repoRoot status --porcelain --untracked-files=no | Where-Object { -not $_.EndsWith($projectPath) })
+
+if ($changed.Count -gt 0) {
+    Write-Host 'Changed and not committed, so not in the tag, though the tests would run on them:'
+    $changed | ForEach-Object { Write-Host "    $_" }
+    throw 'Commit or stash them first.'
+}
+
+if (@(& git -C $commonFolder status --porcelain --untracked-files=no).Count -gt 0) {
+    throw 'common has changes not committed: commit them there, then the submodule here.'
+}
+
+if (& git -C $repoRoot tag --list $tag) {
+    throw "Tag $tag is there already, on $((& git -C $repoRoot log -1 --format='%h %s' $tag).Trim())."
+}
+
+Invoke-Git $repoRoot fetch --quiet --tags origin
+
+if (& git -C $repoRoot ls-remote --tags origin "refs/tags/$tag") {
+    throw "Tag $tag is on GitHub already."
+}
+
+# 2. The version
+
+if ($version -ne $oldVersion) {
+    Write-Step "Version: $oldVersion -> $version"
+    Write-Project ([regex]::new($versionPattern).Replace($original, "<Version>$version</Version>", 1)) $hasBom
+}
+else {
+    Write-Step "Version: $version"
+}
+
+# 3. The tests, on what the tag will have
+
+Write-Step 'Running the tests'
+$passed = $false
 
 try {
-    & dotnet publish $project `
-        --configuration Release `
-        --runtime win-x64 `
-        --self-contained true `
-        --output $outputFolder `
-        -p:PublishSingleFile=true `
-        -p:IncludeNativeLibrariesForSelfExtract=true `
-		-p:DebugType=none
+    $testArguments = @{}
 
-    if ($LASTEXITCODE -ne 0) {
-        throw "dotnet publish failed with exit code $LASTEXITCODE"
+    if (-not $WithDesktopTests) {
+        $testArguments.NoDesktop = $true
     }
 
-    $published = $true
+    & (Join-Path $PSScriptRoot 'Test.ps1') @testArguments
+    $passed = $true
 }
 finally {
-    if (-not $published) {
+    if (-not $passed) {
         Write-Project $original $hasBom
-        Write-Host "Publish failed: the version stays $oldVersion" -ForegroundColor Red
+        Write-Host ''
+        Write-Host "The tests didn't pass: nothing was committed, and the version is $oldVersion again." -ForegroundColor Red
     }
 }
 
-Write-Host "Published $version to $outputFolder" -ForegroundColor Green
+# 4. Commit, tag and push, in the order the tag needs: the commit that sets the version, and the common commit it
+# refers to on GitHub, or the workflow can't check it out
 
-# The user guide goes next to the exe as docs\user-guide, the path new scripts' comments give, where the help window
-# reads it. The publish copies it there too, but adds to what's there: copied fresh here, so a page removed from the
-# guide isn't left over from an earlier publish
-$guideFolder = Join-Path $outputFolder 'docs\user-guide'
-
-if (Test-Path $guideFolder) {
-    Remove-Item $guideFolder -Recurse -Force
+if (& git -C $repoRoot status --porcelain '--' $projectPath) {
+    Write-Step "Committing the csproj as 'Version $version.'"
+    # Only that file, even when others are staged
+    Invoke-Git $repoRoot commit -m "Version $version." '--' $projectPath
 }
 
-New-Item -ItemType Directory -Path $guideFolder -Force | Out-Null
-Copy-Item (Join-Path $repoRoot 'docs\user-guide\*') $guideFolder -Recurse
+Write-Step "Tagging $tag on $((& git -C $repoRoot log -1 --format='%h %s').Trim())"
+Invoke-Git $repoRoot tag $tag
 
-# The diagram editor's shape libraries go next to the exe as library, a folder per library, which its images panel
-# reads. Copied fresh too, so a shape removed from a library isn't left over from an earlier publish
-$libraryFolder = Join-Path $outputFolder 'library'
+# Windows PowerShell turns a native command's error output into an error, which would stop the script here
+$ErrorActionPreference = 'Continue'
+$commonUpstream = & git -C $commonFolder rev-parse --abbrev-ref '@{upstream}' 2>$null
+$commonFailed = $LASTEXITCODE -ne 0
+$ErrorActionPreference = 'Stop'
 
-if (Test-Path $libraryFolder) {
-    Remove-Item $libraryFolder -Recurse -Force
+if ($commonFailed) {
+    Write-Warning "common's branch follows none on GitHub, so it isn't pushed: push it yourself if it has commits."
+}
+elseif ([int](& git -C $commonFolder rev-list --count '@{upstream}..HEAD') -gt 0) {
+    Write-Step "Pushing common to $commonUpstream"
+    # To the branch it follows, by name, whatever its own is called: origin/dev is origin, HEAD:dev
+    $remote, $remoteBranch = $commonUpstream.Trim() -split '/', 2
+    Invoke-Git $commonFolder push $remote "HEAD:$remoteBranch"
 }
 
-New-Item -ItemType Directory -Path $libraryFolder -Force | Out-Null
-Copy-Item (Join-Path $repoRoot 'src\CincoVertice.MyTools.Ui.Win\Diagramming\Library\*') $libraryFolder -Recurse
+Write-Step "Pushing $branch and $tag to origin"
+Invoke-Git $repoRoot push origin $branch
+Invoke-Git $repoRoot push origin $tag
 
-# The exe, the licenses, which Roboto's requires to go along with the font inside it, the guide and the shape
-# libraries. Not the whole folder: it can also have a config folder from trying the app there
-$zip = Join-Path $repoRoot "artifacts\MyTools-$version-win-x64.zip"
-$zipped = @(
-    (Join-Path $outputFolder '*.exe'),
-    (Join-Path $outputFolder 'licenses'),
-    (Join-Path $outputFolder 'docs'),
-    $libraryFolder
-)
+# Where the workflow runs and the draft appears, from the csproj's repository, as the app's update check reads it
+$repository = [regex]::Match($original, '<RepositoryUrl>([^<]+)</RepositoryUrl>').Groups[1].Value.TrimEnd('/')
 
-Compress-Archive -Path $zipped -DestinationPath $zip -Force
+Write-Host ''
+Write-Host "Pushed $tag. GitHub Actions now tests it again, builds the zip and makes a draft release." -ForegroundColor Green
 
-Write-Host "Zipped to $zip" -ForegroundColor Green
-
-# The hash, for the release notes: saved beside the zip as sha256sum writes it, which the release workflow attaches
-# and quotes in the draft release
-$hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
-$hashFile = "$zip.sha256"
-[System.IO.File]::WriteAllText($hashFile, "$hash *$(Split-Path -Leaf $zip)`n", [System.Text.UTF8Encoding]::new($false))
-Write-Host "SHA-256: $hash" -ForegroundColor Green
-Write-Host "Saved in $hashFile"
+if ($repository) {
+    Write-Host "Follow it at $repository/actions; the draft will be at $repository/releases." -ForegroundColor Green
+    Start-Process "$repository/actions"
+}
