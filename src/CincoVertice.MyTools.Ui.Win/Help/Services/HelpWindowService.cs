@@ -70,10 +70,7 @@ public sealed class HelpWindowService
             _presenter.Open(place.Page, place.Anchor);
         }
 
-        if (_form.WindowState == FormWindowState.Minimized)
-        {
-            _form.WindowState = FormWindowState.Normal;
-        }
+        _form.Restore();
 
         bool isOnTop = opener?.TopMost == true;
 

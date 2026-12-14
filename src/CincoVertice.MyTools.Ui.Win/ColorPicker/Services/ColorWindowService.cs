@@ -1,5 +1,6 @@
 ﻿using CincoVertice.MyTools.Ui.ColorPicker.Presenters;
 using CincoVertice.MyTools.Ui.Help.Services;
+using CincoVertice.MyTools.Ui.Win.Behaviors;
 using CincoVertice.MyTools.Ui.Win.Help.Services;
 using CincoVertice.MyTools.Ui.Win.Shell.Services;
 
@@ -41,11 +42,7 @@ public sealed class ColorWindowService
             _presenter.Show(color);
         }
 
-        if (_form.WindowState == FormWindowState.Minimized)
-        {
-            _form.WindowState = FormWindowState.Normal;
-        }
-
+        _form.Restore();
         _form.Activate();
     }
 

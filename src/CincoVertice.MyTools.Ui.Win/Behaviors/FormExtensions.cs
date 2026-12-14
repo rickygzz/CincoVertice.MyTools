@@ -42,6 +42,15 @@ public static class FormExtensions
         }
     }
 
+    /// <summary>Shows a minimized form again, as it was before; any other form stays as it is.</summary>
+    public static void Restore(this Form form)
+    {
+        if (form.WindowState == FormWindowState.Minimized)
+        {
+            form.WindowState = FormWindowState.Normal;
+        }
+    }
+
     /// <summary>
     ///     Hides the form when it is minimized, so it goes to the systray instead of the taskbar.
     /// </summary>

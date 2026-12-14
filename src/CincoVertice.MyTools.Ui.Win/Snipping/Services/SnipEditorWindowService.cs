@@ -3,6 +3,7 @@ using CincoVertice.Common.WinApi.Libs;
 using CincoVertice.MyTools.Ui.Help.Services;
 using CincoVertice.MyTools.Ui.Snipping.Interfaces;
 using CincoVertice.MyTools.Ui.Snipping.Presenters;
+using CincoVertice.MyTools.Ui.Win.Behaviors;
 using CincoVertice.MyTools.Ui.Win.Help.Services;
 
 namespace CincoVertice.MyTools.Ui.Win.Snipping.Services;
@@ -44,10 +45,7 @@ public sealed class SnipEditorWindowService
         }
 
         // Back from the taskbar first, so the window is fitted to the new snip
-        if (_form.WindowState == FormWindowState.Minimized)
-        {
-            _form.WindowState = FormWindowState.Normal;
-        }
+        _form.Restore();
 
         _form.AddSnip(snip);
 

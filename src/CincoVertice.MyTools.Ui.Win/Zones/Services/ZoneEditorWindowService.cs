@@ -1,4 +1,5 @@
 ﻿using CincoVertice.MyTools.Ui.Help.Services;
+using CincoVertice.MyTools.Ui.Win.Behaviors;
 using CincoVertice.MyTools.Ui.Win.ConfigEditor.Services;
 using CincoVertice.MyTools.Ui.Win.Help.Services;
 using CincoVertice.MyTools.Ui.Win.Shell.Services;
@@ -46,11 +47,7 @@ public sealed class ZoneEditorWindowService
             _form.Show();
         }
 
-        if (_form.WindowState == FormWindowState.Minimized)
-        {
-            _form.WindowState = FormWindowState.Normal;
-        }
-
+        _form.Restore();
         _form.Activate();
     }
 

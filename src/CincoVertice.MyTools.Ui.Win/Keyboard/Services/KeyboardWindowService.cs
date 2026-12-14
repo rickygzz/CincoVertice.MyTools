@@ -39,11 +39,7 @@ public sealed class KeyboardWindowService
             _form.Show();
         }
 
-        if (_form.WindowState == FormWindowState.Minimized)
-        {
-            _form.WindowState = FormWindowState.Normal;
-        }
-
+        _form.Restore();
         _form.Activate();
     }
 
