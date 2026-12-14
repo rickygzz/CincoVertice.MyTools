@@ -61,7 +61,7 @@ partial class NotesForm
         Gutter = new NoteLineGutter();
         PreviewSplitter = new Splitter();
         PreviewPanel = new Panel();
-        PreviewBox = new MarkdownPreviewControl();
+        PreviewBox = new Help.MarkdownPreviewControl();
         SearchSplitter = new Splitter();
         SearchPanel = new Panel();
         SearchList = new ListView();
@@ -545,7 +545,7 @@ partial class NotesForm
     private ToolStripMenuItem NotesHelpItem;
     private Splitter PreviewSplitter;
     private Panel PreviewPanel;
-    private MarkdownPreviewControl PreviewBox;
+    private Help.MarkdownPreviewControl PreviewBox;
     private Splitter SearchSplitter;
     private Panel SearchPanel;
     private ListView SearchList;

@@ -7,6 +7,7 @@ using CincoVertice.MyTools.Ui.Help.Services;
 using CincoVertice.MyTools.Ui.Notes.Models;
 using CincoVertice.MyTools.Ui.Notes.Views;
 using CincoVertice.MyTools.Ui.Win.Behaviors;
+using CincoVertice.MyTools.Ui.Win.Help;
 using CincoVertice.MyTools.Ui.Win.Scripting;
 
 namespace CincoVertice.MyTools.Ui.Win.Notes;

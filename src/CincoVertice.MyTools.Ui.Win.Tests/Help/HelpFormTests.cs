@@ -110,7 +110,7 @@ public sealed class HelpFormTests
         // Act and assert: forward, then round to the first, then back round to the last
         Assert.Equal(["One", "Two", "Three", "One"], Enumerable.Range(0, 4).Select(_ => Tab(form, page, true)));
         Assert.Equal("Three", Tab(form, page, false));
-        Assert.Equal("#c", form.LinkAtCaret());
+        Assert.Equal("#c", form.Page.LinkAtCaret());
     }
 
     [Fact]
@@ -308,12 +308,12 @@ public sealed class HelpFormTests
 
     private static RichTextBox PageOf(HelpForm form) => form.Page;
 
-    private static string? LinkAt(HelpForm form, Point point) => form.LinkAt(point);
+    private static string? LinkAt(HelpForm form, Point point) => form.Page.LinkAt(point);
 
     // What Tab or Shift+Tab in the page does: the link it selects
     private static string Tab(HelpForm form, RichTextBox page, bool forward)
     {
-        form.SelectLink(forward);
+        form.Page.SelectLink(forward);
 
         return page.SelectedText;
     }

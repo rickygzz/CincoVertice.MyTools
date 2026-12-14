@@ -25,10 +25,6 @@ public partial class HelpForm : Form, IHelpView
     // How many lines show above a text found by a search, for what it's in
     private const int LinesAboveFound = 3;
 
-    // Where the links are in the text, and the headings
-    private readonly List<(int Start, int Length, string Target)> _links = [];
-    private readonly Dictionary<string, int> _anchors = [];
-
     // As Windows' apps are when the window opens, or as chosen with its button
     private bool _isDark;
 
@@ -37,9 +33,6 @@ public partial class HelpForm : Form, IHelpView
 
     private MarkdownDocumentModel? _document;
     private string? _shownPage;
-
-    // How wide the text box was when the page was laid out: tables are as wide as it
-    private int _laidOutWidth;
 
     // While the list is filled, its changes are not the user's
     private bool _isUpdating;
@@ -81,12 +74,7 @@ public partial class HelpForm : Form, IHelpView
             _isUpdating = false;
         }
 
-        if (_document is not null)
-        {
-            int top = TopPosition;
-            LayOut();
-            ScrollToPosition(top);
-        }
+        PageTextBox.LayOutAgain();
     }
 
     public event EventHandler<string>? LinkClicked;
@@ -106,9 +94,9 @@ public partial class HelpForm : Form, IHelpView
     public event EventHandler? WindowClosing;
 
     /// <summary>Where each link of the page shown starts, in the text, how long it is, and where it goes.</summary>
-    public IReadOnlyList<(int Start, int Length, string Target)> Links => _links;
+    public IReadOnlyList<(int Start, int Length, string Target)> Links => PageTextBox.Links;
 
-    public int TopPosition => PageTextBox.GetCharIndexFromPosition(new Point(1, 1));
+    public int TopPosition => PageTextBox.TopPosition;
 
     public Rectangle WindowBounds => WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
 
@@ -117,13 +105,13 @@ public partial class HelpForm : Form, IHelpView
     public bool IsDark => _isDark;
 
     /// <summary>The page's text box, for the tests.</summary>
-    internal RichTextBox Page => PageTextBox;
+    internal MarkdownPreviewControl Page => PageTextBox;
 
     /// <summary>What the list on the left shows, for the tests.</summary>
     internal IReadOnlyList<object> ListItems => [.. PagesListBox.Items.Cast<object>()];
 
     /// <returns>Where the heading starts in the text; null when the page has no such heading.</returns>
-    public int? PositionOf(string anchor) => _anchors.TryGetValue(anchor, out int position) ? position : null;
+    public int? PositionOf(string anchor) => PageTextBox.PositionOf(anchor);
 
     public void PlaceWindow(Rectangle bounds, bool isMaximized)
     {
@@ -158,20 +146,16 @@ public partial class HelpForm : Form, IHelpView
         Text = page.Title.Length == 0 ? BaseTitle : $"{page.Title} - {BaseTitle}";
         SelectShownPage();
         ShowOutline(document);
-        LayOut();
+        PageTextBox.ShowDocument(document);
         ScrollTo(anchor);
     }
 
     public void ScrollTo(string? anchor)
     {
-        ScrollToPosition(anchor is not null && _anchors.TryGetValue(anchor, out int position) ? position : 0);
+        ScrollToPosition(anchor is not null && PageTextBox.PositionOf(anchor) is int position ? position : 0);
     }
 
-    public void ScrollToPosition(int position)
-    {
-        PageTextBox.Select(position, 0);
-        ScrollLineToTop(position, 0);
-    }
+    public void ScrollToPosition(int position) => PageTextBox.ScrollToPosition(position);
 
     public void HighlightText(string text)
     {
@@ -180,7 +164,7 @@ public partial class HelpForm : Form, IHelpView
 
         if (PageTextBox.SelectionLength > 0)
         {
-            ScrollLineToTop(PageTextBox.SelectionStart, LinesAboveFound);
+            PageTextBox.ScrollLineToTop(PageTextBox.SelectionStart, LinesAboveFound);
         }
     }
 
@@ -209,8 +193,16 @@ public partial class HelpForm : Form, IHelpView
             return;
         }
 
+        // The page's colors are in its RTF: laid out again in them, the same text at the top
+        int top = TopPosition;
+
         _isDark = isDark;
         ApplyColors();
+
+        if (_document is not null)
+        {
+            ScrollToPosition(top);
+        }
 
         if (IsHandleCreated)
         {
@@ -223,15 +215,6 @@ public partial class HelpForm : Form, IHelpView
         }
 
         PagesListBox.Invalidate();
-
-        // The page's colors are in its RTF
-        if (_document is not null)
-        {
-            int top = TopPosition;
-
-            LayOut();
-            ScrollToPosition(top);
-        }
     }
 
     public void ShowProblem(string message)
@@ -263,87 +246,25 @@ public partial class HelpForm : Form, IHelpView
     /// </summary>
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
-        if (PageTextBox.Focused && _links.Count > 0)
+        if (PageTextBox.Focused && PageTextBox.Links.Count > 0)
         {
             switch (keyData)
             {
                 case Keys.Tab:
-                    SelectLink(forward: true);
+                    PageTextBox.SelectLink(forward: true);
                     return true;
 
                 case Keys.Shift | Keys.Tab:
-                    SelectLink(forward: false);
+                    PageTextBox.SelectLink(forward: false);
                     return true;
 
-                case Keys.Enter when LinkAtCaret() is string target:
+                case Keys.Enter when PageTextBox.LinkAtCaret() is string target:
                     LinkClicked?.Invoke(this, target);
                     return true;
             }
         }
 
         return base.ProcessCmdKey(ref msg, keyData);
-    }
-
-    /// <returns>Where the link under the point goes; null when there's none.</returns>
-    internal string? LinkAt(Point point)
-    {
-        if (_links.Count == 0)
-        {
-            return null;
-        }
-
-        int index = PageTextBox.GetCharIndexFromPosition(point);
-
-        foreach ((int start, int length, string target) in _links)
-        {
-            if (index < start || index >= start + length)
-            {
-                continue;
-            }
-
-            // The nearest character can be past the end of the line, where nothing is
-            Point left = PageTextBox.GetPositionFromCharIndex(index);
-            Point next = PageTextBox.GetPositionFromCharIndex(index + 1);
-            int right = next.Y == left.Y && next.X > left.X ? next.X : left.X + LogicalToDeviceUnits(12);
-
-            return point.X >= left.X - 1 && point.X <= right && point.Y >= left.Y ? target : null;
-        }
-
-        return null;
-    }
-
-    // The next link after the selection, or the one before it, round to the other end of the page
-    internal void SelectLink(bool forward)
-    {
-        // Past what's selected; with nothing selected, from the caret, so a page that starts with a link starts at it
-        int caret = PageTextBox.SelectionStart;
-        int end = caret + PageTextBox.SelectionLength;
-        int index = forward
-            ? _links.FindIndex(link => link.Start >= end)
-            : _links.FindLastIndex(link => link.Start < caret);
-
-        if (index < 0)
-        {
-            index = forward ? 0 : _links.Count - 1;
-        }
-
-        PageTextBox.Select(_links[index].Start, _links[index].Length);
-        PageTextBox.ScrollToCaret();
-    }
-
-    internal string? LinkAtCaret()
-    {
-        int caret = PageTextBox.SelectionStart;
-
-        foreach ((int start, int length, string target) in _links)
-        {
-            if (caret >= start && caret < start + length)
-            {
-                return target;
-            }
-        }
-
-        return null;
     }
 
     /// <summary>The window's colors, dark or light; light ones are Windows' own, as the designer has them.</summary>
@@ -378,7 +299,7 @@ public partial class HelpForm : Form, IHelpView
         SearchTextBox.BackColor = page;
         SearchTextBox.ForeColor = text;
         PagePanel.BackColor = page;
-        PageTextBox.BackColor = page;
+        PageTextBox.IsDark = _isDark;
         PageTextBox.ForeColor = text;
     }
 
@@ -429,86 +350,6 @@ public partial class HelpForm : Form, IHelpView
         }
 
         OutlineButton.Enabled = OutlineButton.DropDownItems.Count > 0;
-    }
-
-    // The page as RTF, as wide as the text box, then the marks taken out, kept as where the links and headings are
-    private void LayOut()
-    {
-        if (_document is null)
-        {
-            return;
-        }
-
-        _laidOutWidth = PageTextBox.ClientSize.Width;
-
-        // Some room on the right, as there is on the left
-        int pixels = Math.Max(0, PageTextBox.ClientSize.Width - LogicalToDeviceUnits(16));
-        HelpRtfModel page = MarkdownRtfWriter.Write(_document, pixels * 1440 / DeviceDpi, _isDark);
-
-        // Drawn once, when it's all there
-        SetRedraw(false);
-
-        try
-        {
-            PageTextBox.ReadOnly = false;
-            PageTextBox.Rtf = page.Rtf;
-            TakeMarks(page.Marks);
-            PageTextBox.ReadOnly = true;
-            PageTextBox.Select(0, 0);
-        }
-        finally
-        {
-            SetRedraw(true);
-        }
-    }
-
-    private void SetRedraw(bool isOn)
-    {
-        User32.SendMessage(PageTextBox.Handle, User32.WM_SETREDRAW, isOn ? 1 : 0, 0);
-
-        if (isOn)
-        {
-            PageTextBox.Invalidate();
-        }
-    }
-
-    private void TakeMarks(IReadOnlyList<HelpRtfMarkModel> marks)
-    {
-        _links.Clear();
-        _anchors.Clear();
-        string mark = MarkdownRtfWriter.Mark.ToString();
-        int from = 0;
-
-        foreach (HelpRtfMarkModel item in marks)
-        {
-            int position = PageTextBox.Find(mark, from, RichTextBoxFinds.MatchCase | RichTextBoxFinds.NoHighlight);
-
-            if (position < 0)
-            {
-                break;
-            }
-
-            PageTextBox.Select(position, 1);
-            PageTextBox.SelectedText = string.Empty;
-            from = position;
-
-            if (item.Link is not null)
-            {
-                _links.Add((position, item.Length, item.Link));
-            }
-            else if (item.Anchor is not null)
-            {
-                _anchors.TryAdd(item.Anchor, position);
-            }
-        }
-    }
-
-    // The line with a position at the top of the window, with some lines above it
-    private void ScrollLineToTop(int position, int linesAbove)
-    {
-        int line = Math.Max(0, PageTextBox.GetLineFromCharIndex(position) - linesAbove);
-        int top = (int)User32.SendMessage(PageTextBox.Handle, User32.EM_GETFIRSTVISIBLELINE, 0, 0);
-        User32.SendMessage(PageTextBox.Handle, User32.EM_LINESCROLL, 0, line - top);
     }
 
     private void Find(int start)
@@ -687,25 +528,13 @@ public partial class HelpForm : Form, IHelpView
         e.DrawFocusRectangle();
     }
 
-    private void PageTextBox_MouseMove(object? sender, MouseEventArgs e)
-    {
-        Cursor cursor = e.Button == MouseButtons.None && LinkAt(e.Location) is not null ? Cursors.Hand : Cursors.IBeam;
+    private void PageTextBox_PageLinkClicked(object? sender, string target) => LinkClicked?.Invoke(this, target);
 
-        if (PageTextBox.Cursor != cursor)
-        {
-            PageTextBox.Cursor = cursor;
-        }
-    }
-
+    // The mouse's back and forward buttons
     private void PageTextBox_MouseUp(object? sender, MouseEventArgs e)
     {
         switch (e.Button)
         {
-            // A click, not the end of selecting text
-            case MouseButtons.Left when PageTextBox.SelectionLength == 0 && LinkAt(e.Location) is string target:
-                LinkClicked?.Invoke(this, target);
-                break;
-
             case MouseButtons.XButton1:
                 BackRequested?.Invoke(this, EventArgs.Empty);
                 break;
@@ -719,7 +548,7 @@ public partial class HelpForm : Form, IHelpView
     // Laid out again once the size stops changing, the same text at the top
     private void PageTextBox_Resize(object? sender, EventArgs e)
     {
-        if (_document is not null && PageTextBox.ClientSize.Width != _laidOutWidth)
+        if (_document is not null && !PageTextBox.IsLaidOutAtWidth)
         {
             ResizeTimer.Stop();
             ResizeTimer.Start();
@@ -729,9 +558,7 @@ public partial class HelpForm : Form, IHelpView
     private void ResizeTimer_Tick(object? sender, EventArgs e)
     {
         ResizeTimer.Stop();
-        int top = TopPosition;
-        LayOut();
-        ScrollToPosition(top);
+        PageTextBox.LayOutAgain();
     }
 
     private void HelpForm_KeyDown(object? sender, KeyEventArgs e)

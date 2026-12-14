@@ -45,7 +45,7 @@ partial class HelpForm
         PagesListBox = new ListBox();
         SearchTextBox = new TextBox();
         PagePanel = new Panel();
-        PageTextBox = new RichTextBox();
+        PageTextBox = new MarkdownPreviewControl();
         ResizeTimer = new System.Windows.Forms.Timer(components);
         SearchTimer = new System.Windows.Forms.Timer(components);
         Tools.SuspendLayout();
@@ -190,6 +190,7 @@ partial class HelpForm
         PageTextBox.DetectUrls = false;
         PageTextBox.Dock = DockStyle.Fill;
         PageTextBox.HideSelection = false;
+        PageTextBox.LaysOutWhenResized = false;
         PageTextBox.Location = new Point(16, 8);
         PageTextBox.Name = "PageTextBox";
         PageTextBox.ReadOnly = true;
@@ -197,7 +198,7 @@ partial class HelpForm
         PageTextBox.Size = new Size(720, 667);
         PageTextBox.TabIndex = 0;
         PageTextBox.Text = "";
-        PageTextBox.MouseMove += PageTextBox_MouseMove;
+        PageTextBox.PageLinkClicked += PageTextBox_PageLinkClicked;
         PageTextBox.MouseUp += PageTextBox_MouseUp;
         PageTextBox.Resize += PageTextBox_Resize;
         //
@@ -253,7 +254,7 @@ partial class HelpForm
     private ListBox PagesListBox;
     private TextBox SearchTextBox;
     private Panel PagePanel;
-    private RichTextBox PageTextBox;
+    private MarkdownPreviewControl PageTextBox;
     private System.Windows.Forms.Timer ResizeTimer;
     private System.Windows.Forms.Timer SearchTimer;
 }

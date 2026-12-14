@@ -4,20 +4,22 @@ using CincoVertice.MyTools.Ui.Help.Models;
 using CincoVertice.MyTools.Ui.Win.Help.Models;
 using CincoVertice.MyTools.Ui.Win.Help.Services;
 
-namespace CincoVertice.MyTools.Ui.Win.Notes;
+namespace CincoVertice.MyTools.Ui.Win.Help;
 
 /// <summary>
-///     A Markdown page shown formatted, as the help window shows the guide (<see cref="MarkdownRtfWriter" />), read
-///     only: laid out again as wide as it is when its width changes, kept where it's scrolled to when the page changes,
-///     and its links clicked with the hand over them.
+///     A Markdown page shown formatted (<see cref="MarkdownRtfWriter" />), read only: the help window's page and the
+///     notes' preview. Laid out again as wide as it is when its width changes (or when its owner says, with
+///     <see cref="LaysOutWhenResized" /> off), kept where it's scrolled to when the page changes, its links clicked
+///     with the hand over them, and its headings' places kept for going to them.
 /// </summary>
 public class MarkdownPreviewControl : RichTextBox
 {
     private const uint EM_GETSCROLLPOS = 0x04DD;
     private const uint EM_SETSCROLLPOS = 0x04DE;
 
-    // Where each link is in the text, once the marks are taken out
+    // Where each link is in the text, once the marks are taken out, and each heading
     private readonly List<(int Start, int Length, string Target)> _links = [];
+    private readonly Dictionary<string, int> _anchors = [];
 
     private MarkdownDocumentModel? _document;
     private bool _isDark;
@@ -36,8 +38,24 @@ public class MarkdownPreviewControl : RichTextBox
     /// <summary>Raised for a click on a link, with its target as written.</summary>
     public event EventHandler<string>? PageLinkClicked;
 
-    /// <summary>The links laid out, for tests.</summary>
-    internal IReadOnlyList<(int Start, int Length, string Target)> Links => _links;
+    /// <summary>Where each link of the page starts in the text, how long it is, and where it goes.</summary>
+    [System.ComponentModel.Browsable(false)]
+    public IReadOnlyList<(int Start, int Length, string Target)> Links => _links;
+
+    /// <summary>
+    ///     Whether a change of width lays the page out again at once; off, its owner calls <see cref="LayOutAgain" />
+    ///     when it chooses (the help window, once a resize stops).
+    /// </summary>
+    [System.ComponentModel.DefaultValue(true)]
+    public bool LaysOutWhenResized { get; set; } = true;
+
+    /// <summary>Whether the page was laid out as wide as the box is now.</summary>
+    [System.ComponentModel.Browsable(false)]
+    public bool IsLaidOutAtWidth => ClientSize.Width == _laidOutWidth;
+
+    /// <summary>The first character at the top of the box.</summary>
+    [System.ComponentModel.Browsable(false)]
+    public int TopPosition => GetCharIndexFromPosition(new Point(1, 1));
 
     [System.ComponentModel.Browsable(false)]
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
@@ -59,8 +77,39 @@ public class MarkdownPreviewControl : RichTextBox
         LayOut();
     }
 
+    /// <summary>The page laid out again, as wide as the box, the same text at the top.</summary>
+    public void LayOutAgain()
+    {
+        if (_document is null)
+        {
+            return;
+        }
+
+        int top = TopPosition;
+        LayOut();
+        ScrollToPosition(top);
+    }
+
+    /// <returns>Where the heading starts in the text; null when the page has no such heading.</returns>
+    public int? PositionOf(string anchor) => _anchors.TryGetValue(anchor, out int position) ? position : null;
+
+    /// <summary>The caret at a position, its line at the top of the box, with some lines above it.</summary>
+    public void ScrollToPosition(int position, int linesAbove = 0)
+    {
+        Select(position, 0);
+        ScrollLineToTop(position, linesAbove);
+    }
+
+    /// <summary>A position's line at the top of the box, with some lines above it; the selection stays.</summary>
+    public void ScrollLineToTop(int position, int linesAbove)
+    {
+        int line = Math.Max(0, GetLineFromCharIndex(position) - linesAbove);
+        int top = (int)User32.SendMessage(Handle, User32.EM_GETFIRSTVISIBLELINE, 0, 0);
+        User32.SendMessage(Handle, User32.EM_LINESCROLL, 0, line - top);
+    }
+
     /// <returns>Where the link under the point goes; null when there's none.</returns>
-    internal string? LinkAt(Point point)
+    public string? LinkAt(Point point)
     {
         if (_links.Count == 0)
         {
@@ -87,12 +136,52 @@ public class MarkdownPreviewControl : RichTextBox
         return null;
     }
 
+    /// <returns>Where the link the caret is in goes; null when it's in none.</returns>
+    public string? LinkAtCaret()
+    {
+        int caret = SelectionStart;
+
+        foreach ((int start, int length, string target) in _links)
+        {
+            if (caret >= start && caret < start + length)
+            {
+                return target;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Selects the next link after the selection, or the one before it, round to the other end.</summary>
+    public void SelectLink(bool forward)
+    {
+        if (_links.Count == 0)
+        {
+            return;
+        }
+
+        // Past what's selected; with nothing selected, from the caret, so a page that starts with a link starts at it
+        int caret = SelectionStart;
+        int end = caret + SelectionLength;
+        int index = forward
+            ? _links.FindIndex(link => link.Start >= end)
+            : _links.FindLastIndex(link => link.Start < caret);
+
+        if (index < 0)
+        {
+            index = forward ? 0 : _links.Count - 1;
+        }
+
+        Select(_links[index].Start, _links[index].Length);
+        ScrollToCaret();
+    }
+
     protected override void OnClientSizeChanged(EventArgs e)
     {
         base.OnClientSizeChanged(e);
 
         // Tables and code boxes are as wide as the page was laid out
-        if (ClientSize.Width != _laidOutWidth && ClientSize.Width > 0)
+        if (LaysOutWhenResized && !IsLaidOutAtWidth && ClientSize.Width > 0)
         {
             LayOut();
         }
@@ -121,7 +210,7 @@ public class MarkdownPreviewControl : RichTextBox
         }
     }
 
-    // The page as RTF, as wide as the box, then the marks taken out, kept as where the links are
+    // The page as RTF, as wide as the box, then the marks taken out, kept as where the links and headings are
     private void LayOut()
     {
         if (_document is null)
@@ -136,6 +225,9 @@ public class MarkdownPreviewControl : RichTextBox
         HelpRtfModel page = MarkdownRtfWriter.Write(_document, pixels * 1440 / DeviceDpi, _isDark);
         var scroll = default(POINT);
         _ = User32.SendMessage(Handle, EM_GETSCROLLPOS, 0, ref scroll);
+
+        // Drawn once, when it's all there; never turned on while hidden, which would show the window behind WinForms'
+        // back
         bool isDrawn = User32.IsWindowVisible(Handle);
 
         if (isDrawn)
@@ -165,6 +257,7 @@ public class MarkdownPreviewControl : RichTextBox
     private void TakeMarks(IReadOnlyList<HelpRtfMarkModel> marks)
     {
         _links.Clear();
+        _anchors.Clear();
         string mark = MarkdownRtfWriter.Mark.ToString();
         int from = 0;
 
@@ -184,6 +277,10 @@ public class MarkdownPreviewControl : RichTextBox
             if (item.Link is not null)
             {
                 _links.Add((position, item.Length, item.Link));
+            }
+            else if (item.Anchor is not null)
+            {
+                _anchors.TryAdd(item.Anchor, position);
             }
         }
     }

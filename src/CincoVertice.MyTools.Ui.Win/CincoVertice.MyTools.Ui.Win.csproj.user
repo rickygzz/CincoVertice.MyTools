@@ -47,6 +47,9 @@
     <Compile Update="Help\HelpForm.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Update="Help\MarkdownPreviewControl.cs">
+      <SubType>Component</SubType>
+    </Compile>
     <Compile Update="HotkeyEditor\HotkeyEditorForm.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -61,9 +64,6 @@
     </Compile>
     <Compile Update="Keyboard\KeyboardForm.cs">
       <SubType>Form</SubType>
-    </Compile>
-    <Compile Update="Notes\MarkdownPreviewControl.cs">
-      <SubType>Component</SubType>
     </Compile>
     <Compile Update="Notes\NoteLineGutter.cs">
       <SubType>Component</SubType>

@@ -4,6 +4,7 @@ using CincoVertice.MyTools.Ui.Notes.Interfaces;
 using CincoVertice.MyTools.Ui.Notes.Models;
 using CincoVertice.MyTools.Ui.Notes.Presenters;
 using CincoVertice.MyTools.Ui.Notes.Services;
+using CincoVertice.MyTools.Ui.Win.Help;
 using CincoVertice.MyTools.Ui.Win.Notes;
 using Xunit;
 
