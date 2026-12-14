@@ -1,6 +1,5 @@
-﻿using CincoVertice.Common.Ui.Win.Controls.Rtf.Core;
-using CincoVertice.Common.WinApi.Libs;
-using CincoVertice.Common.WinApi.Libs.Structs;
+﻿using CincoVertice.Common.Ui.Win.Controls.Rtf;
+using CincoVertice.Common.Ui.Win.Controls.Rtf.Core;
 using CincoVertice.MyTools.Ui.Notes.Models;
 using CincoVertice.MyTools.Ui.Notes.Services;
 
@@ -8,18 +7,13 @@ namespace CincoVertice.MyTools.Ui.Win.Notes;
 
 /// <summary>
 ///     A note's text, wrapped, its markdown shown as it's typed (<see cref="SetStyles" />): larger headings, bold,
-///     italic, code, links, the marks faint. The styles are no step of undo, which it keeps itself
-///     (<see cref="CodeUndoHistory" />), as the code editor does, and it only takes plain text, so a paste brings no
-///     fonts of its own.
+///     italic, code, links, the marks faint. As the code editor (<see cref="UndoableRichTextBox" />), the styles are no
+///     step of undo, which it keeps itself, and it takes only plain text, so a paste brings no fonts of its own.
 /// </summary>
-public class NoteTextControl : RichTextBox
+public class NoteTextControl : UndoableRichTextBox
 {
-    private const uint WM_SETREDRAW = 0x000B;
     private const int WM_VSCROLL = 0x0115;
     private const int WM_MOUSEWHEEL = 0x020A;
-    private const uint EM_SETUNDOLIMIT = 0x0452;
-    private const uint EM_GETSCROLLPOS = 0x04DD;
-    private const uint EM_SETSCROLLPOS = 0x04DE;
 
     private static readonly Palette Light = new(
         Back: SystemColors.Window,
@@ -59,7 +53,6 @@ public class NoteTextControl : RichTextBox
         Match: Color.FromArgb(90, 80, 30),
         CurrentMatch: Color.FromArgb(160, 105, 20));
 
-    private readonly CodeUndoHistory _history = new();
     private readonly Dictionary<NoteSpanKind, Font> _fonts = [];
 
     private IReadOnlyList<NoteSpanModel> _styled = [];
@@ -69,11 +62,6 @@ public class NoteTextControl : RichTextBox
 
     // Where each line of the text starts, as \n splits it; null until asked for after a change
     private List<int>? _lineStarts;
-
-    // While styles are applied, which selects text; while a text is put here, not typed; and while undo puts one back
-    private bool _isStyling;
-    private bool _isSetting;
-    private bool _isRestoring;
 
     public NoteTextControl()
     {
@@ -160,17 +148,12 @@ public class NoteTextControl : RichTextBox
 
             int selectionStart = SelectionStart;
             int selectionLength = SelectionLength;
-            _isSetting = true;
 
-            try
+            WithoutRecording(() =>
             {
                 WordWrap = value;
                 ScrollBars = value ? RichTextBoxScrollBars.Vertical : RichTextBoxScrollBars.Both;
-            }
-            finally
-            {
-                _isSetting = false;
-            }
+            });
 
             if (IsHandleCreated)
             {
@@ -188,49 +171,34 @@ public class NoteTextControl : RichTextBox
     /// </summary>
     public void SetMatches(IReadOnlyList<NoteRangeModel> matches, int current)
     {
-        int selectionStart = SelectionStart;
-        int selectionLength = SelectionLength;
-        var scroll = default(POINT);
+        bool selectsCurrent = current >= 0 && current < matches.Count;
 
-        _ = User32.SendMessage(Handle, EM_GETSCROLLPOS, 0, ref scroll);
-        bool isDrawn = StopDrawing();
-        _isStyling = true;
-
-        try
-        {
-            foreach (NoteRangeModel old in _matches)
+        Recolor(
+            () =>
             {
-                Unmark(old);
-            }
-
-            for (int i = 0; i < matches.Count; i++)
-            {
-                if (SelectWithin(matches[i]))
+                foreach (NoteRangeModel old in _matches)
                 {
-                    SelectionBackColor = i == current ? _palette.CurrentMatch : _palette.Match;
+                    Unmark(old);
                 }
-            }
 
-            _matches = matches;
+                for (int i = 0; i < matches.Count; i++)
+                {
+                    if (SelectWithin(matches[i]))
+                    {
+                        SelectionBackColor = i == current ? _palette.CurrentMatch : _palette.Match;
+                    }
+                }
 
-            if (current >= 0 && current < matches.Count)
-            {
-                Select(matches[current].Start, matches[current].Length);
-            }
-            else
-            {
-                Select(selectionStart, selectionLength);
-                _ = User32.SendMessage(Handle, EM_SETSCROLLPOS, 0, ref scroll);
-            }
-        }
-        finally
-        {
-            _isStyling = false;
-            DrawAgain(isDrawn);
-            Invalidate();
-        }
+                _matches = matches;
 
-        if (current >= 0 && current < matches.Count)
+                if (selectsCurrent)
+                {
+                    Select(matches[current].Start, matches[current].Length);
+                }
+            },
+            keepsView: !selectsCurrent);
+
+        if (selectsCurrent)
         {
             ScrollToCaret();
         }
@@ -280,20 +248,9 @@ public class NoteTextControl : RichTextBox
     /// <summary>Shows a note's text, its caret there; its undo starts here.</summary>
     public void SetNote(string text, int caret)
     {
-        _isSetting = true;
-
-        try
-        {
-            Text = text;
-        }
-        finally
-        {
-            _isSetting = false;
-        }
-
+        StartText(text);
         _styled = [];
         _styledLength = TextLength;
-        _history.Reset(Text);
         Select(Math.Clamp(caret, 0, TextLength), 0);
     }
 
@@ -305,50 +262,18 @@ public class NoteTextControl : RichTextBox
             _ = Handle;
         }
 
-        int selectionStart = SelectionStart;
-        int selectionLength = SelectionLength;
-        var scroll = default(POINT);
-
-        _ = User32.SendMessage(Handle, EM_GETSCROLLPOS, 0, ref scroll);
-        bool isDrawn = StopDrawing();
-        _isStyling = true;
-
-        try
+        Recolor(() =>
         {
             ApplyStyles(spans);
             _styled = spans;
             _styledLength = TextLength;
-
-            Select(selectionStart, selectionLength);
-            _ = User32.SendMessage(Handle, EM_SETSCROLLPOS, 0, ref scroll);
-        }
-        finally
-        {
-            _isStyling = false;
-            DrawAgain(isDrawn);
-            Invalidate();
-        }
+        });
 
         ViewChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    public void UndoEdit()
-    {
-        if (_history.Undo() is CodeTextState state)
-        {
-            Restore(state);
-        }
-    }
-
-    public void RedoEdit()
-    {
-        if (_history.Redo() is CodeTextState state)
-        {
-            Restore(state);
-        }
-    }
-
-    public void PasteText()
+    /// <summary>The clipboard's text, as plain text; or its picture, saved beside the note (<see cref="ImagePasted" />).</summary>
+    public override void PasteText()
     {
         if (ReadOnly)
         {
@@ -357,7 +282,7 @@ public class NoteTextControl : RichTextBox
 
         if (Clipboard.ContainsText())
         {
-            SelectedText = Clipboard.GetText().Replace("\r\n", "\n").Replace('\r', '\n');
+            base.PasteText();
         }
         else if (Clipboard.ContainsImage() && Clipboard.GetImage() is Image image)
         {
@@ -384,20 +309,6 @@ public class NoteTextControl : RichTextBox
     {
         switch (keyData)
         {
-            case Keys.Control | Keys.Z:
-                UndoEdit();
-                return true;
-
-            case Keys.Control | Keys.Y:
-            case Keys.Control | Keys.Shift | Keys.Z:
-                RedoEdit();
-                return true;
-
-            case Keys.Control | Keys.V:
-            case Keys.Shift | Keys.Insert:
-                PasteText();
-                return true;
-
             case Keys.Control | Keys.B:
                 WrapSelection("**");
                 return true;
@@ -418,11 +329,8 @@ public class NoteTextControl : RichTextBox
                 ToggleTask();
                 return true;
 
-            // RichTextBox's own shortcuts to align the text, and for line spacing: markdown has its own
-            case Keys.Control | Keys.L:
-            case Keys.Control | Keys.R:
-            case Keys.Control | Keys.E:
-            case Keys.Control | Keys.J:
+            // RichTextBox's own shortcuts for underlining and line spacing: markdown has its own (the alignment ones are
+            // turned off by UndoableRichTextBox)
             case Keys.Control | Keys.U:
             case Keys.Control | Keys.Shift | Keys.Oemplus:
             case Keys.Control | Keys.Oemplus:
@@ -462,7 +370,7 @@ public class NoteTextControl : RichTextBox
         base.OnSelectionChanged(e);
 
         // The caret moved by keys scrolls the box to it
-        if (!_isStyling)
+        if (!IsRecoloring)
         {
             ViewChanged?.Invoke(this, EventArgs.Empty);
         }
@@ -472,13 +380,6 @@ public class NoteTextControl : RichTextBox
     {
         base.OnClientSizeChanged(e);
         ViewChanged?.Invoke(this, EventArgs.Empty);
-    }
-    protected override void OnHandleCreated(EventArgs e)
-    {
-        base.OnHandleCreated(e);
-
-        // Each style would be a step of its undo, so there's none: CodeUndoHistory does it
-        _ = User32.SendMessage(Handle, EM_SETUNDOLIMIT, 0, 0);
     }
 
     protected override void OnFontChanged(EventArgs e)
@@ -591,26 +492,21 @@ public class NoteTextControl : RichTextBox
 
     protected override void OnTextChanged(EventArgs e)
     {
-        if (_isStyling)
+        if (IsRecoloring)
         {
             return;
         }
 
         _lineStarts = null;
+
+        // Recorded for undo there, unless it's undo or no edit
         base.OnTextChanged(e);
         ViewChanged?.Invoke(this, EventArgs.Empty);
 
-        if (_isSetting)
+        if (!IsUnrecorded)
         {
-            return;
+            NoteChanged?.Invoke(this, EventArgs.Empty);
         }
-
-        if (!_isRestoring)
-        {
-            _history.Record(Text, SelectionStart);
-        }
-
-        NoteChanged?.Invoke(this, EventArgs.Empty);
     }
 
     protected override void Dispose(bool disposing)
@@ -630,22 +526,7 @@ public class NoteTextControl : RichTextBox
     private void ApplyStyles(IReadOnlyList<NoteSpanModel> spans)
     {
         int shift = TextLength - _styledLength;
-        int maxSame = Math.Min(_styled.Count, spans.Count);
-        int prefix = 0;
-
-        while (prefix < maxSame && _styled[prefix] == spans[prefix])
-        {
-            prefix++;
-        }
-
-        int suffix = 0;
-
-        while (suffix < maxSame - prefix
-            && _styled[_styled.Count - suffix - 1] with { Start = _styled[_styled.Count - suffix - 1].Start + shift }
-                == spans[spans.Count - suffix - 1])
-        {
-            suffix++;
-        }
+        (int prefix, int suffix) = SpanChanges.Of(_styled, spans, span => span with { Start = span.Start + shift });
 
         int start = prefix == 0 ? 0 : spans[prefix - 1].Start + spans[prefix - 1].Length;
         int end = suffix == 0 ? TextLength : spans[spans.Count - suffix].Start;
@@ -736,64 +617,6 @@ public class NoteTextControl : RichTextBox
         _fonts.Clear();
     }
 
-    /// <summary>Stops drawing while styled, only when shown: drawing on again would show a hidden window.</summary>
-    private bool StopDrawing()
-    {
-        bool isDrawn = User32.IsWindowVisible(Handle);
-
-        if (isDrawn)
-        {
-            _ = User32.SendMessage(Handle, WM_SETREDRAW, 0, 0);
-        }
-
-        return isDrawn;
-    }
-
-    private void DrawAgain(bool isDrawn)
-    {
-        if (isDrawn)
-        {
-            _ = User32.SendMessage(Handle, WM_SETREDRAW, 1, 0);
-        }
-    }
-
-    /// <summary>Puts back a text, replacing only what differs, so the styles of the rest stay.</summary>
-    private void Restore(CodeTextState state)
-    {
-        string text = Text;
-        int prefix = 0;
-        int maxPrefix = Math.Min(text.Length, state.Text.Length);
-
-        while (prefix < maxPrefix && text[prefix] == state.Text[prefix])
-        {
-            prefix++;
-        }
-
-        int suffix = 0;
-        int maxSuffix = maxPrefix - prefix;
-
-        while (suffix < maxSuffix && text[^(suffix + 1)] == state.Text[^(suffix + 1)])
-        {
-            suffix++;
-        }
-
-        string replacement = state.Text[prefix..^suffix];
-
-        _isRestoring = true;
-
-        try
-        {
-            Select(prefix, text.Length - prefix - suffix);
-            SelectedText = replacement;
-        }
-        finally
-        {
-            _isRestoring = false;
-        }
-
-        Select(prefix + replacement.Length, 0);
-        ScrollToCaret();
-    }
 
     private sealed record Palette(
         Color Back,

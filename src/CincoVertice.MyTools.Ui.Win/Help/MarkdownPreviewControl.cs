@@ -14,9 +14,6 @@ namespace CincoVertice.MyTools.Ui.Win.Help;
 /// </summary>
 public class MarkdownPreviewControl : RichTextBox
 {
-    private const uint EM_GETSCROLLPOS = 0x04DD;
-    private const uint EM_SETSCROLLPOS = 0x04DE;
-
     // Where each link is in the text, once the marks are taken out, and each heading
     private readonly List<(int Start, int Length, string Target)> _links = [];
     private readonly Dictionary<string, int> _anchors = [];
@@ -224,7 +221,7 @@ public class MarkdownPreviewControl : RichTextBox
         int pixels = Math.Max(0, ClientSize.Width - LogicalToDeviceUnits(16));
         HelpRtfModel page = MarkdownRtfWriter.Write(_document, pixels * 1440 / DeviceDpi, _isDark);
         var scroll = default(POINT);
-        _ = User32.SendMessage(Handle, EM_GETSCROLLPOS, 0, ref scroll);
+        _ = User32.SendMessage(Handle, User32.EM_GETSCROLLPOS, 0, ref scroll);
 
         // Drawn once, when it's all there; never turned on while hidden, which would show the window behind WinForms'
         // back
@@ -242,7 +239,7 @@ public class MarkdownPreviewControl : RichTextBox
             TakeMarks(page.Marks);
             ReadOnly = true;
             Select(0, 0);
-            _ = User32.SendMessage(Handle, EM_SETSCROLLPOS, 0, ref scroll);
+            _ = User32.SendMessage(Handle, User32.EM_SETSCROLLPOS, 0, ref scroll);
         }
         finally
         {
