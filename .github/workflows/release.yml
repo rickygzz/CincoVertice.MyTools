@@ -1,0 +1,64 @@
+# Makes a draft release when a tag v<version> is pushed, as the /release command's steps end:
+#   git push origin dev
+#   git tag v0.0.20
+#   git push origin v0.0.20
+# The tag must be the csproj's <Version>. The Core tests must pass; then scripts/Publish.ps1 makes the zip and its
+# SHA-256, and a draft release gets both, with the hash in its text. Nothing is public until the draft is published by
+# hand, after pasting the release notes.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Check the tag is the app's version
+        shell: pwsh
+        run: |
+          $csproj = Get-Content src/CincoVertice.MyTools.Ui.Win/CincoVertice.MyTools.Ui.Win.csproj -Raw
+          $version = [regex]::Match($csproj, '<Version>([^<]+)</Version>').Groups[1].Value
+
+          if ("v$version" -ne $env:GITHUB_REF_NAME) {
+              throw "The tag is $env:GITHUB_REF_NAME, but the csproj's version is ${version}: tag the commit that sets it."
+          }
+
+          "VERSION=$version" >> $env:GITHUB_ENV
+
+      - name: Build and run the Core tests
+        shell: pwsh
+        run: ./scripts/Test.ps1 -Suite Core
+
+      - name: Publish and zip
+        shell: pwsh
+        run: ./scripts/Publish.ps1 -Bump None
+
+      - name: Make a draft release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = "artifacts/MyTools-$env:VERSION-win-x64.zip"
+          $hash = (Get-Content "$zip.sha256" -Raw).Split(' ')[0]
+          $notes = "<!-- Paste the release notes above the hash. -->`n`nSHA-256: ``$hash``"
+
+          gh release create $env:GITHUB_REF_NAME $zip "$zip.sha256" `
+              --draft `
+              --verify-tag `
+              --title $env:GITHUB_REF_NAME `
+              --notes $notes

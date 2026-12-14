@@ -9,6 +9,7 @@ using Xunit;
 
 namespace CincoVertice.MyTools.Ui.Win.Tests.Snipping;
 
+[Trait("Category", "Desktop")]
 public class SnipOverlayFormTests
 {
     private static SnipOverlayForm ShowOverlay(Bitmap screenshot)

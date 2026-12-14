@@ -8,6 +8,7 @@ namespace CincoVertice.MyTools.Ui.Win.Tests.Zones;
 /// <summary>
 ///     With a real window made the active one for a moment. Alone: another test showing a form would take the focus.
 /// </summary>
+[Trait("Category", "Desktop")]
 [Collection(KeyboardFocusCollection.Name)]
 public class ActiveWindowOnTopTests
 {

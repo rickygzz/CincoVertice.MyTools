@@ -11,6 +11,7 @@ namespace CincoVertice.MyTools.Ui.Win.Tests.Spotlight;
 ///     Shows the spotlight on the screen for a moment. Alone: another test showing a form would change the window in
 ///     front while this one looks at it.
 /// </summary>
+[Trait("Category", "Desktop")]
 [Collection(KeyboardFocusCollection.Name)]
 public class SpotlightFormTests
 {

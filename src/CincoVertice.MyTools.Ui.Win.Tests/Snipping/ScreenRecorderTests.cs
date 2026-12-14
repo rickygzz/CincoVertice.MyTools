@@ -12,6 +12,7 @@ namespace CincoVertice.MyTools.Ui.Win.Tests.Snipping;
 ///     With Windows' own encoder, recording a window shown on the screen for a moment. Alone: another test's window
 ///     could cover it.
 /// </summary>
+[Trait("Category", "Desktop")]
 [Collection(KeyboardFocusCollection.Name)]
 public sealed class ScreenRecorderTests : IDisposable
 {

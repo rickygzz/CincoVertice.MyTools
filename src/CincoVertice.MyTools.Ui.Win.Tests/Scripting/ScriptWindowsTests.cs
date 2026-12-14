@@ -12,6 +12,7 @@ namespace CincoVertice.MyTools.Ui.Win.Tests.Scripting;
 ///     without waiting, and done by that loop. Alone, since minimizing a window puts another in front, which tests of
 ///     the foreground would see.
 /// </summary>
+[Trait("Category", "Desktop")]
 [Collection(KeyboardFocusCollection.Name)]
 public class ScriptWindowsTests
 {

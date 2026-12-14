@@ -12,6 +12,7 @@ using Xunit;
 namespace CincoVertice.MyTools.Ui.Win.Tests.Notes;
 
 /// <summary>A tab dragged with the real mouse, which only the window in front gets.</summary>
+[Trait("Category", "Desktop")]
 [Collection(KeyboardFocusCollection.Name)]
 public sealed class NotesTabDragTests : IDisposable
 {

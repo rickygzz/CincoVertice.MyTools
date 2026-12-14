@@ -11,6 +11,7 @@ using Xunit;
 namespace CincoVertice.MyTools.Ui.Win.Tests.Snipping;
 
 // Some send real keys to the window in front
+[Trait("Category", "Desktop")]
 [Collection(KeyboardFocusCollection.Name)]
 public sealed class SnipEditorFormTests : IDisposable
 {

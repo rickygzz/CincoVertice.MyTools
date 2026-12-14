@@ -13,6 +13,7 @@ namespace CincoVertice.MyTools.Ui.Win.Tests.Scripting;
 ///     What keyboard.type and keyboard.press send, as a real window gets it: through Windows, to the text box that has
 ///     the keyboard focus.
 /// </summary>
+[Trait("Category", "Desktop")]
 [Collection(KeyboardFocusCollection.Name)]
 public class KeyboardTypingTests
 {

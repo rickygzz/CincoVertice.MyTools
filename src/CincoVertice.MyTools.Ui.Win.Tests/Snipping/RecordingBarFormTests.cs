@@ -8,6 +8,7 @@ using Xunit;
 namespace CincoVertice.MyTools.Ui.Win.Tests.Snipping;
 
 /// <summary>Shows the bar and the frame for a moment. Alone: another test's window could take the focus.</summary>
+[Trait("Category", "Desktop")]
 [Collection(KeyboardFocusCollection.Name)]
 public class RecordingBarFormTests
 {

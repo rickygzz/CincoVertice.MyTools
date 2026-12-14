@@ -10,6 +10,7 @@ using Xunit;
 namespace CincoVertice.MyTools.Ui.Win.Tests.Snipping;
 
 /// <summary>With the real OCR of Windows, which needs a language with text recognition, as English has.</summary>
+[Trait("Category", "Desktop")]
 public sealed class WindowsTextRecognizerTests
 {
     private readonly WindowsTextRecognizer _recognizer = new();

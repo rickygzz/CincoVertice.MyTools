@@ -14,6 +14,7 @@ namespace CincoVertice.MyTools.Ui.Win.Tests.VideoEditor;
 /// <summary>
 ///     With Windows' own editing, on a video it makes first: two seconds red, two green, two blue. No screen needed.
 /// </summary>
+[Trait("Category", "Desktop")]
 public sealed class WindowsVideoSourceTests : IDisposable
 {
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "WindowsVideoSourceTests_" + Guid.NewGuid());

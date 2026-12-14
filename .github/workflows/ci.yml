@@ -1,0 +1,41 @@
+# Builds and tests every push to dev and every pull request into it.
+# The Core tests (no Windows needed) must pass. The Windows tests run too, without those that need a desktop of their
+# own ([Trait("Category", "Desktop")]: the real mouse and keyboard, the screen, media), but don't fail the run: a
+# runner's desktop isn't a person's, so they show what to look at rather than block.
+name: CI
+
+on:
+  push:
+    branches: [dev]
+  pull_request:
+    branches: [dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build and run the Core tests
+        shell: pwsh
+        run: ./scripts/Test.ps1 -Suite Core
+
+      - name: Run the Windows tests that need no desktop
+        shell: pwsh
+        continue-on-error: true
+        run: ./scripts/Test.ps1 -Suite Windows -NoDesktop -NoBuild
