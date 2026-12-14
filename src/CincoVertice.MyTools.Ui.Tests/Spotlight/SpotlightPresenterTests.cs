@@ -7,7 +7,7 @@ namespace CincoVertice.MyTools.Ui.Tests.Spotlight;
 
 public class SpotlightPresenterTests
 {
-    private readonly MovableTimeProvider _time = new();
+    private readonly TestClock _time = new(new DateTimeOffset(2026, 11, 15, 9, 0, 0, TimeSpan.Zero));
     private readonly FakeSpotlightView _view = new();
     private readonly SpotlightPresenter _presenter;
 
@@ -104,15 +104,6 @@ public class SpotlightPresenterTests
 
         // Assert
         Assert.Equal(0, _view.HideCount);
-    }
-
-    private sealed class MovableTimeProvider : TimeProvider
-    {
-        private DateTimeOffset _now = new(2026, 11, 15, 9, 0, 0, TimeSpan.Zero);
-
-        public override DateTimeOffset GetUtcNow() => _now;
-
-        public void Advance(TimeSpan time) => _now += time;
     }
 
     private sealed class FakeSpotlightView : ISpotlightView

@@ -1,6 +1,7 @@
 ﻿using System.ComponentModel;
 using System.Drawing.Drawing2D;
 using CincoVertice.MyTools.Ui.Keyboard.Models;
+using CincoVertice.MyTools.Ui.Win.Behaviors;
 
 namespace CincoVertice.MyTools.Ui.Win.Keyboard;
 
@@ -100,7 +101,7 @@ public sealed class KeyboardControl : Control
     protected override void OnPaint(PaintEventArgs e)
     {
         Graphics graphics = e.Graphics;
-        graphics.Clear(_isDark ? Color.FromArgb(30, 30, 30) : Color.FromArgb(250, 250, 250));
+        graphics.Clear(_isDark ? DarkColorTable.Box : Color.FromArgb(250, 250, 250));
         graphics.SmoothingMode = SmoothingMode.AntiAlias;
         (float scale, _) = Fit();
 

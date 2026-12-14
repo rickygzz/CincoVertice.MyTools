@@ -271,7 +271,7 @@ public sealed class JsonTextControl : Control
     public void ShowTheme(bool isDark)
     {
         IsDark = isDark;
-        BackColor = isDark ? Color.FromArgb(30, 30, 30) : Color.White;
+        BackColor = isDark ? DarkColorTable.Box : Color.White;
         ForeColor = isDark ? Color.FromArgb(212, 212, 212) : Color.Black;
         _colors = isDark ? _darkColors : _lightColors;
         _gutterBack = isDark ? Color.FromArgb(37, 37, 38) : Color.FromArgb(246, 246, 246);
@@ -286,19 +286,7 @@ public sealed class JsonTextControl : Control
         _bracketBorder = isDark ? Color.FromArgb(130, 160, 130) : Color.FromArgb(110, 160, 110);
         _problemColor = isDark ? Color.FromArgb(230, 180, 60) : Color.FromArgb(200, 130, 0);
 
-        foreach (ContextMenuStrip menu in new[] { _menu, _keysMenu })
-        {
-            if (isDark)
-            {
-                menu.Renderer = new DarkToolStripRenderer();
-            }
-            else
-            {
-                menu.RenderMode = ToolStripRenderMode.ManagerRenderMode;
-            }
-
-            menu.ForeColor = isDark ? DarkColorTable.Text : SystemColors.ControlText;
-        }
+        DarkToolStrips.Apply(isDark, _menu, _keysMenu);
 
         if (IsHandleCreated)
         {

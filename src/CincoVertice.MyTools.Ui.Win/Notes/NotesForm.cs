@@ -771,26 +771,22 @@ public partial class NotesForm : Form, INotesView
     private void ApplyColors()
     {
         Color back = _isDark ? DarkColorTable.Background : SystemColors.Control;
-        Color box = _isDark ? Color.FromArgb(30, 30, 30) : SystemColors.Window;
+        Color box = DarkColorTable.BoxOf(_isDark);
         Color text = _isDark ? DarkColorTable.Text : SystemColors.ControlText;
 
         BackColor = back;
         ForeColor = text;
 
-        foreach (ToolStrip strip in new ToolStrip[] { Tools, TabStrip, FindBar, SearchTools, StatusBar })
-        {
-            if (_isDark)
-            {
-                strip.Renderer = new DarkToolStripRenderer();
-            }
-            else
-            {
-                strip.RenderMode = ToolStripRenderMode.ManagerRenderMode;
-            }
-
-            strip.BackColor = back;
-            strip.ForeColor = text;
-        }
+        DarkToolStrips.Apply(
+            _isDark,
+            Tools,
+            TabStrip,
+            FindBar,
+            SearchTools,
+            StatusBar,
+            ExportMenu.DropDown,
+            ViewMenu.DropDown,
+            HelpMenu.DropDown);
 
         // A toolbar's text box takes its colors only on the box inside, and draws no border of its own when dark
         foreach (ToolStripTextBox input in new[] { FindBox, SearchBox })
@@ -808,22 +804,6 @@ public partial class NotesForm : Form, INotesView
         Gutter.BackColor = box;
         Gutter.NumberColor = _isDark ? Color.FromArgb(110, 110, 110) : Color.FromArgb(160, 160, 160);
         DarkItem.Checked = _isDark;
-
-        // A drop-down menu doesn't take its toolbar's renderer, nor its colors: its items' text was black on dark
-        foreach (ToolStripDropDownButton menu in new[] { ExportMenu, ViewMenu, HelpMenu })
-        {
-            menu.DropDown.BackColor = back;
-            menu.DropDown.ForeColor = text;
-
-            if (_isDark)
-            {
-                menu.DropDown.Renderer = new DarkToolStripRenderer();
-            }
-            else
-            {
-                menu.DropDown.RenderMode = ToolStripRenderMode.ManagerRenderMode;
-            }
-        }
 
         PreviewBox.IsDark = _isDark;
         PreviewPanel.BackColor = PreviewBox.BackColor;

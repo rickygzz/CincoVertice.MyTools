@@ -9,7 +9,7 @@ namespace CincoVertice.MyTools.Ui.Tests.SettingsBackup;
 public sealed class SettingsBackupServiceTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"settings-{Guid.NewGuid():N}");
-    private readonly FixedTime _time = new(new DateTimeOffset(2026, 11, 25, 9, 30, 15, TimeSpan.Zero));
+    private readonly TestClock _time = new(new DateTimeOffset(2026, 11, 25, 9, 30, 15, TimeSpan.Zero));
 
     private string Config => Path.Combine(_root, "config");
 
@@ -314,14 +314,5 @@ public sealed class SettingsBackupServiceTests : IDisposable
         using ZipArchive archive = ZipFile.OpenRead(zip);
 
         return [.. archive.Entries.Select(entry => entry.FullName).Order(StringComparer.Ordinal)];
-    }
-
-    private sealed class FixedTime(DateTimeOffset now) : TimeProvider
-    {
-        public DateTimeOffset Now { get; set; } = now;
-
-        public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
-
-        public override DateTimeOffset GetUtcNow() => Now;
     }
 }

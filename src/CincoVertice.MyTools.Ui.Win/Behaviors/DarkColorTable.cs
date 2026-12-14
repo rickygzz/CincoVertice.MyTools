@@ -7,6 +7,12 @@ public sealed class DarkColorTable : ProfessionalColorTable
 
     public static Color Text { get; } = Color.FromArgb(222, 222, 222);
 
+    /// <summary>Under what's typed or read: a text box, a list, a page; darker than the window around it.</summary>
+    public static Color Box { get; } = Color.FromArgb(30, 30, 30);
+
+    /// <summary><see cref="Box" /> when dark, else Windows' own color for it.</summary>
+    public static Color BoxOf(bool isDark) => isDark ? Box : SystemColors.Window;
+
     private static readonly Color _hover = Color.FromArgb(62, 62, 64);
     private static readonly Color _pressed = Color.FromArgb(0, 84, 153);
     private static readonly Color _checked = Color.FromArgb(30, 74, 114);

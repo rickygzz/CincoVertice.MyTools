@@ -260,7 +260,7 @@ public partial class HotkeyEditorForm : Form, IHotkeyEditorView
 
     private Color ProblemColor => _isDark ? Color.FromArgb(244, 112, 112) : Color.Firebrick;
 
-    private Color ListBack => _isDark ? Color.FromArgb(30, 30, 30) : SystemColors.Window;
+    private Color ListBack => DarkColorTable.BoxOf(_isDark);
 
     private Color SelectedBack => _isDark ? Color.FromArgb(38, 79, 120) : Color.FromArgb(204, 228, 247);
 
@@ -284,20 +284,7 @@ public partial class HotkeyEditorForm : Form, IHotkeyEditorView
 
         BackColor = back;
 
-        foreach (ToolStrip strip in new ToolStrip[] { Tools, Status })
-        {
-            if (_isDark)
-            {
-                strip.Renderer = new DarkToolStripRenderer();
-            }
-            else
-            {
-                strip.RenderMode = ToolStripRenderMode.ManagerRenderMode;
-            }
-
-            strip.BackColor = back;
-            strip.ForeColor = text;
-        }
+        DarkToolStrips.Apply(_isDark, Tools, Status);
 
         ThemeButton.Text = _isDark ? "&Light" : "&Dark";
         ThemeButton.ToolTipText = _isDark ? "Show the window in light colors" : "Show the window in dark colors";

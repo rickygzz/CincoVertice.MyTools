@@ -9,7 +9,7 @@ namespace CincoVertice.MyTools.Ui.Tests.ColorPicker;
 public class ColorPickerPresenterTests
 {
     private readonly FakeColorPickerView _view = new();
-    private readonly MovableTimeProvider _time = new();
+    private readonly TestClock _time = new(new DateTimeOffset(2026, 11, 14, 9, 0, 0, TimeSpan.Zero));
     private readonly ColorPickerPresenter _presenter;
 
     public ColorPickerPresenterTests()
@@ -162,19 +162,6 @@ public class ColorPickerPresenterTests
 
         // Assert
         Assert.Equal("#0A1407", (await _presenter.Completion)!.Text);
-    }
-
-    private sealed class MovableTimeProvider : TimeProvider
-    {
-        private DateTimeOffset _now = new(2026, 11, 14, 9, 0, 0, TimeSpan.Zero);
-
-        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
-
-        public override DateTimeOffset GetUtcNow() => _now;
-
-        public override long GetTimestamp() => _now.Ticks;
-
-        public void Advance(TimeSpan time) => _now += time;
     }
 
     private sealed class FakeColorPickerView : IColorPickerView

@@ -11,7 +11,7 @@ public sealed class NotesPresenterToolsTests
     private readonly FakeNotesView _view = new();
     private readonly FakeNoteFiles _files = new();
     private readonly FakeNotesSettingsStore _settings = new();
-    private readonly FixedTime _time = new(new DateTimeOffset(2026, 12, 13, 14, 30, 5, TimeSpan.Zero));
+    private readonly TestClock _time = new(new DateTimeOffset(2026, 12, 13, 14, 30, 5, TimeSpan.Zero));
 
     private static string NoteAt(string name) => Path.Combine(Folder, name);
 
@@ -418,13 +418,5 @@ public sealed class NotesPresenterToolsTests
         Assert.False(_view.WrapsLines);
         Assert.False(_settings.Settings!.WrapsLines);
         Assert.False(next.WrapsLines);
-    }
-
-    /// <summary>A clock stopped at a time, in UTC, so the names it gives don't depend on the computer.</summary>
-    private sealed class FixedTime(DateTimeOffset now) : TimeProvider
-    {
-        public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
-
-        public override DateTimeOffset GetUtcNow() => now;
     }
 }

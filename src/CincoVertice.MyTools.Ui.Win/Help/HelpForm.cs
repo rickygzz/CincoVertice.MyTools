@@ -277,19 +277,9 @@ public partial class HelpForm : Form, IHelpView
         BackColor = _isDark ? DarkColorTable.Background : SystemColors.Control;
         ForeColor = _isDark ? text : SystemColors.ControlText;
 
-        if (_isDark)
-        {
-            Tools.Renderer = new DarkToolStripRenderer();
-        }
-        else
-        {
-            Tools.RenderMode = ToolStripRenderMode.ManagerRenderMode;
-        }
-
-        Tools.ForeColor = _isDark ? text : SystemColors.ControlText;
+        DarkToolStrips.Apply(_isDark, Tools, OutlineButton.DropDown);
         ThemeButton.Text = _isDark ? "&Light" : "&Dark";
         ThemeButton.ToolTipText = _isDark ? "Show the help in light colors" : "Show the help in dark colors";
-        OutlineButton.DropDown.ForeColor = text;
         FindTextBox.BackColor = side;
         FindTextBox.ForeColor = text;
         Split.BackColor = BackColor;

@@ -12,7 +12,7 @@ public sealed class SettingsBackupPresenterTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"settings-{Guid.NewGuid():N}");
     private readonly FakeView _view = new();
-    private readonly FixedTime _time = new(new DateTimeOffset(2026, 11, 25, 9, 30, 15, TimeSpan.Zero));
+    private readonly TestClock _time = new(new DateTimeOffset(2026, 11, 25, 9, 30, 15, TimeSpan.Zero));
 
     private string Config => Path.Combine(_root, "config");
 
@@ -225,12 +225,5 @@ public sealed class SettingsBackupPresenterTests : IDisposable
         public void ShowMessage(string message) => Messages.Add(message);
 
         public void ShowProblem(string message) => Problems.Add(message);
-    }
-
-    private sealed class FixedTime(DateTimeOffset now) : TimeProvider
-    {
-        public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
-
-        public override DateTimeOffset GetUtcNow() => now;
     }
 }

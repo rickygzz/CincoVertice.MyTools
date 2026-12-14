@@ -103,10 +103,8 @@ public partial class KeyboardForm : Form, IKeyboardView
 
         BackColor = DarkColorTable.Background;
         ForeColor = DarkColorTable.Text;
-        Tools.Renderer = new DarkToolStripRenderer();
-        Tools.BackColor = DarkColorTable.Background;
-        Tools.ForeColor = DarkColorTable.Text;
-        DetailsBox.BackColor = Color.FromArgb(30, 30, 30);
+        DarkToolStrips.Apply(isDark: true, Tools);
+        DetailsBox.BackColor = DarkColorTable.Box;
         DetailsBox.ForeColor = DarkColorTable.Text;
     }
 

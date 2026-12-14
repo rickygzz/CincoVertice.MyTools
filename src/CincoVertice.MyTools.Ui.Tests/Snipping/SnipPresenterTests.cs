@@ -9,7 +9,7 @@ namespace CincoVertice.MyTools.Ui.Tests.Snipping;
 public class SnipPresenterTests
 {
     private readonly FakeSnipView _view = new();
-    private readonly MovableTimeProvider _time = new();
+    private readonly TestClock _time = new(new DateTimeOffset(2026, 11, 3, 9, 0, 0, TimeSpan.Zero));
     private readonly SnipPresenter _presenter;
 
     public SnipPresenterTests()
@@ -394,19 +394,6 @@ public class SnipPresenterTests
         Assert.False(presenter.Completion.IsCompleted);
         Assert.False(_presenter.Completion.IsCompleted);
         Assert.Empty(_view.Handles);
-    }
-
-    private sealed class MovableTimeProvider : TimeProvider
-    {
-        private DateTimeOffset _now = new(2026, 11, 3, 9, 0, 0, TimeSpan.Zero);
-
-        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
-
-        public override DateTimeOffset GetUtcNow() => _now;
-
-        public override long GetTimestamp() => _now.Ticks;
-
-        public void Advance(TimeSpan time) => _now += time;
     }
 
     private sealed class FakeSnipView : ISnipView

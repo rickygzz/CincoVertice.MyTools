@@ -3,6 +3,7 @@ using CincoVertice.Common.Ui.Win.Controls.Rtf.Core;
 using CincoVertice.Common.Utils.Highlighting;
 using CincoVertice.MyTools.Ui.Notes.Models;
 using CincoVertice.MyTools.Ui.Notes.Services;
+using CincoVertice.MyTools.Ui.Win.Behaviors;
 
 namespace CincoVertice.MyTools.Ui.Win.Notes;
 
@@ -30,7 +31,7 @@ public class NoteTextControl : UndoableRichTextBox
         CurrentMatch: Color.FromArgb(255, 165, 60));
 
     private static readonly Palette Dark = new(
-        Back: Color.FromArgb(30, 30, 30),
+        Back: DarkColorTable.Box,
         Text: Color.FromArgb(220, 220, 220),
         Heading: Color.FromArgb(110, 170, 230),
         Code: Color.FromArgb(214, 157, 133),

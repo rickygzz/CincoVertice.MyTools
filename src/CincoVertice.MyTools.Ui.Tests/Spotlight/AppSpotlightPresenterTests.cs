@@ -9,7 +9,7 @@ public class AppSpotlightPresenterTests
 {
     private static readonly Rectangle _window = new(100, 100, 800, 600);
 
-    private readonly MovableTimeProvider _time = new();
+    private readonly TestClock _time = new(new DateTimeOffset(2026, 11, 19, 9, 0, 0, TimeSpan.Zero));
     private readonly FakeAppSpotlightView _view = new();
     private readonly AppSpotlightPresenter _presenter;
 
@@ -122,15 +122,6 @@ public class AppSpotlightPresenterTests
         Assert.Equal(AppSpotlightPresenter.StartMargin, AppSpotlightPresenter.MarginAt(TimeSpan.Zero));
         Assert.True(AppSpotlightPresenter.StartMargin - quarter > quarter - half);
         Assert.Equal(AppSpotlightPresenter.Margin, AppSpotlightPresenter.MarginAt(AppSpotlightPresenter.ShrinkTime));
-    }
-
-    private sealed class MovableTimeProvider : TimeProvider
-    {
-        private DateTimeOffset _now = new(2026, 11, 19, 9, 0, 0, TimeSpan.Zero);
-
-        public override DateTimeOffset GetUtcNow() => _now;
-
-        public void Advance(TimeSpan time) => _now += time;
     }
 
     private sealed class FakeAppSpotlightView : IAppSpotlightView

@@ -12,7 +12,7 @@ namespace CincoVertice.MyTools.Ui.Tests.Snipping;
 public class SnipEditorPresenterTests
 {
     private static readonly TimeProvider _time =
-        new FixedTimeProvider(new DateTimeOffset(2026, 11, 1, 9, 5, 7, TimeSpan.Zero));
+        new TestClock(new DateTimeOffset(2026, 11, 1, 9, 5, 7, TimeSpan.Zero));
 
     private readonly FakeSnipEditorView _view = new();
     private readonly FakeSettingsStore _store = new();
@@ -4281,13 +4281,6 @@ public class SnipEditorPresenterTests
 
             return Lines;
         }
-    }
-
-    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
-
-        public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
     }
 
     private sealed class FakeSnipEditorView : ISnipEditorView

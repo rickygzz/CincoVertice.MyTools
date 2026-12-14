@@ -6,6 +6,7 @@ using System.Text;
 using CincoVertice.Common.Utils.Highlighting;
 using CincoVertice.MyTools.Ui.Help.Models;
 using CincoVertice.MyTools.Ui.Help.Services.Highlighting;
+using CincoVertice.MyTools.Ui.Win.Behaviors;
 using CincoVertice.MyTools.Ui.Win.Help.Models;
 
 namespace CincoVertice.MyTools.Ui.Win.Help.Services;
@@ -46,7 +47,7 @@ public static class MarkdownRtfWriter
         + CodeColorTable(isDark: true) + "}";
 
     /// <summary>The page's background, under the RTF's colors.</summary>
-    public static Color BackgroundOf(bool isDark) => isDark ? Color.FromArgb(30, 30, 30) : SystemColors.Window;
+    public static Color BackgroundOf(bool isDark) => DarkColorTable.BoxOf(isDark);
 
     /// <summary>
     ///     Takes the <see cref="Mark" />s out of a box holding a page's RTF, keeping the rest as it is.

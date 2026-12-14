@@ -319,24 +319,14 @@ public partial class ConfigEditorForm : Form, IConfigEditorView
     private void ApplyColors()
     {
         Color back = _isDark ? DarkColorTable.Background : SystemColors.Control;
-        Color box = _isDark ? Color.FromArgb(30, 30, 30) : SystemColors.Window;
+        Color box = DarkColorTable.BoxOf(_isDark);
         _textColor = _isDark ? DarkColorTable.Text : SystemColors.WindowText;
         _detailColor = _isDark ? Color.FromArgb(150, 150, 150) : SystemColors.GrayText;
 
         BackColor = back;
         MainSplit.BackColor = back;
 
-        if (_isDark)
-        {
-            ToolStrip.Renderer = new DarkToolStripRenderer();
-        }
-        else
-        {
-            ToolStrip.RenderMode = ToolStripRenderMode.ManagerRenderMode;
-        }
-
-        ToolStrip.BackColor = back;
-        ToolStrip.ForeColor = _isDark ? DarkColorTable.Text : SystemColors.ControlText;
+        DarkToolStrips.Apply(_isDark, ToolStrip);
         ThemeButton.Text = _isDark ? "&Light" : "&Dark";
         ThemeButton.ToolTipText = _isDark ? "Show the editor in light colors" : "Show the editor in dark colors";
 

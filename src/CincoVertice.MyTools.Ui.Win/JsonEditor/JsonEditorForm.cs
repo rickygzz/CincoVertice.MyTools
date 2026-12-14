@@ -739,27 +739,22 @@ public partial class JsonEditorForm : Form, IJsonEditorView
     private void ApplyColors()
     {
         Color back = _isDark ? DarkColorTable.Background : SystemColors.Control;
-        Color box = _isDark ? Color.FromArgb(30, 30, 30) : SystemColors.Window;
+        Color box = DarkColorTable.BoxOf(_isDark);
         _textColor = _isDark ? DarkColorTable.Text : SystemColors.ControlText;
         _detailColor = _isDark ? Color.FromArgb(150, 150, 150) : SystemColors.GrayText;
 
         BackColor = back;
         ForeColor = _textColor;
 
-        foreach (ToolStrip strip in new ToolStrip[] { Tools, TabStrip, Status })
-        {
-            if (_isDark)
-            {
-                strip.Renderer = new DarkToolStripRenderer();
-            }
-            else
-            {
-                strip.RenderMode = ToolStripRenderMode.ManagerRenderMode;
-            }
-
-            strip.BackColor = back;
-            strip.ForeColor = _textColor;
-        }
+        DarkToolStrips.Apply(
+            _isDark,
+            Tools,
+            TabStrip,
+            Status,
+            CompareButton.DropDown,
+            ConvertButton.DropDown,
+            SchemaButton.DropDown,
+            ResultMenu);
 
         ThemeButton.Text = _isDark ? "&Light" : "&Dark";
         ThemeButton.ToolTipText = _isDark ? "Show the editor in light colors" : "Show the editor in dark colors";
@@ -788,22 +783,6 @@ public partial class JsonEditorForm : Form, IJsonEditorView
         JsonTree.BackColor = box;
         JsonTree.ForeColor = _textColor;
         JsonTree.LineColor = _detailColor;
-
-        // Drop-down menus don't take their toolbar's renderer
-        foreach (ToolStripDropDown menu in new ToolStripDropDown[]
-            { CompareButton.DropDown, ConvertButton.DropDown, SchemaButton.DropDown, ResultMenu })
-        {
-            if (_isDark)
-            {
-                menu.Renderer = new DarkToolStripRenderer();
-            }
-            else
-            {
-                menu.RenderMode = ToolStripRenderMode.ManagerRenderMode;
-            }
-
-            menu.ForeColor = _textColor;
-        }
 
         ColorCrumbs();
         foreach (JsonTextControl editor in _editors)
