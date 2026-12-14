@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+﻿using System.Drawing;
+using System.Globalization;
 using System.Net;
 using System.Text;
 using CincoVertice.Common.Utils.Highlighting;
@@ -36,12 +37,13 @@ public static class MarkdownHtmlWriter
         mark { background: #ccf0c4; color: inherit; }
         img { max-width: 100%; }
         .caption { color: #606060; font-style: italic; margin: 0 0 0.3em; }
-        .comment { color: #008000; } .keyword { color: #0000ff; } .string { color: #a31515; }
-        .number { color: #098658; } .function { color: #74531f; } .key { color: #0451a5; }
         @media print { main { max-width: none; padding: 0; } pre { white-space: pre-wrap; } }
         """;
 
     private static readonly Dictionary<string, byte[]> _noImages = [];
+
+    // Code's colors, one class per kind (ClassOf), as every editor colors code
+    private static readonly string _codeStyle = string.Join("\n", Enum.GetValues<CodeSpanKind>().Select(CodeStyleOf));
 
     /// <param name="document">The page, with its pictures.</param>
     /// <param name="title">The page's title, which a browser shows on its tab.</param>
@@ -56,7 +58,7 @@ public static class MarkdownHtmlWriter
         html.AppendLine("<meta charset=\"utf-8\">");
         html.AppendLine("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">");
         html.Append("<title>").Append(Escape(title)).AppendLine("</title>");
-        html.Append("<style>\n").Append(Style).AppendLine("\n</style>");
+        html.Append("<style>\n").Append(Style).Append('\n').Append(_codeStyle).AppendLine("\n</style>");
         html.AppendLine("</head>");
         html.AppendLine("<body>");
         html.AppendLine("<main>");
@@ -177,6 +179,13 @@ public static class MarkdownHtmlWriter
         }
 
         html.Append(Escape(code[at..])).AppendLine("</code></pre>");
+    }
+
+    private static string CodeStyleOf(CodeSpanKind kind)
+    {
+        Color color = CodeColors.Of(kind, isDark: false);
+
+        return FormattableString.Invariant($".{ClassOf(kind)} {{ color: #{color.R:x2}{color.G:x2}{color.B:x2}; }}");
     }
 
     private static string ClassOf(CodeSpanKind kind) => kind switch

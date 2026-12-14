@@ -255,22 +255,9 @@ public class MarkdownPreviewControl : RichTextBox
     {
         _links.Clear();
         _anchors.Clear();
-        string mark = MarkdownRtfWriter.Mark.ToString();
-        int from = 0;
 
-        foreach (HelpRtfMarkModel item in marks)
+        foreach ((HelpRtfMarkModel item, int position) in marks.Zip(MarkdownRtfWriter.TakeMarks(this)))
         {
-            int position = Find(mark, from, RichTextBoxFinds.MatchCase | RichTextBoxFinds.NoHighlight);
-
-            if (position < 0)
-            {
-                break;
-            }
-
-            Select(position, 1);
-            SelectedText = string.Empty;
-            from = position;
-
             if (item.Link is not null)
             {
                 _links.Add((position, item.Length, item.Link));

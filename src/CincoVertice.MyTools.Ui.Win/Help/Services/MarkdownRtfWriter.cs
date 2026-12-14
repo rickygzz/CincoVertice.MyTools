@@ -35,20 +35,42 @@ public static class MarkdownRtfWriter
     // 7 a highlighter's, ==marked==; then code's, as CodeSpanKind orders them: 8 comments, 9 keywords, 10 strings,
     // 11 numbers, 12 functions, 13 keys. A code block is a table cell filled with 3: RichEdit draws all the text of a
     // cell filled darker than about 50 in one color, so the dark one is 60 (measured: 48 lost them, 56 kept them)
-    private const string LightColors =
+    private static readonly string _lightColors =
         @"{\colortbl ;\red32\green32\blue32;\red0\green95\blue184;\red243\green243\blue243;\red96\green96\blue96;"
         + @"\red208\green208\blue208;\red234\green238\blue242;\red204\green240\blue196;"
-        + @"\red0\green128\blue0;\red0\green0\blue255;\red163\green21\blue21;\red9\green134\blue88;"
-        + @"\red116\green83\blue31;\red4\green81\blue165;}";
+        + CodeColorTable(isDark: false) + "}";
 
-    private const string DarkColors =
+    private static readonly string _darkColors =
         @"{\colortbl ;\red222\green222\blue222;\red110\green170\blue255;\red60\green60\blue60;\red160\green160\blue160;"
         + @"\red80\green80\blue80;\red45\green52\blue62;\red40\green80\blue45;"
-        + @"\red106\green153\blue85;\red86\green156\blue214;\red206\green145\blue120;\red181\green206\blue168;"
-        + @"\red220\green220\blue170;\red156\green220\blue254;}";
+        + CodeColorTable(isDark: true) + "}";
 
     /// <summary>The page's background, under the RTF's colors.</summary>
     public static Color BackgroundOf(bool isDark) => isDark ? Color.FromArgb(30, 30, 30) : SystemColors.Window;
+
+    /// <summary>
+    ///     Takes the <see cref="Mark" />s out of a box holding a page's RTF, keeping the rest as it is.
+    /// </summary>
+    /// <returns>
+    ///     Where each mark was, in the box's own positions once they're out, in the order of
+    ///     <see cref="HelpRtfModel.Marks" />.
+    /// </returns>
+    public static IReadOnlyList<int> TakeMarks(RichTextBox box)
+    {
+        List<int> positions = [];
+        string mark = Mark.ToString();
+
+        for (int at = box.Find(mark, 0, RichTextBoxFinds.MatchCase | RichTextBoxFinds.NoHighlight);
+             at >= 0;
+             at = box.Find(mark, at, RichTextBoxFinds.MatchCase | RichTextBoxFinds.NoHighlight))
+        {
+            box.Select(at, 1);
+            box.SelectedText = string.Empty;
+            positions.Add(at);
+        }
+
+        return positions;
+    }
 
     /// <param name="width">How wide the text can be, in twips: tables and code boxes take all of it.</param>
     /// <param name="isDark">Light text on a dark background, for Windows' dark mode.</param>
@@ -56,7 +78,7 @@ public static class MarkdownRtfWriter
     {
         var rtf = new StringBuilder(@"{\rtf1\ansi\ansicpg1252\deff0\uc1");
         rtf.Append(@"{\fonttbl{\f0\fswiss\fcharset0 Segoe UI;}{\f1\fmodern\fcharset0 Consolas;}}");
-        rtf.Append(isDark ? DarkColors : LightColors);
+        rtf.Append(isDark ? _darkColors : _lightColors);
         rtf.Append(CultureInfo.InvariantCulture, $@"\viewkind4\f0\fs{TextSize}\cf1 ");
         var marks = new PageParts([], document.Images ?? _noImages);
 
@@ -171,6 +193,13 @@ public static class MarkdownRtfWriter
 
         rtf.Append(Escape(code[at..]));
     }
+
+    // Code's colors in the table, in the order of their places there (ColorOf)
+    private static string CodeColorTable(bool isDark) => string.Concat(
+        Enum.GetValues<CodeSpanKind>()
+            .OrderBy(ColorOf)
+            .Select(kind => CodeColors.Of(kind, isDark))
+            .Select(color => FormattableString.Invariant($@"\red{color.R}\green{color.G}\blue{color.B};")));
 
     private static int ColorOf(CodeSpanKind kind) => kind switch
     {

@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel;
 using System.Drawing.Drawing2D;
+using CincoVertice.Common.Utils.Highlighting;
 using CincoVertice.Common.WinApi.Helpers;
 using CincoVertice.MyTools.Ui.Diff.Models;
 using CincoVertice.MyTools.Ui.Diff.Services;
@@ -27,22 +28,22 @@ public sealed class JsonTextControl : Control
     private static readonly Dictionary<JsonTokenKind, Color> _lightColors = new()
     {
         [JsonTokenKind.Punctuation] = Color.FromArgb(60, 60, 60),
-        [JsonTokenKind.Key] = Color.FromArgb(4, 81, 165),
-        [JsonTokenKind.String] = Color.FromArgb(163, 21, 21),
-        [JsonTokenKind.Number] = Color.FromArgb(9, 134, 88),
-        [JsonTokenKind.Literal] = Color.FromArgb(0, 0, 255),
-        [JsonTokenKind.Comment] = Color.FromArgb(0, 128, 0),
+        [JsonTokenKind.Key] = CodeColors.Of(CodeSpanKind.Key, isDark: false),
+        [JsonTokenKind.String] = CodeColors.Of(CodeSpanKind.Text, isDark: false),
+        [JsonTokenKind.Number] = CodeColors.Of(CodeSpanKind.Number, isDark: false),
+        [JsonTokenKind.Literal] = CodeColors.Of(CodeSpanKind.Keyword, isDark: false),
+        [JsonTokenKind.Comment] = CodeColors.Of(CodeSpanKind.Comment, isDark: false),
         [JsonTokenKind.Invalid] = Color.FromArgb(220, 40, 40),
     };
 
     private static readonly Dictionary<JsonTokenKind, Color> _darkColors = new()
     {
         [JsonTokenKind.Punctuation] = Color.FromArgb(212, 212, 212),
-        [JsonTokenKind.Key] = Color.FromArgb(156, 220, 254),
-        [JsonTokenKind.String] = Color.FromArgb(206, 145, 120),
-        [JsonTokenKind.Number] = Color.FromArgb(181, 206, 168),
-        [JsonTokenKind.Literal] = Color.FromArgb(86, 156, 214),
-        [JsonTokenKind.Comment] = Color.FromArgb(106, 153, 85),
+        [JsonTokenKind.Key] = CodeColors.Of(CodeSpanKind.Key, isDark: true),
+        [JsonTokenKind.String] = CodeColors.Of(CodeSpanKind.Text, isDark: true),
+        [JsonTokenKind.Number] = CodeColors.Of(CodeSpanKind.Number, isDark: true),
+        [JsonTokenKind.Literal] = CodeColors.Of(CodeSpanKind.Keyword, isDark: true),
+        [JsonTokenKind.Comment] = CodeColors.Of(CodeSpanKind.Comment, isDark: true),
         [JsonTokenKind.Invalid] = Color.FromArgb(244, 71, 71),
     };
 

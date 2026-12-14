@@ -57,7 +57,9 @@ public sealed class PrintedNotePdfWriter : INotePdfWriter
         using var box = new RichTextBox { DetectUrls = false, WordWrap = true };
         _ = box.Handle;
         box.Rtf = MarkdownRtfWriter.Write(document, width).Rtf;
-        RemoveMarks(box);
+
+        // The marks before links and headings, for the preview to find, aren't text
+        _ = MarkdownRtfWriter.TakeMarks(box);
 
         int from = 0;
         print.PrintPage += (_, e) => from = PrintPage(box, e, from);
@@ -77,20 +79,6 @@ public sealed class PrintedNotePdfWriter : INotePdfWriter
         }
 
         WaitForFile(path);
-    }
-
-    // The marks the writer puts before links and headings, for the preview to find, aren't text
-    private static void RemoveMarks(RichTextBox box)
-    {
-        string mark = MarkdownRtfWriter.Mark.ToString();
-
-        for (int at = box.Find(mark, 0, RichTextBoxFinds.MatchCase | RichTextBoxFinds.NoHighlight);
-             at >= 0;
-             at = box.Find(mark, at, RichTextBoxFinds.MatchCase | RichTextBoxFinds.NoHighlight))
-        {
-            box.Select(at, 1);
-            box.SelectedText = string.Empty;
-        }
     }
 
     /// <returns>The first character of the next page.</returns>

@@ -85,6 +85,8 @@ public sealed class MarkdownHtmlWriterTests
         // Assert
         Assert.Contains("<pre><code class=\"language-json\">", body, StringComparison.Ordinal);
         Assert.Contains("<span class=\"number\">1</span>", body, StringComparison.Ordinal);
+        string page = MarkdownHtmlWriter.Write(MarkdownParser.Parse("x"), "x");
+        Assert.Contains(".number { color: #098658; }", page, StringComparison.Ordinal);
         Assert.Contains("&quot;name&quot;", body, StringComparison.Ordinal);
     }
 
