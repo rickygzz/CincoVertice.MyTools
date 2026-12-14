@@ -53,6 +53,8 @@ internal sealed class FakeNotesView : INotesView
 
     public event EventHandler? WordWrapToggled;
 
+    public event EventHandler<NoteExportFormat>? ExportRequested;
+
     public bool? WrapsLines { get; private set; }
 
     public bool? AreLineNumbersShown { get; private set; }
@@ -99,6 +101,10 @@ internal sealed class FakeNotesView : INotesView
     public string? OpenPath { get; set; }
 
     public string? NameTyped { get; set; }
+
+    public string? ExportPath { get; set; }
+
+    public (string Folder, string Name, NoteExportFormat Format)? ExportAsked { get; private set; }
 
     public bool CloseUnsaved { get; set; }
 
@@ -170,6 +176,13 @@ internal sealed class FakeNotesView : INotesView
     public string? AskOpenPath(string folder) => OpenPath;
 
     public string? AskName(string name) => NameTyped;
+
+    public string? AskExportPath(string folder, string name, NoteExportFormat format)
+    {
+        ExportAsked = (folder, name, format);
+
+        return ExportPath;
+    }
 
     public void ShowError(string message) => Errors.Add(message);
 
@@ -277,4 +290,6 @@ internal sealed class FakeNotesView : INotesView
     public void ToggleWordWrap() => WordWrapToggled?.Invoke(this, EventArgs.Empty);
 
     public void ShowWordWrap(bool wraps) => WrapsLines = wraps;
+
+    public void Export(NoteExportFormat format) => ExportRequested?.Invoke(this, format);
 }

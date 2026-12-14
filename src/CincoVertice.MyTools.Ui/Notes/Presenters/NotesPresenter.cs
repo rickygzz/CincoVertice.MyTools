@@ -28,6 +28,7 @@ public sealed class NotesPresenter
     private readonly List<NoteTab> _tabs = [];
 
     private readonly TimeProvider _time;
+    private readonly INotePdfWriter? _pdf;
 
     private int _shown;
     private NotesWindowModel? _window;
@@ -51,13 +52,15 @@ public sealed class NotesPresenter
         INoteFiles files,
         INotesSettingsStore settings,
         string folder,
-        TimeProvider? time = null)
+        TimeProvider? time = null,
+        INotePdfWriter? pdf = null)
     {
         _view = view;
         _files = files;
         _settings = settings;
         _folder = Path.GetFullPath(folder);
         _time = time ?? TimeProvider.System;
+        _pdf = pdf;
 
         _view.TextEdited += OnTextEdited;
         _view.TabChosen += OnTabChosen;
@@ -82,6 +85,7 @@ public sealed class NotesPresenter
         _view.PreviewLinkClicked += OnPreviewLinkClicked;
         _view.LineNumbersToggled += (_, _) => OnLineNumbersToggled();
         _view.WordWrapToggled += (_, _) => OnWordWrapToggled();
+        _view.ExportRequested += OnExportRequested;
     }
 
     /// <summary>Opens the tabs left last time, else the newest notes, else a new one.</summary>
@@ -525,7 +529,12 @@ public sealed class NotesPresenter
             return;
         }
 
-        NoteTab tab = _tabs[_shown];
+        _view.ShowPreviewDocument(DocumentOf(_tabs[_shown]));
+    }
+
+    /// <summary>A note as a page, as the preview and an export show it: its pictures read from beside it.</summary>
+    private MarkdownDocumentModel DocumentOf(NoteTab tab)
+    {
         MarkdownDocumentModel document = MarkdownParser.ParseKeepingBlankLines(tab.Text);
         Dictionary<string, byte[]> pictures = new(StringComparer.Ordinal);
 
@@ -537,7 +546,62 @@ public sealed class NotesPresenter
             }
         }
 
-        _view.ShowPreviewDocument(document with { Images = pictures });
+        return document with { Images = pictures };
+    }
+
+    /// <summary>The note shown, written as a page where the user says, its pictures inside it.</summary>
+    private void OnExportRequested(object? sender, NoteExportFormat format)
+    {
+        if (_shown >= _tabs.Count)
+        {
+            return;
+        }
+
+        NoteTab tab = _tabs[_shown];
+
+        if (string.IsNullOrWhiteSpace(tab.Text))
+        {
+            _view.ShowError("This note is empty: there's nothing to export.");
+
+            return;
+        }
+
+        if (format == NoteExportFormat.Pdf && _pdf is null)
+        {
+            _view.ShowError("Notes can't be exported as PDF here.");
+
+            return;
+        }
+
+        string? path = _view.AskExportPath(Path.GetDirectoryName(tab.Path) ?? _folder, tab.Title, format);
+
+        if (path is null)
+        {
+            return;
+        }
+
+        MarkdownDocumentModel document = DocumentOf(tab);
+        string title = document.Title ?? tab.Title;
+
+        try
+        {
+            if (format == NoteExportFormat.Pdf)
+            {
+                _pdf!.Write(document, title, path);
+            }
+            else
+            {
+                _files.Write(path, MarkdownHtmlWriter.Write(document, title), new UTF8Encoding(false));
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _view.ShowError($"{tab.Title} couldn't be exported to {path}: {exception.Message}");
+
+            return;
+        }
+
+        _view.ShowStatus($"Exported to {path}");
     }
 
     // A picture's bytes, read again only when its file changed; null when it isn't there or can't be read

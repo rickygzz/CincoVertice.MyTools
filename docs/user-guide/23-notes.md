@@ -112,6 +112,13 @@ Get-ChildItem -Path $env:TEMP | Where-Object { $_.Length -gt 1MB } # large files
 
 **View > Preview** (**Ctrl+P**) shows the note beside it as a formatted page: headings, lists with their boxes ticked or not, tables, code, and the pictures it links to. It follows your typing, a moment after you stop, and shows the tab you're on. Click a link in it to open it, as **Ctrl+click** does in the note. Drag the line between the two to make the preview wider or narrower. Press **Ctrl+P** again to hide it; the window remembers whether it's shown. To read a note without the Markdown beside it, choose **View > Preview only** (**Ctrl+Shift+P**): the preview takes the whole window. Press it again to bring the note back; a new note, **Ctrl+F**, or a line chosen in the search also brings it back.
 
+## Export
+
+**Export > As HTML...** saves the note shown as a web page, and **Export > As PDF...** as a PDF, both laid out as the preview shows it, in light colors. Choose where: the note's own folder is offered, with the note's name. The page's title is the note's first heading, or else its name.
+
+- **HTML** is one file: its pictures are inside it, so it shows anywhere, even sent on its own. Code blocks keep their colors, and tasks show as boxes, ticked or not. Links stay as written, so a link to another note only works beside it.
+- **PDF** is printed by **Microsoft Print to PDF**, which comes with Windows: its pages are Letter or A4, as that printer is set. If it's not there, tick it in Windows' **Turn Windows features on or off**.
+
 ## Finding
 
 **Find** (**Ctrl+F**) opens a bar over the note: type, and every match is marked, the first after the caret selected. **Enter** or **F3** goes to the next, **Shift+Enter** or **Shift+F3** to the one before, round past the end. **Aa** matches capitals and small letters as typed. **Esc** closes it. What's typed is found as it is: `*` or `.` are just those characters.

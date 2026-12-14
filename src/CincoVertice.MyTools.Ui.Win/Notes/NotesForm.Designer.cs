@@ -34,6 +34,9 @@ partial class NotesForm
         OpenButton = new ToolStripButton();
         RenameButton = new ToolStripButton();
         CloseTabButton = new ToolStripButton();
+        ExportMenu = new ToolStripDropDownButton();
+        ExportHtmlItem = new ToolStripMenuItem();
+        ExportPdfItem = new ToolStripMenuItem();
         ToolsSeparator = new ToolStripSeparator();
         FindButton = new ToolStripButton();
         SearchButton = new ToolStripButton();
@@ -91,7 +94,7 @@ partial class NotesForm
         // Tools
         //
         Tools.GripStyle = ToolStripGripStyle.Hidden;
-        Tools.Items.AddRange(new ToolStripItem[] { NewButton, OpenButton, RenameButton, CloseTabButton, ToolsSeparator, FindButton, SearchButton, ViewMenu, HelpMenu, ThemeButton });
+        Tools.Items.AddRange(new ToolStripItem[] { NewButton, OpenButton, RenameButton, CloseTabButton, ExportMenu, ToolsSeparator, FindButton, SearchButton, ViewMenu, HelpMenu, ThemeButton });
         Tools.Location = new Point(0, 0);
         Tools.Name = "Tools";
         Tools.Size = new Size(900, 25);
@@ -128,6 +131,26 @@ partial class NotesForm
         CloseTabButton.Text = "&Close tab";
         CloseTabButton.ToolTipText = "Close the note shown; it stays in its file, and an empty note is deleted (Ctrl+W)";
         CloseTabButton.Click += CloseTabButton_Click;
+        //
+        // ExportMenu
+        //
+        ExportMenu.DisplayStyle = ToolStripItemDisplayStyle.Text;
+        ExportMenu.DropDownItems.AddRange(new ToolStripItem[] { ExportHtmlItem, ExportPdfItem });
+        ExportMenu.Name = "ExportMenu";
+        ExportMenu.Text = "&Export";
+        ExportMenu.ToolTipText = "Save the note shown as a page, as the preview shows it";
+        //
+        // ExportHtmlItem
+        //
+        ExportHtmlItem.Name = "ExportHtmlItem";
+        ExportHtmlItem.Text = "As &HTML...";
+        ExportHtmlItem.Click += ExportHtmlItem_Click;
+        //
+        // ExportPdfItem
+        //
+        ExportPdfItem.Name = "ExportPdfItem";
+        ExportPdfItem.Text = "As &PDF...";
+        ExportPdfItem.Click += ExportPdfItem_Click;
         //
         // ToolsSeparator
         //
@@ -518,6 +541,9 @@ partial class NotesForm
     private ToolStripButton OpenButton;
     private ToolStripButton RenameButton;
     private ToolStripButton CloseTabButton;
+    private ToolStripDropDownButton ExportMenu;
+    private ToolStripMenuItem ExportHtmlItem;
+    private ToolStripMenuItem ExportPdfItem;
     private ToolStripSeparator ToolsSeparator;
     private ToolStripButton FindButton;
     private ToolStripButton SearchButton;

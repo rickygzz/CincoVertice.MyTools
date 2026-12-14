@@ -40,7 +40,8 @@ public sealed class NotesWindowService
                 _form,
                 new DiskNoteFiles(),
                 new JsonFileNotesSettingsStore(Path.Combine(AppContext.BaseDirectory, "config", "notes.json")),
-                Folder);
+                Folder,
+                pdf: new PrintedNotePdfWriter());
             _presenter.Start();
             _form.CenterOnCursorScreen();
             _form.ActivateWhenShown();

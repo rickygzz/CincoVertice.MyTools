@@ -102,6 +102,8 @@ public partial class NotesForm : Form, INotesView
 
     public event EventHandler? WordWrapToggled;
 
+    public event EventHandler<NoteExportFormat>? ExportRequested;
+
     public bool IsDark => _isDark;
 
     /// <summary>The tabs' titles, for tests.</summary>
@@ -151,6 +153,10 @@ public partial class NotesForm : Form, INotesView
 
     /// <summary>A click on Help > Code blocks, for tests.</summary>
     internal void ClickCodeBlocksHelp() => CodeBlocksHelpItem.PerformClick();
+
+    /// <summary>A click on Export > As HTML or As PDF, for tests.</summary>
+    internal void ClickExport(NoteExportFormat format) =>
+        (format == NoteExportFormat.Pdf ? ExportPdfItem : ExportHtmlItem).PerformClick();
 
     /// <summary>The preview, its page laid out now rather than once typing pauses, for tests.</summary>
     internal MarkdownPreviewControl Preview
@@ -343,6 +349,25 @@ public partial class NotesForm : Form, INotesView
     }
 
     public string? AskName(string name) => InputDialog.Show("Rename note", "New name:", name);
+
+    public string? AskExportPath(string folder, string name, NoteExportFormat format)
+    {
+        (string extension, string filter) = format == NoteExportFormat.Pdf
+            ? (".pdf", "PDF (*.pdf)|*.pdf")
+            : (".html", "Web page (*.html)|*.html;*.htm");
+
+        using var dialog = new SaveFileDialog
+        {
+            Title = "Export the note",
+            Filter = filter,
+            DefaultExt = extension,
+            FileName = name + extension,
+            InitialDirectory = Directory.Exists(folder) ? folder : string.Empty,
+            OverwritePrompt = true,
+        };
+
+        return dialog.ShowDialog(this) == DialogResult.OK ? dialog.FileName : null;
+    }
 
     public void ShowError(string message) =>
         MessageBox.Show(this, message, "Notes", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -785,7 +810,7 @@ public partial class NotesForm : Form, INotesView
         DarkItem.Checked = _isDark;
 
         // A drop-down menu doesn't take its toolbar's renderer, nor its colors: its items' text was black on dark
-        foreach (ToolStripDropDownButton menu in new[] { ViewMenu, HelpMenu })
+        foreach (ToolStripDropDownButton menu in new[] { ExportMenu, ViewMenu, HelpMenu })
         {
             menu.DropDown.BackColor = back;
             menu.DropDown.ForeColor = text;
@@ -928,6 +953,12 @@ public partial class NotesForm : Form, INotesView
         GuideRequested?.Invoke(this, HelpTopics.NotesCodeBlocks);
 
     private void NotesHelpItem_Click(object? sender, EventArgs e) => GuideRequested?.Invoke(this, HelpTopics.Notes);
+
+    private void ExportHtmlItem_Click(object? sender, EventArgs e) =>
+        ExportRequested?.Invoke(this, NoteExportFormat.Html);
+
+    private void ExportPdfItem_Click(object? sender, EventArgs e) =>
+        ExportRequested?.Invoke(this, NoteExportFormat.Pdf);
 
     private void PreviewTimer_Tick(object? sender, EventArgs e) => ShowPendingPreview();
 

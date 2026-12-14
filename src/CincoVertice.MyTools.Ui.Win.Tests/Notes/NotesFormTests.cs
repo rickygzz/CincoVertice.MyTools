@@ -447,6 +447,22 @@ public sealed class NotesFormTests : IDisposable
         Assert.Equal("23-notes.md#code-blocks", asked);
     }
 
+    [Fact]
+    public void ExportMenu_AsksForEachFormat()
+    {
+        // Arrange: no presenter, which would answer with a message box
+        using var form = new NotesForm(isDark: false);
+        List<NoteExportFormat> asked = [];
+        form.ExportRequested += (_, format) => asked.Add(format);
+
+        // Act
+        form.ClickExport(NoteExportFormat.Html);
+        form.ClickExport(NoteExportFormat.Pdf);
+
+        // Assert
+        Assert.Equal([NoteExportFormat.Html, NoteExportFormat.Pdf], asked);
+    }
+
 
     [Fact]
     public void ANewTab_IsAsWideAsItsTitleAndNumber_TheNumberNeverOverTheTitle()

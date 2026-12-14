@@ -70,6 +70,9 @@ public interface INotesView
     /// <summary>Raised to wrap long lines at the window's edge, or not.</summary>
     event EventHandler? WordWrapToggled;
 
+    /// <summary>Raised to export the note shown as a page, as the preview shows it.</summary>
+    event EventHandler<NoteExportFormat>? ExportRequested;
+
     bool IsDark { get; }
 
     /// <summary>Adds a tab at the end with this text, shown, its caret there.</summary>
@@ -98,6 +101,9 @@ public interface INotesView
 
     /// <returns>The new name typed; null when cancelled.</returns>
     string? AskName(string name);
+
+    /// <returns>Where to export a note as this format, offered in folder as name; null when cancelled.</returns>
+    string? AskExportPath(string folder, string name, NoteExportFormat format);
 
     void ShowError(string message);
 
