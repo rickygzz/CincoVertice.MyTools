@@ -180,4 +180,101 @@ public sealed class NoteEditingTests
                 new NoteSpanModel(6, 8, NoteSpanKind.Markup)],
             spans);
     }
+
+    // A text with « » around the selection (or | at the caret), as the text and the selection
+    private static (string Text, int Start, int Length) Selected(string marked)
+    {
+        if (marked.Contains('|', StringComparison.Ordinal))
+        {
+            (string text, int caret) = At(marked);
+
+            return (text, caret, 0);
+        }
+
+        int start = marked.IndexOf('«');
+        int end = marked.IndexOf('»') - 1;
+
+        return (marked.Replace("«", string.Empty).Replace("»", string.Empty), start, end - start);
+    }
+
+    // A change applied, with | at the caret, or « » around the selection, after it
+    private static string AppliedWithSelection(string text, NoteTextChangeModel change)
+    {
+        string changed = text.Remove(change.Start, change.Length).Insert(change.Start, change.Text);
+
+        return change.SelectionLength == 0
+            ? changed.Insert(change.Caret, "|")
+            : changed.Insert(change.Caret + change.SelectionLength, "»").Insert(change.Caret, "«");
+    }
+
+    [Theory]
+    [InlineData("1. Plan\n2. |Flights", "1. Plan\n   1. |Flights")]
+    [InlineData("1. Plan\n2. |", "1. Plan\n   1. |")]
+    [InlineData("1. Plan\n|2. Flights", "1. Plan\n   1. |Flights")]
+    [InlineData("1. Plan\n   1. Hotel\n2. |Flights", "1. Plan\n   1. Hotel\n   2. |Flights")]
+    [InlineData("1. A\n2. |B\n3. C\n4. D", "1. A\n   1. |B\n2. C\n3. D")]
+    [InlineData("1. A\n2. |B\n   1. x\n3. C", "1. A\n   1. |B\n      1. x\n2. C")]
+    [InlineData("- milk\n- |eggs", "- milk\n  - |eggs")]
+    [InlineData("- [ ] a\n- |[ ] b", "- [ ] a\n  - |[ ] b")]
+    [InlineData("10) A\n11) |B", "10) A\n    1) |B")]
+    [InlineData("1. A\n«2. B\n3. C»", "1. A\n«   1. B\n   2. C»")]
+    public void Tab_InAListItem_IndentsIt_UnderTheOneBefore(string before, string after)
+    {
+        // Arrange
+        (string text, int start, int length) = Selected(before);
+
+        // Act
+        NoteTextChangeModel? change = NoteListLevels.Indent(text, start, length);
+
+        // Assert
+        Assert.NotNull(change);
+        Assert.Equal(after, AppliedWithSelection(text, change));
+    }
+
+    [Theory]
+    [InlineData("|1. First")]
+    [InlineData("1. A\n2. B|")]
+    [InlineData("1. A\n2. «B»")]
+    [InlineData("plain|")]
+    [InlineData("1. A\n\nParagraph\n- |b")]
+    public void Tab_WhereNoItemCanGoIn_TypesATab(string before)
+    {
+        // Arrange
+        (string text, int start, int length) = Selected(before);
+
+        // Act and Assert
+        Assert.Null(NoteListLevels.Indent(text, start, length));
+    }
+
+    [Theory]
+    [InlineData("1. Plan\n   1. |Flights", "1. Plan\n2. |Flights")]
+    [InlineData("1. Plan\n   1. Flig|hts", "1. Plan\n2. Flig|hts")]
+    [InlineData("1. A\n   1. x\n   2. |y\n   3. z\n2. B", "1. A\n   1. x\n2. |y\n   1. z\n3. B")]
+    [InlineData("1. A\n   1. |x\n      1. deep\n2. B", "1. A\n2. |x\n   1. deep\n3. B")]
+    [InlineData("- a\n  - |b", "- a\n- |b")]
+    [InlineData("1. A\n«   1. x\n   2. y»\n2. B", "1. A\n«2. x\n3. y»\n4. B")]
+    public void ShiftTab_InANestedItem_OutdentsIt_BesideTheOneItWasUnder(string before, string after)
+    {
+        // Arrange
+        (string text, int start, int length) = Selected(before);
+
+        // Act
+        NoteTextChangeModel? change = NoteListLevels.Outdent(text, start, length);
+
+        // Assert
+        Assert.NotNull(change);
+        Assert.Equal(after, AppliedWithSelection(text, change));
+    }
+
+    [Theory]
+    [InlineData("1. |A")]
+    [InlineData("plain|")]
+    public void ShiftTab_OnAnOuterItem_ChangesNothing(string before)
+    {
+        // Arrange
+        (string text, int start, int length) = Selected(before);
+
+        // Act and Assert
+        Assert.Null(NoteListLevels.Outdent(text, start, length));
+    }
 }

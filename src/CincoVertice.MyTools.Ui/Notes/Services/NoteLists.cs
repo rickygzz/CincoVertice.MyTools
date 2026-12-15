@@ -9,7 +9,8 @@ namespace CincoVertice.MyTools.Ui.Notes.Services;
 /// </summary>
 public static class NoteLists
 {
-    private static readonly Regex _item = new(
+    /// <summary>A list item's start: its indent, bullet or number, the space after it, and a task's box.</summary>
+    internal static readonly Regex Item = new(
         @"^(?<indent>[ \t]*)(?:(?<bullet>[-*+])|(?<number>\d{1,9})(?<delimiter>[.)]))(?<space>[ \t]+)(?<task>\[[ xX]\][ \t]+)?",
         RegexOptions.None,
         TimeSpan.FromMilliseconds(100));
@@ -21,7 +22,7 @@ public static class NoteLists
         int lineStart = caret == 0 ? 0 : text.LastIndexOf('\n', caret - 1) + 1;
         int lineEnd = text.IndexOf('\n', caret);
         lineEnd = lineEnd < 0 ? text.Length : lineEnd;
-        Match item = _item.Match(text[lineStart..lineEnd]);
+        Match item = Item.Match(text[lineStart..lineEnd]);
 
         // Before its mark, or in it, Enter is a new line above
         if (!item.Success || caret < lineStart + item.Length)

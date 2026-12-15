@@ -1,5 +1,6 @@
 ﻿using System.Drawing;
 using System.Windows.Forms;
+using CincoVertice.Common.WinApi.Libs;
 using CincoVertice.MyTools.Ui.Notes.Interfaces;
 using CincoVertice.MyTools.Ui.Notes.Models;
 using CincoVertice.MyTools.Ui.Notes.Presenters;
@@ -189,6 +190,29 @@ public sealed class NotesFormTests : IDisposable
         // Assert
         Assert.Equal("- [x] tent\n- [ ] stove", editor.Text);
         Assert.Equal(2, editor.SelectionStart);
+    }
+
+    [Fact]
+    public void Tab_InAList_IndentsTheItem_ShiftTab_OutdentsIt_EachOneStepOfUndo()
+    {
+        // Arrange
+        using NotesForm form = Open();
+        NoteTextControl editor = form.EditorOf(0);
+        Type(editor, "1. Plan\n2. ");
+        var tab = Message.Create(editor.Handle, User32.WM_KEYDOWN, (nint)Keys.Tab, 0);
+
+        // Act
+        Assert.True(editor.PreProcessMessage(ref tab));
+        Type(editor, "Flights");
+        string indented = editor.Text;
+        Assert.True(editor.ShiftListLevel(isIndent: false));
+        string outdented = editor.Text;
+        editor.UndoEdit();
+
+        // Assert
+        Assert.Equal("1. Plan\n   1. Flights", indented);
+        Assert.Equal("1. Plan\n2. Flights", outdented);
+        Assert.Equal(indented, editor.Text);
     }
 
     [Fact]

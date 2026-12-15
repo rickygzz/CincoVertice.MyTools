@@ -24,7 +24,7 @@ public sealed partial class MarkdownParser
     private readonly HashSet<int> _referenceLines = [];
 
     // The list items the lines are in, the deepest last: where their marker is, and where their text starts
-    private readonly List<(int Marker, int Text)> _openItems = [];
+    private readonly List<(int Marker, int Text, bool IsNumbered)> _openItems = [];
 
     // The paragraph or list item being read: its lines so far
     private readonly List<string> _pendingLines = [];
@@ -219,9 +219,15 @@ public sealed partial class MarkdownParser
         string marker = item.Groups["marker"].Value;
         int spaces = item.Groups["space"].Length;
         int level = _openItems.Count;
-        _openItems.Add((indent, indent + marker.Length + (spaces is >= 1 and <= 4 ? spaces : 1)));
+        bool isNumbered = char.IsDigit(marker[0]);
 
-        string shown = char.IsDigit(marker[0]) ? marker[..^1] + "." : _bullets[level % _bullets.Length];
+        // A numbered list inside a numbered one counts in letters, then in roman numerals
+        string shown = isNumbered
+            ? MarkdownListNumbers.Of(marker[..^1], _openItems.Count(open => open.IsNumbered)) + "."
+            : _bullets[level % _bullets.Length];
+
+        _openItems.Add((indent, indent + marker.Length + (spaces is >= 1 and <= 4 ? spaces : 1), isNumbered));
+
         string text = item.Groups["text"].Value;
 
         // "- [ ] task" and "- [x] done": a box instead of the bullet

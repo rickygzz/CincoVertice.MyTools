@@ -206,13 +206,35 @@ public class NoteTextControl : UndoableRichTextBox
 
         Select(start, Math.Clamp(change.Length, 0, TextLength - start));
         SelectedText = change.Text;
-        Select(Math.Clamp(change.Caret, 0, TextLength), 0);
+        int caret = Math.Clamp(change.Caret, 0, TextLength);
+
+        Select(caret, Math.Clamp(change.SelectionLength, 0, TextLength - caret));
     }
 
     /// <summary>Enter: the next item of a list, or the list ended; false for a plain new line.</summary>
     public bool ContinueList()
     {
         if (SelectionLength > 0 || NoteLists.Enter(Text, SelectionStart) is not NoteTextChangeModel change)
+        {
+            return false;
+        }
+
+        ApplyChange(change);
+
+        return true;
+    }
+
+    /// <summary>
+    ///     Tab or Shift+Tab in a list: the item a level in or out, numbered again (<see cref="NoteListLevels" />); false
+    ///     when it changes nothing, and Tab types a tab.
+    /// </summary>
+    public bool ShiftListLevel(bool isIndent)
+    {
+        NoteTextChangeModel? change = isIndent
+            ? NoteListLevels.Indent(Text, SelectionStart, SelectionLength)
+            : NoteListLevels.Outdent(Text, SelectionStart, SelectionLength);
+
+        if (change is null)
         {
             return false;
         }
@@ -320,6 +342,14 @@ public class NoteTextControl : UndoableRichTextBox
 
             case Keys.Control | Keys.Enter:
                 ToggleTask();
+                return true;
+
+            case Keys.Tab:
+                return ShiftListLevel(isIndent: true);
+
+            // Never a tab typed, as RichEdit would
+            case Keys.Shift | Keys.Tab:
+                ShiftListLevel(isIndent: false);
                 return true;
 
             // RichTextBox's own shortcuts for underlining and line spacing: markdown has its own (the alignment ones are

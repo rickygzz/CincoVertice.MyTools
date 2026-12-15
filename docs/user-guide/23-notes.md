@@ -34,7 +34,7 @@ Everything a note understands, as you type it and in the [preview](#preview):
 | `` `code` `` | `code` in a fixed-width font |
 | ```` ``` ```` on a line, then lines, then ```` ``` ```` | A block of code: nothing inside counts as Markdown |
 | ```` ```json ````, then lines, then ```` ``` ```` | A block of code in its language's colors: see [Code blocks](#code-blocks) |
-| `- item`, `* item`, `1. item` | A list, its mark in blue; **Enter** starts the next item |
+| `- item`, `* item`, `1. item` | A list, its mark in blue; **Enter** starts the next item, **Tab** puts one a level in |
 | `- [ ] to do`, `- [x] done` | A task list; click the box or press **Ctrl+Enter** to tick it |
 | `> quoted` | A quote, in gray |
 | `[text](https://example.com)` | A link; addresses starting with `https://` or `www.` too. **Ctrl+click** opens it |
@@ -133,6 +133,8 @@ Get-ChildItem -Path $env:TEMP | Where-Object { $_.Length -gt 1MB } # large files
 
 Press **Enter** at the end of a list item and the next one starts: `- ` again, the next number after `1. `, an empty box after a task. **Enter** on an empty item ends the list, taking its mark away. **Shift+Enter** is a plain new line.
 
+Press **Tab** at the start of a list item, before its text, and it goes a level in, under the item above: a numbered one starts again at `1.` or goes on from the items already there, and the items after it are numbered again. Its own items go in with it. **Shift+Tab** takes the item the caret is on a level out again. With several lines selected, each item among them moves. The note keeps numbers at every level, as Markdown has them; the preview shows the second level as a, b, c and the third as i, ii, iii.
+
 Click a task's box, `[ ]`, to tick it, `[x]`; click again to untick it. **Ctrl+Enter** does the same for the task the caret is on.
 
 **Ctrl+click** a link to open it: a web address in your browser, a note (`[plan](Trip%20plan.md)`, from the note's folder) in a tab, any other file with its program.
@@ -167,6 +169,7 @@ Line numbers run down the left of the note. A long line that wraps keeps one num
 | Alt+Z | Word wrap on or off |
 | Enter, Shift+Enter | In a list, the next item; a plain new line |
 | Ctrl+Enter | Tick or untick the task on the caret's line |
+| Tab, Shift+Tab | In a list, the item a level in or out |
 | Ctrl+click | Open the link |
 | Ctrl+B | Bold: puts `**` around the selection |
 | Ctrl+I | Italic: puts `*` around the selection |

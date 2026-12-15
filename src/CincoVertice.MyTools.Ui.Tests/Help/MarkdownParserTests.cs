@@ -77,6 +77,32 @@ public class MarkdownParserTests
     }
 
     [Fact]
+    public void NumberedListsInsideNumberedOnes_CountInLetters_ThenRomanNumerals()
+    {
+        // Act
+        IReadOnlyList<MarkdownBlockModel> blocks = MarkdownParser.Parse(
+            "3. a\n   2. b\n      4. c\n         1. d\n- e\n  1. f").Blocks;
+
+        // Assert
+        Assert.Equal(["3.", "b.", "iv.", "1.", "•", "1."], blocks.Select(block => block.Marker));
+    }
+
+    [Theory]
+    [InlineData("1", 1, "a")]
+    [InlineData("26", 1, "z")]
+    [InlineData("28", 1, "ab")]
+    [InlineData("1994", 2, "mcmxciv")]
+    [InlineData("4000", 2, "4000")]
+    [InlineData("0", 1, "0")]
+    [InlineData("07", 0, "07")]
+    [InlineData("9", 3, "9")]
+    public void ListNumbers_ByDepth(string number, int depth, string expected)
+    {
+        // Act and Assert
+        Assert.Equal(expected, MarkdownListNumbers.Of(number, depth));
+    }
+
+    [Fact]
     public void AParagraphIndentedUnderAListItem_IsInIt_AndOneThatIsnt_EndsTheList()
     {
         // Act
