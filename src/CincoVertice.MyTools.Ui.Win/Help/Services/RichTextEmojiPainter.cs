@@ -77,13 +77,21 @@ public sealed class RichTextEmojiPainter(
     /// </summary>
     public void Paint(Action paint)
     {
-        // Read before RichTextBox paints, which empties it
-        Rectangle painted = User32.GetUpdateRect(box.Handle, out RECT area, false)
+        Rectangle painted = UpdateAreaOf(box);
+
+        paint();
+        PaintOver(painted);
+    }
+
+    /// <summary>The area Windows is about to repaint; read before RichTextBox paints, which empties it.</summary>
+    public static Rectangle UpdateAreaOf(Control control) =>
+        User32.GetUpdateRect(control.Handle, out RECT area, false)
             ? Rectangle.FromLTRB(area.Left, area.Top, area.Right, area.Bottom)
             : Rectangle.Empty;
 
-        paint();
-
+    /// <summary>The emoji in color over what RichTextBox just painted (<see cref="UpdateAreaOf" />).</summary>
+    public void PaintOver(Rectangle painted)
+    {
         if (!painted.IsEmpty && box.TextLength > 0 && Emoji.Count > 0)
         {
             PaintEmoji(painted);
@@ -228,7 +236,8 @@ public sealed class RichTextEmojiPainter(
         }
     }
 
-    private static Bitmap? Copy(nint window, Rectangle area)
+    /// <summary>A copy of an area of a window, from its device context; null when empty or not copied.</summary>
+    internal static Bitmap? Copy(nint window, Rectangle area)
     {
         if (area.Width <= 0 || area.Height <= 0)
         {
@@ -348,7 +357,8 @@ public sealed class RichTextEmojiPainter(
         return counts.Count == 0 ? row[0] : counts.MaxBy(pair => pair.Value).Key;
     }
 
-    private static bool IsNear(int one, int other) =>
+    /// <summary>Whether two pixels are the same color, but for smoothing and ClearType.</summary>
+    internal static bool IsNear(int one, int other) =>
         Math.Abs(((one >> 16) & 0xFF) - ((other >> 16) & 0xFF)) <= Tolerance
         && Math.Abs(((one >> 8) & 0xFF) - ((other >> 8) & 0xFF)) <= Tolerance
         && Math.Abs((one & 0xFF) - (other & 0xFF)) <= Tolerance;

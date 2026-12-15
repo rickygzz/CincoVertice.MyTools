@@ -5,6 +5,7 @@ using CincoVertice.MyTools.Ui.Notes.Models;
 using CincoVertice.MyTools.Ui.Notes.Services;
 using CincoVertice.MyTools.Ui.Win.Behaviors;
 using CincoVertice.MyTools.Ui.Win.Help.Services;
+using CincoVertice.MyTools.Ui.Win.Notes.Services;
 
 namespace CincoVertice.MyTools.Ui.Win.Notes;
 
@@ -46,6 +47,7 @@ public class NoteTextControl : UndoableRichTextBox
 
     private readonly Dictionary<NoteSpanKind, Font> _fonts = [];
     private readonly RichTextEmojiPainter _emoji;
+    private readonly NoteListNumberPainter _numbers;
 
     private IReadOnlyList<NoteSpanModel> _styled = [];
     private IReadOnlyList<NoteRangeModel> _matches = [];
@@ -65,6 +67,8 @@ public class NoteTextControl : UndoableRichTextBox
         AcceptsTab = true;
         BorderStyle = BorderStyle.None;
         _emoji = new RichTextEmojiPainter(this, () => RichTextEmojiPainter.InText(Text), PointsAt);
+        _numbers = new NoteListNumberPainter(
+            this, () => FontOf(NoteSpanKind.ListMarker), () => _palette.Link, IsOnSelectedLines);
     }
 
     /// <summary>Raised at each change the user makes, undo included; not for <see cref="SetNote" /> nor styles.</summary>
@@ -277,12 +281,21 @@ public class NoteTextControl : UndoableRichTextBox
             _ = Handle;
         }
 
-        Recolor(() =>
-        {
-            ApplyStyles(spans);
-            _styled = spans;
-            _styledLength = TextLength;
-        });
+        string text = Text;
+        Rectangle restyled = Rectangle.Empty;
+
+        // Only the rows restyled are repainted: a full repaint at every key blinked the list numbers drawn over the text
+        Recolor(
+            () =>
+            {
+                restyled = ApplyStyles(spans, text);
+                _styled = spans;
+                _styledLength = TextLength;
+            },
+            repainted: () => restyled);
+
+        // Nested numbers as the preview shows them, drawn over the text
+        _numbers.Numbers = NoteListNumbers.Find(text, spans);
 
         ViewChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -373,12 +386,14 @@ public class NoteTextControl : UndoableRichTextBox
 
     protected override void WndProc(ref Message m)
     {
-        // Emoji in color over RichEdit's black and white ones
+        // Emoji in color over RichEdit's black and white ones, and nested list numbers as they show
         if (m.Msg == RichTextEmojiPainter.WM_PAINT)
         {
-            Message message = m;
-            _emoji.Paint(() => base.WndProc(ref message));
-            m = message;
+            Rectangle painted = RichTextEmojiPainter.UpdateAreaOf(this);
+
+            base.WndProc(ref m);
+            _emoji.PaintOver(painted);
+            _numbers.PaintOver(painted);
 
             return;
         }
@@ -388,6 +403,7 @@ public class NoteTextControl : UndoableRichTextBox
         // Scrolling by the bar or the wheel moves the lines without changing the text or the caret
         if (m.Msg is WM_VSCROLL or WM_MOUSEWHEEL)
         {
+            _numbers.Rebase();
             ViewChanged?.Invoke(this, EventArgs.Empty);
         }
     }
@@ -395,6 +411,7 @@ public class NoteTextControl : UndoableRichTextBox
     protected override void OnVScroll(EventArgs e)
     {
         base.OnVScroll(e);
+        _numbers.Rebase();
         ViewChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -406,6 +423,7 @@ public class NoteTextControl : UndoableRichTextBox
         if (!IsRecoloring)
         {
             _emoji.InvalidateShown();
+            _numbers.InvalidateShown();
             ViewChanged?.Invoke(this, EventArgs.Empty);
         }
     }
@@ -413,6 +431,7 @@ public class NoteTextControl : UndoableRichTextBox
     protected override void OnClientSizeChanged(EventArgs e)
     {
         base.OnClientSizeChanged(e);
+        _numbers.Rebase();
         ViewChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -560,7 +579,8 @@ public class NoteTextControl : UndoableRichTextBox
     ///     Styles only between the spans that are the same as last time at the start and, moved by the edit, at the
     ///     end: styling takes a while per span, and typing usually changes one or two.
     /// </summary>
-    private void ApplyStyles(IReadOnlyList<NoteSpanModel> spans)
+    /// <returns>The rows restyled, and those below when they moved: what to repaint.</returns>
+    private Rectangle ApplyStyles(IReadOnlyList<NoteSpanModel> spans, string text)
     {
         int shift = TextLength - _styledLength;
         (int prefix, int suffix) = SpanChanges.Of(_styled, spans, span => span with { Start = span.Start + shift });
@@ -568,7 +588,27 @@ public class NoteTextControl : UndoableRichTextBox
         int start = prefix == 0 ? 0 : spans[prefix - 1].Start + spans[prefix - 1].Length;
         int end = suffix == 0 ? TextLength : spans[spans.Count - suffix].Start;
 
-        Plain(Math.Clamp(start, 0, TextLength), Math.Clamp(end, 0, TextLength));
+        start = Math.Clamp(start, 0, TextLength);
+        end = Math.Clamp(end, 0, TextLength);
+
+        if (end <= start && prefix + suffix >= spans.Count)
+        {
+            return Rectangle.Empty;
+        }
+
+        // The row after the last character restyled; the next line's indent, plain, before its unchanged mark, isn't
+        int last = Math.Max(start, end - 1);
+        int lineBreak = end > start ? text.LastIndexOf('\n', end - 1, end - start) : -1;
+
+        if (lineBreak >= start && text.AsSpan(lineBreak + 1, end - lineBreak - 1).Trim(" \t").IsEmpty)
+        {
+            last = Math.Max(start, lineBreak);
+        }
+
+        int rowAfter = GetFirstCharIndexFromLine(GetLineFromCharIndex(last) + 1);
+        int belowBefore = rowAfter > 0 ? GetPositionFromCharIndex(rowAfter).Y : -1;
+
+        Plain(start, end);
 
         for (int i = prefix; i < spans.Count - suffix; i++)
         {
@@ -579,6 +619,12 @@ public class NoteTextControl : UndoableRichTextBox
             SelectionColor = ColorOf(spans[i].Kind);
             SelectionBackColor = BackOf(spans[i].Kind);
         }
+
+        int top = GetPositionFromCharIndex(GetFirstCharIndexFromLine(GetLineFromCharIndex(start))).Y;
+        int below = rowAfter > 0 ? GetPositionFromCharIndex(rowAfter).Y : -1;
+        int bottom = below >= 0 && below == belowBefore ? below : ClientSize.Height;
+
+        return Rectangle.FromLTRB(0, Math.Max(0, top), ClientSize.Width, Math.Max(top, bottom));
     }
 
     private void Plain(int start, int end)
@@ -614,6 +660,37 @@ public class NoteTextControl : UndoableRichTextBox
         }
 
         return font;
+    }
+
+    // Whether the character is on a line the caret or the selection is on: its list number shows as written there
+    private bool IsOnSelectedLines(int index)
+    {
+        IReadOnlyList<int> starts = LineStarts;
+        int line = LineOf(starts, index);
+
+        return line >= LineOf(starts, SelectionStart) && line <= LineOf(starts, SelectionStart + SelectionLength);
+    }
+
+    private static int LineOf(IReadOnlyList<int> starts, int index)
+    {
+        int low = 0;
+        int high = starts.Count - 1;
+
+        while (low < high)
+        {
+            int middle = (low + high + 1) / 2;
+
+            if (starts[middle] <= index)
+            {
+                low = middle;
+            }
+            else
+            {
+                high = middle - 1;
+            }
+        }
+
+        return low;
     }
 
     // The size of the character there, in points, as its style makes it

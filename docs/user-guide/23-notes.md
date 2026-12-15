@@ -133,7 +133,7 @@ Get-ChildItem -Path $env:TEMP | Where-Object { $_.Length -gt 1MB } # large files
 
 Press **Enter** at the end of a list item and the next one starts: `- ` again, the next number after `1. `, an empty box after a task. **Enter** on an empty item ends the list, taking its mark away. **Shift+Enter** is a plain new line.
 
-Press **Tab** at the start of a list item, before its text, and it goes a level in, under the item above: a numbered one starts again at `1.` or goes on from the items already there, and the items after it are numbered again. Its own items go in with it. **Shift+Tab** takes the item the caret is on a level out again. With several lines selected, each item among them moves. The note keeps numbers at every level, as Markdown has them; the preview shows the second level as a, b, c and the third as i, ii, iii.
+Press **Tab** at the start of a list item, before its text, and it goes a level in, under the item above: a numbered one starts again at `1.` or goes on from the items already there, and the items after it are numbered again. Its own items go in with it. **Shift+Tab** takes the item the caret is on a level out again. With several lines selected, each item among them moves. The note keeps numbers at every level, as Markdown has them, so other Markdown programs read it as a list; the editor and the preview show the second level as a, b, c and the third as i, ii, iii. On the line you are on, the editor shows the number as it is written, the one you edit.
 
 Click a task's box, `[ ]`, to tick it, `[x]`; click again to untick it. **Ctrl+Enter** does the same for the task the caret is on.
 
