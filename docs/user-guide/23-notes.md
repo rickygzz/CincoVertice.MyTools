@@ -47,6 +47,8 @@ Everything a note understands, as you type it and in the [preview](#preview):
 
 The marks themselves (`#`, `**`, `~~`, `==`, `` ` ``) stay in the text, faint, so what you see is what's in the file. Marks only count around a word: `a == b` and `~/folder` stay as written. Put a `\` before a mark to keep it as written, as in `\*not italic\*`.
 
+Emoji show in their colors, in the note and in the preview, as Windows shows them elsewhere. Flags show as two letters, as they do everywhere in Windows. In a PDF, emoji are black and white.
+
 **Help > Markdown in notes** in the notes window opens this section.
 
 ## Code blocks

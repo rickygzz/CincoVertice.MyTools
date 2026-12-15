@@ -4,6 +4,7 @@ using CincoVertice.Common.Utils.Highlighting;
 using CincoVertice.MyTools.Ui.Notes.Models;
 using CincoVertice.MyTools.Ui.Notes.Services;
 using CincoVertice.MyTools.Ui.Win.Behaviors;
+using CincoVertice.MyTools.Ui.Win.Help.Services;
 
 namespace CincoVertice.MyTools.Ui.Win.Notes;
 
@@ -44,6 +45,7 @@ public class NoteTextControl : UndoableRichTextBox
         CurrentMatch: Color.FromArgb(160, 105, 20));
 
     private readonly Dictionary<NoteSpanKind, Font> _fonts = [];
+    private readonly RichTextEmojiPainter _emoji;
 
     private IReadOnlyList<NoteSpanModel> _styled = [];
     private IReadOnlyList<NoteRangeModel> _matches = [];
@@ -62,6 +64,7 @@ public class NoteTextControl : UndoableRichTextBox
         HideSelection = false;
         AcceptsTab = true;
         BorderStyle = BorderStyle.None;
+        _emoji = new RichTextEmojiPainter(this, () => RichTextEmojiPainter.InText(Text), PointsAt);
     }
 
     /// <summary>Raised at each change the user makes, undo included; not for <see cref="SetNote" /> nor styles.</summary>
@@ -340,6 +343,16 @@ public class NoteTextControl : UndoableRichTextBox
 
     protected override void WndProc(ref Message m)
     {
+        // Emoji in color over RichEdit's black and white ones
+        if (m.Msg == RichTextEmojiPainter.WM_PAINT)
+        {
+            Message message = m;
+            _emoji.Paint(() => base.WndProc(ref message));
+            m = message;
+
+            return;
+        }
+
         base.WndProc(ref m);
 
         // Scrolling by the bar or the wheel moves the lines without changing the text or the caret
@@ -362,6 +375,7 @@ public class NoteTextControl : UndoableRichTextBox
         // The caret moved by keys scrolls the box to it
         if (!IsRecoloring)
         {
+            _emoji.InvalidateShown();
             ViewChanged?.Invoke(this, EventArgs.Empty);
         }
     }
@@ -482,6 +496,8 @@ public class NoteTextControl : UndoableRichTextBox
 
     protected override void OnTextChanged(EventArgs e)
     {
+        _emoji.Forget();
+
         if (IsRecoloring)
         {
             return;
@@ -492,6 +508,7 @@ public class NoteTextControl : UndoableRichTextBox
         // Recorded for undo there, unless it's undo or no edit
         base.OnTextChanged(e);
         ViewChanged?.Invoke(this, EventArgs.Empty);
+        _emoji.InvalidateShown();
 
         if (!IsUnrecorded)
         {
@@ -567,6 +584,34 @@ public class NoteTextControl : UndoableRichTextBox
         }
 
         return font;
+    }
+
+    // The size of the character there, in points, as its style makes it
+    private float PointsAt(int index)
+    {
+        int low = 0;
+        int high = _styled.Count - 1;
+
+        while (low <= high)
+        {
+            int middle = (low + high) / 2;
+            NoteSpanModel span = _styled[middle];
+
+            if (index < span.Start)
+            {
+                high = middle - 1;
+            }
+            else if (index >= span.Start + span.Length)
+            {
+                low = middle + 1;
+            }
+            else
+            {
+                return FontOf(span.Kind).SizeInPoints;
+            }
+        }
+
+        return Font.SizeInPoints;
     }
 
     private Color ColorOf(NoteSpanKind kind) => kind switch

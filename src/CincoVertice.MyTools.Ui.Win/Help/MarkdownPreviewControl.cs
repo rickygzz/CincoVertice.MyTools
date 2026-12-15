@@ -1,6 +1,7 @@
 ﻿using CincoVertice.Common.WinApi.Libs;
 using CincoVertice.Common.WinApi.Libs.Structs;
 using CincoVertice.MyTools.Ui.Help.Models;
+using CincoVertice.MyTools.Ui.Help.Services;
 using CincoVertice.MyTools.Ui.Win.Help.Models;
 using CincoVertice.MyTools.Ui.Win.Help.Services;
 
@@ -18,6 +19,11 @@ public class MarkdownPreviewControl : RichTextBox
     private readonly List<(int Start, int Length, string Target)> _links = [];
     private readonly Dictionary<string, int> _anchors = [];
 
+    // The emoji, in the box's positions, and each one's size in points by where it starts, read once laid out
+    private readonly List<RichTextEmojiModel> _emojiFound = [];
+    private readonly Dictionary<int, float> _emojiPoints = [];
+    private readonly RichTextEmojiPainter _emoji;
+
     private MarkdownDocumentModel? _document;
     private bool _isDark;
     private int _laidOutWidth;
@@ -30,6 +36,7 @@ public class MarkdownPreviewControl : RichTextBox
         HideSelection = false;
         ScrollBars = RichTextBoxScrollBars.Vertical;
         BackColor = MarkdownRtfWriter.BackgroundOf(isDark: false);
+        _emoji = new RichTextEmojiPainter(this, () => _emojiFound, EmojiPointsAt);
     }
 
     /// <summary>Raised for a click on a link, with its target as written.</summary>
@@ -184,6 +191,14 @@ public class MarkdownPreviewControl : RichTextBox
         }
     }
 
+    protected override void OnSelectionChanged(EventArgs e)
+    {
+        base.OnSelectionChanged(e);
+
+        // RichEdit draws a selection itself, its emoji in black and white
+        _emoji.InvalidateShown();
+    }
+
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
@@ -237,6 +252,7 @@ public class MarkdownPreviewControl : RichTextBox
             ReadOnly = false;
             Rtf = page.Rtf;
             TakeMarks(page.Marks);
+            ReadEmoji();
             ReadOnly = true;
             Select(0, 0);
             _ = User32.SendMessage(Handle, User32.EM_SETSCROLLPOS, 0, ref scroll);
@@ -249,6 +265,53 @@ public class MarkdownPreviewControl : RichTextBox
                 Invalidate();
             }
         }
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        // Emoji in color over RichEdit's black and white ones
+        if (m.Msg == RichTextEmojiPainter.WM_PAINT)
+        {
+            Message message = m;
+            _emoji.Paint(() => base.WndProc(ref message));
+            m = message;
+
+            return;
+        }
+
+        base.WndProc(ref m);
+    }
+
+    private float EmojiPointsAt(int index) =>
+        _emojiPoints.TryGetValue(index, out float points) ? points : Font.SizeInPoints;
+
+    // Where each emoji is, found by RichEdit (tables make its positions differ from Text's indexes), and its size,
+    // which the page's RTF gave it: read by selecting it, so only while laying out
+    private void ReadEmoji()
+    {
+        _emojiFound.Clear();
+        _emojiPoints.Clear();
+
+        string text = Text;
+        int from = 0;
+
+        foreach (EmojiRangeModel emoji in EmojiText.Find(text))
+        {
+            string value = text.Substring(emoji.Start, emoji.Length);
+            int at = Find(value, from, RichTextBoxFinds.MatchCase | RichTextBoxFinds.NoHighlight);
+
+            if (at < 0)
+            {
+                continue;
+            }
+
+            Select(at, emoji.Length);
+            _emojiFound.Add(new RichTextEmojiModel(at, emoji.Length, value));
+            _emojiPoints[at] = SelectionFont?.SizeInPoints ?? Font.SizeInPoints;
+            from = at + emoji.Length;
+        }
+
+        _emoji.Forget();
     }
 
     private void TakeMarks(IReadOnlyList<HelpRtfMarkModel> marks)
