@@ -72,15 +72,35 @@ public sealed class RichTextEmojiPainter(
     }
 
     /// <summary>
-    ///     RichTextBox's paint, then the emoji in color over it; call from the box's WndProc for WM_PAINT, with
-    ///     the box's own handling as <paramref name="paint" />.
+    ///     RichTextBox's paint, then the emoji in color over it on the window; call from the box's WndProc for
+    ///     WM_PAINT, with the box's own handling as <paramref name="paint" />.
     /// </summary>
     public void Paint(Action paint)
     {
         Rectangle painted = UpdateAreaOf(box);
 
         paint();
-        PaintOver(painted);
+
+        if (!IsToPaint(painted))
+        {
+            return;
+        }
+
+        bool isCaretHidden = User32.HideCaret(box.Handle);
+
+        try
+        {
+            using Graphics graphics = Graphics.FromHwnd(box.Handle);
+
+            PaintEmoji(graphics, painted, areas => ReadWindow(graphics, areas));
+        }
+        finally
+        {
+            if (isCaretHidden)
+            {
+                _ = User32.ShowCaret(box.Handle);
+            }
+        }
     }
 
     /// <summary>The area Windows is about to repaint; read before RichTextBox paints, which empties it.</summary>
@@ -89,16 +109,49 @@ public sealed class RichTextEmojiPainter(
             ? Rectangle.FromLTRB(area.Left, area.Top, area.Right, area.Bottom)
             : Rectangle.Empty;
 
-    /// <summary>The emoji in color over what RichTextBox just painted (<see cref="UpdateAreaOf" />).</summary>
-    public void PaintOver(Rectangle painted)
+    /// <summary>
+    ///     The emoji in color over a picture of the box's client area as RichEdit drew it (WM_PRINTCLIENT), inside the
+    ///     area painted: the box shows the picture once done, so nothing is seen half drawn.
+    /// </summary>
+    public void PaintOn(Bitmap canvas, Rectangle painted)
     {
-        if (!painted.IsEmpty && box.TextLength > 0 && Emoji.Count > 0)
+        if (!IsToPaint(painted))
         {
-            PaintEmoji(painted);
+            return;
+        }
+
+        using Graphics graphics = Graphics.FromImage(canvas);
+
+        PaintEmoji(graphics, painted, areas => [.. areas.Select(area => CopyOf(canvas, area))]);
+    }
+
+    /// <summary>A copy of an area of a picture, as much of it as is inside; null when none is.</summary>
+    internal static Bitmap? CopyOf(Bitmap canvas, Rectangle area)
+    {
+        Rectangle inside = Rectangle.Intersect(area, new Rectangle(Point.Empty, canvas.Size));
+
+        return inside.Width <= 0 || inside.Height <= 0 || inside != area
+            ? null
+            : canvas.Clone(inside, PixelFormat.Format32bppRgb);
+    }
+
+    private bool IsToPaint(Rectangle painted) => !painted.IsEmpty && box.TextLength > 0 && Emoji.Count > 0;
+
+    private static Bitmap?[] ReadWindow(Graphics window, IReadOnlyList<Rectangle> areas)
+    {
+        nint dc = window.GetHdc();
+
+        try
+        {
+            return [.. areas.Select(area => Copy(dc, area))];
+        }
+        finally
+        {
+            window.ReleaseHdc(dc);
         }
     }
 
-    private void PaintEmoji(Rectangle painted)
+    private void PaintEmoji(Graphics graphics, Rectangle painted, Func<IReadOnlyList<Rectangle>, Bitmap?[]> read)
     {
         (int first, int last) = ShownBetween(painted.Top, painted.Bottom);
         List<(string Emoji, Place Place)> shown = [];
@@ -128,28 +181,14 @@ public sealed class RichTextEmojiPainter(
             return;
         }
 
-        bool isCaretHidden = User32.HideCaret(box.Handle);
+        // Every place read first, as RichEdit painted it, before any emoji covers part of another's
+        Ink?[] inks = InksOf(read, [.. shown.Select(item => item.Place)]);
 
-        try
+        for (int i = 0; i < shown.Count; i++)
         {
-            using Graphics graphics = Graphics.FromHwnd(box.Handle);
-
-            // Every place read first, as RichEdit painted it, before any emoji covers part of another's
-            Ink?[] inks = InksOf(graphics, [.. shown.Select(item => item.Place)]);
-
-            for (int i = 0; i < shown.Count; i++)
+            if (inks[i] is Ink ink)
             {
-                if (inks[i] is Ink ink)
-                {
-                    Draw(graphics, shown[i].Emoji, shown[i].Place, ink, painted);
-                }
-            }
-        }
-        finally
-        {
-            if (isCaretHidden)
-            {
-                _ = User32.ShowCaret(box.Handle);
+                Draw(graphics, shown[i].Emoji, shown[i].Place, ink, painted);
             }
         }
     }
@@ -210,19 +249,9 @@ public sealed class RichTextEmojiPainter(
         return new Place(area, at.X, width, size);
     }
 
-    private static Ink?[] InksOf(Graphics graphics, IReadOnlyList<Place> places)
+    private static Ink?[] InksOf(Func<IReadOnlyList<Rectangle>, Bitmap?[]> read, IReadOnlyList<Place> places)
     {
-        List<Bitmap?> copies = [];
-        nint window = graphics.GetHdc();
-
-        try
-        {
-            copies.AddRange(places.Select(place => Copy(window, place.Area)));
-        }
-        finally
-        {
-            graphics.ReleaseHdc(window);
-        }
+        Bitmap?[] copies = read([.. places.Select(place => place.Area)]);
 
         try
         {
@@ -232,7 +261,7 @@ public sealed class RichTextEmojiPainter(
         }
         finally
         {
-            copies.ForEach(copy => copy?.Dispose());
+            Array.ForEach(copies, copy => copy?.Dispose());
         }
     }
 

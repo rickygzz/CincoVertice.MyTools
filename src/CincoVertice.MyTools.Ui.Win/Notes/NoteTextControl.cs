@@ -1,5 +1,7 @@
-﻿using CincoVertice.Common.Ui.Win.Controls.Rtf;
+﻿using System.Drawing.Imaging;
+using CincoVertice.Common.Ui.Win.Controls.Rtf;
 using CincoVertice.Common.Ui.Win.Controls.Rtf.Core;
+using CincoVertice.Common.WinApi.Libs;
 using CincoVertice.Common.Utils.Highlighting;
 using CincoVertice.MyTools.Ui.Notes.Models;
 using CincoVertice.MyTools.Ui.Notes.Services;
@@ -52,6 +54,9 @@ public class NoteTextControl : UndoableRichTextBox
     private IReadOnlyList<NoteSpanModel> _styled = [];
     private IReadOnlyList<NoteRangeModel> _matches = [];
     private int _styledLength;
+
+    // How many rows the text had when last styled
+    private int _rows;
     private Palette _palette = Light;
 
     // Where each line of the text starts, as \n splits it; null until asked for after a change
@@ -284,7 +289,8 @@ public class NoteTextControl : UndoableRichTextBox
         string text = Text;
         Rectangle restyled = Rectangle.Empty;
 
-        // Only the rows restyled are repainted: a full repaint at every key blinked the list numbers drawn over the text
+        // Only the rows restyled are repainted, and the edited ones: a full repaint at every key blinked the list
+        // numbers drawn over the text
         Recolor(
             () =>
             {
@@ -292,7 +298,7 @@ public class NoteTextControl : UndoableRichTextBox
                 _styled = spans;
                 _styledLength = TextLength;
             },
-            repainted: () => restyled);
+            repainted: () => restyled.IsEmpty ? EditedRows() : Rectangle.Union(restyled, EditedRows()));
 
         // Nested numbers as the preview shows them, drawn over the text
         _numbers.Numbers = NoteListNumbers.Find(text, spans);
@@ -389,11 +395,7 @@ public class NoteTextControl : UndoableRichTextBox
         // Emoji in color over RichEdit's black and white ones, and nested list numbers as they show
         if (m.Msg == RichTextEmojiPainter.WM_PAINT)
         {
-            Rectangle painted = RichTextEmojiPainter.UpdateAreaOf(this);
-
-            base.WndProc(ref m);
-            _emoji.PaintOver(painted);
-            _numbers.PaintOver(painted);
+            PaintBuffered();
 
             return;
         }
@@ -405,6 +407,56 @@ public class NoteTextControl : UndoableRichTextBox
         {
             _numbers.Rebase();
             ViewChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    // RichEdit, the color emoji and the list numbers drawn on a picture, shown at once: drawn on the window one after
+    // the other, the screen showed the digits and the black and white emoji a moment before what covers them, a blink
+    // whenever lines were repainted (Backspace joining lines, Enter, the caret going to another line)
+    private void PaintBuffered()
+    {
+        nint window = User32.BeginPaint(Handle, out User32.PAINTSTRUCT paint);
+
+        try
+        {
+            var painted = Rectangle.Intersect(
+                Rectangle.FromLTRB(paint.Paint.Left, paint.Paint.Top, paint.Paint.Right, paint.Paint.Bottom),
+                ClientRectangle);
+
+            if (window == 0 || painted.Width <= 0 || painted.Height <= 0)
+            {
+                return;
+            }
+
+            using var canvas = new Bitmap(ClientSize.Width, ClientSize.Height, PixelFormat.Format32bppRgb);
+
+            using (Graphics graphics = Graphics.FromImage(canvas))
+            {
+                nint dc = graphics.GetHdc();
+
+                try
+                {
+                    // Only what's repainted: RichEdit draws only the lines there
+                    _ = GDI32.IntersectClipRect(dc, painted.Left, painted.Top, painted.Right, painted.Bottom);
+                    _ = User32.SendMessage(
+                        Handle, User32.WM_PRINTCLIENT, dc, User32.PRF_CLIENT | User32.PRF_ERASEBKGND);
+                }
+                finally
+                {
+                    graphics.ReleaseHdc(dc);
+                }
+            }
+
+            _emoji.PaintOn(canvas, painted);
+            _numbers.PaintOn(canvas, painted);
+
+            using Graphics screen = Graphics.FromHdc(window);
+
+            screen.DrawImage(canvas, painted, painted, GraphicsUnit.Pixel);
+        }
+        finally
+        {
+            _ = User32.EndPaint(Handle, in paint);
         }
     }
 
@@ -660,6 +712,21 @@ public class NoteTextControl : UndoableRichTextBox
         }
 
         return font;
+    }
+
+    // The caret's row, and all below it when the rows changed: RichEdit doesn't draw an edit itself once drawing was
+    // stopped for the styles in the middle of it, and deleted text and carets stayed on the screen
+    private Rectangle EditedRows()
+    {
+        int rows = GetLineFromCharIndex(TextLength) + 1;
+        int caretRow = GetLineFromCharIndex(SelectionStart);
+        int top = Math.Max(0, GetPositionFromCharIndex(GetFirstCharIndexFromLine(caretRow)).Y);
+        int next = GetFirstCharIndexFromLine(caretRow + 1);
+        int bottom = rows != _rows || next < 0 ? ClientSize.Height : GetPositionFromCharIndex(next).Y;
+
+        _rows = rows;
+
+        return Rectangle.FromLTRB(0, top, ClientSize.Width, Math.Max(top, bottom));
     }
 
     // Whether the character is on a line the caret or the selection is on: its list number shows as written there

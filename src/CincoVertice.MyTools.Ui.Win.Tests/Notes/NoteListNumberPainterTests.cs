@@ -92,6 +92,58 @@ public sealed class NoteListNumberPainterTests
         Assert.Equal((line.Top, line.Bottom), (pending.Top, pending.Bottom));
     }
 
+    [Fact]
+    public void BackspaceJoiningLines_KeepsTheLettersOfTheLinesMoved()
+    {
+        // Arrange
+        const string text = "Intro\nx\n1. A\n   1. B\n   2. C";
+        using Form form = ShownForm(out NoteTextControl box);
+        box.SetNote(text, 0);
+        box.SetStyles(NoteMarkdown.Find(text));
+        Settle(form);
+        using Bitmap letter = Shot(box, CellOf(box, text.IndexOf("1. B", StringComparison.Ordinal), 2));
+        box.Select(text.IndexOf('x'), 0);
+        Wait();
+
+        // Act: the key as RichEdit takes it, then the styles, as the presenter gives them
+        _ = User32.SendMessage(box.Handle, User32.WM_KEYDOWN, (nint)Keys.Back, 0);
+        box.SetStyles(NoteMarkdown.Find(box.Text));
+        Wait();
+
+        // Assert: the line moved up a row, still showing its letter
+        Assert.Equal("Introx\n1. A\n   1. B\n   2. C", box.Text);
+        using Bitmap moved = Shot(box, CellOf(box, box.Text.IndexOf("1. B", StringComparison.Ordinal), 2));
+        Assert.Equal(0, Differing(letter, moved));
+    }
+
+    [Fact]
+    public void HoldingBackspace_LeavesNoCaretsNorDeletedTextOnTheScreen()
+    {
+        // Arrange
+        const string text = "1. Plan\n   1. Flights\n   2. Hotel\n   3. Pay";
+        using Form form = ShownForm(out NoteTextControl box);
+        box.SetNote(text, text.Length);
+        box.SetStyles(NoteMarkdown.Find(text));
+        form.Activate();
+        box.Focus();
+        Settle(form);
+
+        // Act: each key as RichEdit takes it, then the styles, as the presenter gives them at every change
+        for (int i = 0; i < "   3. Pay".Length; i++)
+        {
+            _ = User32.SendMessage(box.Handle, User32.WM_KEYDOWN, (nint)Keys.Back, 0);
+            box.SetStyles(NoteMarkdown.Find(box.Text));
+            Wait();
+        }
+
+        // Assert: the emptied last line holds nothing but the caret, at its start
+        Assert.Equal("1. Plan\n   1. Flights\n   2. Hotel\n", box.Text);
+        Rectangle row = CellOf(box, box.TextLength - 1, 1);
+        Rectangle emptied = new(6, row.Bottom, box.ClientSize.Width - 6, row.Height);
+        using Bitmap shot = Shot(box, emptied);
+        Assert.Equal(0, Inked(shot));
+    }
+
     private static Form ShownForm(out NoteTextControl box)
     {
         var form = new Form

@@ -1,6 +1,5 @@
 ﻿using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
-using CincoVertice.Common.WinApi.Libs;
 using CincoVertice.MyTools.Ui.Notes.Models;
 using CincoVertice.MyTools.Ui.Win.Help.Services;
 
@@ -11,7 +10,7 @@ namespace CincoVertice.MyTools.Ui.Win.Notes.Services;
 ///     RichEdit drew, only inside the area Windows repaints; the text keeps its numbers. The color behind them and
 ///     their baseline are read from what RichEdit painted, so a find mark or a taller line needs nothing of its own.
 ///     A number on a line the caret or the selection is on shows as written, so what's edited is what's seen. Its box
-///     calls <see cref="PaintOver" /> after WM_PAINT and <see cref="InvalidateShown" /> when its selection or text
+///     calls <see cref="PaintOn" /> while it paints and <see cref="InvalidateShown" /> when its selection or text
 ///     changes.
 /// </summary>
 public sealed class NoteListNumberPainter(
@@ -44,9 +43,8 @@ public sealed class NoteListNumberPainter(
     }
 
     /// <summary>
-    ///     Repaints only the numbers whose look or place changed since last asked: the caret left or reached their line,
-    ///     or the lines moved, which RichEdit draws itself with no WM_PAINT. Repainting one shows its digits a moment
-    ///     before its letter, so they blinked when all were repainted at every key.
+    ///     Repaints only the numbers whose look or place changed since last asked: the caret left or reached their
+    ///     line, or the lines moved, which RichEdit may draw itself with no WM_PAINT.
     /// </summary>
     public void InvalidateShown()
     {
@@ -66,7 +64,7 @@ public sealed class NoteListNumberPainter(
         _shown = shown;
     }
 
-    /// <summary>The view scrolled or was resized: the numbers moved with their lines, and nothing needs painting.</summary>
+    /// <summary>The view scrolled or was resized: the numbers moved with their lines, nothing to repaint.</summary>
     public void Rebase()
     {
         if (box.TextLength == _numbersLength)
@@ -88,8 +86,11 @@ public sealed class NoteListNumberPainter(
             .Select(number => (DrawnArea(number, font), showsWritten(number.Start) ? null : number.Shown))];
     }
 
-    /// <summary>The numbers over what RichTextBox just painted of this area.</summary>
-    public void PaintOver(Rectangle painted)
+    /// <summary>
+    ///     The numbers over a picture of the box's client area as RichEdit drew it (WM_PRINTCLIENT), inside the area
+    ///     painted: the box shows the picture once done, so the digits are never seen before the letters.
+    /// </summary>
+    public void PaintOn(Bitmap canvas, Rectangle painted)
     {
         if (painted.IsEmpty || _numbers.Count == 0 || box.TextLength == 0 || box.TextLength != _numbersLength)
         {
@@ -112,32 +113,19 @@ public sealed class NoteListNumberPainter(
             return;
         }
 
-        bool isCaretHidden = User32.HideCaret(box.Handle);
+        // Every place read first, as RichEdit painted it
+        (int Back, int InkBottom)?[] looks = [.. places.Select(place => LookOf(canvas, place.Area))];
+        using Graphics graphics = Graphics.FromImage(canvas);
 
-        try
+        graphics.SetClip(painted);
+
+        for (int i = 0; i < places.Count; i++)
         {
-            using Graphics graphics = Graphics.FromHwnd(box.Handle);
-
-            // Every place read first, as RichEdit painted it
-            (int Back, int InkBottom)?[] looks = LooksOf(graphics, [.. places.Select(place => place.Area)]);
-
-            graphics.SetClip(painted);
-
-            for (int i = 0; i < places.Count; i++)
+            if (looks[i] is (int back, int inkBottom))
             {
-                if (looks[i] is (int back, int inkBottom))
-                {
-                    Color behind = Color.FromArgb(255, Color.FromArgb(back));
+                Color behind = Color.FromArgb(255, Color.FromArgb(back));
 
-                    Draw(graphics, places[i].Number.Shown, places[i].Area, shown, behind, inkBottom);
-                }
-            }
-        }
-        finally
-        {
-            if (isCaretHidden)
-            {
-                _ = User32.ShowCaret(box.Handle);
+                Draw(graphics, places[i].Number.Shown, places[i].Area, shown, behind, inkBottom);
             }
         }
     }
@@ -211,30 +199,13 @@ public sealed class NoteListNumberPainter(
         return new Font(marks.FontFamily, marks.SizeInPoints * box.DeviceDpi / 72f, marks.Style, GraphicsUnit.Pixel);
     }
 
-    // Per place, the color found most (the background) and the last row with ink (the digits' baseline); null when not
-    // read
-    private static (int Back, int InkBottom)?[] LooksOf(Graphics graphics, IReadOnlyList<Rectangle> areas)
+    // The color found most in the place (the background) and the last row with ink (the digits' baseline); null when
+    // the place isn't in the picture
+    private static (int Back, int InkBottom)? LookOf(Bitmap canvas, Rectangle area)
     {
-        List<Bitmap?> copies = [];
-        nint window = graphics.GetHdc();
+        using Bitmap? copy = RichTextEmojiPainter.CopyOf(canvas, area);
 
-        try
-        {
-            copies.AddRange(areas.Select(area => RichTextEmojiPainter.Copy(window, area)));
-        }
-        finally
-        {
-            graphics.ReleaseHdc(window);
-        }
-
-        try
-        {
-            return [.. copies.Select(copy => copy is null ? ((int, int)?)null : LookOf(copy))];
-        }
-        finally
-        {
-            copies.ForEach(copy => copy?.Dispose());
-        }
+        return copy is null ? null : LookOf(copy);
     }
 
     private static (int Back, int InkBottom) LookOf(Bitmap copy)
