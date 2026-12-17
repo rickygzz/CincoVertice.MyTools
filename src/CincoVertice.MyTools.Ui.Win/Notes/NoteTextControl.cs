@@ -91,6 +91,12 @@ public class NoteTextControl : UndoableRichTextBox
     /// </summary>
     public event EventHandler? ViewChanged;
 
+    /// <summary>
+    ///     Raised for the wheel turned with Ctrl, with how far (120 a notch, away from the user above zero), for the
+    ///     window to zoom: RichEdit's own zoom would leave the list numbers and emoji drawn over it at their size.
+    /// </summary>
+    public event EventHandler<int>? ZoomWheeled;
+
     /// <summary>Where each line starts, the first at 0: lines as the file has them, not as they wrap.</summary>
     public IReadOnlyList<int> LineStarts
     {
@@ -396,6 +402,13 @@ public class NoteTextControl : UndoableRichTextBox
         if (m.Msg == RichTextEmojiPainter.WM_PAINT)
         {
             PaintBuffered();
+
+            return;
+        }
+
+        if (m.Msg == WM_MOUSEWHEEL && (ModifierKeys & Keys.Control) != 0)
+        {
+            ZoomWheeled?.Invoke(this, (short)((long)m.WParam >> 16));
 
             return;
         }

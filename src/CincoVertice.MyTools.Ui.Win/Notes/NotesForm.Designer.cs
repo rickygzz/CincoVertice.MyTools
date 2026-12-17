@@ -46,6 +46,10 @@ partial class NotesForm
         PreviewItem = new ToolStripMenuItem();
         PreviewOnlyItem = new ToolStripMenuItem();
         DarkItem = new ToolStripMenuItem();
+        ZoomSeparator = new ToolStripSeparator();
+        ZoomInItem = new ToolStripMenuItem();
+        ZoomOutItem = new ToolStripMenuItem();
+        ResetZoomItem = new ToolStripMenuItem();
         HelpMenu = new ToolStripDropDownButton();
         MarkdownHelpItem = new ToolStripMenuItem();
         CodeBlocksHelpItem = new ToolStripMenuItem();
@@ -175,7 +179,7 @@ partial class NotesForm
         // ViewMenu
         //
         ViewMenu.DisplayStyle = ToolStripItemDisplayStyle.Text;
-        ViewMenu.DropDownItems.AddRange(new ToolStripItem[] { LineNumbersItem, WordWrapItem, PreviewItem, PreviewOnlyItem, DarkItem });
+        ViewMenu.DropDownItems.AddRange(new ToolStripItem[] { LineNumbersItem, WordWrapItem, PreviewItem, PreviewOnlyItem, DarkItem, ZoomSeparator, ZoomInItem, ZoomOutItem, ResetZoomItem });
         ViewMenu.Name = "ViewMenu";
         ViewMenu.Text = "&View";
         //
@@ -215,6 +219,31 @@ partial class NotesForm
         DarkItem.Name = "DarkItem";
         DarkItem.Text = "&Dark colors";
         DarkItem.Click += ThemeButton_Click;
+        //
+        // ZoomSeparator
+        //
+        ZoomSeparator.Name = "ZoomSeparator";
+        //
+        // ZoomInItem
+        //
+        ZoomInItem.Name = "ZoomInItem";
+        ZoomInItem.ShortcutKeyDisplayString = "Ctrl++";
+        ZoomInItem.Text = "Zoom &in";
+        ZoomInItem.Click += ZoomInItem_Click;
+        //
+        // ZoomOutItem
+        //
+        ZoomOutItem.Name = "ZoomOutItem";
+        ZoomOutItem.ShortcutKeyDisplayString = "Ctrl+-";
+        ZoomOutItem.Text = "Zoom &out";
+        ZoomOutItem.Click += ZoomOutItem_Click;
+        //
+        // ResetZoomItem
+        //
+        ResetZoomItem.Enabled = false;
+        ResetZoomItem.Name = "ResetZoomItem";
+        ResetZoomItem.Text = "&Reset zoom (100%)";
+        ResetZoomItem.Click += ResetZoomItem_Click;
         //
         // HelpMenu
         //
@@ -371,6 +400,7 @@ partial class NotesForm
         PreviewBox.TabIndex = 0;
         PreviewBox.Text = "";
         PreviewBox.PageLinkClicked += PreviewBox_PageLinkClicked;
+        PreviewBox.ZoomWheeled += Editor_ZoomWheeled;
         //
         // SearchSplitter
         //
@@ -565,6 +595,10 @@ partial class NotesForm
     private ToolStripMenuItem PreviewItem;
     private ToolStripMenuItem PreviewOnlyItem;
     private ToolStripMenuItem DarkItem;
+    private ToolStripSeparator ZoomSeparator;
+    private ToolStripMenuItem ZoomInItem;
+    private ToolStripMenuItem ZoomOutItem;
+    private ToolStripMenuItem ResetZoomItem;
     private ToolStripDropDownButton HelpMenu;
     private ToolStripMenuItem MarkdownHelpItem;
     private ToolStripMenuItem CodeBlocksHelpItem;

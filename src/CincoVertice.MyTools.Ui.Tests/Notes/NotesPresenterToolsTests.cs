@@ -419,4 +419,38 @@ public sealed class NotesPresenterToolsTests
         Assert.False(_settings.Settings!.WrapsLines);
         Assert.False(next.WrapsLines);
     }
+
+    [Fact]
+    public void Zoom_StepsInAndOut_IsKept_AndResets()
+    {
+        // Act
+        Start();
+
+        // Assert: nothing to change at first
+        Assert.Null(_view.Zoom);
+
+        // Act
+        _view.AskZoom(NoteZoomStep.In);
+        _view.AskZoom(NoteZoomStep.In);
+        var next = new FakeNotesView();
+        new NotesPresenter(next, _files, _settings, Folder, _time).Start();
+
+        // Assert
+        Assert.Equal(125, _view.Zoom);
+        Assert.Equal(125, _settings.Settings!.Zoom);
+        Assert.Equal(125, next.Zoom);
+
+        // Act
+        _view.AskZoom(NoteZoomStep.Out);
+
+        // Assert
+        Assert.Equal(110, _view.Zoom);
+
+        // Act
+        _view.AskZoom(NoteZoomStep.Reset);
+
+        // Assert
+        Assert.Equal(100, _view.Zoom);
+        Assert.Equal(100, _settings.Settings!.Zoom);
+    }
 }

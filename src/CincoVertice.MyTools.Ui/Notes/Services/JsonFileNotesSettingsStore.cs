@@ -34,7 +34,7 @@ public sealed class JsonFileNotesSettingsStore : INotesSettingsStore
 
         return new NotesSettingsModel(
             tabs, Math.Max(file.Shown, 0), window, file.Dark, file.Preview, file.LineNumbers ?? true,
-            file.WordWrap ?? true, file.PreviewOnly);
+            file.WordWrap ?? true, file.PreviewOnly, file.Zoom ?? NoteZoom.Default);
     }
 
     // Kept for this run only when it can't be written: the notes themselves are in their own files
@@ -51,7 +51,8 @@ public sealed class JsonFileNotesSettingsStore : INotesSettingsStore
                 settings.IsPreviewShown,
                 settings.ShowLineNumbers,
                 settings.WrapsLines,
-                settings.IsPreviewOnly));
+                settings.IsPreviewOnly,
+                settings.Zoom));
 
     private sealed record SettingsFile(
         List<TabFile?>? Tabs = null,
@@ -63,7 +64,8 @@ public sealed class JsonFileNotesSettingsStore : INotesSettingsStore
         bool Preview = false,
         bool? LineNumbers = null,
         bool? WordWrap = null,
-        bool PreviewOnly = false);
+        bool PreviewOnly = false,
+        int? Zoom = null);
 
     private sealed record TabFile(string? Path = null, int Caret = 0);
 }

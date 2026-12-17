@@ -29,7 +29,8 @@ public sealed class JsonFileNotesSettingsStoreTests : IDisposable
             IsPreviewShown: true,
             ShowLineNumbers: false,
             WrapsLines: false,
-            IsPreviewOnly: true);
+            IsPreviewOnly: true,
+            Zoom: 125);
 
         // Act
         new JsonFileNotesSettingsStore(path).Save(settings);
@@ -77,6 +78,7 @@ public sealed class JsonFileNotesSettingsStoreTests : IDisposable
         Assert.Equal([new NoteTabSettingsModel("a.md", 0)], read.Tabs);
         Assert.True(read.ShowLineNumbers);
         Assert.True(read.WrapsLines);
+        Assert.Equal(100, read.Zoom);
         Assert.Null(read.IsDark);
     }
 }

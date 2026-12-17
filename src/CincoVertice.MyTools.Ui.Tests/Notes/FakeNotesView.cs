@@ -55,6 +55,10 @@ internal sealed class FakeNotesView : INotesView
 
     public event EventHandler<NoteExportFormat>? ExportRequested;
 
+    public event EventHandler<NoteZoomStep>? ZoomRequested;
+
+    public int? Zoom { get; private set; }
+
     public bool? WrapsLines { get; private set; }
 
     public bool? AreLineNumbersShown { get; private set; }
@@ -290,6 +294,10 @@ internal sealed class FakeNotesView : INotesView
     public void ToggleWordWrap() => WordWrapToggled?.Invoke(this, EventArgs.Empty);
 
     public void ShowWordWrap(bool wraps) => WrapsLines = wraps;
+
+    public void AskZoom(NoteZoomStep step) => ZoomRequested?.Invoke(this, step);
+
+    public void ShowZoom(int percent) => Zoom = percent;
 
     public void Export(NoteExportFormat format) => ExportRequested?.Invoke(this, format);
 }

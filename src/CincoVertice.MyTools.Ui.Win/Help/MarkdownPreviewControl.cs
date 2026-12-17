@@ -15,6 +15,8 @@ namespace CincoVertice.MyTools.Ui.Win.Help;
 /// </summary>
 public class MarkdownPreviewControl : RichTextBox
 {
+    private const int WM_MOUSEWHEEL = 0x020A;
+
     // Where each link is in the text, once the marks are taken out, and each heading
     private readonly List<(int Start, int Length, string Target)> _links = [];
     private readonly Dictionary<string, int> _anchors = [];
@@ -27,6 +29,7 @@ public class MarkdownPreviewControl : RichTextBox
     private MarkdownDocumentModel? _document;
     private bool _isDark;
     private int _laidOutWidth;
+    private float _zoom = 1;
 
     public MarkdownPreviewControl()
     {
@@ -42,6 +45,12 @@ public class MarkdownPreviewControl : RichTextBox
     /// <summary>Raised for a click on a link, with its target as written.</summary>
     public event EventHandler<string>? PageLinkClicked;
 
+    /// <summary>
+    ///     Raised for the wheel turned with Ctrl, with how far (120 a notch, away from the user above zero), when
+    ///     its owner zooms the page; without one, RichEdit zooms it itself.
+    /// </summary>
+    public event EventHandler<int>? ZoomWheeled;
+
     /// <summary>Where each link of the page starts in the text, how long it is, and where it goes.</summary>
     [System.ComponentModel.Browsable(false)]
     public IReadOnlyList<(int Start, int Length, string Target)> Links => _links;
@@ -52,6 +61,25 @@ public class MarkdownPreviewControl : RichTextBox
     /// </summary>
     [System.ComponentModel.DefaultValue(true)]
     public bool LaysOutWhenResized { get; set; } = true;
+
+    /// <summary>
+    ///     How large the page shows, 1 as written: RichEdit's zoom, the page laid out again as wide as the box then is,
+    ///     and its emoji as large.
+    /// </summary>
+    [System.ComponentModel.Browsable(false)]
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public float Zoom
+    {
+        get => _zoom;
+        set
+        {
+            if (value != _zoom)
+            {
+                _zoom = value;
+                LayOutAgain();
+            }
+        }
+    }
 
     /// <summary>Whether the page was laid out as wide as the box is now.</summary>
     [System.ComponentModel.Browsable(false)]
@@ -234,7 +262,7 @@ public class MarkdownPreviewControl : RichTextBox
 
         // Some room on the right, as there is on the left
         int pixels = Math.Max(0, ClientSize.Width - LogicalToDeviceUnits(16));
-        HelpRtfModel page = MarkdownRtfWriter.Write(_document, pixels * 1440 / DeviceDpi, _isDark);
+        HelpRtfModel page = MarkdownRtfWriter.Write(_document, (int)(pixels * 1440 / (DeviceDpi * _zoom)), _isDark);
         var scroll = default(POINT);
         _ = User32.SendMessage(Handle, User32.EM_GETSCROLLPOS, 0, ref scroll);
 
@@ -251,6 +279,13 @@ public class MarkdownPreviewControl : RichTextBox
         {
             ReadOnly = false;
             Rtf = page.Rtf;
+
+            // Read first: RichEdit may have put it back to 1 with the new text, and WinForms sets only a change
+            if (ZoomFactor != _zoom)
+            {
+                ZoomFactor = _zoom;
+            }
+
             TakeMarks(page.Marks);
             ReadEmoji();
             ReadOnly = true;
@@ -279,11 +314,18 @@ public class MarkdownPreviewControl : RichTextBox
             return;
         }
 
+        if (m.Msg == WM_MOUSEWHEEL && (ModifierKeys & Keys.Control) != 0 && ZoomWheeled is not null)
+        {
+            ZoomWheeled(this, (short)((long)m.WParam >> 16));
+
+            return;
+        }
+
         base.WndProc(ref m);
     }
 
     private float EmojiPointsAt(int index) =>
-        _emojiPoints.TryGetValue(index, out float points) ? points : Font.SizeInPoints;
+        (_emojiPoints.TryGetValue(index, out float points) ? points : Font.SizeInPoints) * _zoom;
 
     // Where each emoji is, found by RichEdit (tables make its positions differ from Text's indexes), and its size,
     // which the page's RTF gave it: read by selecting it, so only while laying out

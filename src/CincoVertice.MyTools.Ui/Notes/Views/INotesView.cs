@@ -73,6 +73,9 @@ public interface INotesView
     /// <summary>Raised to export the note shown as a page, as the preview shows it.</summary>
     event EventHandler<NoteExportFormat>? ExportRequested;
 
+    /// <summary>Raised by View's zoom items, their keys and Ctrl+wheel.</summary>
+    event EventHandler<NoteZoomStep>? ZoomRequested;
+
     bool IsDark { get; }
 
     /// <summary>Adds a tab at the end with this text, shown, its caret there.</summary>
@@ -145,4 +148,7 @@ public interface INotesView
 
     /// <summary>Wraps long lines at the edge of the notes, or scrolls sideways to them.</summary>
     void ShowWordWrap(bool wraps);
+
+    /// <summary>Shows the notes and the preview at a zoom, in percent (100: as they are).</summary>
+    void ShowZoom(int percent);
 }

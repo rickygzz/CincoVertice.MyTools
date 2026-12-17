@@ -451,6 +451,41 @@ public sealed class NotesFormTests : IDisposable
     }
 
     [Fact]
+    public void Zoom_ScalesTheNotesAndThePreview_KeysAndMenu_AndIsSaved()
+    {
+        // Arrange
+        using NotesForm form = Open();
+        NoteTextControl editor = form.EditorOf(0);
+        Type(editor, "# Trip\n\ntent and stove");
+        Assert.True(form.PressKey(Keys.Control | Keys.P));
+        float plain = editor.Font.Size;
+        editor.Select(2, 1);
+        float heading = editor.SelectionFont!.Size;
+
+        // Act: Ctrl+= twice, as Ctrl++ without Shift
+        Assert.True(form.PressKey(Keys.Control | Keys.Oemplus));
+        Assert.True(form.PressKey(Keys.Control | Keys.Oemplus));
+
+        // Assert: the text and its heading larger by as much, the note as it was, the preview as large
+        Assert.Equal(plain * 1.25f, editor.Font.Size, 0.01f);
+        Assert.Equal("# Trip\n\ntent and stove", editor.Text);
+        editor.Select(2, 1);
+        Assert.Equal(heading * 1.25f, editor.SelectionFont!.Size, 0.01f);
+        Assert.Equal(1.25f, form.Preview.Zoom);
+        Assert.Equal(1.25f, form.Preview.ZoomFactor, 0.01f);
+        Assert.Equal(125, _settings.Saved!.Zoom);
+
+        // Act
+        Assert.True(form.PressKey(Keys.Control | Keys.OemMinus));
+        form.ClickZoom(NoteZoomStep.Reset);
+
+        // Assert
+        Assert.Equal(plain, editor.Font.Size, 0.01f);
+        Assert.Equal(1f, form.Preview.ZoomFactor, 0.01f);
+        Assert.Equal(100, _settings.Saved!.Zoom);
+    }
+
+    [Fact]
     public void HelpMenu_AsksForTheGuidesSections()
     {
         // Arrange

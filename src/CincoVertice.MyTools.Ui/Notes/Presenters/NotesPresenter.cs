@@ -40,6 +40,7 @@ public sealed class NotesPresenter
     private bool _isPreviewOnly;
     private bool _showLineNumbers = true;
     private bool _wrapsLines = true;
+    private int _zoom = NoteZoom.Default;
 
     // The pictures the preview showed, by file, with when each was written, so typing doesn't read them again
     private readonly Dictionary<string, (DateTime Written, byte[] Bytes)> _pictures = new(StringComparer.OrdinalIgnoreCase);
@@ -85,6 +86,7 @@ public sealed class NotesPresenter
         _view.PreviewLinkClicked += OnPreviewLinkClicked;
         _view.LineNumbersToggled += (_, _) => OnLineNumbersToggled();
         _view.WordWrapToggled += (_, _) => OnWordWrapToggled();
+        _view.ZoomRequested += (_, step) => OnZoomRequested(step);
         _view.ExportRequested += OnExportRequested;
     }
 
@@ -110,6 +112,13 @@ public sealed class NotesPresenter
         _view.ShowLineNumbers(_showLineNumbers);
         _wrapsLines = settings?.WrapsLines ?? true;
         _view.ShowWordWrap(_wrapsLines);
+        _zoom = NoteZoom.Valid(settings?.Zoom ?? NoteZoom.Default);
+
+        if (_zoom != NoteZoom.Default)
+        {
+            _view.ShowZoom(_zoom);
+        }
+
         _isPreviewShown = settings?.IsPreviewShown ?? false;
 
         if (_isPreviewShown)
@@ -465,6 +474,18 @@ public sealed class NotesPresenter
         _wrapsLines = !_wrapsLines;
         _view.ShowWordWrap(_wrapsLines);
         SaveSession();
+    }
+
+    private void OnZoomRequested(NoteZoomStep step)
+    {
+        int zoom = NoteZoom.Of(_zoom, step);
+
+        if (zoom != _zoom)
+        {
+            _zoom = zoom;
+            _view.ShowZoom(zoom);
+            SaveSession();
+        }
     }
 
     private void OnPreviewToggled()
@@ -974,7 +995,7 @@ public sealed class NotesPresenter
 
         _settings.Save(new NotesSettingsModel(
             tabs, shown, _window, _isDark, _isPreviewShown, _showLineNumbers, _wrapsLines,
-            _isPreviewOnly));
+            _isPreviewOnly, _zoom));
     }
 
     private void TryOpen(string path, int caret)

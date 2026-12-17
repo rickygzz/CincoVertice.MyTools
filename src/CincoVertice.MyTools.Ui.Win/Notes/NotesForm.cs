@@ -38,6 +38,10 @@ public partial class NotesForm : Form, INotesView
     private int _previewWidth;
     private bool _wrapsLines = true;
 
+    // The zoom shown, in percent, and the wheel turned with Ctrl toward the next step
+    private int _zoom = 100;
+    private int _zoomWheel;
+
     public NotesForm()
         : this(DarkMode.IsOn())
     {
@@ -104,6 +108,8 @@ public partial class NotesForm : Form, INotesView
 
     public event EventHandler<NoteExportFormat>? ExportRequested;
 
+    public event EventHandler<NoteZoomStep>? ZoomRequested;
+
     public bool IsDark => _isDark;
 
     /// <summary>The tabs' titles, for tests.</summary>
@@ -144,6 +150,13 @@ public partial class NotesForm : Form, INotesView
 
     /// <summary>A click on View > Word wrap, for tests.</summary>
     internal void ClickWordWrap() => WordWrapItem.PerformClick();
+
+    /// <summary>A click on View > Zoom in, Zoom out or Reset zoom, for tests.</summary>
+    internal void ClickZoom(NoteZoomStep step) =>
+        (step switch { NoteZoomStep.In => ZoomInItem, NoteZoomStep.Out => ZoomOutItem, _ => ResetZoomItem }).PerformClick();
+
+    /// <summary>The notes' font, which the zoom scales, for tests.</summary>
+    internal Font NotesFont => EditorPanel.Font;
 
     /// <summary>A click on View > Preview only, for tests.</summary>
     internal void ClickPreviewOnly() => PreviewOnlyItem.PerformClick();
@@ -225,6 +238,7 @@ public partial class NotesForm : Form, INotesView
         editor.NoteChanged += Editor_NoteChanged;
         editor.LinkCtrlClicked += Editor_LinkClicked;
         editor.ImagePasted += Editor_ImagePasted;
+        editor.ZoomWheeled += Editor_ZoomWheeled;
         DarkMode.UseDarkScrollBars(editor.Handle, _isDark);
         _editors.Add(editor);
 
@@ -434,6 +448,19 @@ public partial class NotesForm : Form, INotesView
         LineNumbersItem.Checked = isShown;
     }
 
+    public void ShowZoom(int percent)
+    {
+        // Scaled from the font it has: WinForms rescales it on another monitor, which keeps the zoom's ratio. The
+        // editors and the line numbers take it, and style their text again
+        Font font = EditorPanel.Font;
+        EditorPanel.Font = new Font(font.FontFamily, font.Size * percent / _zoom, font.Style, font.Unit);
+        font.Dispose();
+        _zoom = percent;
+        PreviewBox.Zoom = percent / 100f;
+        ResetZoomItem.Text = $"&Reset zoom ({percent}%)";
+        ResetZoomItem.Enabled = percent != 100;
+    }
+
     public void ShowWordWrap(bool wraps)
     {
         _wrapsLines = wraps;
@@ -601,6 +628,16 @@ public partial class NotesForm : Form, INotesView
                 return true;
             case Keys.Control | Keys.F:
                 OpenFind();
+                return true;
+            // Ctrl+= is Ctrl++ without Shift, and RichEdit's subscript, which Markdown has no use for
+            case Keys.Control | Keys.Oemplus:
+            case Keys.Control | Keys.Shift | Keys.Oemplus:
+            case Keys.Control | Keys.Add:
+                ZoomRequested?.Invoke(this, NoteZoomStep.In);
+                return true;
+            case Keys.Control | Keys.OemMinus:
+            case Keys.Control | Keys.Subtract:
+                ZoomRequested?.Invoke(this, NoteZoomStep.Out);
                 return true;
             case Keys.Alt | Keys.Z:
                 WordWrapToggled?.Invoke(this, EventArgs.Empty);
@@ -941,6 +978,25 @@ public partial class NotesForm : Form, INotesView
         ExportRequested?.Invoke(this, NoteExportFormat.Pdf);
 
     private void PreviewTimer_Tick(object? sender, EventArgs e) => ShowPendingPreview();
+
+    private void ZoomInItem_Click(object? sender, EventArgs e) => ZoomRequested?.Invoke(this, NoteZoomStep.In);
+
+    private void ZoomOutItem_Click(object? sender, EventArgs e) => ZoomRequested?.Invoke(this, NoteZoomStep.Out);
+
+    private void ResetZoomItem_Click(object? sender, EventArgs e) =>
+        ZoomRequested?.Invoke(this, NoteZoomStep.Reset);
+
+    // A step a notch; a touchpad sends a notch in small parts
+    private void Editor_ZoomWheeled(object? sender, int delta)
+    {
+        _zoomWheel += delta;
+
+        while (Math.Abs(_zoomWheel) >= 120)
+        {
+            ZoomRequested?.Invoke(this, _zoomWheel > 0 ? NoteZoomStep.In : NoteZoomStep.Out);
+            _zoomWheel -= Math.Sign(_zoomWheel) * 120;
+        }
+    }
 
     private void WordWrapItem_Click(object? sender, EventArgs e) =>
         WordWrapToggled?.Invoke(this, EventArgs.Empty);
