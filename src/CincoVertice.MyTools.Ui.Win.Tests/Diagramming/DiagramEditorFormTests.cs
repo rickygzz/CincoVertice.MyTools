@@ -149,29 +149,6 @@ public class DiagramEditorFormTests
     }
 
     [Fact]
-    public void SwapFont_AnEqualFont_KeepsTheOneTheBoxHas_SoItsNeverLeftAFreedOne()
-    {
-        // Arrange: a box as the editor's, which keeps its own font when given an equal one
-        using var form = new Form { StartPosition = FormStartPosition.Manual, Location = new Point(-3000, 100) };
-        using var box = new RichTextBox();
-        form.Controls.Add(box);
-        form.Show();
-        Font first = DiagramEditorForm.SwapFont(box, null, DiagramFonts.Create("Roboto", 14));
-
-        // Act: the same again, then another size
-        Font same = DiagramEditorForm.SwapFont(box, first, DiagramFonts.Create("Roboto", 14));
-        box.SelectAll();
-        box.SelectionFont = box.Font;
-        Font larger = DiagramEditorForm.SwapFont(box, same, DiagramFonts.Create("Roboto", 20));
-
-        // Assert: what the box has is what it was given, never freed
-        Assert.Same(first, same);
-        Assert.Same(larger, box.Font);
-        box.SelectionFont = box.Font;
-        larger.Dispose();
-    }
-
-    [Fact]
     public void TextBox_ShowsTheBoldParts_AndGivesThemBack_AndCtrlBTogglesWhatsSelected()
 
     {

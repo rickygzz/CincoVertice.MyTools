@@ -349,7 +349,10 @@ public class MarkdownPreviewControl : RichTextBox
 
             Select(at, emoji.Length);
             _emojiFound.Add(new RichTextEmojiModel(at, emoji.Length, value));
-            _emojiPoints[at] = SelectionFont?.SizeInPoints ?? Font.SizeInPoints;
+
+            // RichTextBox makes a font each time it's asked
+            using Font? font = SelectionFont;
+            _emojiPoints[at] = font?.SizeInPoints ?? Font.SizeInPoints;
             from = at + emoji.Length;
         }
 

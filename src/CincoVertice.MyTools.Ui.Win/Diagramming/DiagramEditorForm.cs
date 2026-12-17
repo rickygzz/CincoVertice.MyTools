@@ -824,7 +824,7 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
         string fontFamily,
         Color color)
     {
-        Font font = SwapFont(TextInputBox, _textFont, DiagramFonts.Create(fontFamily, fontSize));
+        Font font = FontSwap.Of(TextInputBox, _textFont, DiagramFonts.Create(fontFamily, fontSize));
 
         _textFont = font;
         TextInputBox.ForeColor = color;
@@ -844,29 +844,6 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
         TextInputBox.Focus();
         _isEditingText = true;
         ShowQuickBar();
-    }
-
-    /// <summary>
-    ///     Gives a control a new font and frees the one given before. A control ignores a font equal to its own and keeps
-    ///     its own, so then the new one is freed instead: freeing the kept one would leave the control a freed font.
-    /// </summary>
-    /// <param name="control">The control.</param>
-    /// <param name="current">The font given to it before, which this frees; null for none.</param>
-    /// <param name="font">The new font, which this owns from now.</param>
-    /// <returns>The font the control has now, to free when another replaces it.</returns>
-    internal static Font SwapFont(Control control, Font? current, Font font)
-    {
-        if (current is not null && current.Equals(font))
-        {
-            font.Dispose();
-
-            return current;
-        }
-
-        control.Font = font;
-        current?.Dispose();
-
-        return font;
     }
 
     /// <summary>The text box's parts in bold or italic, as the text has them, in its font.</summary>
@@ -899,7 +876,7 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
         for (int i = 0; i < text.Length; i++)
         {
             TextInputBox.Select(i, 1);
-            formats[i] = FormatOf(TextInputBox.SelectionFont);
+            formats[i] = SelectedFormat() ?? DiagramTextFormat.None;
         }
 
         TextInputBox.Select(start, length);
@@ -907,9 +884,17 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
         return new DiagramRichTextModel(text, DiagramRichText.SpansOf(formats));
     }
 
-    private static DiagramTextFormat FormatOf(Font? font) =>
-        (font?.Bold == true ? DiagramTextFormat.Bold : DiagramTextFormat.None)
-        | (font?.Italic == true ? DiagramTextFormat.Italic : DiagramTextFormat.None);
+    // The selection's bold and italic; null when its characters differ. RichTextBox makes a font each time it's asked,
+    // which is freed here: asked a character at a time, a long text left hundreds
+    private DiagramTextFormat? SelectedFormat()
+    {
+        using Font? font = TextInputBox.SelectionFont;
+
+        return font is null
+            ? null
+            : (font.Bold ? DiagramTextFormat.Bold : DiagramTextFormat.None)
+              | (font.Italic ? DiagramTextFormat.Italic : DiagramTextFormat.None);
+    }
 
     /// <summary>
     ///     Makes what's selected in the text box bold or italic, or no longer, as Ctrl+B and Ctrl+I do in a word
@@ -918,11 +903,11 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
     internal void ToggleSelectedFormat(DiagramTextFormat format)
     {
         (int start, int length) = (TextInputBox.SelectionStart, TextInputBox.SelectionLength);
-        bool isOn = (FormatOf(TextInputBox.SelectionFont) & format) == 0 || TextInputBox.SelectionFont is null;
+        bool isOn = SelectedFormat() is not DiagramTextFormat selected || (selected & format) == 0;
 
         if (length == 0)
         {
-            DiagramTextFormat typed = FormatOf(TextInputBox.SelectionFont);
+            DiagramTextFormat typed = SelectedFormat() ?? DiagramTextFormat.None;
             using Font font = DiagramTextRuns.FontOf(_textFont!, isOn ? typed | format : typed & ~format);
 
             TextInputBox.SelectionFont = font;
@@ -935,7 +920,7 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
         {
             TextInputBox.Select(i, 1);
 
-            DiagramTextFormat old = FormatOf(TextInputBox.SelectionFont);
+            DiagramTextFormat old = SelectedFormat() ?? DiagramTextFormat.None;
             using Font font = DiagramTextRuns.FontOf(_textFont!, isOn ? old | format : old & ~format);
 
             TextInputBox.SelectionFont = font;
@@ -1220,23 +1205,6 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
     private ToolStripDropDownButton[] ColorButtons() =>
         [FillDropDownButton, LineDropDownButton, TextColorDropDownButton, TextOutlineDropDownButton];
 
-    // A button's font made again, the old one disposed once the button has the new one: given one equal to its own,
-    // WinForms keeps its own, which then stays
-    private static Font Replaced(ToolStripItem button, Font? old, Font font)
-    {
-        if (old is not null && font.Equals(button.Font))
-        {
-            font.Dispose();
-
-            return old;
-        }
-
-        button.Font = font;
-        old?.Dispose();
-
-        return font;
-    }
-
     private Image Keep(Image image)
     {
         _images.Add(image);
@@ -1284,8 +1252,8 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
         QuickAlignLeftButton.Image = Keep(DiagramAlignIcons.Create(DiagramTextAlignment.Left, _iconSize));
         QuickAlignCenterButton.Image = Keep(DiagramAlignIcons.Create(DiagramTextAlignment.Center, _iconSize));
         QuickAlignRightButton.Image = Keep(DiagramAlignIcons.Create(DiagramTextAlignment.Right, _iconSize));
-        _boldFont = Replaced(QuickBoldButton, _boldFont, new Font(QuickBar.Font, FontStyle.Bold));
-        _italicFont = Replaced(QuickItalicButton, _italicFont, new Font(QuickBar.Font, FontStyle.Italic));
+        _boldFont = FontSwap.Of(QuickBoldButton, _boldFont, new Font(QuickBar.Font, FontStyle.Bold));
+        _italicFont = FontSwap.Of(QuickItalicButton, _italicFont, new Font(QuickBar.Font, FontStyle.Italic));
         SizeLayerTiles();
         LayersListView.Invalidate();
     }

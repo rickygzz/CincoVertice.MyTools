@@ -478,8 +478,7 @@ public partial class NotesForm : Form, INotesView
         // Scaled from the font it has: WinForms rescales it on another monitor, which keeps the zoom's ratio. The
         // editors and the line numbers take it, and style their text again
         Font font = EditorPanel.Font;
-        EditorPanel.Font = new Font(font.FontFamily, font.Size * percent / _zoom, font.Style, font.Unit);
-        font.Dispose();
+        FontSwap.Of(EditorPanel, font, new Font(font.FontFamily, font.Size * percent / _zoom, font.Style, font.Unit));
         _zoom = percent;
         PreviewBox.Zoom = percent / 100f;
         ResetZoomItem.Text = $"&Reset zoom ({percent}%)";
