@@ -200,6 +200,20 @@ Places can be written in any letter case, with spaces or `_` between words, and 
 
 For other places, use `UTC` or `GMT`, alone or with an offset (`UTC-5`, `UTC+5:30`), or a time zone name such as `America/Lima` or `Europe/Rome`. Abbreviations like `CST` or `IST` are not accepted, because each one means more than one time zone.
 
+## Translating
+
+Start the line with a language and a colon, then the text, and press **Enter**. The text's own language is found for you.
+
+| Start | Translates to | Example | Result |
+|---|---|---|---|
+| `br:` | Portuguese (Brazil) | `br: ¿Dónde está la estación?` | `Onde fica a estação?` |
+| `en:` | English (US) | `en: Bom dia, tudo bem?` | `Good morning, everything is fine?` |
+| `sp:` | Spanish | `sp: Good morning, see you tomorrow.` | `Buenos días, nos vemos mañana.` |
+
+Upper or lower case is the same (`BR:` works), and `pt:` and `es:` work as `br:` and `sp:`. Typing `br`, `en` or `sp` at the start of the line offers them. While it waits, the result line says "Translating…"; the translation then shows there and goes to the history, and **Ctrl+C** copies it.
+
+Translating needs the internet: the text after the colon is sent to Google Translate, only when you press **Enter**, never while you type. It uses the address Google's own web pages use, not a paid service, so it needs no account; but Google may refuse for a while after many translations in a short time, or change it. The calculator then says so in the result line, for example "Google Translate refused: too many translations in a short time. Try again later". Don't translate anything private this way.
+
 ## Verified examples
 
 ![The calculator history with examples from the table: a square root, a rounding, a maximum, a speed and a data-size conversion, and the length of a text](images/calculator-examples.png)

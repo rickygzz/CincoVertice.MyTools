@@ -652,6 +652,119 @@ public class CalculatorPresenterTests
         public void SaveHistory(IReadOnlyList<CalculatorHistoryEntryModel> history) => History = history;
     }
 
+    private sealed class FakeTranslator : ITextTranslator
+    {
+        public List<(string Text, string Target)> Asked { get; } = [];
+
+        // Answers at once unless the test holds it
+        public TaskCompletionSource<TranslatedTextModel>? Held { get; set; }
+
+        public Exception? Failure { get; set; }
+
+        public Task<TranslatedTextModel> TranslateAsync(
+            string text,
+            string target,
+            CancellationToken cancellation = default)
+        {
+            Asked.Add((text, target));
+
+            return Failure is not null ? Task.FromException<TranslatedTextModel>(Failure)
+                : Held is not null ? Held.Task
+                : Task.FromResult(new TranslatedTextModel($"[{target}] {text}", "es"));
+        }
+    }
+
+    [Fact]
+    public void ATranslationLine_ShowsTheTranslation_KeepsItInTheHistory_AndCopiesIt()
+    {
+        // Arrange
+        var translator = new FakeTranslator();
+        var presenter = new CalculatorPresenter(_view, new ExpressionCalculator(), translator: translator);
+        _view.Expression = "bR: ¿Dónde está la estación?";
+
+        // Act
+        presenter.Evaluate();
+
+        // Assert
+        Assert.Equal([("¿Dónde está la estación?", "pt")], translator.Asked);
+        Assert.Equal("[pt] ¿Dónde está la estación?", _view.Result);
+        Assert.True(_view.RequestCopy());
+        Assert.Equal("[pt] ¿Dónde está la estación?", _view.Copied);
+        presenter.ToggleHistory();
+        CalculatorHistoryEntryModel entry = Assert.Single(_view.History!);
+        Assert.Equal(new CalculatorHistoryEntryModel("bR: ¿Dónde está la estación?", "[pt] ¿Dónde está la estación?"), entry);
+    }
+
+    [Fact]
+    public void ATranslationWaiting_SaysSo_AndALineEnteredMeanwhile_KeepsShowing()
+    {
+        // Arrange
+        var translator = new FakeTranslator { Held = new TaskCompletionSource<TranslatedTextModel>() };
+        var presenter = new CalculatorPresenter(_view, new ExpressionCalculator(), translator: translator);
+        _view.Expression = "en: Bom dia";
+
+        // Act
+        presenter.Evaluate();
+
+        // Assert
+        Assert.Equal(CalculatorPresenter.TranslatingText, _view.Result);
+        Assert.False(_view.RequestCopy());
+
+        // Act: another line, then the answer
+        _view.Expression = "2+2";
+        presenter.Evaluate();
+        translator.Held.SetResult(new TranslatedTextModel("Good morning", "pt"));
+
+        // Assert: the answer goes to the history only
+        Assert.Equal("4", _view.Result);
+        presenter.ToggleHistory();
+        Assert.Equal(["4", "Good morning"], _view.History!.Select(entry => entry.Result));
+    }
+
+    [Fact]
+    public void ATranslationThatFails_SaysWhy()
+    {
+        // Arrange
+        var translator = new FakeTranslator { Failure = new TranslationException("Google Translate refused: 403 Forbidden") };
+        var presenter = new CalculatorPresenter(_view, new ExpressionCalculator(), translator: translator);
+        _view.Expression = "sp: Good morning";
+
+        // Act
+        presenter.Evaluate();
+
+        // Assert
+        Assert.Equal("Google Translate refused: 403 Forbidden", _view.Error);
+        Assert.False(_view.RequestCopy());
+    }
+
+    [Fact]
+    public void TypingTheTextToTranslate_OffersNothing()
+    {
+        // Arrange
+        _ = new CalculatorPresenter(_view, new ExpressionCalculator(), translator: new FakeTranslator());
+
+        // Act
+        _view.Type("en: the time");
+
+        // Assert
+        Assert.Null(_view.Suggestions);
+    }
+
+    [Fact]
+    public void TheStartOfALine_OffersTheTranslations()
+    {
+        // Arrange
+        _ = new CalculatorPresenter(_view, new ExpressionCalculator(), translator: new FakeTranslator());
+
+        // Act
+        _view.Type("br");
+        int index = _view.Suggestions!.ToList().FindIndex(item => item.StartsWith("br:", StringComparison.Ordinal));
+        _view.Choose(index);
+
+        // Assert
+        Assert.Equal("br: ", _view.Expression);
+    }
+
     private sealed class FakeCalculatorView : ICalculatorView
     {
         public event EventHandler? EvaluateRequested;

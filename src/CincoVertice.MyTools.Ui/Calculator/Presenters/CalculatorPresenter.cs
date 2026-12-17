@@ -32,10 +32,17 @@ public class CalculatorPresenter
     /// <summary>What shows once the history is emptied.</summary>
     public const string ClearedText = "History cleared";
 
+    /// <summary>What shows while a translation line waits for its answer.</summary>
+    public const string TranslatingText = "Translating…";
+
     private readonly ICalculatorView _view;
     private readonly ExpressionCalculator _calculator;
     private readonly List<CalculatorHistoryEntryModel> _history = [];
     private readonly Func<DateTime> _utcNow;
+    private readonly ITextTranslator? _translator;
+
+    // Lines entered so far: a translation shows its answer only if no line came after it while it waited
+    private int _evaluations;
 
     // What the list shows, to know what a choice in it writes
     private CalculatorSuggestionsModel? _suggestions;
@@ -65,16 +72,19 @@ public class CalculatorPresenter
     ///     Keeps the lines entered from one run to the next, for Up and Down, and the history; null keeps them until
     ///     the app exits.
     /// </param>
+    /// <param name="translator">Translates the br:, en: and sp: lines; null calculates them as any line.</param>
     public CalculatorPresenter(
         ICalculatorView view,
         ExpressionCalculator calculator,
         Func<DateTime>? utcNow = null,
-        ICalculatorRecallStore? recallStore = null)
+        ICalculatorRecallStore? recallStore = null,
+        ITextTranslator? translator = null)
     {
         _view = view;
         _calculator = calculator;
         _utcNow = utcNow ?? (() => DateTime.UtcNow);
         _recallStore = recallStore;
+        _translator = translator;
         _showCurrent = () => _view.ShowResult(string.Empty);
 
         if (_recallStore is not null)
@@ -112,11 +122,19 @@ public class CalculatorPresenter
         }
 
         Remember(expression.Trim());
+        _evaluations++;
 
         // A command, not a name: "clear = 5" still gives a name a value
         if (expression.Trim().Equals(CalculatorFunctionHelp.ClearCommand, StringComparison.OrdinalIgnoreCase))
         {
             ClearHistory();
+
+            return;
+        }
+
+        if (_translator is not null && CalculatorTranslation.Of(expression) is CalculatorTranslationModel asked)
+        {
+            _ = TranslateAsync(expression.Trim(), asked, _translator);
 
             return;
         }
@@ -138,17 +156,7 @@ public class CalculatorPresenter
             }
 
             AddToHistory(new CalculatorHistoryEntryModel(Shortened(expression.Trim()), result));
-            _result = result;
-            _showCurrent = () => _view.ShowResult(result);
-
-            if (_historyShown)
-            {
-                ShowHistory();
-            }
-            else
-            {
-                _showCurrent();
-            }
+            ShowCalculated(result);
         }
         catch (ExpressionException ex)
         {
@@ -166,6 +174,67 @@ public class CalculatorPresenter
             }
 
             _showCurrent();
+        }
+    }
+
+    private void ShowCalculated(string result)
+    {
+        _result = result;
+        _showCurrent = () => _view.ShowResult(result);
+
+        if (_historyShown)
+        {
+            ShowHistory();
+        }
+        else
+        {
+            _showCurrent();
+        }
+    }
+
+    // Online, so the window doesn't wait: Translating… until the answer, which goes to the history, and shows, and is
+    // what Ctrl+C copies, unless another line was entered meanwhile. A failure is said where a result goes
+    private async Task TranslateAsync(string line, CalculatorTranslationModel asked, ITextTranslator translator)
+    {
+        int evaluation = _evaluations;
+
+        _result = null;
+        _showCurrent = () => _view.ShowResult(TranslatingText);
+
+        if (!_historyShown)
+        {
+            _showCurrent();
+        }
+
+        try
+        {
+            TranslatedTextModel translated = await translator.TranslateAsync(asked.Text, asked.Target);
+
+            AddToHistory(new CalculatorHistoryEntryModel(Shortened(line), translated.Text));
+
+            if (evaluation == _evaluations)
+            {
+                ShowCalculated(translated.Text);
+            }
+            else if (_historyShown)
+            {
+                ShowHistory();
+            }
+        }
+        catch (TranslationException ex) when (evaluation == _evaluations)
+        {
+            _showCurrent = () => _view.ShowError(ex.Message, line.Length, 0);
+
+            if (_historyShown)
+            {
+                ShowHistory();
+            }
+
+            _showCurrent();
+        }
+        catch (TranslationException)
+        {
+            // Another line was entered since, and shows its own
         }
     }
 
@@ -361,6 +430,14 @@ public class CalculatorPresenter
         }
 
         _recalled = -1;
+
+        // The text to translate is words, not names: nothing to offer in it
+        if (_translator is not null && CalculatorTranslation.IsTranslation(_view.Expression))
+        {
+            HideSuggestions();
+
+            return;
+        }
 
         _suggestions = CalculatorSuggester.Suggest(_view.Expression, _view.Caret, _utcNow(), _names);
 

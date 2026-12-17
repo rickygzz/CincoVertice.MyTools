@@ -95,6 +95,13 @@ public static partial class CalculatorSuggester
             .Select(command => (command.Name, new CalculatorSuggestionModel(
                 $"{command.Name}: {command.Meaning}",
                 command.Name)));
+        // Only as the line's start, once both letters are typed: one would crowd e and exp with en: and es:
+        IEnumerable<(string Name, CalculatorSuggestionModel Item)> translations = CalculatorTranslation.Prefixes
+            .Where(prefix => prefix.Meaning is not null && expression.Trim() == typed
+                             && prefix.Prefix.Equals(typed, StringComparison.OrdinalIgnoreCase))
+            .Select(prefix => (prefix.Prefix, new CalculatorSuggestionModel(
+                $"{prefix.Prefix}: {prefix.Meaning}",
+                prefix.Prefix + ": ")));
         IEnumerable<(string Name, CalculatorSuggestionModel Item)> given = names
             .Where(name => !name.Key.Equals(ExpressionCalculator.LastAnswerName, StringComparison.OrdinalIgnoreCase)
                            && StartsWith(name.Key, typed))
@@ -105,6 +112,7 @@ public static partial class CalculatorSuggester
             functions
                 .Concat(values)
                 .Concat(commands)
+                .Concat(translations)
                 .Concat(given)
                 .OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
                 .Select(item => item.Item));
