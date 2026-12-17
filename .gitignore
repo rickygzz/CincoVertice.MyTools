@@ -9,3 +9,7 @@ artifacts/
 
 # Visual Studio Code
 .vscode/
+
+CLAUDE.md
+ARCHITECTURE.md
+.claude/commands/release.md
