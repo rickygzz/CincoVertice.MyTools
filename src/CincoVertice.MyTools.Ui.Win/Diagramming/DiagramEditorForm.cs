@@ -1220,6 +1220,23 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
     private ToolStripDropDownButton[] ColorButtons() =>
         [FillDropDownButton, LineDropDownButton, TextColorDropDownButton, TextOutlineDropDownButton];
 
+    // A button's font made again, the old one disposed once the button has the new one: given one equal to its own,
+    // WinForms keeps its own, which then stays
+    private static Font Replaced(ToolStripItem button, Font? old, Font font)
+    {
+        if (old is not null && font.Equals(button.Font))
+        {
+            font.Dispose();
+
+            return old;
+        }
+
+        button.Font = font;
+        old?.Dispose();
+
+        return font;
+    }
+
     private Image Keep(Image image)
     {
         _images.Add(image);
@@ -1267,14 +1284,8 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
         QuickAlignLeftButton.Image = Keep(DiagramAlignIcons.Create(DiagramTextAlignment.Left, _iconSize));
         QuickAlignCenterButton.Image = Keep(DiagramAlignIcons.Create(DiagramTextAlignment.Center, _iconSize));
         QuickAlignRightButton.Image = Keep(DiagramAlignIcons.Create(DiagramTextAlignment.Right, _iconSize));
-        Font? oldBold = _boldFont;
-        Font? oldItalic = _italicFont;
-        _boldFont = new Font(QuickBar.Font, FontStyle.Bold);
-        _italicFont = new Font(QuickBar.Font, FontStyle.Italic);
-        QuickBoldButton.Font = _boldFont;
-        QuickItalicButton.Font = _italicFont;
-        oldBold?.Dispose();
-        oldItalic?.Dispose();
+        _boldFont = Replaced(QuickBoldButton, _boldFont, new Font(QuickBar.Font, FontStyle.Bold));
+        _italicFont = Replaced(QuickItalicButton, _italicFont, new Font(QuickBar.Font, FontStyle.Italic));
         SizeLayerTiles();
         LayersListView.Invalidate();
     }

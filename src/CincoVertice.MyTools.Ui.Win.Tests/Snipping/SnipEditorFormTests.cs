@@ -1523,4 +1523,21 @@ public sealed class SnipEditorFormTests : IDisposable
         Color pixel = saved.GetPixel(40, 40);
         Assert.True(pixel.B > pixel.R + 100, $"Not from the blue snip: {pixel}");
     }
+
+    [Fact]
+    public void ASecondText_OfTheSameSize_StartsAsTheFirstDid()
+    {
+        // Arrange: the box kept the first text's font, as equal to the second's, which the second disposed
+        using var form = new SnipEditorForm(Solid(200, 100, Color.White));
+        form.Show();
+        form.BeginTextInput(new Point(10, 10), Color.Red, 24, "first");
+
+        // Act
+        form.BeginTextInput(new Point(10, 50), Color.Red, 24, "second");
+
+        // Assert: measured with a font that is still there
+        Font font = Field<TextBox>(form, "TextInputBox").Font;
+        Assert.True(font.SizeInPoints > 0);
+        Assert.True(Field<TextBox>(form, "TextInputBox").Width > 24);
+    }
 }

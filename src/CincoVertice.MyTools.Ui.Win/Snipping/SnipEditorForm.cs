@@ -541,12 +541,23 @@ public partial class SnipEditorForm : Form, ISnipEditorView
     {
         CommitText();
 
-        // As large as the text will be on the screen at this zoom
-        _textFont?.Dispose();
-        _textFont = AnnotationRenderer.CreateFont(Math.Max(1, (int)Math.Round(fontSize * _zoom)));
+        // As large as the text will be on the screen at this zoom. The old font goes only once the box has another:
+        // given one equal to its own (the same size), WinForms keeps its own, which would then be disposed
+        Font font = AnnotationRenderer.CreateFont(Math.Max(1, (int)Math.Round(fontSize * _zoom)));
+
+        if (font.Equals(TextInputBox.Font))
+        {
+            font.Dispose();
+        }
+        else
+        {
+            TextInputBox.Font = font;
+            _textFont?.Dispose();
+            _textFont = font;
+        }
+
         _textLocation = location;
 
-        TextInputBox.Font = _textFont;
         TextInputBox.ForeColor = color;
 
         // A light text on a light box couldn't be read while typing
