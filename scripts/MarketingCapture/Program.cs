@@ -2,6 +2,7 @@ using System.Drawing.Imaging;
 using CincoVertice.Common.Application.Calculator;
 using CincoVertice.Common.Application.Scripting;
 using CincoVertice.Common.WinApi.Libs;
+using CincoVertice.MyTools.Ui.Calculator.Interfaces;
 using CincoVertice.MyTools.Ui.Calculator.Models;
 using CincoVertice.MyTools.Ui.ColorPicker.Models;
 using CincoVertice.MyTools.Ui.ColorPicker.Presenters;
@@ -110,6 +111,17 @@ internal static class Program
         Notes("notes", shown: 0, isDark: false);
         Notes("notes-dark", shown: 2, isDark: true);
         Notes("notes-search", shown: 0, isDark: false, search: "lake");
+        Notes("notes-lists", shown: 1, isDark: false);
+        Notes("notes-emoji", shown: 1, isDark: false, open: tools =>
+        {
+            var menu = (ToolStripDropDownButton)tools.Items["EmojiMenu"]!;
+            menu.ShowDropDown();
+            Pump();
+            menu.DropDownItems.OfType<ToolStripMenuItem>().First().ShowDropDown();
+        });
+        Notes("notes-code-block", shown: 2, isDark: false,
+            open: tools => ((ToolStripDropDownButton)tools.Items["CodeBlockMenu"]!).ShowDropDown());
+        CalculatorTranslations();
     }
 
     /// <param name="shown">What to do once the form is on the screen, such as opening one of its menus.</param>
@@ -748,6 +760,44 @@ internal static class Program
         CalculatorTyping("calculator-units", "10 k");
     }
 
+    // Lines translated by a translator of the fixture's own: the capture never goes online
+    private static void CalculatorTranslations()
+    {
+        var form = new CalculatorForm();
+        var presenter = new CalculatorPresenter(form, new ExpressionCalculator(), translator: new SampleTranslator());
+        string[] lines =
+        [
+            "10 km to mi",
+            "br: ¿A qué hora sale el tren al lago?",
+            "en: A cabana fica perto do lago.",
+            "sp: Don't forget the rain jackets!",
+        ];
+
+        foreach (string line in lines)
+        {
+            form.SetExpression(line, line.Length);
+            presenter.Evaluate();
+        }
+
+        presenter.ToggleHistory();
+        form.HideSuggestions();
+        Capture(form, "calculator-translate");
+    }
+
+    private sealed class SampleTranslator : ITextTranslator
+    {
+        private static readonly Dictionary<string, string> Translations = new()
+        {
+            ["¿A qué hora sale el tren al lago?"] = "A que horas sai o trem para o lago?",
+            ["A cabana fica perto do lago."] = "The cabin is near the lake.",
+            ["Don't forget the rain jackets!"] = "¡No olvides los impermeables!",
+        };
+
+        public Task<TranslatedTextModel> TranslateAsync(
+            string text, string target, CancellationToken cancellation = default) =>
+            Task.FromResult(new TranslatedTextModel(Translations[text], null));
+    }
+
     // Each line typed and calculated in turn, then the history shown; or the last result, or error, alone
     private static void CalculatorLines(string name, string[] lines, bool showHistory = true)
     {
@@ -1266,12 +1316,15 @@ internal static class Program
 
             """.ReplaceLineEndings("\n"));
         File.WriteAllText(Path.Combine(folder, "Packing list.md"), """
-            # Packing list
+            # Packing list 🎒
 
-            1. Rain jacket
-            2. Hiking boots
-            3. Camera and charger
-            4. Snacks for the trail
+            1. Clothes
+               1. Rain jacket ☔
+               2. Hiking boots 🥾
+            2. Camera and charger 📷
+               1. Spare battery
+                  1. Charged the night before
+            3. Snacks for the trail 🍫
 
             """.ReplaceLineEndings("\n"));
         File.WriteAllText(Path.Combine(folder, "Booking.md"), """
@@ -1299,13 +1352,15 @@ internal static class Program
         return folder;
     }
 
-    private static void Notes(string name, int shown, bool isDark, string? search = null)
+    private static void Notes(
+        string name, int shown, bool isDark, string? search = null, Action<ToolStrip>? open = null)
     {
         string folder = SampleNotes();
         string[] files = ["Weekend by the lake.md", "Packing list.md", "Booking.md"];
         var settings = new SampleNotesSettings(new NotesSettingsModel(
             [.. files.Select(file => new NoteTabSettingsModel(Path.Combine(folder, file), 0))], shown,
-            IsDark: isDark, IsPreviewShown: search is null));
+            IsDark: isDark, IsPreviewShown: search is null,
+            RecentEmojis: ["🎒", "☔", "🥾", "📷", "🍫", "✅"]));
         var form = new NotesForm();
         var presenter = new NotesPresenter(form, new DiskNoteFiles(), settings, folder);
         presenter.Start();
@@ -1318,6 +1373,7 @@ internal static class Program
             }
             // The preview and the search follow a moment after typing stops
             for (int i = 0; i < 4; i++) Pump();
+            open?.Invoke((ToolStrip)form.Controls.Find("Tools", true).Single());
             // The status bar shows the note's whole path: only its name here, so no folder of this computer shows
             var status = (StatusStrip)form.Controls.Find("StatusBar", true).Single();
             ToolStripItem label = status.Items["StatusLabel"]!;

@@ -51,6 +51,8 @@ Emoji show in their colors, in the note and in the preview, as Windows shows the
 
 The toolbar's **Emoji** button puts one at the caret, over the selection if there is one. At its top, **Used last** has the 10 you inserted most recently, newest first; below are all of them by group, as in the snip editor. The ones used last are remembered between runs.
 
+![The Emoji menu open over a packing list, with the emoji used last in a row at its top and the Faces group's grid beside it](images/notes-emoji.png)
+
 **Help > Markdown in notes** in the notes window opens this section.
 
 ## Code blocks
@@ -67,7 +69,7 @@ The name can be written in any case. A block with no name, or a name not in the 
 
 The toolbar's **Code block** lists the languages below, and Plain text: choosing one puts the selection in a block of that language, or, with nothing selected, an empty block with the caret inside it. The block always gets lines of its own.
 
-![The Notes window in dark colors, with a JSON block and a PowerShell block in their colors, in the note and in its preview](images/notes-dark.png)
+![The Code block menu open, listing Plain text, Bash, C#, JavaScript, JSON, PowerShell and TypeScript, over a note with a JSON block and a PowerShell block](images/notes-code-block.png)
 
 | Language | Names | What's colored |
 |---|---|---|
@@ -79,6 +81,8 @@ The toolbar's **Code block** lists the languages below, and Plain text: choosing
 | PowerShell | `powershell`, `pwsh`, `ps1`, `ps` | Cmdlets (`Get-ChildItem`), parameters and operators (`-Path`, `-gt`), variables (`$env:TEMP`), keywords in any case, strings and here-strings, numbers (`1KB`), comments (`#` and `<# #>`) |
 
 What's between the colored parts, as brackets and commas, keeps the text's color. The colors follow the window's: light or dark.
+
+![The Notes window in dark colors, with a JSON block and a PowerShell block in their colors, in the note and in its preview](images/notes-dark.png)
 
 An example of each, as the notes window and this window show them:
 
@@ -138,6 +142,8 @@ Get-ChildItem -Path $env:TEMP | Where-Object { $_.Length -gt 1MB } # large files
 Press **Enter** at the end of a list item and the next one starts: `- ` again, the next number after `1. `, an empty box after a task. **Enter** on an empty item ends the list, taking its mark away. **Shift+Enter** is a plain new line.
 
 Press **Tab** at the start of a list item, before its text, and it goes a level in, under the item above: a numbered one starts again at `1.` or goes on from the items already there, and the items after it are numbered again. Its own items go in with it. **Shift+Tab** takes the item the caret is on a level out again. With several lines selected, each item among them moves. The note keeps numbers at every level, as Markdown has them, so other Markdown programs read it as a list; the editor and the preview show the second level as a, b, c and the third as i, ii, iii. On the line you are on, the editor shows the number as it is written, the one you edit.
+
+![A packing list with items three levels deep: numbered 1, 2, 3, then a, b under them, then i, in the note and in its preview](images/notes-lists.png)
 
 Click a task's box, `[ ]`, to tick it, `[x]`; click again to untick it. **Ctrl+Enter** does the same for the task the caret is on.
 

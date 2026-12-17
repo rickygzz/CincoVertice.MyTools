@@ -35,6 +35,10 @@ captioning makes the demo understandable without audio.
 | A note that keeps itself | Ctrl+Alt+N → type a heading and two tasks → click a box to tick it → Ctrl+P, the preview → close the window → Ctrl+Alt+N, the note is back | [Notes](../user-guide/23-notes.md) |
 | Code in its colors | In a note, type ```` ```json ````, a sample booking, ```` ``` ```` → the colors appear as you type → Ctrl+P → Light/Dark | [Code blocks](../user-guide/23-notes.md#code-blocks) |
 | Found in every note | Three sample notes → Ctrl+Shift+F → type `lake` → Enter on a line → its note opens there | [Finding](../user-guide/23-notes.md#finding) |
+| A packing list in levels | In a note, `1. Clothes`, Enter → Tab, the item goes in as a. → type two items → Enter → Shift+Tab, back to 2. → Ctrl+P | [Lists, tasks and links](../user-guide/23-notes.md#lists-tasks-and-links) |
+| Emoji and code from the toolbar | Emoji → Nature and food → 🍪 → Emoji again, it's under Used last → select two lines → Code block → PowerShell | [Markdown](../user-guide/23-notes.md#markdown) · [Code blocks](../user-guide/23-notes.md#code-blocks) |
+| Larger to read, then shared | Ctrl++ twice → Ctrl+wheel back → View > Reset zoom → Export > As PDF... → open the PDF | [Tabs and view](../user-guide/23-notes.md#tabs-and-view) · [Export](../user-guide/23-notes.md#export) |
+| A line in another language | Ctrl+Alt+C → `br: ¿A qué hora sale el tren?` → Enter → "Translating…" → the answer → `en: A cabana fica perto do lago.` | [Translating](../user-guide/03-calculator.md#translating) |
 | A diagram that follows your changes | Open the sample SVG → move a box → show its connector → export PNG | [Tutorial 5](../user-guide/16-tutorials.md#5-draw-a-plan-you-can-share) |
 | A calmer workspace | Choose 2 columns → adjust the border → save → drop two windows into the zones | [Tutorial 6](../user-guide/16-tutorials.md#6-set-up-a-workspace-that-fits-your-task) |
 | A useful first shortcut | Add PasteAsText binding → save → copy formatted text → paste it plain | [Tutorial 8](../user-guide/16-tutorials.md#8-make-a-shortcut-for-a-repeated-task) |

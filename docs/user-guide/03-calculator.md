@@ -204,6 +204,8 @@ For other places, use `UTC` or `GMT`, alone or with an offset (`UTC-5`, `UTC+5:3
 
 Start the line with a language and a colon, then the text, and press **Enter**. The text's own language is found for you.
 
+![The calculator's history with three translated lines: Spanish to Portuguese with br:, Portuguese to English with en:, and English to Spanish with sp:](images/calculator-translate.png)
+
 | Start | Translates to | Example | Result |
 |---|---|---|---|
 | `br:` | Portuguese (Brazil) | `br: ¿Dónde está la estación?` | `Onde fica a estação?` |

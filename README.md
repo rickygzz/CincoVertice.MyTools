@@ -40,10 +40,10 @@ Windows may ask you to confirm an unsigned application; see [Troubleshooting](do
 | Show someone what to click | Record an area as MP4 or GIF, with optional click and shortcut overlays | **Ctrl+Alt+R** · [Tutorial](docs/user-guide/16-tutorials.md#3-record-a-short-how-to) |
 | Make a recording short and clear | Cut it, speed up the waits, fade, add titles, a close-up, music and your voice; save MP4 or GIF | Tray → **Video editor** · [Tutorial](docs/user-guide/16-tutorials.md#9-turn-a-recording-into-a-short-video) |
 | Find what changed | Compare and edit two text files or pasted texts side by side | Tray → **Compare files...** · [Tutorial](docs/user-guide/16-tutorials.md#4-find-what-changed-between-two-texts) |
-| Work out a number or conversion | Calculate expressions; convert units, temperatures, time zones, and dates | **Ctrl+Alt+C** · [Tutorial](docs/user-guide/16-tutorials.md#7-calculate-and-convert-without-breaking-your-flow) |
+| Work out a number or conversion | Calculate expressions; convert units, temperatures, time zones, and dates; translate a line between Spanish, Portuguese, and English | **Ctrl+Alt+C** · [Tutorial](docs/user-guide/16-tutorials.md#7-calculate-and-convert-without-breaking-your-flow) |
 | Put a plan into a picture | Draw shapes, connectors, and tables, or write a Mermaid flowchart that lays itself out; save editable SVG and export PNG or PDF | **Ctrl+Alt+D** · [Tutorial](docs/user-guide/16-tutorials.md#5-draw-a-plan-you-can-share) |
 | Fix the text you selected | Change its case, sort or trim lines, encode or decode it, format JSON, in any program | **Ctrl+Alt+X** · [Guide](docs/user-guide/17-text-transforms.md) |
-| Keep notes that are always there | Write in Markdown, a tab per note, with tasks, tables, colored code, a preview, and search; each is saved as you type | **Ctrl+Alt+N** · [Guide](docs/user-guide/23-notes.md) |
+| Keep notes that are always there | Write in Markdown, a tab per note, with tasks, nested lists, tables, colored code, emoji, a preview, and search; each is saved as you type, and exports to HTML or PDF | **Ctrl+Alt+N** · [Guide](docs/user-guide/23-notes.md) |
 | Stop typing the same phrase | Type a short name, such as `btw`, and get the full text | Tray → **Edit hotkeys...**, then `hotstrings.cfg` · [Guide](docs/user-guide/19-hotstrings.md) |
 | Keep your workspace organized | Design window zones and drop windows into them | **Shift while dragging a window** · [Tutorial](docs/user-guide/16-tutorials.md#6-set-up-a-workspace-that-fits-your-task) |
 | Reuse a color you see | Pick a screen color, copy its values, and explore matching shades | **Ctrl+Alt+P** · [Guide](docs/user-guide/04-snipping.md#picking-a-color-from-the-screen) |
@@ -125,8 +125,10 @@ synchronized scrolling, difference navigation, and options to ignore whitespace 
 
 Press **Ctrl+Alt+N** and write. Each note is a tab and a Markdown file, saved as you type, and the window opens
 again as you left it. Headings, bold, lists, tasks to tick, tables, and code blocks in their language's colors
-show as you type; **Ctrl+P** shows the note as a formatted page beside it. **Ctrl+Shift+F** searches every note,
-**Ctrl+1** to **Ctrl+0** switch tabs, and **Help > Markdown in notes** lists everything a note understands.
+show as you type; **Tab** puts a list item a level in, and the toolbar inserts emoji and code blocks.
+**Ctrl+P** shows the note as a formatted page beside it, and **Export** saves that page as HTML or PDF.
+**Ctrl+Shift+F** searches every note, **Ctrl+1** to **Ctrl+0** switch tabs, **Ctrl++** and **Ctrl+-** zoom, and
+**Help > Markdown in notes** lists everything a note understands.
 
 ![The Notes window with a weekend-trip note in Markdown on the left and its formatted preview, with ticked tasks and a table, on the right](docs/user-guide/images/notes.png)
 
@@ -140,11 +142,13 @@ show as you type; **Ctrl+P** shows the note as a formatted page beside it. **Ctr
 
 Press **Ctrl+Alt+C**. Type an expression such as `10 km to mi` or `100 F to C` and press **Enter**. Use history to
 reuse a result or change an earlier calculation; it's still there the next time you start MyTools, until you type
-`clear`. The calculator also supports dates, named values, and time-zone conversions.
+`clear`. The calculator also supports dates, named values, and time-zone conversions. Start a line with `br:`,
+`en:`, or `sp:` to translate it to Portuguese, English, or Spanish; this one needs the internet, through Google
+Translate.
 
 ![Calculator history showing arithmetic, distance, temperature, and data-size conversions](docs/user-guide/images/calculator.png)
 
-![Calculator history with dates: 30 days after a date, the days between two dates, and the workdays in June](docs/user-guide/images/calculator-dates.png)
+![Calculator history with a distance conversion and three lines translated with br:, en:, and sp:](docs/user-guide/images/calculator-translate.png)
 
 [Calculator tutorial](docs/user-guide/16-tutorials.md#7-calculate-and-convert-without-breaking-your-flow) · [All expressions](docs/user-guide/03-calculator.md)
 
@@ -266,6 +270,10 @@ repair almost-JSON, check a schema, and convert to YAML or CSV.
     <td><a href="docs/user-guide/22-video-editor.md#size-and-quality"><img src="docs/user-guide/images/video-save.png" alt="The video save window with format, picture size, frame rate, quality, and a size estimate"></a><br><b>Saving a video</b>: MP4 or GIF, size and quality, and how large it will be.</td>
   </tr>
   <tr>
+    <td><a href="docs/user-guide/23-notes.md#markdown"><img src="docs/user-guide/images/notes-emoji.png" alt="The notes window's Emoji menu, with the emoji used last and a grid of faces"></a><br><b>Emoji in notes</b>: in color, from the toolbar, the ones used last first.</td>
+    <td><a href="docs/user-guide/03-calculator.md#dates"><img src="docs/user-guide/images/calculator-dates.png" alt="Calculator history with a date plus 30 days, the days between two dates, and the workdays in June"></a><br><b>Dates</b>: days between dates, a date plus a month, workdays.</td>
+  </tr>
+  <tr>
     <td colspan="2" align="center"><a href="docs/user-guide/01-getting-started.md#the-tray-icon-and-menu"><img src="docs/user-guide/images/help-window.png" width="70%" alt="The help window showing a page of the guide with its picture"></a><br><b>Help, built in</b>: <b>F1</b> opens the guide at the page you need, with pictures and search.</td>
   </tr>
 </table>
@@ -277,7 +285,8 @@ Choose your own shortcuts in **Hotkeys...**, by pressing them, or as text in **E
 or make a script that asks a question, opens a program, or types a reusable message. You can run tools and scripts
 from the tray before assigning any hotkeys.
 
-The everyday tools run locally. Update checks are optional. Scripts can open websites and launch programs you choose.
+The everyday tools run locally. Update checks are optional, and the calculator's translations are the only other
+thing sent online, and only the line you translate. Scripts can open websites and launch programs you choose.
 
 [Customize hotkeys](docs/user-guide/02-hotkeys.md) · [Explore scripts](docs/user-guide/08-scripts.md) ·
 [Browse the complete user guide](docs/user-guide/README.md)
