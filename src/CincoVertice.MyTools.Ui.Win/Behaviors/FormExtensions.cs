@@ -30,6 +30,24 @@ public static class FormExtensions
     }
 
     /// <summary>
+    ///     Centers the form on the mouse cursor, inside the working area of the screen the cursor is on.
+    /// </summary>
+    public static void CenterOnCursor(this Form form)
+    {
+        Point cursor = Cursor.Position;
+
+        form.Location = PlacedAt(cursor, form.Size, Screen.FromPoint(cursor).WorkingArea);
+    }
+
+    /// <summary>
+    ///     Where a window of this size goes to be centered on the cursor, moved inside the area where it would leave
+    ///     it; one larger than the area starts at its top left corner.
+    /// </summary>
+    internal static Point PlacedAt(Point cursor, Size size, Rectangle area) => new(
+        Math.Max(area.Left, Math.Min(cursor.X - size.Width / 2, area.Right - size.Width)),
+        Math.Max(area.Top, Math.Min(cursor.Y - size.Height / 2, area.Bottom - size.Height)));
+
+    /// <summary>
     ///     Moves the form up if its bottom edge is below its screen's working area, e.g. after it grew.
     /// </summary>
     public static void KeepBottomOnScreen(this Form form)

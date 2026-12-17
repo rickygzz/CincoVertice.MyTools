@@ -35,7 +35,6 @@ public sealed class NotesWindowService
             _form.FormClosed += Form_FormClosed;
             _help.OpenOnF1(_form, () => HelpTopics.Notes);
             _form.GuideRequested += Form_GuideRequested;
-            _form.CenterOnCursorScreen();
             _presenter = new NotesPresenter(
                 _form,
                 new DiskNoteFiles(),
@@ -43,7 +42,9 @@ public sealed class NotesWindowService
                 Folder,
                 pdf: new PrintedNotePdfWriter());
             _presenter.Start();
-            _form.CenterOnCursorScreen();
+
+            // At the pointer, at the size the session gave it, where the user is looking
+            _form.CenterOnCursor();
             _form.ActivateWhenShown();
             _form.Show();
         }
