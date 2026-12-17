@@ -478,11 +478,17 @@ partial class NotesForm
         SearchList.Location = new Point(0, 25);
         SearchList.MultiSelect = false;
         SearchList.Name = "SearchList";
+        SearchList.OwnerDraw = true;
         SearchList.Size = new Size(900, 174);
         SearchList.TabIndex = 1;
         SearchList.UseCompatibleStateImageBehavior = false;
         SearchList.View = View.Details;
         SearchList.KeyDown += SearchList_KeyDown;
+        SearchList.DrawColumnHeader += SearchList_DrawColumnHeader;
+        SearchList.ClientSizeChanged += SearchList_ClientSizeChanged;
+        SearchList.ColumnWidthChanged += SearchList_ColumnWidthChanged;
+        SearchList.DrawItem += SearchList_DrawItem;
+        SearchList.DrawSubItem += SearchList_DrawSubItem;
         SearchList.MouseClick += SearchList_MouseClick;
         //
         // NoteColumn

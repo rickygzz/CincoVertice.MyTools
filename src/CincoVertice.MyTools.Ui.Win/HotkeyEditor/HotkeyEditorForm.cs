@@ -331,30 +331,8 @@ public partial class HotkeyEditorForm : Form, IHotkeyEditorView
     }
 
     // Windows' own, light; dark, its theme draws the text dark too, so drawn here
-    private void ActionsList_DrawColumnHeader(object? sender, DrawListViewColumnHeaderEventArgs e)
-    {
-        if (!_isDark || e.Header is null)
-        {
-            e.DrawDefault = true;
-
-            return;
-        }
-
-        using (var back = new SolidBrush(Color.FromArgb(45, 45, 48)))
-        {
-            e.Graphics.FillRectangle(back, e.Bounds);
-        }
-
-        using (var line = new Pen(Color.FromArgb(70, 70, 74)))
-        {
-            e.Graphics.DrawLine(line, e.Bounds.Right - 1, e.Bounds.Top + 4, e.Bounds.Right - 1, e.Bounds.Bottom - 4);
-            e.Graphics.DrawLine(line, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
-        }
-
-        int padding = LogicalToDeviceUnits(6);
-        var text = Rectangle.FromLTRB(e.Bounds.Left + padding, e.Bounds.Top, e.Bounds.Right - padding, e.Bounds.Bottom);
-        TextRenderer.DrawText(e.Graphics, e.Header.Text, ActionsList.Font, text, DarkColorTable.Text, CellFlags);
-    }
+    private void ActionsList_DrawColumnHeader(object? sender, DrawListViewColumnHeaderEventArgs e) =>
+        DarkColumnHeaders.Draw(e, _isDark, ActionsList);
 
     private void ActionsList_DrawItem(object? sender, DrawListViewItemEventArgs e)
     {

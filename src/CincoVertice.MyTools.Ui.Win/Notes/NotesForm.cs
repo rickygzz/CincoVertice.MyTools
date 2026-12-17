@@ -1183,6 +1183,32 @@ public partial class NotesForm : Form, INotesView
 
     private void SearchList_MouseClick(object? sender, MouseEventArgs e) => ChooseSelectedHit();
 
+    // Owner-drawn only for its header, dark when the window is: the rows are Windows'
+    private void SearchList_DrawColumnHeader(object? sender, DrawListViewColumnHeaderEventArgs e) =>
+        DarkColumnHeaders.Draw(e, _isDark, SearchList);
+
+    private void SearchList_DrawItem(object? sender, DrawListViewItemEventArgs e) => e.DrawDefault = true;
+
+    // The text as wide as what the others leave: the header past the last column stays light, Windows' own
+    private void FitTextColumn()
+    {
+        int others = NoteColumn.Width + LineColumn.Width;
+
+        TextColumn.Width = Math.Max(LogicalToDeviceUnits(80), SearchList.ClientSize.Width - others);
+    }
+
+    private void SearchList_ClientSizeChanged(object? sender, EventArgs e) => FitTextColumn();
+
+    private void SearchList_ColumnWidthChanged(object? sender, ColumnWidthChangedEventArgs e)
+    {
+        if (e.ColumnIndex != TextColumn.Index)
+        {
+            FitTextColumn();
+        }
+    }
+
+    private void SearchList_DrawSubItem(object? sender, DrawListViewSubItemEventArgs e) => e.DrawDefault = true;
+
     private void SearchList_KeyDown(object? sender, KeyEventArgs e)
     {
         if (e.KeyCode == Keys.Enter)
