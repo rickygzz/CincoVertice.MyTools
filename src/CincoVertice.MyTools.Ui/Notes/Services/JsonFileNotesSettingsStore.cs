@@ -34,7 +34,8 @@ public sealed class JsonFileNotesSettingsStore : INotesSettingsStore
 
         return new NotesSettingsModel(
             tabs, Math.Max(file.Shown, 0), window, file.Dark, file.Preview, file.LineNumbers ?? true,
-            file.WordWrap ?? true, file.PreviewOnly, file.Zoom ?? NoteZoom.Default);
+            file.WordWrap ?? true, file.PreviewOnly, file.Zoom ?? NoteZoom.Default,
+            file.RecentEmojis?.Where(emoji => !string.IsNullOrEmpty(emoji)).Select(emoji => emoji!).ToList());
     }
 
     // Kept for this run only when it can't be written: the notes themselves are in their own files
@@ -52,7 +53,8 @@ public sealed class JsonFileNotesSettingsStore : INotesSettingsStore
                 settings.ShowLineNumbers,
                 settings.WrapsLines,
                 settings.IsPreviewOnly,
-                settings.Zoom));
+                settings.Zoom,
+                settings.RecentEmojis?.ToList<string?>()));
 
     private sealed record SettingsFile(
         List<TabFile?>? Tabs = null,
@@ -65,7 +67,8 @@ public sealed class JsonFileNotesSettingsStore : INotesSettingsStore
         bool? LineNumbers = null,
         bool? WordWrap = null,
         bool PreviewOnly = false,
-        int? Zoom = null);
+        int? Zoom = null,
+        List<string?>? RecentEmojis = null);
 
     private sealed record TabFile(string? Path = null, int Caret = 0);
 }

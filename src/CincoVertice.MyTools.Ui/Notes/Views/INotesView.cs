@@ -76,6 +76,9 @@ public interface INotesView
     /// <summary>Raised by View's zoom items, their keys and Ctrl+wheel.</summary>
     event EventHandler<NoteZoomStep>? ZoomRequested;
 
+    /// <summary>Raised once an emoji from the toolbar's Emoji menu went into the note.</summary>
+    event EventHandler<string>? EmojiInserted;
+
     bool IsDark { get; }
 
     /// <summary>Adds a tab at the end with this text, shown, its caret there.</summary>
@@ -151,4 +154,7 @@ public interface INotesView
 
     /// <summary>Shows the notes and the preview at a zoom, in percent (100: as they are).</summary>
     void ShowZoom(int percent);
+
+    /// <summary>The emoji inserted last, most recent first, at the top of the Emoji menu.</summary>
+    void ShowRecentEmojis(IReadOnlyList<string> emojis);
 }

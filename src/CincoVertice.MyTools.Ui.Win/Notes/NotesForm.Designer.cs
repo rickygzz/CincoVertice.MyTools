@@ -15,6 +15,7 @@ partial class NotesForm
     {
         if (disposing && (components != null))
         {
+            EmojiMenu.Image?.Dispose();
             components.Dispose();
         }
         base.Dispose(disposing);
@@ -46,6 +47,13 @@ partial class NotesForm
         PreviewItem = new ToolStripMenuItem();
         PreviewOnlyItem = new ToolStripMenuItem();
         DarkItem = new ToolStripMenuItem();
+        EmojiMenu = new ToolStripDropDownButton();
+        RecentEmojisLabel = new ToolStripLabel();
+        RecentEmojis = new Snipping.EmojiPaletteControl();
+        RecentEmojisHost = new ToolStripControlHost(RecentEmojis);
+        RecentEmojisSeparator = new ToolStripSeparator();
+        CodeBlockMenu = new ToolStripDropDownButton();
+        InsertSeparator = new ToolStripSeparator();
         ZoomSeparator = new ToolStripSeparator();
         ZoomInItem = new ToolStripMenuItem();
         ZoomOutItem = new ToolStripMenuItem();
@@ -98,7 +106,7 @@ partial class NotesForm
         // Tools
         //
         Tools.GripStyle = ToolStripGripStyle.Hidden;
-        Tools.Items.AddRange(new ToolStripItem[] { NewButton, OpenButton, RenameButton, CloseTabButton, ExportMenu, ToolsSeparator, FindButton, SearchButton, ViewMenu, HelpMenu, ThemeButton });
+        Tools.Items.AddRange(new ToolStripItem[] { NewButton, OpenButton, RenameButton, CloseTabButton, ExportMenu, ToolsSeparator, EmojiMenu, CodeBlockMenu, InsertSeparator, FindButton, SearchButton, ViewMenu, HelpMenu, ThemeButton });
         Tools.Location = new Point(0, 0);
         Tools.Name = "Tools";
         Tools.Size = new Size(900, 25);
@@ -155,6 +163,45 @@ partial class NotesForm
         ExportPdfItem.Name = "ExportPdfItem";
         ExportPdfItem.Text = "As &PDF...";
         ExportPdfItem.Click += ExportPdfItem_Click;
+        //
+        // EmojiMenu
+        //
+        EmojiMenu.DisplayStyle = ToolStripItemDisplayStyle.ImageAndText;
+        EmojiMenu.DropDownItems.AddRange(new ToolStripItem[] { RecentEmojisLabel, RecentEmojisHost, RecentEmojisSeparator });
+        EmojiMenu.Name = "EmojiMenu";
+        EmojiMenu.Text = "&Emoji";
+        EmojiMenu.ToolTipText = "Emoji at the caret: the ones used last, then all of them by group";
+        //
+        // RecentEmojisLabel
+        //
+        RecentEmojisLabel.ForeColor = SystemColors.GrayText;
+        RecentEmojisLabel.Name = "RecentEmojisLabel";
+        RecentEmojisLabel.Text = "Used last";
+        //
+        // RecentEmojis
+        //
+        RecentEmojis.Name = "RecentEmojis";
+        RecentEmojis.EmojiPicked += EmojiPalette_EmojiPicked;
+        //
+        // RecentEmojisHost
+        //
+        RecentEmojisHost.AutoSize = true;
+        RecentEmojisHost.Name = "RecentEmojisHost";
+        //
+        // RecentEmojisSeparator
+        //
+        RecentEmojisSeparator.Name = "RecentEmojisSeparator";
+        //
+        // CodeBlockMenu
+        //
+        CodeBlockMenu.DisplayStyle = ToolStripItemDisplayStyle.Text;
+        CodeBlockMenu.Name = "CodeBlockMenu";
+        CodeBlockMenu.Text = "&Code block";
+        CodeBlockMenu.ToolTipText = "A code block of a language, around the selection or at the caret";
+        //
+        // InsertSeparator
+        //
+        InsertSeparator.Name = "InsertSeparator";
         //
         // ToolsSeparator
         //
@@ -595,6 +642,13 @@ partial class NotesForm
     private ToolStripMenuItem PreviewItem;
     private ToolStripMenuItem PreviewOnlyItem;
     private ToolStripMenuItem DarkItem;
+    private ToolStripDropDownButton EmojiMenu;
+    private ToolStripLabel RecentEmojisLabel;
+    private Snipping.EmojiPaletteControl RecentEmojis;
+    private ToolStripControlHost RecentEmojisHost;
+    private ToolStripSeparator RecentEmojisSeparator;
+    private ToolStripDropDownButton CodeBlockMenu;
+    private ToolStripSeparator InsertSeparator;
     private ToolStripSeparator ZoomSeparator;
     private ToolStripMenuItem ZoomInItem;
     private ToolStripMenuItem ZoomOutItem;

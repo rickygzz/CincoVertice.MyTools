@@ -30,7 +30,8 @@ public sealed class JsonFileNotesSettingsStoreTests : IDisposable
             ShowLineNumbers: false,
             WrapsLines: false,
             IsPreviewOnly: true,
-            Zoom: 125);
+            Zoom: 125,
+            RecentEmojis: ["\u2705", "\U0001F680"]);
 
         // Act
         new JsonFileNotesSettingsStore(path).Save(settings);
@@ -41,7 +42,8 @@ public sealed class JsonFileNotesSettingsStoreTests : IDisposable
         Assert.Equal(settings.Tabs, read.Tabs);
         Assert.Equal(1, read.Shown);
         Assert.Equal(settings.Window, read.Window);
-        Assert.Equal(settings with { Tabs = read.Tabs }, read);
+        Assert.Equal(settings.RecentEmojis, read.RecentEmojis);
+        Assert.Equal(settings with { Tabs = read.Tabs, RecentEmojis = read.RecentEmojis }, read);
     }
 
     [Theory]

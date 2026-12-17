@@ -6,6 +6,7 @@ using CincoVertice.MyTools.Ui.Notes.Interfaces;
 using CincoVertice.MyTools.Ui.Notes.Models;
 using CincoVertice.MyTools.Ui.Notes.Services;
 using CincoVertice.MyTools.Ui.Notes.Views;
+using CincoVertice.MyTools.Ui.Snipping.Services;
 
 namespace CincoVertice.MyTools.Ui.Notes.Presenters;
 
@@ -41,6 +42,9 @@ public sealed class NotesPresenter
     private bool _showLineNumbers = true;
     private bool _wrapsLines = true;
     private int _zoom = NoteZoom.Default;
+
+    // The emoji inserted last, most recent first, at most EmojiCatalog.MaxRecent
+    private readonly List<string> _recentEmojis = [];
 
     // The pictures the preview showed, by file, with when each was written, so typing doesn't read them again
     private readonly Dictionary<string, (DateTime Written, byte[] Bytes)> _pictures = new(StringComparer.OrdinalIgnoreCase);
@@ -87,6 +91,7 @@ public sealed class NotesPresenter
         _view.LineNumbersToggled += (_, _) => OnLineNumbersToggled();
         _view.WordWrapToggled += (_, _) => OnWordWrapToggled();
         _view.ZoomRequested += (_, step) => OnZoomRequested(step);
+        _view.EmojiInserted += (_, emoji) => OnEmojiInserted(emoji);
         _view.ExportRequested += OnExportRequested;
     }
 
@@ -112,6 +117,8 @@ public sealed class NotesPresenter
         _view.ShowLineNumbers(_showLineNumbers);
         _wrapsLines = settings?.WrapsLines ?? true;
         _view.ShowWordWrap(_wrapsLines);
+        _recentEmojis.AddRange((settings?.RecentEmojis ?? []).Distinct().Take(EmojiCatalog.MaxRecent));
+        _view.ShowRecentEmojis([.. _recentEmojis]);
         _zoom = NoteZoom.Valid(settings?.Zoom ?? NoteZoom.Default);
 
         if (_zoom != NoteZoom.Default)
@@ -473,6 +480,20 @@ public sealed class NotesPresenter
     {
         _wrapsLines = !_wrapsLines;
         _view.ShowWordWrap(_wrapsLines);
+        SaveSession();
+    }
+
+    private void OnEmojiInserted(string emoji)
+    {
+        _recentEmojis.Remove(emoji);
+        _recentEmojis.Insert(0, emoji);
+
+        if (_recentEmojis.Count > EmojiCatalog.MaxRecent)
+        {
+            _recentEmojis.RemoveAt(EmojiCatalog.MaxRecent);
+        }
+
+        _view.ShowRecentEmojis([.. _recentEmojis]);
         SaveSession();
     }
 
@@ -995,7 +1016,7 @@ public sealed class NotesPresenter
 
         _settings.Save(new NotesSettingsModel(
             tabs, shown, _window, _isDark, _isPreviewShown, _showLineNumbers, _wrapsLines,
-            _isPreviewOnly, _zoom));
+            _isPreviewOnly, _zoom, [.. _recentEmojis]));
     }
 
     private void TryOpen(string path, int caret)

@@ -5,10 +5,15 @@ using CincoVertice.Common.WinApi.Helpers;
 using CincoVertice.MyTools.Ui.Help.Models;
 using CincoVertice.MyTools.Ui.Help.Services;
 using CincoVertice.MyTools.Ui.Notes.Models;
+using CincoVertice.MyTools.Ui.Notes.Services;
 using CincoVertice.MyTools.Ui.Notes.Views;
+using CincoVertice.MyTools.Ui.Snipping.Models;
+using CincoVertice.MyTools.Ui.Snipping.Services;
 using CincoVertice.MyTools.Ui.Win.Behaviors;
 using CincoVertice.MyTools.Ui.Win.Help;
 using CincoVertice.MyTools.Ui.Win.Scripting;
+using CincoVertice.MyTools.Ui.Win.Snipping;
+using CincoVertice.MyTools.Ui.Win.Snipping.Services;
 
 namespace CincoVertice.MyTools.Ui.Win.Notes;
 
@@ -42,6 +47,9 @@ public partial class NotesForm : Form, INotesView
     private int _zoom = 100;
     private int _zoomWheel;
 
+    // The grid of each group of emoji in the Emoji menu
+    private readonly List<EmojiPaletteControl> _emojiPalettes = [];
+
     public NotesForm()
         : this(DarkMode.IsOn())
     {
@@ -52,7 +60,9 @@ public partial class NotesForm : Form, INotesView
     {
         InitializeComponent();
         VersionInTitle.Attach(this);
-        DpiRescaleOnDrop.Attach(this);
+        AddEmojiGroups();
+        AddCodeLanguages();
+        DpiFollower.Attach(this, FollowDpi);
         _isDark = isDark;
         ApplyColors();
     }
@@ -110,6 +120,8 @@ public partial class NotesForm : Form, INotesView
 
     public event EventHandler<NoteZoomStep>? ZoomRequested;
 
+    public event EventHandler<string>? EmojiInserted;
+
     public bool IsDark => _isDark;
 
     /// <summary>The tabs' titles, for tests.</summary>
@@ -154,6 +166,19 @@ public partial class NotesForm : Form, INotesView
     /// <summary>A click on View > Zoom in, Zoom out or Reset zoom, for tests.</summary>
     internal void ClickZoom(NoteZoomStep step) =>
         (step switch { NoteZoomStep.In => ZoomInItem, NoteZoomStep.Out => ZoomOutItem, _ => ResetZoomItem }).PerformClick();
+
+    /// <summary>An emoji clicked in the Emoji menu, for tests.</summary>
+    internal void PickEmoji(string emoji) => EmojiPalette_EmojiPicked(RecentEmojis, emoji);
+
+    /// <summary>The Emoji menu's groups and the emoji used last, for tests.</summary>
+    internal IReadOnlyList<string> EmojiGroups =>
+        [.. EmojiMenu.DropDownItems.OfType<ToolStripMenuItem>().Select(group => group.Text ?? string.Empty)];
+
+    internal IReadOnlyList<string> ShownRecentEmojis => RecentEmojisHost.Available ? RecentEmojis.Emojis : [];
+
+    /// <summary>A language clicked in the Code block menu, by its title, for tests.</summary>
+    internal void ClickCodeLanguage(string title) =>
+        CodeBlockMenu.DropDownItems.OfType<ToolStripMenuItem>().Single(item => item.Text == title).PerformClick();
 
     /// <summary>The notes' font, which the zoom scales, for tests.</summary>
     internal Font NotesFont => EditorPanel.Font;
@@ -461,6 +486,18 @@ public partial class NotesForm : Form, INotesView
         ResetZoomItem.Enabled = percent != 100;
     }
 
+    public void ShowRecentEmojis(IReadOnlyList<string> emojis)
+    {
+        if (!RecentEmojis.Emojis.SequenceEqual(emojis))
+        {
+            RecentEmojis.Emojis = emojis;
+        }
+
+        RecentEmojisLabel.Available = emojis.Count > 0;
+        RecentEmojisHost.Available = emojis.Count > 0;
+        RecentEmojisSeparator.Available = emojis.Count > 0;
+    }
+
     public void ShowWordWrap(bool wraps)
     {
         _wrapsLines = wraps;
@@ -515,6 +552,10 @@ public partial class NotesForm : Form, INotesView
         }
 
         PreviewOnlyItem.Checked = isOnly;
+
+        // They go into the note, which isn't shown
+        EmojiMenu.Enabled = !isOnly;
+        CodeBlockMenu.Enabled = !isOnly;
 
         if (isOnly)
         {
@@ -822,8 +863,26 @@ public partial class NotesForm : Form, INotesView
             SearchTools,
             StatusBar,
             ExportMenu.DropDown,
+            EmojiMenu.DropDown,
+            CodeBlockMenu.DropDown,
             ViewMenu.DropDown,
             HelpMenu.DropDown);
+
+        // A drop-down menu of each group, and the grids, which draw their marks from their background
+        DarkToolStrips.Apply(_isDark, [.. EmojiMenu.DropDownItems.OfType<ToolStripMenuItem>().Select(group => group.DropDown)]);
+
+        foreach (EmojiPaletteControl palette in _emojiPalettes.Append(RecentEmojis))
+        {
+            if (_isDark)
+            {
+                palette.BackColor = DarkColorTable.Background;
+            }
+            else
+            {
+                // The menu's, as in the snip editor
+                palette.ResetBackColor();
+            }
+        }
 
         // A toolbar's text box takes its colors only on the box inside, and draws no border of its own when dark
         foreach (ToolStripTextBox input in new[] { FindBox, SearchBox })
@@ -978,6 +1037,67 @@ public partial class NotesForm : Form, INotesView
         ExportRequested?.Invoke(this, NoteExportFormat.Pdf);
 
     private void PreviewTimer_Tick(object? sender, EventArgs e) => ShowPendingPreview();
+
+    // A submenu per group, each a grid of its emoji: they come from the catalog, so they're made here, not in the
+    // designer
+    private void AddEmojiGroups()
+    {
+        ((ToolStripDropDownMenu)EmojiMenu.DropDown).ShowImageMargin = false;
+
+        foreach (EmojiCategoryModel category in EmojiCatalog.Categories)
+        {
+            var palette = new EmojiPaletteControl { Emojis = category.Emojis };
+            palette.EmojiPicked += EmojiPalette_EmojiPicked;
+            _emojiPalettes.Add(palette);
+
+            var group = new ToolStripMenuItem(category.Name);
+            ((ToolStripDropDownMenu)group.DropDown).ShowImageMargin = false;
+            group.DropDownItems.Add(new ToolStripControlHost(palette) { AutoSize = true });
+            EmojiMenu.DropDownItems.Add(group);
+        }
+    }
+
+    // An item per language, from the list in Ui, so they're made here too
+    private void AddCodeLanguages()
+    {
+        ((ToolStripDropDownMenu)CodeBlockMenu.DropDown).ShowImageMargin = false;
+
+        foreach (NoteCodeLanguageModel language in NoteCodeBlocks.Languages)
+        {
+            var item = new ToolStripMenuItem(language.Title) { Tag = language.Name };
+            item.Click += CodeLanguageItem_Click;
+            CodeBlockMenu.DropDownItems.Add(item);
+        }
+    }
+
+    // The emoji shown on the Emoji button, drawn at the monitor's scaling
+    private void FollowDpi(int dpi)
+    {
+        Image? old = EmojiMenu.Image;
+        EmojiMenu.Image = new Bitmap(ColorEmojiRenderer.Render(EmojiCatalog.DefaultEmoji, 16 * dpi / 96));
+        old?.Dispose();
+    }
+
+    private void EmojiPalette_EmojiPicked(object? sender, string emoji)
+    {
+        EmojiMenu.HideDropDown();
+
+        if (Editor is NoteTextControl editor)
+        {
+            editor.InsertText(emoji);
+            editor.Focus();
+            EmojiInserted?.Invoke(this, emoji);
+        }
+    }
+
+    private void CodeLanguageItem_Click(object? sender, EventArgs e)
+    {
+        if (sender is ToolStripItem { Tag: string language } && Editor is NoteTextControl editor)
+        {
+            editor.InsertCodeBlock(language);
+            editor.Focus();
+        }
+    }
 
     private void ZoomInItem_Click(object? sender, EventArgs e) => ZoomRequested?.Invoke(this, NoteZoomStep.In);
 

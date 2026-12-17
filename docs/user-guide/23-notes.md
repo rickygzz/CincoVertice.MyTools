@@ -49,6 +49,8 @@ The marks themselves (`#`, `**`, `~~`, `==`, `` ` ``) stay in the text, faint, s
 
 Emoji show in their colors, in the note and in the preview, as Windows shows them elsewhere. Flags show as two letters, as they do everywhere in Windows. In a PDF, emoji are black and white.
 
+The toolbar's **Emoji** button puts one at the caret, over the selection if there is one. At its top, **Used last** has the 10 you inserted most recently, newest first; below are all of them by group, as in the snip editor. The ones used last are remembered between runs.
+
 **Help > Markdown in notes** in the notes window opens this section.
 
 ## Code blocks
@@ -62,6 +64,8 @@ A block of code starts with a line of three backticks and ends with another. Wri
 ````
 
 The name can be written in any case. A block with no name, or a name not in the table, shows in one color, as code. A block not closed yet is colored to the end of the note.
+
+The toolbar's **Code block** lists the languages below, and Plain text: choosing one puts the selection in a block of that language, or, with nothing selected, an empty block with the caret inside it. The block always gets lines of its own.
 
 ![The Notes window in dark colors, with a JSON block and a PowerShell block in their colors, in the note and in its preview](images/notes-dark.png)
 
@@ -149,6 +153,8 @@ Each of the first ten tabs shows its number on its left, in red: **Ctrl+1** to *
 
 Line numbers run down the left of the note. A long line that wraps keeps one number, so the numbers match the file's lines. **View > Line numbers** hides or shows them, and **View > Word wrap** (**Alt+Z**) wraps long lines at the edge of the window or keeps each on one row, with a bar to scroll sideways; the window remembers both.
 
+**View > Zoom in** (**Ctrl++**) and **Zoom out** (**Ctrl+-**), or **Ctrl** with the mouse wheel, make the note and the preview larger or smaller, from 50% to 300%; **View > Reset zoom** shows the zoom and puts it back to 100%. Only what you see changes, never the file, and the window remembers it.
+
 **Dark** and **Light**, on the right of the toolbar (also **View > Dark colors**), switch the window's colors. It follows Windows' mode until you choose, and keeps your choice.
 
 ## Keys
@@ -167,6 +173,7 @@ Line numbers run down the left of the note. A long line that wraps keeps one num
 | Ctrl+P | Show or hide the preview |
 | Ctrl+Shift+P | The preview alone, in the whole window, or the note again |
 | Alt+Z | Word wrap on or off |
+| Ctrl++, Ctrl+-, Ctrl+wheel | Zoom in or out |
 | Enter, Shift+Enter | In a list, the next item; a plain new line |
 | Ctrl+Enter | Tick or untick the task on the caret's line |
 | Tab, Shift+Tab | In a list, the item a level in or out |

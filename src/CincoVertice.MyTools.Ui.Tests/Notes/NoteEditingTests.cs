@@ -1,4 +1,5 @@
-﻿using CincoVertice.MyTools.Ui.Notes.Models;
+﻿using CincoVertice.MyTools.Ui.Help.Services.Highlighting;
+using CincoVertice.MyTools.Ui.Notes.Models;
 using CincoVertice.MyTools.Ui.Notes.Services;
 using Xunit;
 
@@ -276,5 +277,32 @@ public sealed class NoteEditingTests
 
         // Act and Assert
         Assert.Null(NoteListLevels.Outdent(text, start, length));
+    }
+
+    [Theory]
+    [InlineData("|", "json", "```json\n|\n```")]
+    [InlineData("Packing list|", "json", "Packing list\n```json\n|\n```")]
+    [InlineData("before |after", "", "before \n```\n|\n```\nafter")]
+    [InlineData("«echo hi»", "bash", "```bash\n«echo hi»\n```")]
+    [InlineData("Run:\n«ls\ncd ..\n»done", "sh", "Run:\n```sh\n«ls\ncd ..»\n```\ndone")]
+    [InlineData("Call «Get-Date» now", "powershell", "Call \n```powershell\n«Get-Date»\n```\n now")]
+    public void CodeBlock_GoesOnLinesOfItsOwn_AroundTheSelection(string before, string language, string after)
+    {
+        // Arrange
+        (string text, int start, int length) = Selected(before);
+
+        // Act
+        NoteTextChangeModel change = NoteCodeBlocks.Insert(text, start, length, language);
+
+        // Assert
+        Assert.Equal(after, AppliedWithSelection(text, change));
+    }
+
+    [Fact]
+    public void CodeBlockLanguages_AreColored_ButPlainText()
+    {
+        Assert.All(
+            NoteCodeBlocks.Languages.Where(language => language.Name.Length > 0),
+            language => Assert.NotNull(CodeBlockHighlighters.For(language.Name)));
     }
 }

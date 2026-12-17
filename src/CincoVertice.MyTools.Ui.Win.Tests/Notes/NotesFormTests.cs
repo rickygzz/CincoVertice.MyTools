@@ -5,6 +5,7 @@ using CincoVertice.MyTools.Ui.Notes.Interfaces;
 using CincoVertice.MyTools.Ui.Notes.Models;
 using CincoVertice.MyTools.Ui.Notes.Presenters;
 using CincoVertice.MyTools.Ui.Notes.Services;
+using CincoVertice.MyTools.Ui.Snipping.Services;
 using CincoVertice.MyTools.Ui.Win.Help;
 using CincoVertice.MyTools.Ui.Win.Notes;
 using Xunit;
@@ -483,6 +484,51 @@ public sealed class NotesFormTests : IDisposable
         Assert.Equal(plain, editor.Font.Size, 0.01f);
         Assert.Equal(1f, form.Preview.ZoomFactor, 0.01f);
         Assert.Equal(100, _settings.Saved!.Zoom);
+    }
+
+    [Fact]
+    public void EmojiMenu_PutsTheEmojiAtTheCaret_AsOneStepOfUndo_AndShowsItAmongTheRecent()
+    {
+        // Arrange
+        using NotesForm form = Open();
+        NoteTextControl editor = form.EditorOf(0);
+        Type(editor, "Done here");
+        editor.Select(4, 0);
+        Assert.Empty(form.ShownRecentEmojis);
+        Assert.Equal(EmojiCatalog.Categories.Select(group => group.Name), form.EmojiGroups);
+
+        // Act
+        form.PickEmoji("\u2705");
+
+        // Assert
+        Assert.Equal("Done\u2705 here", editor.Text);
+        Assert.Equal(5, editor.SelectionStart);
+        Assert.Equal(["\u2705"], form.ShownRecentEmojis);
+        Assert.Equal(["\u2705"], _settings.Saved!.RecentEmojis);
+
+        // Act
+        editor.UndoEdit();
+
+        // Assert
+        Assert.Equal("Done here", editor.Text);
+    }
+
+    [Fact]
+    public void CodeBlockMenu_PutsTheSelectionInABlockOfTheLanguage()
+    {
+        // Arrange
+        using NotesForm form = Open();
+        NoteTextControl editor = form.EditorOf(0);
+        Type(editor, "Run:\nGet-Date");
+        editor.Select(5, 8);
+
+        // Act
+        form.ClickCodeLanguage("PowerShell");
+
+        // Assert: the code still selected, and colored as PowerShell
+        Assert.Equal("Run:\n```powershell\nGet-Date\n```", editor.Text);
+        Assert.Equal("Get-Date", editor.SelectedText);
+        Assert.Contains(editor.Styles, span => span.Kind == NoteSpanKind.CodeFunction);
     }
 
     [Fact]

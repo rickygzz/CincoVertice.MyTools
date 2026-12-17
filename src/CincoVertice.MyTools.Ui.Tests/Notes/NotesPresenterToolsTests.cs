@@ -421,6 +421,42 @@ public sealed class NotesPresenterToolsTests
     }
 
     [Fact]
+    public void EmojiInserted_GoesFirstAmongTheRecent_OnceEach_AndIsKept()
+    {
+        // Arrange
+        Start();
+        Assert.Equal([], _view.RecentEmojis);
+
+        // Act
+        _view.InsertEmoji("\u2705");
+        _view.InsertEmoji("\U0001F680");
+        _view.InsertEmoji("\u2705");
+        var next = new FakeNotesView();
+        new NotesPresenter(next, _files, _settings, Folder, _time).Start();
+
+        // Assert
+        Assert.Equal(["\u2705", "\U0001F680"], _view.RecentEmojis);
+        Assert.Equal(["\u2705", "\U0001F680"], next.RecentEmojis);
+    }
+
+    [Fact]
+    public void RecentEmojis_KeepTheNewestTen()
+    {
+        // Arrange
+        Start();
+        string[] emojis = [.. Enumerable.Range(0, 12).Select(i => char.ConvertFromUtf32(0x1F600 + i))];
+
+        // Act
+        foreach (string emoji in emojis)
+        {
+            _view.InsertEmoji(emoji);
+        }
+
+        // Assert
+        Assert.Equal(emojis.Reverse().Take(10), _view.RecentEmojis);
+    }
+
+    [Fact]
     public void Zoom_StepsInAndOut_IsKept_AndResets()
     {
         // Act

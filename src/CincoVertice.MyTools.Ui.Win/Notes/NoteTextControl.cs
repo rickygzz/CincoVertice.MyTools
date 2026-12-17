@@ -335,6 +335,14 @@ public class NoteTextControl : UndoableRichTextBox
         }
     }
 
+    /// <summary>Text typed over the selection, the caret after it: an emoji from the toolbar.</summary>
+    public void InsertText(string text) =>
+        ApplyChange(new NoteTextChangeModel(SelectionStart, SelectionLength, text, SelectionStart + text.Length));
+
+    /// <summary>A code block of a language around the selection, or at the caret (<see cref="NoteCodeBlocks" />).</summary>
+    public void InsertCodeBlock(string language) =>
+        ApplyChange(NoteCodeBlocks.Insert(Text, SelectionStart, SelectionLength, language));
+
     /// <summary>Puts a mark at both ends of the selection, as Ctrl+B does with **, keeping what it holds selected.</summary>
     public void WrapSelection(string mark)
     {

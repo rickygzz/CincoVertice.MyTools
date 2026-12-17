@@ -57,6 +57,10 @@ internal sealed class FakeNotesView : INotesView
 
     public event EventHandler<NoteZoomStep>? ZoomRequested;
 
+    public event EventHandler<string>? EmojiInserted;
+
+    public IReadOnlyList<string>? RecentEmojis { get; private set; }
+
     public int? Zoom { get; private set; }
 
     public bool? WrapsLines { get; private set; }
@@ -298,6 +302,10 @@ internal sealed class FakeNotesView : INotesView
     public void AskZoom(NoteZoomStep step) => ZoomRequested?.Invoke(this, step);
 
     public void ShowZoom(int percent) => Zoom = percent;
+
+    public void InsertEmoji(string emoji) => EmojiInserted?.Invoke(this, emoji);
+
+    public void ShowRecentEmojis(IReadOnlyList<string> emojis) => RecentEmojis = emojis;
 
     public void Export(NoteExportFormat format) => ExportRequested?.Invoke(this, format);
 }

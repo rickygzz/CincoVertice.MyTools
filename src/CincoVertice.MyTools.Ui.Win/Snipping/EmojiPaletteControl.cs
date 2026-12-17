@@ -4,7 +4,8 @@ using CincoVertice.MyTools.Ui.Win.Snipping.Services;
 namespace CincoVertice.MyTools.Ui.Win.Snipping;
 
 /// <summary>
-///     A grid of emoji, in color, 8 to a row. The one chosen has a dark frame, the one under the mouse a light one;
+///     A grid of emoji, in color, 8 to a row. The one chosen has a frame, the one under the mouse a shade, both from its
+///     background, so a dark menu shows them too;
 ///     clicking one raises <see cref="EmojiPicked"/>.
 /// </summary>
 public sealed class EmojiPaletteControl : Control
@@ -51,10 +52,13 @@ public sealed class EmojiPaletteControl : Control
         }
     }
 
-    // 30 pixels at 100% scaling, with the emoji 22 of them
-    private int CellSize => LogicalToDeviceUnits(30);
+    // 36 pixels at 100% scaling, with the emoji 28 of them
+    private int CellSize => LogicalToDeviceUnits(36);
 
-    private int EmojiSize => LogicalToDeviceUnits(22);
+    private int EmojiSize => LogicalToDeviceUnits(28);
+
+    // Its background is the menu's, light or dark
+    private bool IsDark => BackColor.GetBrightness() < 0.5f;
 
     public override Size GetPreferredSize(Size proposedSize)
     {
@@ -75,16 +79,26 @@ public sealed class EmojiPaletteControl : Control
 
             if (_emojis[i] == _selectedEmoji)
             {
-                using var frame = new Pen(Color.FromArgb(40, 40, 40), 2);
+                using var frame = new Pen(IsDark ? Color.FromArgb(220, 220, 220) : Color.FromArgb(40, 40, 40), 2);
                 e.Graphics.DrawRectangle(frame, cell.X + 1, cell.Y + 1, cell.Width - 2, cell.Height - 2);
             }
             else if (i == _hoveredIndex)
             {
-                e.Graphics.FillRectangle(SystemBrushes.ControlLight, cell);
+                using var shade = new SolidBrush(Toward(IsDark ? Color.White : Color.Black, 0.12f));
+                e.Graphics.FillRectangle(shade, cell);
             }
 
             e.Graphics.DrawImage(ColorEmojiRenderer.Render(_emojis[i], EmojiSize), square);
         }
+    }
+
+    // Its cells are pixels at its monitor's scaling: on another one, its size again
+    protected override void OnDpiChangedAfterParent(EventArgs e)
+    {
+        base.OnDpiChangedAfterParent(e);
+
+        Size = GetPreferredSize(Size.Empty);
+        Invalidate();
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
@@ -119,6 +133,12 @@ public sealed class EmojiPaletteControl : Control
             EmojiPicked?.Invoke(this, _emojis[index]);
         }
     }
+
+    // Its background, a part of the way to another color
+    private Color Toward(Color color, float part) => Color.FromArgb(
+        (int)(BackColor.R + (color.R - BackColor.R) * part),
+        (int)(BackColor.G + (color.G - BackColor.G) * part),
+        (int)(BackColor.B + (color.B - BackColor.B) * part));
 
     private Rectangle CellOf(int index) =>
         new(Inset + index % Columns * CellSize, Inset + index / Columns * CellSize, CellSize, CellSize);
