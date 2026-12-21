@@ -9,10 +9,13 @@ namespace CincoVertice.MyTools.Ui.Win.FileExplorer.Services;
 
 /// <summary>
 ///     The one file explorer window: asking for it while it's open brings it to the front. Its tabs, favorites and
-///     size are kept in config\fileexplorer.json.
+///     size are kept in config\fileexplorer.json; the user's icon associations are config\fileexplorericons.json.
 /// </summary>
 public sealed class FileExplorerWindowService
 {
+    /// <summary>Material Icon Theme's icons, shipped next to the exe: its JSON and its SVG files.</summary>
+    public static readonly string MaterialIconsFolder = Path.Combine(AppContext.BaseDirectory, "materialicons");
+
     private readonly AppIconService _appIcon;
     private readonly HelpWindowService _help;
 
@@ -44,7 +47,11 @@ public sealed class FileExplorerWindowService
                 new JsonFileExplorerSettingsStore(
                     Path.Combine(AppContext.BaseDirectory, "config", "fileexplorer.json")),
                 DefaultFavorites(profile),
-                profile);
+                profile,
+                new JsonFileIconThemeStore(
+                    Path.Combine(MaterialIconsFolder, "material-icons.json"),
+                    Path.Combine(MaterialIconsFolder, "icons"),
+                    Path.Combine(AppContext.BaseDirectory, "config", "fileexplorericons.json")));
             _form = form;
             _presenter.Start();
 

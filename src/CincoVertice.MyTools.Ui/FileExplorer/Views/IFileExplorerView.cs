@@ -1,4 +1,5 @@
 ﻿using CincoVertice.MyTools.Ui.FileExplorer.Models;
+using CincoVertice.MyTools.Ui.FileExplorer.Services;
 using CincoVertice.MyTools.Ui.Notes.Models;
 
 namespace CincoVertice.MyTools.Ui.FileExplorer.Views;
@@ -89,6 +90,9 @@ public interface IFileExplorerView
 
     event EventHandler? ThemeToggled;
 
+    /// <summary>Raised to show Windows' icons or the icon theme's.</summary>
+    event EventHandler<FileIconStyle>? IconStyleChosen;
+
     event EventHandler<string>? FavoriteAdded;
 
     event EventHandler<string>? FavoriteRemoved;
@@ -130,6 +134,9 @@ public interface IFileExplorerView
 
     /// <summary>The lists' and the tree's zoom, in percent: their text, icons and columns.</summary>
     void ShowZoom(int percent);
+
+    /// <summary>The icons of the lists and the tree: the theme's by name; Windows' for null.</summary>
+    void ShowIcons(FileIconTheme? theme);
 
     /// <summary>Whether Visual Studio Code is installed, for its Open in Code commands.</summary>
     void ShowCodeAvailable(bool isAvailable);

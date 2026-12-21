@@ -1,5 +1,6 @@
 ﻿using CincoVertice.MyTools.Ui.FileExplorer.Models;
 using CincoVertice.MyTools.Ui.FileExplorer.Presenters;
+using CincoVertice.MyTools.Ui.FileExplorer.Services;
 using CincoVertice.MyTools.Ui.Notes.Models;
 using Xunit;
 
@@ -16,6 +17,7 @@ public sealed class FileExplorerPresenterTests : IDisposable
     private readonly FakeFileLauncher _launcher = new();
     private readonly FakeFolderWatcher _watcher = new();
     private readonly FakeFileExplorerSettingsStore _store = new();
+    private readonly FakeFileIconThemeStore _iconThemes = new();
     private readonly string _lake;
     private readonly string _mountains;
     private readonly string _packing;
@@ -691,12 +693,50 @@ public sealed class FileExplorerPresenterTests : IDisposable
         Assert.Equal(100, _store.Settings?.Zoom);
     }
 
+    [Fact]
+    public async Task Icons_AreWindows_UntilMaterialIsChosen_WhichIsKept_AndReadAgainOnRefresh()
+    {
+        await StartAsync();
+        FileIconTheme? first = _view.Icons;
+
+        _view.ChooseIcons(FileIconStyle.Material);
+        FileIconTheme? chosen = _view.Icons;
+        FileIconStyle? kept = _store.Settings?.Icons;
+        _view.Refresh();
+        int loads = _iconThemes.Loads;
+        _view.ChooseIcons(FileIconStyle.Windows);
+
+        Assert.Null(first);
+        Assert.Same(_iconThemes.Theme, chosen);
+        Assert.Equal(FileIconStyle.Material, kept);
+        Assert.Equal(2, loads);
+        Assert.Null(_view.Icons);
+        Assert.Equal(FileIconStyle.Windows, _store.Settings?.Icons);
+        Assert.Empty(_view.Errors);
+    }
+
+    [Fact]
+    public async Task Icons_Material_FromTheSettings_OrWindowsWithAnError_WhenTheThemeCantBeRead()
+    {
+        _store.Settings = new FileExplorerSettingsModel([], Icons: FileIconStyle.Material);
+        await StartAsync();
+        FileIconTheme? started = _view.Icons;
+
+        _iconThemes.Theme = null;
+        _view.Refresh();
+
+        Assert.NotNull(started);
+        Assert.Null(_view.Icons);
+        Assert.Single(_view.Errors);
+        Assert.Equal(FileIconStyle.Material, _store.Settings?.Icons);
+    }
+
     private static string At(params string[] parts) => Path.Combine([Root, .. parts]);
 
     private async Task StartAsync()
     {
         _presenter = new FileExplorerPresenter(
-            _view, _files, _operations, _clipboard, _launcher, _watcher, _store, [Root, _lake], Root);
+            _view, _files, _operations, _clipboard, _launcher, _watcher, _store, [Root, _lake], Root, _iconThemes);
         _presenter.Start();
         await IdleAsync();
     }

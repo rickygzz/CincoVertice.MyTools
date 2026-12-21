@@ -210,6 +210,52 @@ public sealed class FileExplorerFormTests : IDisposable
     }
 
     [Fact]
+    public void MaterialIcons_NameFoldersAndFiles_FromTheUsersAssociationsToo_AndAreKept()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange: the theme shipped, and the user's associations beside the folder
+            string associations = Path.Combine(_folder, "fileexplorericons.json");
+            var iconThemes = new JsonFileIconThemeStore(
+                Path.Combine(FileExplorerWindowService.MaterialIconsFolder, "material-icons.json"),
+                Path.Combine(FileExplorerWindowService.MaterialIconsFolder, "icons"),
+                associations);
+            Directory.CreateDirectory(Path.Combine(_folder, "src"));
+            using FileExplorerForm form = Open(out FileExplorerPresenter presenter, iconThemes);
+            bool windowsAlike = form.LeftFiles.IconOf("src") == form.LeftFiles.IconOf("Lake");
+            int lakeFavorite = Assert.Single(form.FavoriteIcons);
+
+            // Act
+            form.ClickIcons(isMaterial: true);
+            int src = form.LeftFiles.IconOf("src");
+            int lake = form.LeftFiles.IconOf("Lake");
+            int json = form.LeftFiles.IconOf("plan.json");
+            int text = form.LeftFiles.IconOf("packing.txt");
+            int favorite = Assert.Single(form.FavoriteIcons);
+            FileIconStyle? kept = _settings.Settings?.Icons;
+            File.WriteAllText(associations, """{ "folders": { "Lake": "src" } }""");
+            bool isRefreshed = form.PressWindowKeys(Keys.F5);
+            bool isAssociated = form.LeftFiles.IconOf("Lake") == form.LeftFiles.IconOf("src");
+            form.ClickIcons(isMaterial: false);
+
+            // Assert: Windows' folders are alike, the theme's by name; the tree's folders too
+            Assert.True(windowsAlike);
+            Assert.True(src >= 0 && lake >= 0 && json >= 0 && text >= 0);
+            Assert.NotEqual(src, lake);
+            Assert.NotEqual(json, text);
+            Assert.Equal(lake, favorite);
+            Assert.NotEqual(-1, lakeFavorite);
+            Assert.Equal(FileIconStyle.Material, kept);
+            Assert.True(isRefreshed);
+            Assert.True(isAssociated);
+            Assert.False(form.ShowsMaterialIcons);
+            Assert.Equal(form.LeftFiles.IconOf("src"), form.LeftFiles.IconOf("Lake"));
+            Assert.Equal(FileIconStyle.Windows, _settings.Settings?.Icons);
+            presenter.Dispose();
+        });
+    }
+
+    [Fact]
     public void ItemMenu_ShowsTheCommandsThatApply()
     {
         StaThread.Run(() =>
@@ -276,7 +322,7 @@ public sealed class FileExplorerFormTests : IDisposable
         });
     }
 
-    private FileExplorerForm Open(out FileExplorerPresenter presenter)
+    private FileExplorerForm Open(out FileExplorerPresenter presenter, IFileIconThemeStore? iconThemes = null)
     {
         // The UI thread's, as in the app: the presenter's readings come back to the window's thread
         SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
@@ -296,7 +342,8 @@ public sealed class FileExplorerFormTests : IDisposable
             new DiskFolderWatcher(),
             _settings,
             [Path.Combine(_folder, "Lake")],
-            _folder);
+            _folder,
+            iconThemes);
         presenter.Start();
         Until(() => form.LeftFiles.Names.Count > 0);
 

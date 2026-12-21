@@ -43,6 +43,10 @@
     <!-- The diagram editor's defaults, which a new user starts with and Reset settings goes back to; outside config,
          so an update replaces them and never the user's own settings -->
     <Content Include="Diagramming\Defaults\diagrameditor.json" Link="defaults\diagrameditor.json" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <!-- The file explorer's Material icons: Material Icon Theme's, as scripts\Update-MaterialIcons.ps1 brought them -->
+    <Content Include="FileExplorer\MaterialIcons\icons\*.svg" Link="materialicons\icons\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <Content Include="FileExplorer\MaterialIcons\material-icons.json" Link="materialicons\material-icons.json" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <Content Include="FileExplorer\MaterialIcons\LICENSE.txt" Link="licenses\MaterialIconTheme-MIT.txt" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
 
   <ItemGroup>

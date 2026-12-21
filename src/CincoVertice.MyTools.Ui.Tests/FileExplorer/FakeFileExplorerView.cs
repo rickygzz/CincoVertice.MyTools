@@ -1,4 +1,5 @@
 ﻿using CincoVertice.MyTools.Ui.FileExplorer.Models;
+using CincoVertice.MyTools.Ui.FileExplorer.Services;
 using CincoVertice.MyTools.Ui.FileExplorer.Views;
 using CincoVertice.MyTools.Ui.Notes.Models;
 
@@ -70,6 +71,8 @@ internal sealed class FakeFileExplorerView : IFileExplorerView
     public event EventHandler? TreeToggled;
 
     public event EventHandler? ThemeToggled;
+
+    public event EventHandler<FileIconStyle>? IconStyleChosen;
 
     public event EventHandler<string>? FavoriteAdded;
 
@@ -148,6 +151,16 @@ internal sealed class FakeFileExplorerView : IFileExplorerView
 
     public void ShowZoom(int percent) => Zoom = percent;
 
+    public FileIconTheme? Icons { get; private set; }
+
+    public int IconsShown { get; private set; }
+
+    public void ShowIcons(FileIconTheme? theme)
+    {
+        Icons = theme;
+        IconsShown++;
+    }
+
     public bool? IsCodeAvailable { get; private set; }
 
     public void ShowCodeAvailable(bool isAvailable) => IsCodeAvailable = isAvailable;
@@ -221,6 +234,8 @@ internal sealed class FakeFileExplorerView : IFileExplorerView
     public void ClearRecent() => RecentCleared?.Invoke(this, EventArgs.Empty);
 
     public void ZoomBy(NoteZoomStep step) => ZoomRequested?.Invoke(this, step);
+
+    public void ChooseIcons(FileIconStyle style) => IconStyleChosen?.Invoke(this, style);
 
     public void ToggleTwoPanes() => TwoPanesToggled?.Invoke(this, EventArgs.Empty);
 

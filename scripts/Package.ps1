@@ -4,8 +4,8 @@
 
 .DESCRIPTION
     Runs dotnet publish into artifacts\MyTools-<version>, then puts the exe, its licenses, the user guide
-    (docs\user-guide) and the shape libraries in artifacts\MyTools-<version>-win-x64.zip, and the zip's SHA-256 hash
-    beside it (MyTools-<version>-win-x64.zip.sha256). It changes no file in the repository.
+    (docs\user-guide), the shape libraries and the Material icons in artifacts\MyTools-<version>-win-x64.zip, and
+    the zip's SHA-256 hash beside it (MyTools-<version>-win-x64.zip.sha256). It changes no file in the repository.
 
     The release workflow (.github\workflows\release.yml) runs it on the tag that Publish.ps1 pushes. Run it here to try
     a build.
@@ -70,14 +70,28 @@ if (Test-Path $libraryFolder) {
 New-Item -ItemType Directory -Path $libraryFolder -Force | Out-Null
 Copy-Item (Join-Path $repoRoot 'src\CincoVertice.MyTools.Ui.Win\Diagramming\Library\*') $libraryFolder -Recurse
 
-# The exe, the licenses, which Roboto's requires to go along with the font inside it, the guide and the shape
-# libraries. Not the whole folder: it can also have a config folder from trying the app there
+# The file explorer's Material icons go next to the exe as materialicons: the JSON naming them and their SVG files.
+# Copied fresh too, so an icon a newer theme removed isn't left over
+$iconsFolder = Join-Path $outputFolder 'materialicons'
+
+if (Test-Path $iconsFolder) {
+    Remove-Item $iconsFolder -Recurse -Force
+}
+
+New-Item -ItemType Directory -Path (Join-Path $iconsFolder 'icons') -Force | Out-Null
+$iconsSource = Join-Path $repoRoot 'src\CincoVertice.MyTools.Ui.Win\FileExplorer\MaterialIcons'
+Copy-Item (Join-Path $iconsSource 'material-icons.json') $iconsFolder
+Copy-Item (Join-Path $iconsSource 'icons\*.svg') (Join-Path $iconsFolder 'icons')
+
+# The exe, the licenses, which Roboto's requires to go along with the font inside it, the guide, the shape
+# libraries and the Material icons. Not the whole folder: it can also have a config folder from trying the app there
 $zip = Join-Path $repoRoot "artifacts\MyTools-$version-win-x64.zip"
 $zipped = @(
     (Join-Path $outputFolder '*.exe'),
     (Join-Path $outputFolder 'licenses'),
     (Join-Path $outputFolder 'docs'),
-    $libraryFolder
+    $libraryFolder,
+    $iconsFolder
 )
 
 Compress-Archive -Path $zipped -DestinationPath $zip -Force

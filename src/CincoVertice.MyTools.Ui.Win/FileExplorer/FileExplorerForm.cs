@@ -142,6 +142,8 @@ public partial class FileExplorerForm : Form, IFileExplorerView
 
     public event EventHandler? HiddenToggled;
 
+    public event EventHandler<FileIconStyle>? IconStyleChosen;
+
     public event EventHandler? TreeToggled;
 
     public event EventHandler? ThemeToggled;
@@ -169,6 +171,17 @@ public partial class FileExplorerForm : Form, IFileExplorerView
 
     /// <summary>Clicks View > Reset zoom; for the tests.</summary>
     internal void ClickResetZoom() => ResetZoomItem.PerformClick();
+
+    /// <summary>Clicks View > Windows icons or Material icons; for the tests.</summary>
+    internal void ClickIcons(bool isMaterial) =>
+        (isMaterial ? MaterialIconsItem : WindowsIconsItem).PerformClick();
+
+    /// <summary>Whether View > Material icons is ticked; for the tests.</summary>
+    internal bool ShowsMaterialIcons => MaterialIconsItem.Checked;
+
+    /// <summary>The places in the image list of the favorites' icons in the tree; for the tests.</summary>
+    internal IReadOnlyList<int> FavoriteIcons =>
+        [.. _favoritesNode.Nodes.Cast<TreeNode>().Select(node => node.ImageIndex)];
 
     /// <summary>Presses keys that work anywhere in the window, as the keyboard would; for the tests.</summary>
     internal bool PressWindowKeys(Keys keys) => ProcessWindowKey(keys);
@@ -327,7 +340,7 @@ public partial class FileExplorerForm : Form, IFileExplorerView
 
         foreach (string folder in folders)
         {
-            _favoritesNode.Nodes.Add(FolderNode(folder, FileAddress.TitleOf(folder), _icons.FolderIndex));
+            _favoritesNode.Nodes.Add(FolderNode(folder, FileAddress.TitleOf(folder), _icons.IndexOfFolder(folder)));
         }
 
         _favoritesNode.Expand();
@@ -352,6 +365,17 @@ public partial class FileExplorerForm : Form, IFileExplorerView
 
         ResetZoomItem.Text = $"&Reset zoom ({percent}%)";
         ResetZoomItem.Enabled = percent != 100;
+    }
+
+    public void ShowIcons(FileIconTheme? theme)
+    {
+        if (_icons.ShowTheme(theme, !_isDark))
+        {
+            RefreshIcons();
+        }
+
+        WindowsIconsItem.Checked = theme is null;
+        MaterialIconsItem.Checked = theme is not null;
     }
 
     public void ShowRecent(IReadOnlyList<string> folders)
@@ -414,7 +438,7 @@ public partial class FileExplorerForm : Form, IFileExplorerView
 
             foreach (string subfolder in subfolders)
             {
-                node.Nodes.Add(FolderNode(subfolder, FileAddress.TitleOf(subfolder), _icons.FolderIndex));
+                node.Nodes.Add(FolderNode(subfolder, FileAddress.TitleOf(subfolder), _icons.IndexOfFolder(subfolder)));
             }
         }
 
@@ -936,6 +960,12 @@ public partial class FileExplorerForm : Form, IFileExplorerView
         PreviewPage.IsDark = _isDark;
         ThemeButton.Text = _isDark ? "&Light" : "&Dark";
         ThemeButton.ToolTipText = _isDark ? "Show the window in light colors" : "Show the window in dark colors";
+
+        // Some of a theme's icons have light versions
+        if (_icons.ShowTheme(_icons.Theme, !_isDark))
+        {
+            RefreshIcons();
+        }
     }
 
     private void ApplyWindowTheme()
@@ -946,21 +976,32 @@ public partial class FileExplorerForm : Form, IFileExplorerView
         DarkMode.UseDarkScrollBars(PreviewPage.Handle, _isDark);
     }
 
-    // The icons drawn at the monitor's scaling and the zoom; the tree's nodes take theirs again
+    // The icons drawn at the monitor's scaling and the zoom
     private void FollowDpi(int dpi)
     {
         _icons.Resize((int)Math.Round(16f * dpi / 96 * _zoom / 100));
+        RefreshIcons();
+    }
+
+    // The lists and the tree's nodes take their icons again, as made now
+    private void RefreshIcons()
+    {
         LeftPane.RefreshIcons();
         RightPane.RefreshIcons();
 
         foreach (TreeNode node in NodesOf(NavTree.Nodes))
         {
-            if (node.Tag is string path)
-            {
-                node.ImageIndex = node.SelectedImageIndex = node.Parent == _drivesNode
-                    ? _icons.IndexOfDrive(path)
-                    : _icons.FolderIndex;
-            }
+            ShowIconOf(node);
+        }
+    }
+
+    private void ShowIconOf(TreeNode node)
+    {
+        if (node.Tag is string path)
+        {
+            node.ImageIndex = node.SelectedImageIndex = node.Parent == _drivesNode
+                ? _icons.IndexOfDrive(path)
+                : _icons.IndexOfFolder(path, node.IsExpanded);
         }
     }
 
@@ -1114,6 +1155,12 @@ public partial class FileExplorerForm : Form, IFileExplorerView
 
     private void TreeItem_Click(object? sender, EventArgs e) => TreeToggled?.Invoke(this, EventArgs.Empty);
 
+    private void WindowsIconsItem_Click(object? sender, EventArgs e) =>
+        IconStyleChosen?.Invoke(this, FileIconStyle.Windows);
+
+    private void MaterialIconsItem_Click(object? sender, EventArgs e) =>
+        IconStyleChosen?.Invoke(this, FileIconStyle.Material);
+
     private void ThemeButton_Click(object? sender, EventArgs e) => ThemeToggled?.Invoke(this, EventArgs.Empty);
 
     private void AddFavoriteItem_Click(object? sender, EventArgs e) => FavoriteAdded?.Invoke(this, ActivePane.Folder);
@@ -1194,6 +1241,15 @@ public partial class FileExplorerForm : Form, IFileExplorerView
     {
         PasteItem.Enabled = Clipboard.ContainsFileDropList();
         OpenFolderInCodeItem.Visible = _hasCode;
+    }
+
+    // A theme's folders have an open icon
+    private void NavTree_AfterExpandOrCollapse(object? sender, TreeViewEventArgs e)
+    {
+        if (_icons.Theme is not null && e.Node is TreeNode node)
+        {
+            ShowIconOf(node);
+        }
     }
 
     private void NavTree_BeforeExpand(object? sender, TreeViewCancelEventArgs e)

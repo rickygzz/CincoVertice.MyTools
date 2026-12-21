@@ -11,7 +11,8 @@ namespace CincoVertice.MyTools.Ui.Win.Diagramming.Services;
 
 /// <summary>
 ///     Draws the diagram's SVG images with Windows' own SVG drawing (Direct2D), at the size they take on the screen,
-///     so they stay sharp at any zoom. Each is drawn once per size, then kept. Use it on the UI thread only.
+///     so they stay sharp at any zoom. Each is drawn once per size, then kept. The app draws on the UI thread; one
+///     drawing at a time all the same, since tests draw from several threads.
 /// </summary>
 public static class SvgImageRenderer
 {
@@ -22,6 +23,10 @@ public static class SvgImageRenderer
 
     private static readonly System.Drawing.Color _placeholderFill = System.Drawing.Color.FromArgb(240, 240, 240);
     private static readonly System.Drawing.Color _placeholderLine = System.Drawing.Color.FromArgb(170, 170, 170);
+
+    // Around the factories and the images kept: Direct2D's factory is single-threaded, and tests draw from several
+    // threads at once (the app only from the UI thread)
+    private static readonly Lock _drawing = new();
 
     // Null for an image that can't be drawn, so it isn't tried again on every paint
     private static readonly Dictionary<(string Markup, int Width, int Height), Bitmap?> _kept = [];
@@ -71,6 +76,14 @@ public static class SvgImageRenderer
     {
         (width, height) = PixelSize(width, height);
 
+        lock (_drawing)
+        {
+            return Kept(markup, width, height);
+        }
+    }
+
+    private static Bitmap? Kept(string markup, int width, int height)
+    {
         if (_kept.TryGetValue((markup, width, height), out Bitmap? kept))
         {
             return kept;
@@ -86,7 +99,7 @@ public static class SvgImageRenderer
             _kept.Clear();
         }
 
-        Bitmap? image = RenderPixels(markup, width, height) is byte[] pixels ? ToBitmap(pixels, width, height) : null;
+        Bitmap? image = Pixels(markup, width, height) is byte[] pixels ? ToBitmap(pixels, width, height) : null;
         _kept[(markup, width, height)] = image;
 
         return image;
@@ -97,6 +110,14 @@ public static class SvgImageRenderer
     ///     top; null when it can't be drawn.
     /// </returns>
     public static byte[]? RenderPixels(string markup, int width, int height)
+    {
+        lock (_drawing)
+        {
+            return Pixels(markup, width, height);
+        }
+    }
+
+    private static byte[]? Pixels(string markup, int width, int height)
     {
         if (_isDirect2DUnavailable)
         {
@@ -164,8 +185,9 @@ public static class SvgImageRenderer
             Math.Clamp((int)Math.Ceiling(height * scale), 1, MaxSide));
     }
 
-    // Premultiplied both: Direct2D's pixels go into the bitmap as they are
-    private static Bitmap ToBitmap(byte[] pixels, int width, int height)
+    /// <summary>The pixels <see cref="RenderPixels" /> gives, as a bitmap the caller disposes.</summary>
+    /// <remarks>Premultiplied both: Direct2D's pixels go into the bitmap as they are.</remarks>
+    internal static Bitmap ToBitmap(byte[] pixels, int width, int height)
     {
         int stride = width * 4;
         var image = new Bitmap(width, height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);

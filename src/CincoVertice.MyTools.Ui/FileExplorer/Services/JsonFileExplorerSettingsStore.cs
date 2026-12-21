@@ -45,7 +45,10 @@ public sealed class JsonFileExplorerSettingsStore : IFileExplorerSettingsStore
             file.Dark,
             file.Tree,
             file.Recent?.Where(path => !string.IsNullOrWhiteSpace(path)).Select(path => path!).ToList(),
-            file.Zoom);
+            file.Zoom,
+            Enum.TryParse(file.Icons, ignoreCase: true, out FileIconStyle icons) && Enum.IsDefined(icons)
+                ? icons
+                : FileIconStyle.Windows);
     }
 
     // Kept for this run only when it can't be written
@@ -65,7 +68,8 @@ public sealed class JsonFileExplorerSettingsStore : IFileExplorerSettingsStore
                 settings.IsDark,
                 settings.IsTreeShown,
                 settings.RecentFolders?.ToList<string?>(),
-                settings.Zoom));
+                settings.Zoom,
+                settings.Icons.ToString()));
 
     private sealed record SettingsFile(
         List<PaneFile?>? Panes = null,
@@ -80,7 +84,10 @@ public sealed class JsonFileExplorerSettingsStore : IFileExplorerSettingsStore
         bool? Dark = null,
         bool Tree = true,
         List<string?>? Recent = null,
-        int Zoom = 100);
+        int Zoom = 100,
+
+        // Its name, read by hand: a name mistyped would make the whole file unreadable as an enum
+        string? Icons = null);
 
     private sealed record PaneFile(List<string?>? Tabs = null, int Shown = 0);
 }

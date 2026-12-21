@@ -55,6 +55,9 @@ partial class FileExplorerForm
         HiddenItem = new ToolStripMenuItem();
         TreeItem = new ToolStripMenuItem();
         ViewSeparator = new ToolStripSeparator();
+        IconsSeparator = new ToolStripSeparator();
+        WindowsIconsItem = new ToolStripMenuItem();
+        MaterialIconsItem = new ToolStripMenuItem();
         ZoomSeparator = new ToolStripSeparator();
         ZoomInItem = new ToolStripMenuItem();
         ZoomOutItem = new ToolStripMenuItem();
@@ -216,7 +219,7 @@ partial class FileExplorerForm
         // ViewMenu
         //
         ViewMenu.DisplayStyle = ToolStripItemDisplayStyle.Text;
-        ViewMenu.DropDownItems.AddRange(new ToolStripItem[] { TwoPanesItem, PreviewItem, HiddenItem, TreeItem, ZoomSeparator, ZoomInItem, ZoomOutItem, ResetZoomItem, ViewSeparator, AddFavoriteItem });
+        ViewMenu.DropDownItems.AddRange(new ToolStripItem[] { TwoPanesItem, PreviewItem, HiddenItem, TreeItem, IconsSeparator, WindowsIconsItem, MaterialIconsItem, ZoomSeparator, ZoomInItem, ZoomOutItem, ResetZoomItem, ViewSeparator, AddFavoriteItem });
         ViewMenu.Name = "ViewMenu";
         ViewMenu.Text = "&View";
         //
@@ -247,6 +250,25 @@ partial class FileExplorerForm
         TreeItem.ShortcutKeyDisplayString = "Ctrl+B";
         TreeItem.Text = "Folder &tree";
         TreeItem.Click += TreeItem_Click;
+        //
+        // IconsSeparator
+        //
+        IconsSeparator.Name = "IconsSeparator";
+        //
+        // WindowsIconsItem
+        //
+        WindowsIconsItem.Checked = true;
+        WindowsIconsItem.Name = "WindowsIconsItem";
+        WindowsIconsItem.Text = "&Windows icons";
+        WindowsIconsItem.ToolTipText = "Each file's icon as Windows Explorer shows it";
+        WindowsIconsItem.Click += WindowsIconsItem_Click;
+        //
+        // MaterialIconsItem
+        //
+        MaterialIconsItem.Name = "MaterialIconsItem";
+        MaterialIconsItem.Text = "&Material icons";
+        MaterialIconsItem.ToolTipText = "Icons by name, folders too, as VS Code's Material Icon Theme shows them";
+        MaterialIconsItem.Click += MaterialIconsItem_Click;
         //
         // ZoomSeparator
         //
@@ -324,6 +346,8 @@ partial class FileExplorerForm
         NavTree.Size = new Size(220, 553);
         NavTree.TabIndex = 0;
         NavTree.BeforeExpand += NavTree_BeforeExpand;
+        NavTree.AfterExpand += NavTree_AfterExpandOrCollapse;
+        NavTree.AfterCollapse += NavTree_AfterExpandOrCollapse;
         NavTree.NodeMouseClick += NavTree_NodeMouseClick;
         NavTree.DragDrop += NavTree_DragDrop;
         NavTree.DragOver += NavTree_DragOver;
@@ -717,6 +741,9 @@ partial class FileExplorerForm
     private ToolStripMenuItem HiddenItem;
     private ToolStripMenuItem TreeItem;
     private ToolStripSeparator ViewSeparator;
+    private ToolStripSeparator IconsSeparator;
+    private ToolStripMenuItem WindowsIconsItem;
+    private ToolStripMenuItem MaterialIconsItem;
     private ToolStripSeparator ZoomSeparator;
     private ToolStripMenuItem ZoomInItem;
     private ToolStripMenuItem ZoomOutItem;

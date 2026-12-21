@@ -88,6 +88,23 @@ Selecting several shows how many and their size. Text in the preview can be sele
 
 At first the favorites are your Desktop, Downloads, Documents and Pictures.
 
+## Material icons
+
+**View > Material icons** shows the icons of VS Code's Material Icon Theme instead of Windows': each folder by its name (`src`, `docs`, `test`, `node_modules` and thousands more, with an open folder in the tree), each file by its name (`package.json`) or its extension (`.cs`, `.ts`, `.md`). **View > Windows icons** goes back. Programs, shortcuts and icon files keep their own icon, and drives keep Windows'.
+
+To give your own folders and files an icon of the theme, write `config\fileexplorericons.json` as Material Icon Theme's settings in VS Code, and press **F5**:
+
+```json
+{
+  "folders": { "Trips": "images", "build": "dist" },
+  "files": { "*.mts": "javascript", "hotkeys.cfg": "settings" }
+}
+```
+
+A folder's icon is named without its `folder-` (`dist` is `folder-dist`); a file's key is `*.` and an extension, or a whole name. The names are the file names in `materialicons\icons` next to the app, without `.svg`; one that isn't there is left out. Your names come before the theme's.
+
+The icons are Material Icon Theme's, under the MIT license (`licenses\MaterialIconTheme-MIT.txt`).
+
 ## Zoom, hidden files and the dark look
 
 **Ctrl++** and **Ctrl+-**, or **Ctrl** and the mouse wheel over a list or the tree, make the lists and the tree larger or smaller: their text, icons and columns, from 50% to 300%, in the same steps as the [Notes](23-notes.md). **View > Reset zoom** goes back to 100%; **View > Zoom in** and **Zoom out** do the same as the keys. The toolbar, the path and the preview keep their size.
@@ -96,4 +113,4 @@ At first the favorites are your Desktop, Downloads, Documents and Pictures.
 
 The window follows Windows' dark or light mode until you choose with the **Dark**/**Light** button on the right of the toolbar.
 
-The window's size, the tabs, the panes, the preview, the favorites, the recent folders, the zoom and these choices are kept in `config\fileexplorer.json`.
+The window's size, the tabs, the panes, the preview, the favorites, the recent folders, the zoom, the icons and these choices are kept in `config\fileexplorer.json`.

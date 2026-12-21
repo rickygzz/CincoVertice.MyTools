@@ -29,6 +29,7 @@ public sealed class FileExplorerPresenter : IDisposable
     private readonly IFileLauncher _launcher;
     private readonly IFolderWatcher _watcher;
     private readonly IFileExplorerSettingsStore _store;
+    private readonly IFileIconThemeStore? _iconThemes;
     private readonly IReadOnlyList<string> _defaultFavorites;
     private readonly string _startFolder;
     private readonly SynchronizationContext _context;
@@ -38,6 +39,7 @@ public sealed class FileExplorerPresenter : IDisposable
     private List<string> _favorites = [];
     private List<string> _recent = [];
     private int _zoom = NoteZoom.Default;
+    private FileIconStyle _iconStyle;
     private int _activePane;
     private bool _isTwoPanes;
     private bool _isPreviewShown;
@@ -51,6 +53,7 @@ public sealed class FileExplorerPresenter : IDisposable
     ///     The favorites before the user changes them: Desktop, Documents and the like.
     /// </param>
     /// <param name="startFolder">The folder of a pane that has none, as the first time.</param>
+    /// <param name="iconThemes">The icon theme, for Material icons; none to show only Windows'.</param>
     public FileExplorerPresenter(
         IFileExplorerView view,
         IFileSystem files,
@@ -60,7 +63,8 @@ public sealed class FileExplorerPresenter : IDisposable
         IFolderWatcher watcher,
         IFileExplorerSettingsStore store,
         IReadOnlyList<string> defaultFavorites,
-        string startFolder)
+        string startFolder,
+        IFileIconThemeStore? iconThemes = null)
     {
         _view = view;
         _files = files;
@@ -71,6 +75,7 @@ public sealed class FileExplorerPresenter : IDisposable
         _store = store;
         _defaultFavorites = defaultFavorites;
         _startFolder = startFolder;
+        _iconThemes = iconThemes;
 
         // The window's thread, where the watchers' news is brought
         _context = SynchronizationContext.Current ?? new SynchronizationContext();
@@ -107,6 +112,7 @@ public sealed class FileExplorerPresenter : IDisposable
         _view.HiddenToggled += View_HiddenToggled;
         _view.TreeToggled += View_TreeToggled;
         _view.ThemeToggled += View_ThemeToggled;
+        _view.IconStyleChosen += View_IconStyleChosen;
         _view.FavoriteAdded += View_FavoriteAdded;
         _view.FavoriteRemoved += View_FavoriteRemoved;
         _view.SubfoldersRequested += View_SubfoldersRequested;
@@ -151,6 +157,7 @@ public sealed class FileExplorerPresenter : IDisposable
         _favorites = [.. settings?.Favorites ?? _defaultFavorites];
         _recent = [.. (settings?.RecentFolders ?? []).Take(MaxRecent)];
         _zoom = NoteZoom.Valid(settings?.Zoom ?? NoteZoom.Default);
+        _iconStyle = settings?.Icons ?? FileIconStyle.Windows;
         _isTwoPanes = settings?.IsTwoPanes ?? false;
         _isPreviewShown = settings?.IsPreviewShown ?? false;
         _showsHidden = settings?.ShowsHidden ?? false;
@@ -175,6 +182,7 @@ public sealed class FileExplorerPresenter : IDisposable
         _view.ShowCodeAvailable(_launcher.HasCode);
         _view.ShowRecent(_recent);
         _view.ShowZoom(_zoom);
+        ShowIcons();
 
         for (int pane = 0; pane < PaneCount; pane++)
         {
@@ -600,7 +608,8 @@ public sealed class FileExplorerPresenter : IDisposable
             _isDark,
             _isTreeShown,
             [.. _recent],
-            _zoom);
+            _zoom,
+            _iconStyle);
 
     private void Save() => _store.Save(Settings);
 
@@ -681,6 +690,12 @@ public sealed class FileExplorerPresenter : IDisposable
 
     private void View_RefreshRequested(object? sender, EventArgs e)
     {
+        // Associations edited meanwhile are shown
+        if (_iconStyle == FileIconStyle.Material)
+        {
+            ShowIcons();
+        }
+
         _view.ShowRoots(_files.Roots());
         Load(_activePane);
     }
@@ -1021,6 +1036,31 @@ public sealed class FileExplorerPresenter : IDisposable
         _isDark = !IsDark;
         _view.ShowTheme(IsDark);
         Save();
+    }
+
+    private void View_IconStyleChosen(object? sender, FileIconStyle e)
+    {
+        _iconStyle = e;
+        ShowIcons();
+        Save();
+    }
+
+    // The theme read again, with the user's associations as they are now; Windows' icons when it can't be read
+    private void ShowIcons()
+    {
+        FileIconTheme? theme = null;
+
+        if (_iconStyle == FileIconStyle.Material)
+        {
+            theme = _iconThemes?.Load();
+
+            if (theme is null)
+            {
+                _view.ShowError("The Material icons couldn't be read; the lists show Windows' icons.");
+            }
+        }
+
+        _view.ShowIcons(theme);
     }
 
     private void View_FavoriteAdded(object? sender, string e)

@@ -32,7 +32,8 @@ public sealed class JsonFileExplorerSettingsStoreTests : IDisposable
             IsDark: false,
             IsTreeShown: false,
             RecentFolders: ["C:\\Trips\\Lake", "D:\\"],
-            Zoom: 150);
+            Zoom: 150,
+            Icons: FileIconStyle.Material);
 
         store.Save(settings);
         FileExplorerSettingsModel? loaded = store.Load();
@@ -50,6 +51,9 @@ public sealed class JsonFileExplorerSettingsStoreTests : IDisposable
         Assert.False(loaded.IsTreeShown);
         Assert.Equal(["C:\\Trips\\Lake", "D:\\"], loaded.RecentFolders);
         Assert.Equal(150, loaded.Zoom);
+        Assert.Equal(FileIconStyle.Material, loaded.Icons);
+        string text = File.ReadAllText(Path.Combine(_folder, "fileexplorer.json"));
+        Assert.Contains("\"icons\": \"Material\"", text, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -76,5 +80,13 @@ public sealed class JsonFileExplorerSettingsStoreTests : IDisposable
         Assert.True(loaded.IsTreeShown);
         Assert.Null(loaded.RecentFolders);
         Assert.Equal(100, loaded.Zoom);
+        Assert.Equal(FileIconStyle.Windows, loaded.Icons);
+
+        // An icon style mistyped by hand is Windows', the rest still read
+        File.WriteAllText(path, """{ "icons": "Materail", "zoom": 150 }""");
+        Assert.Equal(FileIconStyle.Windows, store.Load()?.Icons);
+        Assert.Equal(150, store.Load()?.Zoom);
+        File.WriteAllText(path, """{ "icons": "material" }""");
+        Assert.Equal(FileIconStyle.Material, store.Load()?.Icons);
     }
 }

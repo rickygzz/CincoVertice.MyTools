@@ -128,6 +128,10 @@ public partial class FilePaneControl : UserControl
     /// <summary>The names the list shows, in order; for tests.</summary>
     internal IReadOnlyList<string> Names => [.. _entries.Select(entry => entry.Name)];
 
+    /// <summary>The place in the image list of the icon an entry shows; for tests.</summary>
+    internal int IconOf(string name) =>
+        List.Items[_entries.Select(entry => entry.Name).ToList().IndexOf(name)].ImageIndex;
+
     /// <summary>The tabs' titles; for tests.</summary>
     internal IReadOnlyList<string> TabTitles =>
         [.. TabButtons.Select(button => (button.Text ?? string.Empty).Replace("&&", "&", StringComparison.Ordinal))];
