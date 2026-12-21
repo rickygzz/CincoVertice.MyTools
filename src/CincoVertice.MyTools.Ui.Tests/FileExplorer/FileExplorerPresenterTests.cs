@@ -1,5 +1,6 @@
 ﻿using CincoVertice.MyTools.Ui.FileExplorer.Models;
 using CincoVertice.MyTools.Ui.FileExplorer.Presenters;
+using CincoVertice.MyTools.Ui.Notes.Models;
 using Xunit;
 
 namespace CincoVertice.MyTools.Ui.Tests.FileExplorer;
@@ -669,6 +670,25 @@ public sealed class FileExplorerPresenterTests : IDisposable
 
         Assert.Equal([_lake, _mountains, Root], _store.Settings?.Panes[0].Tabs);
         Assert.Equal(0, _store.Settings?.Panes[0].Shown);
+    }
+
+    [Fact]
+    public async Task Zoom_StepsAsTheNotes_IsKept_AndAFileValueIsTakenToTheNearestStep()
+    {
+        _store.Settings = new FileExplorerSettingsModel([], Zoom: 140);
+        await StartAsync();
+        int? started = _view.Zoom;
+
+        _view.ZoomBy(NoteZoomStep.In);
+        int? zoomedIn = _view.Zoom;
+        int? kept = _store.Settings?.Zoom;
+        _view.ZoomBy(NoteZoomStep.Reset);
+
+        Assert.Equal(150, started);
+        Assert.Equal(175, zoomedIn);
+        Assert.Equal(175, kept);
+        Assert.Equal(100, _view.Zoom);
+        Assert.Equal(100, _store.Settings?.Zoom);
     }
 
     private static string At(params string[] parts) => Path.Combine([Root, .. parts]);

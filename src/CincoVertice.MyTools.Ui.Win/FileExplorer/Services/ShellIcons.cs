@@ -5,7 +5,7 @@ using CincoVertice.MyTools.Ui.FileExplorer.Models;
 namespace CincoVertice.MyTools.Ui.Win.FileExplorer.Services;
 
 /// <summary>
-///     Files' small icons and type names, as Windows Explorer shows them, asked once per extension without opening any
+///     Files' icons and type names, as Windows Explorer shows them, asked once per extension without opening any
 ///     file (which is what keeps a folder of thousands quick). Programs, shortcuts and icon files have their own icon,
 ///     read from the file, while a folder doesn't hold too many of them.
 /// </summary>
@@ -26,6 +26,9 @@ public sealed class ShellIcons : IDisposable
     private readonly Dictionary<string, int> _indexes = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _types = new(StringComparer.OrdinalIgnoreCase);
 
+    // Windows' small icons, or its large ones for a larger size
+    private Shell32.FileInfoFlags _iconSize = Shell32.FileInfoFlags.SHGFI_SMALLICON;
+
     public ShellIcons()
     {
         Images = new ImageList { ColorDepth = ColorDepth.Depth32Bit, ImageSize = new Size(16, 16) };
@@ -34,7 +37,10 @@ public sealed class ShellIcons : IDisposable
     /// <summary>The icons, for the lists' SmallImageList.</summary>
     public ImageList Images { get; }
 
-    /// <summary>Icons at another size, for a monitor's scaling: those made before are made again when asked.</summary>
+    /// <summary>
+    ///     Icons at another size, for a monitor's scaling or the zoom: those made before are made again when asked,
+    ///     from Windows' large icons once its small ones would be stretched.
+    /// </summary>
     public void Resize(int size)
     {
         if (Images.ImageSize.Width == size)
@@ -45,6 +51,9 @@ public sealed class ShellIcons : IDisposable
         Images.Images.Clear();
         Images.ImageSize = new Size(size, size);
         _indexes.Clear();
+        _iconSize = size > SystemInformation.SmallIconSize.Width
+            ? Shell32.FileInfoFlags.SHGFI_LARGEICON
+            : Shell32.FileInfoFlags.SHGFI_SMALLICON;
     }
 
     /// <returns>Whether the entry is of a kind with its own icon, read from the file.</returns>
@@ -63,7 +72,7 @@ public sealed class ShellIcons : IDisposable
         }
 
         Shell32.SHFILEINFO info =
-            Ask(entry, isOwn, Shell32.FileInfoFlags.SHGFI_ICON | Shell32.FileInfoFlags.SHGFI_SMALLICON);
+            Ask(entry, isOwn, Shell32.FileInfoFlags.SHGFI_ICON | _iconSize);
 
         return _indexes[key] = Add(info.hIcon);
     }
@@ -109,7 +118,7 @@ public sealed class ShellIcons : IDisposable
         var info = new Shell32.SHFILEINFO();
         Shell32.SHGetFileInfo(
             root, 0, ref info, (uint)Marshal.SizeOf<Shell32.SHFILEINFO>(),
-            Shell32.FileInfoFlags.SHGFI_ICON | Shell32.FileInfoFlags.SHGFI_SMALLICON);
+            Shell32.FileInfoFlags.SHGFI_ICON | _iconSize);
 
         return _indexes[root] = Add(info.hIcon);
     }

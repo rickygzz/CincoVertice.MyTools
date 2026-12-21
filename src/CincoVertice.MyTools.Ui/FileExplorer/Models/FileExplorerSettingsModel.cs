@@ -4,7 +4,7 @@
 ///     What the file explorer brings back when it opens: each pane's tabs, the pane in use, whether the second pane
 ///     and the preview are shown, whether hidden files are; the favorites, in order; the window's size; dark or light,
 ///     null for Windows' mode until the user chooses; whether the folder tree is shown; the folders shown lately,
-///     the last first.
+///     the last first; the lists' zoom, in percent.
 /// </summary>
 public sealed record FileExplorerSettingsModel(
     IReadOnlyList<FilePaneSettingsModel> Panes,
@@ -16,4 +16,5 @@ public sealed record FileExplorerSettingsModel(
     FileExplorerWindowModel? Window = null,
     bool? IsDark = null,
     bool IsTreeShown = true,
-    IReadOnlyList<string>? RecentFolders = null);
+    IReadOnlyList<string>? RecentFolders = null,
+    int Zoom = 100);

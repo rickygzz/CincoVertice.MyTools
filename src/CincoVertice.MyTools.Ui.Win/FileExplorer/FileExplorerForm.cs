@@ -3,6 +3,7 @@ using CincoVertice.MyTools.Ui.FileExplorer.Models;
 using CincoVertice.MyTools.Ui.FileExplorer.Services;
 using CincoVertice.MyTools.Ui.FileExplorer.Views;
 using CincoVertice.MyTools.Ui.Help.Services.Highlighting;
+using CincoVertice.MyTools.Ui.Notes.Models;
 using CincoVertice.MyTools.Ui.Win.Behaviors;
 using CincoVertice.MyTools.Ui.Win.FileExplorer.Services;
 using CincoVertice.MyTools.Ui.Win.Notes;
@@ -36,6 +37,11 @@ public partial class FileExplorerForm : Form, IFileExplorerView
     private readonly Guid? _sevenZip = ShellMenuExtension.Find(SevenZipName);
     private ShellMenuExtension? _sevenZipMenu;
     private bool _hasCode;
+
+    // The lists' and the tree's zoom in percent, the tree's font for it, and a wheel's turn not yet a step
+    private int _zoom = 100;
+    private Font? _treeFont;
+    private int _zoomWheel;
 
     private bool _isDark;
     private bool _isTwoPanes;
@@ -128,6 +134,8 @@ public partial class FileExplorerForm : Form, IFileExplorerView
 
     public event EventHandler? RecentCleared;
 
+    public event EventHandler<NoteZoomStep>? ZoomRequested;
+
     public event EventHandler? TwoPanesToggled;
 
     public event EventHandler? PreviewToggled;
@@ -152,6 +160,15 @@ public partial class FileExplorerForm : Form, IFileExplorerView
     internal bool IsShownDark => _isDark;
 
     internal FilePaneControl LeftFiles => LeftPane;
+
+    /// <summary>The icons' size in pixels, for the lists and the tree; for the tests.</summary>
+    internal int IconSize => _icons.Images.ImageSize.Width;
+
+    /// <summary>The tree's font size, in points; for the tests.</summary>
+    internal float TreeFontSize => NavTree.Font.SizeInPoints;
+
+    /// <summary>Clicks View > Reset zoom; for the tests.</summary>
+    internal void ClickResetZoom() => ResetZoomItem.PerformClick();
 
     /// <summary>Presses keys that work anywhere in the window, as the keyboard would; for the tests.</summary>
     internal bool PressWindowKeys(Keys keys) => ProcessWindowKey(keys);
@@ -319,6 +336,24 @@ public partial class FileExplorerForm : Form, IFileExplorerView
 
     public void ShowCodeAvailable(bool isAvailable) => _hasCode = isAvailable;
 
+    // The lists and the tree, text and icons; toolbars, path bars and preview keep their size
+    public void ShowZoom(int percent)
+    {
+        if (percent != _zoom)
+        {
+            Font font = NavTree.Font;
+            _treeFont = FontSwap.Of(
+                NavTree, _treeFont, new Font(font.FontFamily, font.Size * percent / _zoom, font.Style, font.Unit));
+            LeftPane.ShowZoom(percent);
+            RightPane.ShowZoom(percent);
+            _zoom = percent;
+            FollowDpi(DeviceDpi);
+        }
+
+        ResetZoomItem.Text = $"&Reset zoom ({percent}%)";
+        ResetZoomItem.Enabled = percent != 100;
+    }
+
     public void ShowRecent(IReadOnlyList<string> folders)
     {
         foreach (ToolStripItem old in RecentMenu.DropDownItems.OfType<ToolStripMenuItem>()
@@ -468,6 +503,15 @@ public partial class FileExplorerForm : Form, IFileExplorerView
                 return true;
             case Keys.F8:
                 MoveToOtherPaneRequested?.Invoke(this, Selection);
+                return true;
+            case Keys.Control | Keys.Oemplus:
+            case Keys.Control | Keys.Shift | Keys.Oemplus:
+            case Keys.Control | Keys.Add:
+                ZoomRequested?.Invoke(this, NoteZoomStep.In);
+                return true;
+            case Keys.Control | Keys.OemMinus:
+            case Keys.Control | Keys.Subtract:
+                ZoomRequested?.Invoke(this, NoteZoomStep.Out);
                 return true;
             default:
                 // Ctrl and a tab's number shows it, as in the notes
@@ -902,10 +946,10 @@ public partial class FileExplorerForm : Form, IFileExplorerView
         DarkMode.UseDarkScrollBars(PreviewPage.Handle, _isDark);
     }
 
-    // The icons drawn at the monitor's scaling; the tree's nodes take theirs again
+    // The icons drawn at the monitor's scaling and the zoom; the tree's nodes take theirs again
     private void FollowDpi(int dpi)
     {
-        _icons.Resize(16 * dpi / 96);
+        _icons.Resize((int)Math.Round(16f * dpi / 96 * _zoom / 100));
         LeftPane.RefreshIcons();
         RightPane.RefreshIcons();
 
@@ -988,6 +1032,40 @@ public partial class FileExplorerForm : Form, IFileExplorerView
     }
 
     private void RecentClearItem_Click(object? sender, EventArgs e) => RecentCleared?.Invoke(this, EventArgs.Empty);
+
+    private void ZoomInItem_Click(object? sender, EventArgs e) => ZoomRequested?.Invoke(this, NoteZoomStep.In);
+
+    private void ZoomOutItem_Click(object? sender, EventArgs e) => ZoomRequested?.Invoke(this, NoteZoomStep.Out);
+
+    private void ResetZoomItem_Click(object? sender, EventArgs e) => ZoomRequested?.Invoke(this, NoteZoomStep.Reset);
+
+    private void Pane_ZoomWheeled(object? sender, int e) => ZoomByWheel(e);
+
+    // Ctrl and the wheel over the tree zoom too; it doesn't scroll then
+    private void NavTree_MouseWheel(object? sender, MouseEventArgs e)
+    {
+        if ((ModifierKeys & Keys.Control) != 0)
+        {
+            if (e is HandledMouseEventArgs handled)
+            {
+                handled.Handled = true;
+            }
+
+            ZoomByWheel(e.Delta);
+        }
+    }
+
+    // A step a notch; a touchpad sends a notch in small parts
+    private void ZoomByWheel(int delta)
+    {
+        _zoomWheel += delta;
+
+        while (Math.Abs(_zoomWheel) >= 120)
+        {
+            ZoomRequested?.Invoke(this, _zoomWheel > 0 ? NoteZoomStep.In : NoteZoomStep.Out);
+            _zoomWheel -= Math.Sign(_zoomWheel) * 120;
+        }
+    }
 
     // Made from the list each time it changes, so wired here
     private void RecentItem_Click(object? sender, EventArgs e)

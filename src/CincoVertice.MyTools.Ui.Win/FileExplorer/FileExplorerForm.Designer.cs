@@ -22,6 +22,7 @@ partial class FileExplorerForm
             PreviewImage.Image?.Dispose();
             _icons.Dispose();
             _sevenZipMenu?.Dispose();
+            _treeFont?.Dispose();
         }
         base.Dispose(disposing);
     }
@@ -54,6 +55,10 @@ partial class FileExplorerForm
         HiddenItem = new ToolStripMenuItem();
         TreeItem = new ToolStripMenuItem();
         ViewSeparator = new ToolStripSeparator();
+        ZoomSeparator = new ToolStripSeparator();
+        ZoomInItem = new ToolStripMenuItem();
+        ZoomOutItem = new ToolStripMenuItem();
+        ResetZoomItem = new ToolStripMenuItem();
         AddFavoriteItem = new ToolStripMenuItem();
         ThemeButton = new ToolStripButton();
         MainSplit = new SplitContainer();
@@ -211,7 +216,7 @@ partial class FileExplorerForm
         // ViewMenu
         //
         ViewMenu.DisplayStyle = ToolStripItemDisplayStyle.Text;
-        ViewMenu.DropDownItems.AddRange(new ToolStripItem[] { TwoPanesItem, PreviewItem, HiddenItem, TreeItem, ViewSeparator, AddFavoriteItem });
+        ViewMenu.DropDownItems.AddRange(new ToolStripItem[] { TwoPanesItem, PreviewItem, HiddenItem, TreeItem, ZoomSeparator, ZoomInItem, ZoomOutItem, ResetZoomItem, ViewSeparator, AddFavoriteItem });
         ViewMenu.Name = "ViewMenu";
         ViewMenu.Text = "&View";
         //
@@ -242,6 +247,31 @@ partial class FileExplorerForm
         TreeItem.ShortcutKeyDisplayString = "Ctrl+B";
         TreeItem.Text = "Folder &tree";
         TreeItem.Click += TreeItem_Click;
+        //
+        // ZoomSeparator
+        //
+        ZoomSeparator.Name = "ZoomSeparator";
+        //
+        // ZoomInItem
+        //
+        ZoomInItem.Name = "ZoomInItem";
+        ZoomInItem.ShortcutKeyDisplayString = "Ctrl++";
+        ZoomInItem.Text = "Zoom &in";
+        ZoomInItem.Click += ZoomInItem_Click;
+        //
+        // ZoomOutItem
+        //
+        ZoomOutItem.Name = "ZoomOutItem";
+        ZoomOutItem.ShortcutKeyDisplayString = "Ctrl+-";
+        ZoomOutItem.Text = "Zoom &out";
+        ZoomOutItem.Click += ZoomOutItem_Click;
+        //
+        // ResetZoomItem
+        //
+        ResetZoomItem.Enabled = false;
+        ResetZoomItem.Name = "ResetZoomItem";
+        ResetZoomItem.Text = "&Reset zoom (100%)";
+        ResetZoomItem.Click += ResetZoomItem_Click;
         //
         // ViewSeparator
         //
@@ -289,6 +319,7 @@ partial class FileExplorerForm
         NavTree.HideSelection = false;
         NavTree.Location = new Point(0, 0);
         NavTree.Name = "NavTree";
+        NavTree.MouseWheel += NavTree_MouseWheel;
         NavTree.ShowLines = false;
         NavTree.Size = new Size(220, 553);
         NavTree.TabIndex = 0;
@@ -354,6 +385,7 @@ partial class FileExplorerForm
         LeftPane.TabChosen += Pane_TabChosen;
         LeftPane.TabCloseRequested += Pane_TabCloseRequested;
         LeftPane.TabMoved += Pane_TabMoved;
+        LeftPane.ZoomWheeled += Pane_ZoomWheeled;
         LeftPane.NewTabRequested += Pane_NewTabRequested;
         LeftPane.ContextMenuRequested += Pane_ContextMenuRequested;
         LeftPane.SubfoldersRequested += Pane_SubfoldersRequested;
@@ -376,6 +408,7 @@ partial class FileExplorerForm
         RightPane.TabChosen += Pane_TabChosen;
         RightPane.TabCloseRequested += Pane_TabCloseRequested;
         RightPane.TabMoved += Pane_TabMoved;
+        RightPane.ZoomWheeled += Pane_ZoomWheeled;
         RightPane.NewTabRequested += Pane_NewTabRequested;
         RightPane.ContextMenuRequested += Pane_ContextMenuRequested;
         RightPane.SubfoldersRequested += Pane_SubfoldersRequested;
@@ -684,6 +717,10 @@ partial class FileExplorerForm
     private ToolStripMenuItem HiddenItem;
     private ToolStripMenuItem TreeItem;
     private ToolStripSeparator ViewSeparator;
+    private ToolStripSeparator ZoomSeparator;
+    private ToolStripMenuItem ZoomInItem;
+    private ToolStripMenuItem ZoomOutItem;
+    private ToolStripMenuItem ResetZoomItem;
     private ToolStripMenuItem AddFavoriteItem;
     private ToolStripButton ThemeButton;
     private SplitContainer MainSplit;

@@ -5,6 +5,8 @@ using CincoVertice.MyTools.Ui.FileExplorer.Models;
 using CincoVertice.MyTools.Ui.FileExplorer.Services;
 using CincoVertice.MyTools.Ui.FileExplorer.Views;
 using CincoVertice.MyTools.Ui.Help.Services;
+using CincoVertice.MyTools.Ui.Notes.Models;
+using CincoVertice.MyTools.Ui.Notes.Services;
 
 namespace CincoVertice.MyTools.Ui.FileExplorer.Presenters;
 
@@ -35,6 +37,7 @@ public sealed class FileExplorerPresenter : IDisposable
     private FileExplorerPane[] _panes = [];
     private List<string> _favorites = [];
     private List<string> _recent = [];
+    private int _zoom = NoteZoom.Default;
     private int _activePane;
     private bool _isTwoPanes;
     private bool _isPreviewShown;
@@ -98,6 +101,7 @@ public sealed class FileExplorerPresenter : IDisposable
         _view.TabCloseRequested += View_TabCloseRequested;
         _view.TabMoved += View_TabMoved;
         _view.RecentCleared += View_RecentCleared;
+        _view.ZoomRequested += View_ZoomRequested;
         _view.TwoPanesToggled += View_TwoPanesToggled;
         _view.PreviewToggled += View_PreviewToggled;
         _view.HiddenToggled += View_HiddenToggled;
@@ -146,6 +150,7 @@ public sealed class FileExplorerPresenter : IDisposable
 
         _favorites = [.. settings?.Favorites ?? _defaultFavorites];
         _recent = [.. (settings?.RecentFolders ?? []).Take(MaxRecent)];
+        _zoom = NoteZoom.Valid(settings?.Zoom ?? NoteZoom.Default);
         _isTwoPanes = settings?.IsTwoPanes ?? false;
         _isPreviewShown = settings?.IsPreviewShown ?? false;
         _showsHidden = settings?.ShowsHidden ?? false;
@@ -169,6 +174,7 @@ public sealed class FileExplorerPresenter : IDisposable
         _view.ShowRoots(_files.Roots());
         _view.ShowCodeAvailable(_launcher.HasCode);
         _view.ShowRecent(_recent);
+        _view.ShowZoom(_zoom);
 
         for (int pane = 0; pane < PaneCount; pane++)
         {
@@ -593,7 +599,8 @@ public sealed class FileExplorerPresenter : IDisposable
             _window,
             _isDark,
             _isTreeShown,
-            [.. _recent]);
+            [.. _recent],
+            _zoom);
 
     private void Save() => _store.Save(Settings);
 
@@ -941,6 +948,19 @@ public sealed class FileExplorerPresenter : IDisposable
         owner.Tabs.Insert(e.To, moved);
         owner.Shown = owner.Tabs.IndexOf(shown);
         Save();
+    }
+
+    // A step as the notes zoom, kept for next time
+    private void View_ZoomRequested(object? sender, NoteZoomStep e)
+    {
+        int zoom = NoteZoom.Of(_zoom, e);
+
+        if (zoom != _zoom)
+        {
+            _zoom = zoom;
+            _view.ShowZoom(zoom);
+            Save();
+        }
     }
 
     private void View_RecentCleared(object? sender, EventArgs e)

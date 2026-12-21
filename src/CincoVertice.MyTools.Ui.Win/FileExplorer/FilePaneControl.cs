@@ -31,6 +31,10 @@ public partial class FilePaneControl : UserControl
     private int _draggedTab = -1;
     private Point _pressedAt;
 
+    // The list's zoom in percent, and the font it was given for it
+    private int _zoom = 100;
+    private Font? _zoomFont;
+
     public FilePaneControl()
     {
         InitializeComponent();
@@ -57,6 +61,9 @@ public partial class FilePaneControl : UserControl
 
     /// <summary>Raised when a tab was dragged to another place; its button has moved already.</summary>
     public event EventHandler<FileTabMoveModel>? TabMoved;
+
+    /// <summary>Raised for the wheel turned over the list with Ctrl held: how far, as a wheel says it.</summary>
+    public event EventHandler<int>? ZoomWheeled;
 
     public event EventHandler<int>? NewTabRequested;
 
@@ -163,6 +170,32 @@ public partial class FilePaneControl : UserControl
             TabStrip.Items.Insert(index, button);
         }
     }
+
+    /// <summary>
+    ///     The list at a zoom: its text and columns scaled from what they have, so a monitor's scaling, which WinForms
+    ///     applies to them too, keeps the ratio. Its rows follow the font and the icons the window sizes.
+    /// </summary>
+    public void ShowZoom(int percent)
+    {
+        if (percent == _zoom)
+        {
+            return;
+        }
+
+        float ratio = (float)percent / _zoom;
+        Font font = List.Font;
+        _zoomFont = FontSwap.Of(List, _zoomFont, new Font(font.FontFamily, font.Size * ratio, font.Style, font.Unit));
+
+        foreach (ColumnHeader column in List.Columns)
+        {
+            column.Width = (int)Math.Round(column.Width * ratio);
+        }
+
+        _zoom = percent;
+    }
+
+    /// <summary>The list's font size, in points; for tests.</summary>
+    internal float ListFontSize => List.Font.SizeInPoints;
 
     /// <summary>Marks a tab as the one shown, as a click on it does.</summary>
     public void MarkTab(int index)
@@ -627,6 +660,22 @@ public partial class FilePaneControl : UserControl
     private void List_DrawItem(object? sender, DrawListViewItemEventArgs e) => e.DrawDefault = true;
 
     private void List_DrawSubItem(object? sender, DrawListViewSubItemEventArgs e) => e.DrawDefault = true;
+
+    // Ctrl and the wheel zoom, as in the notes and Windows Explorer; the list doesn't scroll then
+    private void List_MouseWheel(object? sender, MouseEventArgs e)
+    {
+        if ((ModifierKeys & Keys.Control) == 0)
+        {
+            return;
+        }
+
+        if (e is HandledMouseEventArgs handled)
+        {
+            handled.Handled = true;
+        }
+
+        ZoomWheeled?.Invoke(this, e.Delta);
+    }
 
     private void List_MouseDown(object? sender, MouseEventArgs e)
     {

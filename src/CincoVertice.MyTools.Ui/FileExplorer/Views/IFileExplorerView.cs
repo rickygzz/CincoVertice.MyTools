@@ -1,4 +1,5 @@
 ﻿using CincoVertice.MyTools.Ui.FileExplorer.Models;
+using CincoVertice.MyTools.Ui.Notes.Models;
 
 namespace CincoVertice.MyTools.Ui.FileExplorer.Views;
 
@@ -74,6 +75,9 @@ public interface IFileExplorerView
     /// <summary>Raised to empty the list of folders shown lately.</summary>
     event EventHandler? RecentCleared;
 
+    /// <summary>Raised to zoom the lists and the tree in, out or back to 100%.</summary>
+    event EventHandler<NoteZoomStep>? ZoomRequested;
+
     event EventHandler? TwoPanesToggled;
 
     event EventHandler? PreviewToggled;
@@ -123,6 +127,9 @@ public interface IFileExplorerView
 
     /// <summary>The folders shown lately, the last first, for the Recent menu.</summary>
     void ShowRecent(IReadOnlyList<string> folders);
+
+    /// <summary>The lists' and the tree's zoom, in percent: their text, icons and columns.</summary>
+    void ShowZoom(int percent);
 
     /// <summary>Whether Visual Studio Code is installed, for its Open in Code commands.</summary>
     void ShowCodeAvailable(bool isAvailable);

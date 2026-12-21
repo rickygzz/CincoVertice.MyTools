@@ -18,6 +18,11 @@ partial class FilePaneControl
             components.Dispose();
         }
         base.Dispose(disposing);
+
+        if (disposing)
+        {
+            _zoomFont?.Dispose();
+        }
     }
 
     #region Component Designer generated code
@@ -121,6 +126,7 @@ partial class FilePaneControl
         List.DrawSubItem += List_DrawSubItem;
         List.ItemActivate += List_ItemActivate;
         List.ItemDrag += List_ItemDrag;
+        List.MouseWheel += List_MouseWheel;
         List.RetrieveVirtualItem += List_RetrieveVirtualItem;
         List.SearchForVirtualItem += List_SearchForVirtualItem;
         List.SelectedIndexChanged += List_SelectedIndexChanged;

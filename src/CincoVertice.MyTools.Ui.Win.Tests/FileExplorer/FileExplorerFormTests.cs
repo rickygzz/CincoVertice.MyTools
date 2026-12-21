@@ -178,6 +178,38 @@ public sealed class FileExplorerFormTests : IDisposable
     }
 
     [Fact]
+    public void Zoom_ScalesTheListsTheTreeAndTheIcons_FromTheSavedOne_AndIsKept()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange: the window remembered 150%
+            _settings.Settings = new FileExplorerSettingsModel([], Zoom: 150);
+            using FileExplorerForm form = Open(out FileExplorerPresenter presenter);
+            float list = form.LeftFiles.ListFontSize;
+            float tree = form.TreeFontSize;
+            int icons = form.IconSize;
+
+            // Act
+            bool isTaken = form.PressWindowKeys(Keys.Control | Keys.OemMinus);
+            float smaller = form.LeftFiles.ListFontSize;
+            int? kept = _settings.Settings?.Zoom;
+            form.ClickResetZoom();
+
+            // Assert: from 150% to 125%, then 100%, at this monitor's scaling
+            float normal = form.LeftFiles.ListFontSize;
+            Assert.True(isTaken);
+            Assert.Equal(normal * 1.5f, list, 0.01f);
+            Assert.Equal(normal * 1.25f, smaller, 0.01f);
+            Assert.Equal(form.TreeFontSize * 1.5f, tree, 0.01f);
+            Assert.Equal((int)Math.Round(16f * form.DeviceDpi / 96 * 1.5f), icons);
+            Assert.Equal((int)Math.Round(16f * form.DeviceDpi / 96), form.IconSize);
+            Assert.Equal(125, kept);
+            Assert.Equal(100, _settings.Settings?.Zoom);
+            presenter.Dispose();
+        });
+    }
+
+    [Fact]
     public void ItemMenu_ShowsTheCommandsThatApply()
     {
         StaThread.Run(() =>

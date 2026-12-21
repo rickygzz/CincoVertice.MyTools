@@ -1,5 +1,6 @@
 ﻿using CincoVertice.MyTools.Ui.FileExplorer.Models;
 using CincoVertice.MyTools.Ui.FileExplorer.Views;
+using CincoVertice.MyTools.Ui.Notes.Models;
 
 namespace CincoVertice.MyTools.Ui.Tests.FileExplorer;
 
@@ -57,6 +58,8 @@ internal sealed class FakeFileExplorerView : IFileExplorerView
     public event EventHandler<FileTabMoveModel>? TabMoved;
 
     public event EventHandler? RecentCleared;
+
+    public event EventHandler<NoteZoomStep>? ZoomRequested;
 
     public event EventHandler? TwoPanesToggled;
 
@@ -141,6 +144,10 @@ internal sealed class FakeFileExplorerView : IFileExplorerView
 
     public void ShowRecent(IReadOnlyList<string> folders) => Recent = [.. folders];
 
+    public int? Zoom { get; private set; }
+
+    public void ShowZoom(int percent) => Zoom = percent;
+
     public bool? IsCodeAvailable { get; private set; }
 
     public void ShowCodeAvailable(bool isAvailable) => IsCodeAvailable = isAvailable;
@@ -212,6 +219,8 @@ internal sealed class FakeFileExplorerView : IFileExplorerView
     public void MoveTab(int pane, int from, int to) => TabMoved?.Invoke(this, new FileTabMoveModel(pane, from, to));
 
     public void ClearRecent() => RecentCleared?.Invoke(this, EventArgs.Empty);
+
+    public void ZoomBy(NoteZoomStep step) => ZoomRequested?.Invoke(this, step);
 
     public void ToggleTwoPanes() => TwoPanesToggled?.Invoke(this, EventArgs.Empty);
 

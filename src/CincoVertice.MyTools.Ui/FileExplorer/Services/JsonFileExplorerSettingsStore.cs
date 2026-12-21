@@ -44,7 +44,8 @@ public sealed class JsonFileExplorerSettingsStore : IFileExplorerSettingsStore
             window,
             file.Dark,
             file.Tree,
-            file.Recent?.Where(path => !string.IsNullOrWhiteSpace(path)).Select(path => path!).ToList());
+            file.Recent?.Where(path => !string.IsNullOrWhiteSpace(path)).Select(path => path!).ToList(),
+            file.Zoom);
     }
 
     // Kept for this run only when it can't be written
@@ -63,7 +64,8 @@ public sealed class JsonFileExplorerSettingsStore : IFileExplorerSettingsStore
                 settings.Window?.IsMaximized ?? false,
                 settings.IsDark,
                 settings.IsTreeShown,
-                settings.RecentFolders?.ToList<string?>()));
+                settings.RecentFolders?.ToList<string?>(),
+                settings.Zoom));
 
     private sealed record SettingsFile(
         List<PaneFile?>? Panes = null,
@@ -77,7 +79,8 @@ public sealed class JsonFileExplorerSettingsStore : IFileExplorerSettingsStore
         bool Maximized = false,
         bool? Dark = null,
         bool Tree = true,
-        List<string?>? Recent = null);
+        List<string?>? Recent = null,
+        int Zoom = 100);
 
     private sealed record PaneFile(List<string?>? Tabs = null, int Shown = 0);
 }

@@ -88,10 +88,12 @@ Selecting several shows how many and their size. Text in the preview can be sele
 
 At first the favorites are your Desktop, Downloads, Documents and Pictures.
 
-## Hidden files and the dark look
+## Zoom, hidden files and the dark look
+
+**Ctrl++** and **Ctrl+-**, or **Ctrl** and the mouse wheel over a list or the tree, make the lists and the tree larger or smaller: their text, icons and columns, from 50% to 300%, in the same steps as the [Notes](23-notes.md). **View > Reset zoom** goes back to 100%; **View > Zoom in** and **Zoom out** do the same as the keys. The toolbar, the path and the preview keep their size.
 
 **View > Hidden files** (**Ctrl+H**) shows the files and folders Windows hides, such as `desktop.ini`.
 
 The window follows Windows' dark or light mode until you choose with the **Dark**/**Light** button on the right of the toolbar.
 
-The window's size, the tabs, the panes, the preview, the favorites and these choices are kept in `config\fileexplorer.json`.
+The window's size, the tabs, the panes, the preview, the favorites, the recent folders, the zoom and these choices are kept in `config\fileexplorer.json`.
