@@ -5,6 +5,7 @@ using CincoVertice.MyTools.Ui.FileExplorer.Models;
 using CincoVertice.MyTools.Ui.FileExplorer.Presenters;
 using CincoVertice.MyTools.Ui.FileExplorer.Services;
 using CincoVertice.MyTools.Ui.Win.FileExplorer;
+using CincoVertice.MyTools.Ui.Win.FileExplorer.Services;
 using CincoVertice.MyTools.Ui.Win.Tests.JsonEditor;
 using Xunit;
 
@@ -146,6 +147,7 @@ public sealed class FileExplorerFormTests : IDisposable
             string lake = Path.Combine(_folder, "Lake");
             string packing = Path.Combine(_folder, "packing.txt");
             form.ShowFavorites([lake]);
+            form.ShowCodeAvailable(true);
 
             // Act
             form.PrepareItemMenu([packing], areFolders: false, isFromTree: false);
@@ -157,18 +159,45 @@ public sealed class FileExplorerFormTests : IDisposable
             form.PrepareItemMenu([Path.Combine(_folder, "Mountains")], areFolders: true, isFromTree: false);
             IReadOnlyList<string> folder = form.ItemMenuTexts;
 
-            // Assert
-            string[] always = ["Cu&t", "&Copy", "Copy as &path", "Show in &Windows Explorer", "P&roperties"];
-            Assert.Equal(["&Open", .. always[..2], "Re&name", "&Delete", .. always[2..], "Show &more options"], file);
+            // Assert: 7-Zip's submenu where it's installed
+            string[] sevenZip = ShellMenuExtension.Find("7-Zip") is null ? [] : ["&7-Zip"];
+            string[] always =
+                ["Cu&t", "&Copy", "Copy as &path", "Show in &Windows Explorer", .. sevenZip, "P&roperties"];
+            Assert.Equal(
+                ["&Open", "Open in Cod&e", .. always[..2], "Re&name", "&Delete", .. always[2..], "Show &more options"],
+                file);
             Assert.DoesNotContain("Re&name", files);
             Assert.Equal(
                 [
-                    "&Open", "Open in new t&ab", .. always[..3], "Remo&ve from favorites", .. always[3..],
-                    "Show &more options",
+                    "&Open", "Open in new t&ab", "Open in Cod&e", .. always[..3], "Remo&ve from favorites",
+                    .. always[3..], "Show &more options",
                 ],
                 favorite);
             Assert.Contains("Add to &favorites", folder);
             Assert.DoesNotContain("Remo&ve from favorites", folder);
+        });
+    }
+
+    [Fact]
+    public void SevenZipMenu_IsSevenZipsOwn_ForTheFilesOfTheMenu()
+    {
+        Assert.SkipUnless(ShellMenuExtension.Find("7-Zip") is not null, "7-Zip isn't installed.");
+
+        StaThread.Run(() =>
+        {
+            // Arrange
+            using var form = new FileExplorerForm(isWindowsDark: false);
+            form.PrepareItemMenu([Path.Combine(_folder, "Lake")], areFolders: true, isFromTree: false);
+
+            // Act
+            IReadOnlyList<string> folder = form.OpenSevenZipMenu();
+            form.PrepareItemMenu([Path.Combine(_folder, "packing.txt")], areFolders: false, isFromTree: false);
+            IReadOnlyList<string> file = form.OpenSevenZipMenu();
+
+            // Assert: in the language 7-Zip is set to, but its archives are named after the files
+            Assert.Contains(folder, text => text.Contains("\"Lake.7z\"", StringComparison.Ordinal));
+            Assert.Contains(file, text => text.Contains("\"packing.7z\"", StringComparison.Ordinal));
+            Assert.DoesNotContain(file, text => text.Contains("Lake", StringComparison.Ordinal));
         });
     }
 
@@ -253,6 +282,12 @@ public sealed class FileExplorerFormTests : IDisposable
 
     private sealed class NoLauncher : IFileLauncher
     {
+        public bool HasCode => true;
+
+        public void OpenInCode(IReadOnlyList<string> paths)
+        {
+        }
+
         public void Open(string path)
         {
         }

@@ -88,6 +88,7 @@ public sealed class FileExplorerPresenter : IDisposable
         _view.CopyToOtherPaneRequested += View_CopyToOtherPaneRequested;
         _view.MoveToOtherPaneRequested += View_MoveToOtherPaneRequested;
         _view.ShowInExplorerRequested += View_ShowInExplorerRequested;
+        _view.OpenInCodeRequested += View_OpenInCodeRequested;
         _view.NewTabRequested += View_NewTabRequested;
         _view.TabChosen += View_TabChosen;
         _view.TabCloseRequested += View_TabCloseRequested;
@@ -159,6 +160,7 @@ public sealed class FileExplorerPresenter : IDisposable
         _view.ShowLayout(Layout);
         _view.ShowFavorites(_favorites);
         _view.ShowRoots(_files.Roots());
+        _view.ShowCodeAvailable(_launcher.HasCode);
 
         for (int pane = 0; pane < PaneCount; pane++)
         {
@@ -827,6 +829,18 @@ public sealed class FileExplorerPresenter : IDisposable
 
     private void View_ShowInExplorerRequested(object? sender, FilePathsModel e) =>
         _launcher.ShowInExplorer(_panes[e.Pane].Tab.Folder, e.Paths.FirstOrDefault());
+
+    private void View_OpenInCodeRequested(object? sender, FilePathsModel e)
+    {
+        try
+        {
+            _launcher.OpenInCode(e.Paths.Count > 0 ? e.Paths : [_panes[e.Pane].Tab.Folder]);
+        }
+        catch (InvalidOperationException exception)
+        {
+            _view.ShowError(exception.Message);
+        }
+    }
 
     private void View_NewTabRequested(object? sender, int e) => GoTo(e, _panes[e].Tab.Folder, inNewTab: true);
 

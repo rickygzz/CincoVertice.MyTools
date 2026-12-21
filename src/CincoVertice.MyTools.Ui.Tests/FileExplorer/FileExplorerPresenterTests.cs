@@ -596,6 +596,31 @@ public sealed class FileExplorerPresenterTests : IDisposable
         Assert.Equal([_plan, Root], _launcher.ShownInExplorer);
     }
 
+    [Fact]
+    public async Task OpenInCode_TheSelection_OrTheFolder_AndSaysWhyItCant()
+    {
+        await StartAsync();
+
+        _view.OpenInCode(0, _plan, At("Lake"));
+        _view.OpenInCode(0);
+        _launcher.CodeFails = true;
+        _view.OpenInCode(0, _plan);
+
+        Assert.True(_view.IsCodeAvailable);
+        Assert.Equal([[_plan, At("Lake")], [Root]], _launcher.OpenedInCode);
+        Assert.Equal(["Visual Studio Code can't be opened."], _view.Errors);
+    }
+
+    [Fact]
+    public async Task OpenInCode_IsOfferedOnlyWhenInstalled()
+    {
+        _launcher.HasCode = false;
+
+        await StartAsync();
+
+        Assert.False(_view.IsCodeAvailable);
+    }
+
     private static string At(params string[] parts) => Path.Combine([Root, .. parts]);
 
     private async Task StartAsync()

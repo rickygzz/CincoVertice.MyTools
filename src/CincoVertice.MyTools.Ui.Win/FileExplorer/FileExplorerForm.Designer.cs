@@ -21,6 +21,7 @@ partial class FileExplorerForm
         {
             PreviewImage.Image?.Dispose();
             _icons.Dispose();
+            _sevenZipMenu?.Dispose();
         }
         base.Dispose(disposing);
     }
@@ -86,6 +87,10 @@ partial class FileExplorerForm
         CopyPathsItem = new ToolStripMenuItem();
         AddFavoriteItemsItem = new ToolStripMenuItem();
         ShowItemsInExplorerItem = new ToolStripMenuItem();
+        OpenInCodeItem = new ToolStripMenuItem();
+        SevenZipItem = new ToolStripMenuItem();
+        SevenZipWaitItem = new ToolStripMenuItem();
+        OpenFolderInCodeItem = new ToolStripMenuItem();
         PropertiesItem = new ToolStripMenuItem();
         MoreOptionsSeparator = new ToolStripSeparator();
         MoreOptionsItem = new ToolStripMenuItem();
@@ -425,7 +430,7 @@ partial class FileExplorerForm
         //
         // BackgroundMenu
         //
-        BackgroundMenu.Items.AddRange(new ToolStripItem[] { NewFolderItem, PasteItem, BackgroundSeparator, RefreshItem, CopyPathItem, ShowInExplorerItem, AddFavoriteMenuItem });
+        BackgroundMenu.Items.AddRange(new ToolStripItem[] { NewFolderItem, PasteItem, BackgroundSeparator, RefreshItem, CopyPathItem, ShowInExplorerItem, OpenFolderInCodeItem, AddFavoriteMenuItem });
         BackgroundMenu.Name = "BackgroundMenu";
         BackgroundMenu.Opening += BackgroundMenu_Opening;
         //
@@ -467,6 +472,12 @@ partial class FileExplorerForm
         ShowInExplorerItem.Text = "Open in &Windows Explorer";
         ShowInExplorerItem.Click += ShowInExplorerItem_Click;
         //
+        // OpenFolderInCodeItem
+        //
+        OpenFolderInCodeItem.Name = "OpenFolderInCodeItem";
+        OpenFolderInCodeItem.Text = "Open in Cod&e";
+        OpenFolderInCodeItem.Click += OpenFolderInCodeItem_Click;
+        //
         // AddFavoriteMenuItem
         //
         AddFavoriteMenuItem.Name = "AddFavoriteMenuItem";
@@ -475,7 +486,7 @@ partial class FileExplorerForm
         //
         // ItemMenu
         //
-        ItemMenu.Items.AddRange(new ToolStripItem[] { OpenItem, OpenInTabItem, ItemSeparator, CutItem, CopyItem, RenameItem, DeleteItem, ItemPlacesSeparator, CopyPathsItem, AddFavoriteItemsItem, RemoveFavoriteItem, ShowItemsInExplorerItem, PropertiesItem, MoreOptionsSeparator, MoreOptionsItem });
+        ItemMenu.Items.AddRange(new ToolStripItem[] { OpenItem, OpenInTabItem, OpenInCodeItem, ItemSeparator, CutItem, CopyItem, RenameItem, DeleteItem, ItemPlacesSeparator, CopyPathsItem, AddFavoriteItemsItem, RemoveFavoriteItem, ShowItemsInExplorerItem, SevenZipItem, PropertiesItem, MoreOptionsSeparator, MoreOptionsItem });
         ItemMenu.Name = "ItemMenu";
         //
         // RemoveFavoriteItem
@@ -552,6 +563,25 @@ partial class FileExplorerForm
         ShowItemsInExplorerItem.Name = "ShowItemsInExplorerItem";
         ShowItemsInExplorerItem.Text = "Show in &Windows Explorer";
         ShowItemsInExplorerItem.Click += ShowItemsInExplorerItem_Click;
+        //
+        // OpenInCodeItem
+        //
+        OpenInCodeItem.Name = "OpenInCodeItem";
+        OpenInCodeItem.Text = "Open in Cod&e";
+        OpenInCodeItem.Click += OpenInCodeItem_Click;
+        //
+        // SevenZipItem
+        //
+        SevenZipItem.DropDownItems.AddRange(new ToolStripItem[] { SevenZipWaitItem });
+        SevenZipItem.Name = "SevenZipItem";
+        SevenZipItem.Text = "&7-Zip";
+        SevenZipItem.DropDownOpening += SevenZipItem_DropDownOpening;
+        //
+        // SevenZipWaitItem
+        //
+        SevenZipWaitItem.Enabled = false;
+        SevenZipWaitItem.Name = "SevenZipWaitItem";
+        SevenZipWaitItem.Text = "...";
         //
         // PropertiesItem
         //
@@ -664,6 +694,10 @@ partial class FileExplorerForm
     private ToolStripMenuItem CopyPathsItem;
     private ToolStripMenuItem AddFavoriteItemsItem;
     private ToolStripMenuItem ShowItemsInExplorerItem;
+    private ToolStripMenuItem OpenInCodeItem;
+    private ToolStripMenuItem SevenZipItem;
+    private ToolStripMenuItem SevenZipWaitItem;
+    private ToolStripMenuItem OpenFolderInCodeItem;
     private ToolStripMenuItem PropertiesItem;
     private ToolStripSeparator MoreOptionsSeparator;
     private ToolStripMenuItem MoreOptionsItem;

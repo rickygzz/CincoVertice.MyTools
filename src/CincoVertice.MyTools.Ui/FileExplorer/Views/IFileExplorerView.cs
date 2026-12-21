@@ -57,6 +57,9 @@ public interface IFileExplorerView
     /// <summary>Raised to show the pane's folder in Windows Explorer, the files given selected.</summary>
     event EventHandler<FilePathsModel>? ShowInExplorerRequested;
 
+    /// <summary>Raised to open files or folders in Visual Studio Code; none for the pane's folder.</summary>
+    event EventHandler<FilePathsModel>? OpenInCodeRequested;
+
     /// <summary>Raised for a new tab in a pane, showing the folder its tab shows.</summary>
     event EventHandler<int>? NewTabRequested;
 
@@ -111,6 +114,9 @@ public interface IFileExplorerView
     void ShowFavorites(IReadOnlyList<string> folders);
 
     void ShowRoots(IReadOnlyList<string> roots);
+
+    /// <summary>Whether Visual Studio Code is installed, for its Open in Code commands.</summary>
+    void ShowCodeAvailable(bool isAvailable);
 
     /// <summary>The folders in a folder of the tree, sorted by name.</summary>
     void ShowSubfolders(string folder, IReadOnlyList<string> subfolders);

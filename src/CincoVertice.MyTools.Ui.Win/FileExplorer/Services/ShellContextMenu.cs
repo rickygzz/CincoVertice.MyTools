@@ -294,8 +294,10 @@ public sealed class ShellContextMenu : IDisposable
         }
     }
 
-    // The command by its place in the menu (an offset passed as a pointer) or by its verb, in ANSI and Unicode
-    private static void Invoke(
+    /// <summary>
+    ///     Runs a command by its place in the menu (an offset passed as a pointer) or by its verb, in ANSI and Unicode.
+    /// </summary>
+    internal static void Invoke(
         Shell32.IContextMenu commands, Form owner, nint verbAnsi, nint verbUnicode, string? folder, Point screen)
     {
         nint directory = folder is null ? 0 : Marshal.StringToHGlobalUni(folder);

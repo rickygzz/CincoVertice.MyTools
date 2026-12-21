@@ -46,6 +46,8 @@ internal sealed class FakeFileExplorerView : IFileExplorerView
 
     public event EventHandler<FilePathsModel>? ShowInExplorerRequested;
 
+    public event EventHandler<FilePathsModel>? OpenInCodeRequested;
+
     public event EventHandler<int>? NewTabRequested;
 
     public event EventHandler<FileTabModel>? TabChosen;
@@ -131,6 +133,10 @@ internal sealed class FakeFileExplorerView : IFileExplorerView
 
     public void ShowRoots(IReadOnlyList<string> roots) => Roots = roots;
 
+    public bool? IsCodeAvailable { get; private set; }
+
+    public void ShowCodeAvailable(bool isAvailable) => IsCodeAvailable = isAvailable;
+
     public void ShowSubfolders(string folder, IReadOnlyList<string> subfolders) => Subfolders[folder] = subfolders;
 
     public void StartRename(int pane, string path) => Renaming.Add(path);
@@ -185,6 +191,9 @@ internal sealed class FakeFileExplorerView : IFileExplorerView
 
     public void ShowInExplorer(int pane, params string[] paths) =>
         ShowInExplorerRequested?.Invoke(this, new FilePathsModel(pane, paths));
+
+    public void OpenInCode(int pane, params string[] paths) =>
+        OpenInCodeRequested?.Invoke(this, new FilePathsModel(pane, paths));
 
     public void NewTab(int pane) => NewTabRequested?.Invoke(this, pane);
 

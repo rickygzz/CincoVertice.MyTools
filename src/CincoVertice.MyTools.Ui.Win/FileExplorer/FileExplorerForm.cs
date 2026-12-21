@@ -19,6 +19,9 @@ public partial class FileExplorerForm : Form, IFileExplorerView
     private const int MaxColoredLength = 60_000;
     private const string PropertiesVerb = "properties";
 
+    // The name 7-Zip registers its context menu under
+    private const string SevenZipName = "7-Zip";
+
     private static readonly object Placeholder = new();
 
     private readonly ShellIcons _icons = new();
@@ -27,6 +30,11 @@ public partial class FileExplorerForm : Form, IFileExplorerView
     private readonly bool _isWindowsDark;
     private readonly int[] _tabCounts = [1, 1];
     private readonly int[] _shownTabs = [0, 0];
+
+    // 7-Zip's context menu, when it's installed: its submenu is read from it when it opens, for the files of the menu
+    private readonly Guid? _sevenZip = ShellMenuExtension.Find(SevenZipName);
+    private ShellMenuExtension? _sevenZipMenu;
+    private bool _hasCode;
 
     private bool _isDark;
     private bool _isTwoPanes;
@@ -106,6 +114,8 @@ public partial class FileExplorerForm : Form, IFileExplorerView
     public event EventHandler<FilePathsModel>? MoveToOtherPaneRequested;
 
     public event EventHandler<FilePathsModel>? ShowInExplorerRequested;
+
+    public event EventHandler<FilePathsModel>? OpenInCodeRequested;
 
     public event EventHandler<int>? NewTabRequested;
 
@@ -298,6 +308,8 @@ public partial class FileExplorerForm : Form, IFileExplorerView
         _favoritesNode.Expand();
         NavTree.EndUpdate();
     }
+
+    public void ShowCodeAvailable(bool isAvailable) => _hasCode = isAvailable;
 
     public void ShowRoots(IReadOnlyList<string> roots)
     {
@@ -667,11 +679,99 @@ public partial class FileExplorerForm : Form, IFileExplorerView
         bool isOne = paths.Count == 1;
         bool isFavorite = isOne && _favorites.Any(favorite => FileAddress.AreSame(favorite, paths[0]));
 
+        _menuPaths = paths;
+
         OpenInTabItem.Visible = areFolders;
+        OpenInCodeItem.Visible = _hasCode;
         RenameItem.Visible = isOne && !isFromTree;
         DeleteItem.Visible = !isFromTree;
         AddFavoriteItemsItem.Visible = isOne && areFolders && !isFavorite;
         RemoveFavoriteItem.Visible = isFavorite;
+        SevenZipItem.Visible = _sevenZip is not null;
+        ForgetSevenZipMenu();
+    }
+
+    /// <summary>Fills the 7-Zip submenu for the item menu's files, as opening it does; for the tests.</summary>
+    internal IReadOnlyList<string> OpenSevenZipMenu()
+    {
+        FillSevenZipMenu();
+
+        return
+        [
+            .. SevenZipItem.DropDownItems.OfType<ToolStripMenuItem>()
+                .Where(item => item.Available)
+                .Select(item => item.Text ?? ""),
+        ];
+    }
+
+    // The 7-Zip submenu as 7-Zip makes it for these files; its own submenu's items, as it puts them in one
+    private void FillSevenZipMenu()
+    {
+        if (_sevenZipMenu is not null || _sevenZip is not Guid clsid)
+        {
+            return;
+        }
+
+        _sevenZipMenu = ShellMenuExtension.Create(Handle, clsid, _menuPaths);
+        IReadOnlyList<ShellMenuEntry> entries = _sevenZipMenu?.Entries ?? [];
+
+        if (entries is [{ Children.Count: > 0 } only])
+        {
+            entries = only.Children;
+        }
+
+        SevenZipItem.DropDown.SuspendLayout();
+
+        foreach (ShellMenuEntry entry in entries)
+        {
+            SevenZipItem.DropDownItems.Add(ItemOf(entry));
+        }
+
+        SevenZipWaitItem.Text = "Nothing for these";
+        SevenZipWaitItem.Visible = SevenZipItem.DropDownItems.Count == 1;
+        SevenZipItem.DropDown.ResumeLayout();
+    }
+
+    private ToolStripItem ItemOf(ShellMenuEntry entry)
+    {
+        if (entry.IsSeparator)
+        {
+            return new ToolStripSeparator();
+        }
+
+        var item = new ToolStripMenuItem(entry.Text) { Enabled = entry.IsEnabled, Checked = entry.IsChecked };
+
+        if (entry.Children.Count > 0)
+        {
+            item.DropDownItems.AddRange([.. entry.Children.Select(ItemOf)]);
+            DarkToolStrips.Apply(_isDark, item.DropDown);
+        }
+        else if (entry.Offset is uint offset)
+        {
+            // Made at run time, from 7-Zip's menu: no designer to wire it
+            item.Tag = offset;
+            item.Click += SevenZipCommand_Click;
+        }
+
+        return item;
+    }
+
+    // The items read for the menu shown before, and 7-Zip's menu itself
+    private void ForgetSevenZipMenu()
+    {
+        foreach (ToolStripItem item in SevenZipItem.DropDownItems.Cast<ToolStripItem>().ToList())
+        {
+            if (item != SevenZipWaitItem)
+            {
+                SevenZipItem.DropDownItems.Remove(item);
+                item.Dispose();
+            }
+        }
+
+        SevenZipWaitItem.Text = "...";
+        SevenZipWaitItem.Visible = true;
+        _sevenZipMenu?.Dispose();
+        _sevenZipMenu = null;
     }
 
     /// <summary>The item menu's commands shown, by their text; for the tests.</summary>
@@ -887,8 +987,27 @@ public partial class FileExplorerForm : Form, IFileExplorerView
     private void ShowInExplorerItem_Click(object? sender, EventArgs e) =>
         ShowInExplorerRequested?.Invoke(this, new FilePathsModel(_activePane, []));
 
-    private void BackgroundMenu_Opening(object? sender, System.ComponentModel.CancelEventArgs e) =>
+    private void OpenFolderInCodeItem_Click(object? sender, EventArgs e) =>
+        OpenInCodeRequested?.Invoke(this, new FilePathsModel(_activePane, []));
+
+    private void OpenInCodeItem_Click(object? sender, EventArgs e) => OpenInCodeRequested?.Invoke(this, MenuSelection);
+
+    private void SevenZipItem_DropDownOpening(object? sender, EventArgs e) => FillSevenZipMenu();
+
+    // Once the menu has closed, so a window 7-Zip opens comes in front
+    private void SevenZipCommand_Click(object? sender, EventArgs e)
+    {
+        if (sender is ToolStripMenuItem { Tag: uint offset } && _sevenZipMenu is { } menu)
+        {
+            BeginInvoke(() => menu.Run(this, offset));
+        }
+    }
+
+    private void BackgroundMenu_Opening(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
         PasteItem.Enabled = Clipboard.ContainsFileDropList();
+        OpenFolderInCodeItem.Visible = _hasCode;
+    }
 
     private void NavTree_BeforeExpand(object? sender, TreeViewCancelEventArgs e)
     {
