@@ -6,9 +6,10 @@ using CincoVertice.MyTools.Ui.Win.Behaviors;
 namespace CincoVertice.MyTools.Ui.Win.FileExplorer;
 
 /// <summary>
-///     The path of the folder shown as buttons, one per folder, as Windows Explorer's address bar: a click goes there
-///     (a middle click in a new tab), the › after a folder lists its folders, « lists those left out of a long path,
-///     and a click on the empty part asks to type a path instead. It only draws and says what was clicked.
+///     The path of the folder shown as buttons, one per folder: a click lists the folders beside it (the drives for
+///     the first), to go to one, a middle click opens it in a new tab, the › after a folder lists its folders, « lists
+///     those left out of a long path, and a click on the empty part asks to type a path instead. Lists show their
+///     folder of the path ticked. It only draws and says what was chosen.
 /// </summary>
 public sealed class PathBarControl : Control
 {
@@ -21,6 +22,7 @@ public sealed class PathBarControl : Control
     private Part? _hot;
     private Part? _open;
     private string? _waitingFor;
+    private string? _ticked;
     private bool _isDark;
 
     public PathBarControl()
@@ -40,7 +42,7 @@ public sealed class PathBarControl : Control
     /// <summary>Raised for a click on the empty part: the path is to be typed.</summary>
     public event EventHandler? EditRequested;
 
-    /// <summary>Raised for a › clicked: the folder it lists, given back to <see cref="ShowSubfolders" />.</summary>
+    /// <summary>Raised for a list to show: the folder it lists, given back to <see cref="ShowSubfolders" />.</summary>
     public event EventHandler<string>? SubfoldersRequested;
 
     private enum PartKind
@@ -69,6 +71,11 @@ public sealed class PathBarControl : Control
         }
     }
 
+    /// <summary>The drives, which the first folder's list shows.</summary>
+    [Browsable(false)]
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public IReadOnlyList<string> Roots { get; set; } = [];
+
     [Browsable(false)]
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public bool IsDark
@@ -89,7 +96,13 @@ public sealed class PathBarControl : Control
     /// <summary>Whether the « menu holds folders left out; for the tests.</summary>
     internal bool HasOverflow => _parts.Any(part => part.Kind == PartKind.Overflow);
 
-    /// <summary>The subfolders asked for with a ›: shown as its list, if it's still the one waiting for them.</summary>
+    /// <summary>The list shown: each folder's title, and whether it's ticked; for the tests.</summary>
+    internal IReadOnlyList<(string Title, bool IsTicked)> ListShown =>
+        _menu.Visible
+            ? [.. _menu.Items.OfType<ToolStripMenuItem>().Where(item => item.Tag is string).Select(TitleAndTick)]
+            : [];
+
+    /// <summary>The subfolders asked for: shown as the list, if it's still the one waiting for them.</summary>
     public void ShowSubfolders(string folder, IReadOnlyList<string> subfolders)
     {
         if (_waitingFor is null || _open is null || !FileAddress.AreSame(_waitingFor, folder))
@@ -103,7 +116,19 @@ public sealed class PathBarControl : Control
 
     /// <summary>Clicks a folder's button, as the mouse would; for the tests.</summary>
     internal void ClickFolder(string title) =>
-        Choose(_crumbs.First(crumb => crumb.Title == title).Path, inNewTab: false);
+        ShowBeside(_parts.First(part => part.Kind == PartKind.Crumb && _crumbs[part.Index].Title == title));
+
+    /// <summary>Closes the list shown, as Esc would; for the tests.</summary>
+    internal void CloseList() => _menu.Close();
+
+    /// <summary>Chooses a folder of the list shown, as a click would; for the tests.</summary>
+    internal void ChooseListed(string title)
+    {
+        string path = (string)_menu.Items.OfType<ToolStripMenuItem>()
+            .First(item => TitleAndTick(item).Title == title).Tag!;
+        _menu.Close();
+        Choose(path, inNewTab: false);
+    }
 
     protected override void Dispose(bool disposing)
     {
@@ -195,22 +220,57 @@ public sealed class PathBarControl : Control
                 EditRequested?.Invoke(this, EventArgs.Empty);
             }
         }
+        else if (part.Kind == PartKind.Crumb && e.Button == MouseButtons.Middle)
+        {
+            Choose(_crumbs[part.Index].Path, inNewTab: true);
+        }
         else if (part.Kind == PartKind.Crumb)
         {
-            Choose(_crumbs[part.Index].Path, inNewTab: e.Button == MouseButtons.Middle);
+            ShowBeside(part);
         }
         else if (e.Button == MouseButtons.Left && part.Kind == PartKind.Overflow)
         {
             // The folders left out, the nearest first, as Windows Explorer lists them
+            _ticked = null;
             ShowMenu(part, [.. _crumbs.Take(FirstShownIndex).Reverse()]);
         }
         else if (e.Button == MouseButtons.Left)
         {
-            _open = part;
-            _waitingFor = _crumbs[part.Index].Path;
-            Invalidate();
-            SubfoldersRequested?.Invoke(this, _waitingFor);
+            // The folders in it, the next one of the path ticked
+            int next = part.Index + 1;
+            Ask(part, _crumbs[part.Index].Path, next < _crumbs.Count ? _crumbs[next].Path : null);
         }
+    }
+
+    private static (string Title, bool IsTicked) TitleAndTick(ToolStripMenuItem item) =>
+        (item.Text!.Replace("&&", "&", StringComparison.Ordinal), item.Checked);
+
+    // The folders beside a folder of the path, itself ticked: its parent's, or the drives beside a drive
+    private void ShowBeside(Part part)
+    {
+        string path = _crumbs[part.Index].Path;
+        string? parent = FileAddress.ParentOf(path);
+
+        if (parent is null)
+        {
+            _ticked = path;
+            ShowMenu(part, [.. Roots.Select(root => new FileCrumbModel(FileCrumbs.TitleOf(root), root))]);
+        }
+        else
+        {
+            Ask(part, parent, path);
+        }
+    }
+
+    // The button shows pressed while the presenter reads the folder; ShowSubfolders then shows the list
+    private void Ask(Part part, string folder, string? ticked)
+    {
+        _menu.Close();
+        _open = part;
+        _waitingFor = folder;
+        _ticked = ticked;
+        Invalidate();
+        SubfoldersRequested?.Invoke(this, folder);
     }
 
     private int FirstShownIndex => _parts.FirstOrDefault(part => part.Kind == PartKind.Crumb)?.Index ?? 0;
@@ -285,6 +345,7 @@ public sealed class PathBarControl : Control
             {
                 Tag = folder.Path,
                 ToolTipText = folder.Path,
+                Checked = _ticked is not null && FileAddress.AreSame(folder.Path, _ticked),
             };
             item.MouseUp += MenuItem_MouseUp;
             _menu.Items.Add(item);
@@ -313,6 +374,7 @@ public sealed class PathBarControl : Control
     {
         _open = null;
         _waitingFor = null;
+        _ticked = null;
         Invalidate();
     }
 

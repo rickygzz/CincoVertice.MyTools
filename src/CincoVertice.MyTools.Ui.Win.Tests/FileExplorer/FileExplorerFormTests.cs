@@ -103,24 +103,33 @@ public sealed class FileExplorerFormTests : IDisposable
     }
 
     [Fact]
-    public void ThePathBar_ShowsEachFolder_GoesToOneClicked_AndFoldsTheFirstOnesWhenNarrow()
+    public void ThePathBar_ListsTheFoldersBesideOneClicked_TheDrivesBesideTheFirst_AndFoldsWhenNarrow()
     {
         StaThread.Run(() =>
         {
             // Arrange
             using FileExplorerForm form = Open(out FileExplorerPresenter presenter);
             PathBarControl bar = form.LeftFiles.PathButtons;
+            string drive = FileCrumbs.Of(_folder)[0].Title;
             presenter.Navigate(Path.Combine(_folder, "Lake"));
             Until(() => bar.ShownTitles.LastOrDefault() == "Lake");
 
             // Act
-            bar.ClickFolder(Path.GetFileName(_folder));
-            Until(() => form.LeftFiles.AddressText == _folder);
+            bar.ClickFolder("Lake");
+            Until(() => bar.ListShown.Count > 0);
+            IReadOnlyList<(string Title, bool IsTicked)> beside = bar.ListShown;
+            bar.ChooseListed("Mountains");
+            Until(() => form.LeftFiles.AddressText == Path.Combine(_folder, "Mountains"));
+            bar.ClickFolder(drive);
+            IReadOnlyList<(string Title, bool IsTicked)> drives = bar.ListShown;
+            bar.CloseList();
             form.Size = form.MinimumSize;
             Application.DoEvents();
 
             // Assert: the path inside the temporary folder is longer than a narrow pane
-            Assert.Equal(Path.GetFileName(_folder), bar.ShownTitles[^1]);
+            Assert.Equal([("Lake", true), ("Mountains", false)], beside);
+            Assert.Contains((drive, true), drives);
+            Assert.Equal("Mountains", bar.ShownTitles[^1]);
             Assert.True(bar.HasOverflow);
             Assert.True(bar.ShownTitles.Count < FileCrumbs.Of(_folder).Count);
             presenter.Dispose();

@@ -301,6 +301,8 @@ public partial class FileExplorerForm : Form, IFileExplorerView
 
     public void ShowRoots(IReadOnlyList<string> roots)
     {
+        LeftPane.ShowRoots(roots);
+        RightPane.ShowRoots(roots);
         NavTree.BeginUpdate();
         _drivesNode.Nodes.Clear();
 

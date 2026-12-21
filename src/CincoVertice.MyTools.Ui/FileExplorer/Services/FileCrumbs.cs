@@ -40,8 +40,8 @@ public static class FileCrumbs
         return Math.Max(first, 0);
     }
 
-    // A drive as its letter ("C:"), a share as itself, a folder by its name
-    private static string TitleOf(string path)
+    /// <summary>A folder as its button shows it: a drive as its letter ("C:"), a folder by its name.</summary>
+    public static string TitleOf(string path)
     {
         string name = FileAddress.TitleOf(path);
         string trimmed = name.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);

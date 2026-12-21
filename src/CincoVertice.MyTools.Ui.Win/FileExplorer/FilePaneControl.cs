@@ -261,6 +261,9 @@ public partial class FilePaneControl : UserControl
     public void ShowSubfolders(string folder, IReadOnlyList<string> subfolders) =>
         PathBar.ShowSubfolders(folder, subfolders);
 
+    /// <summary>The drives, which the path bar lists from its first folder.</summary>
+    public void ShowRoots(IReadOnlyList<string> roots) => PathBar.Roots = roots;
+
     /// <summary>The path bar, for the tests.</summary>
     internal PathBarControl PathButtons => PathBar;
 
