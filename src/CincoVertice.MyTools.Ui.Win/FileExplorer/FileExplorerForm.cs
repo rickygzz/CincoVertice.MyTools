@@ -691,6 +691,9 @@ public partial class FileExplorerForm : Form, IFileExplorerView
         ForgetSevenZipMenu();
     }
 
+    /// <summary>The 7-Zip submenu's text color; for the tests.</summary>
+    internal Color SevenZipTextColor => SevenZipItem.DropDown.ForeColor;
+
     /// <summary>Fills the 7-Zip submenu for the item menu's files, as opening it does; for the tests.</summary>
     internal IReadOnlyList<string> OpenSevenZipMenu()
     {
@@ -802,7 +805,15 @@ public partial class FileExplorerForm : Form, IFileExplorerView
         ForeColor = text;
 
         DarkToolStrips.Apply(
-            _isDark, Tools, StatusBar, LeftPane.Tabs, RightPane.Tabs, ViewMenu.DropDown, BackgroundMenu, ItemMenu);
+            _isDark,
+            Tools,
+            StatusBar,
+            LeftPane.Tabs,
+            RightPane.Tabs,
+            ViewMenu.DropDown,
+            BackgroundMenu,
+            ItemMenu,
+            SevenZipItem.DropDown);
 
         NavTree.BackColor = box;
         NavTree.ForeColor = text;

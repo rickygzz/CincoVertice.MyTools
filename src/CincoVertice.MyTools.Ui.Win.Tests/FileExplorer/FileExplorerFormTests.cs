@@ -4,6 +4,7 @@ using CincoVertice.MyTools.Ui.FileExplorer.Interfaces;
 using CincoVertice.MyTools.Ui.FileExplorer.Models;
 using CincoVertice.MyTools.Ui.FileExplorer.Presenters;
 using CincoVertice.MyTools.Ui.FileExplorer.Services;
+using CincoVertice.MyTools.Ui.Win.Behaviors;
 using CincoVertice.MyTools.Ui.Win.FileExplorer;
 using CincoVertice.MyTools.Ui.Win.FileExplorer.Services;
 using CincoVertice.MyTools.Ui.Win.Tests.JsonEditor;
@@ -187,10 +188,12 @@ public sealed class FileExplorerFormTests : IDisposable
         {
             // Arrange
             using var form = new FileExplorerForm(isWindowsDark: false);
+            form.ShowTheme(true);
             form.PrepareItemMenu([Path.Combine(_folder, "Lake")], areFolders: true, isFromTree: false);
 
             // Act
             IReadOnlyList<string> folder = form.OpenSevenZipMenu();
+            Color dark = form.SevenZipTextColor;
             form.PrepareItemMenu([Path.Combine(_folder, "packing.txt")], areFolders: false, isFromTree: false);
             IReadOnlyList<string> file = form.OpenSevenZipMenu();
 
@@ -198,6 +201,7 @@ public sealed class FileExplorerFormTests : IDisposable
             Assert.Contains(folder, text => text.Contains("\"Lake.7z\"", StringComparison.Ordinal));
             Assert.Contains(file, text => text.Contains("\"packing.7z\"", StringComparison.Ordinal));
             Assert.DoesNotContain(file, text => text.Contains("Lake", StringComparison.Ordinal));
+            Assert.Equal(DarkColorTable.Text, dark);
         });
     }
 
