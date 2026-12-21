@@ -103,6 +103,31 @@ public sealed class FileExplorerFormTests : IDisposable
     }
 
     [Fact]
+    public void ThePathBar_ShowsEachFolder_GoesToOneClicked_AndFoldsTheFirstOnesWhenNarrow()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange
+            using FileExplorerForm form = Open(out FileExplorerPresenter presenter);
+            PathBarControl bar = form.LeftFiles.PathButtons;
+            presenter.Navigate(Path.Combine(_folder, "Lake"));
+            Until(() => bar.ShownTitles.LastOrDefault() == "Lake");
+
+            // Act
+            bar.ClickFolder(Path.GetFileName(_folder));
+            Until(() => form.LeftFiles.AddressText == _folder);
+            form.Size = form.MinimumSize;
+            Application.DoEvents();
+
+            // Assert: the path inside the temporary folder is longer than a narrow pane
+            Assert.Equal(Path.GetFileName(_folder), bar.ShownTitles[^1]);
+            Assert.True(bar.HasOverflow);
+            Assert.True(bar.ShownTitles.Count < FileCrumbs.Of(_folder).Count);
+            presenter.Dispose();
+        });
+    }
+
+    [Fact]
     public void ItemMenu_ShowsTheCommandsThatApply()
     {
         StaThread.Run(() =>

@@ -329,6 +329,7 @@ partial class FileExplorerForm
         LeftPane.TabCloseRequested += Pane_TabCloseRequested;
         LeftPane.NewTabRequested += Pane_NewTabRequested;
         LeftPane.ContextMenuRequested += Pane_ContextMenuRequested;
+        LeftPane.SubfoldersRequested += Pane_SubfoldersRequested;
         //
         // RightPane
         //
@@ -349,6 +350,7 @@ partial class FileExplorerForm
         RightPane.TabCloseRequested += Pane_TabCloseRequested;
         RightPane.NewTabRequested += Pane_NewTabRequested;
         RightPane.ContextMenuRequested += Pane_ContextMenuRequested;
+        RightPane.SubfoldersRequested += Pane_SubfoldersRequested;
         //
         // PreviewPanel
         //

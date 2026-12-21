@@ -50,6 +50,9 @@
     <Compile Update="FileExplorer\FilePaneControl.cs">
       <SubType>UserControl</SubType>
     </Compile>
+    <Compile Update="FileExplorer\PathBarControl.cs">
+      <SubType>Component</SubType>
+    </Compile>
     <Compile Update="Help\HelpForm.cs">
       <SubType>Form</SubType>
     </Compile>

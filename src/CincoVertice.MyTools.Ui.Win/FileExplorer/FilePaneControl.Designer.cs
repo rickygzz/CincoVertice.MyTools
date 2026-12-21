@@ -33,6 +33,7 @@ partial class FilePaneControl
         TabStrip = new ToolStrip();
         NewTabButton = new ToolStripButton();
         AddressBox = new TextBox();
+        PathBar = new PathBarControl();
         List = new CincoVertice.MyTools.Ui.Win.Diagramming.BufferedListView();
         NameColumn = new ColumnHeader();
         ModifiedColumn = new ColumnHeader();
@@ -77,8 +78,22 @@ partial class FilePaneControl
         AddressBox.Name = "AddressBox";
         AddressBox.Size = new Size(400, 23);
         AddressBox.TabIndex = 2;
+        AddressBox.Visible = false;
         AddressBox.Enter += AddressBox_Enter;
         AddressBox.KeyDown += AddressBox_KeyDown;
+        AddressBox.Leave += AddressBox_Leave;
+        //
+        // PathBar
+        //
+        PathBar.Cursor = Cursors.Default;
+        PathBar.Dock = DockStyle.Top;
+        PathBar.Location = new Point(0, 27);
+        PathBar.Name = "PathBar";
+        PathBar.Size = new Size(400, 23);
+        PathBar.TabIndex = 3;
+        PathBar.FolderChosen += PathBar_FolderChosen;
+        PathBar.EditRequested += PathBar_EditRequested;
+        PathBar.SubfoldersRequested += PathBar_SubfoldersRequested;
         //
         // List
         //
@@ -145,6 +160,7 @@ partial class FilePaneControl
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
         Controls.Add(List);
+        Controls.Add(PathBar);
         Controls.Add(AddressBox);
         Controls.Add(TabStrip);
         Controls.Add(ActiveMark);
@@ -162,6 +178,7 @@ partial class FilePaneControl
     private ToolStrip TabStrip;
     private ToolStripButton NewTabButton;
     private TextBox AddressBox;
+    private PathBarControl PathBar;
     private CincoVertice.MyTools.Ui.Win.Diagramming.BufferedListView List;
     private ColumnHeader NameColumn;
     private ColumnHeader ModifiedColumn;

@@ -9,9 +9,9 @@ using CincoVertice.MyTools.Ui.Win.FileExplorer.Services;
 namespace CincoVertice.MyTools.Ui.Win.FileExplorer;
 
 /// <summary>
-///     A pane of the file explorer: its tabs, its address box and its folder's list. The list is virtual: a row is
-///     made only when it shows, so a folder of thousands shows at once. It only shows what it's given and says what
-///     the user did, with its pane's number.
+///     A pane of the file explorer: its tabs, its path (buttons, or a box to type one in) and its folder's list. The
+///     list is virtual: a row is made only when it shows, so a folder of thousands shows at once. It only shows what
+///     it's given and says what the user did, with its pane's number.
 /// </summary>
 public partial class FilePaneControl : UserControl
 {
@@ -51,6 +51,9 @@ public partial class FilePaneControl : UserControl
     public event EventHandler<FileTabModel>? TabCloseRequested;
 
     public event EventHandler<int>? NewTabRequested;
+
+    /// <summary>Raised when the path bar wants a folder's subfolders, for <see cref="ShowSubfolders" />.</summary>
+    public event EventHandler<string>? SubfoldersRequested;
 
     /// <summary>Raised for a right-click in the list, at that point of the screen, the click's row selected.</summary>
     public event EventHandler<Point>? ContextMenuRequested;
@@ -149,6 +152,8 @@ public partial class FilePaneControl : UserControl
         _entries = folder.Entries;
         _ownIcons = folder.Entries.Count(ShellIcons.HasOwnIcon) <= ShellIcons.MaxOwnIcons;
 
+        PathBar.Folder = folder.Folder;
+
         if (!AddressBox.Focused)
         {
             AddressBox.Text = folder.Folder;
@@ -242,11 +247,22 @@ public partial class FilePaneControl : UserControl
         }
     }
 
+    /// <summary>Shows the box to type a path in, instead of the path's buttons, with the path selected.</summary>
     public void FocusAddress()
     {
+        AddressBox.Text = Folder;
+        AddressBox.Visible = true;
+        PathBar.Visible = false;
         AddressBox.Focus();
         AddressBox.SelectAll();
     }
+
+    /// <summary>The subfolders the path bar asked for with <see cref="SubfoldersRequested" />.</summary>
+    public void ShowSubfolders(string folder, IReadOnlyList<string> subfolders) =>
+        PathBar.ShowSubfolders(folder, subfolders);
+
+    /// <summary>The path bar, for the tests.</summary>
+    internal PathBarControl PathButtons => PathBar;
 
     public void FocusList() => List.Focus();
 
@@ -278,6 +294,7 @@ public partial class FilePaneControl : UserControl
         AddressBox.BackColor = box;
         AddressBox.ForeColor = text;
         AddressBox.BorderStyle = isDark ? BorderStyle.FixedSingle : BorderStyle.Fixed3D;
+        PathBar.IsDark = isDark;
         ShowActiveMark();
 
         if (List.IsHandleCreated)
@@ -374,6 +391,24 @@ public partial class FilePaneControl : UserControl
     }
 
     private void AddressBox_Enter(object? sender, EventArgs e) => PaneEntered?.Invoke(this, EventArgs.Empty);
+
+    // Typing done or left: the path's buttons again
+    private void AddressBox_Leave(object? sender, EventArgs e)
+    {
+        PathBar.Visible = true;
+        AddressBox.Visible = false;
+    }
+
+    private void PathBar_FolderChosen(object? sender, FileAddressModel e) =>
+        NavigateRequested?.Invoke(this, e with { Pane = Pane });
+
+    private void PathBar_EditRequested(object? sender, EventArgs e) => FocusAddress();
+
+    private void PathBar_SubfoldersRequested(object? sender, string e)
+    {
+        PaneEntered?.Invoke(this, EventArgs.Empty);
+        SubfoldersRequested?.Invoke(this, e);
+    }
 
     private void AddressBox_KeyDown(object? sender, KeyEventArgs e)
     {

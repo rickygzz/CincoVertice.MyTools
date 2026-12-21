@@ -316,6 +316,8 @@ public partial class FileExplorerForm : Form, IFileExplorerView
 
     public void ShowSubfolders(string folder, IReadOnlyList<string> subfolders)
     {
+        LeftPane.ShowSubfolders(folder, subfolders);
+        RightPane.ShowSubfolders(folder, subfolders);
         NavTree.BeginUpdate();
 
         foreach (TreeNode node in NodesOf(NavTree.Nodes).Where(node => IsWaiting(node, folder)).ToList())
@@ -788,6 +790,8 @@ public partial class FileExplorerForm : Form, IFileExplorerView
     private void Pane_TabCloseRequested(object? sender, FileTabModel e) => TabCloseRequested?.Invoke(this, e);
 
     private void Pane_NewTabRequested(object? sender, int e) => NewTabRequested?.Invoke(this, e);
+
+    private void Pane_SubfoldersRequested(object? sender, string e) => SubfoldersRequested?.Invoke(this, e);
 
     private void Pane_ContextMenuRequested(object? sender, Point e)
     {
