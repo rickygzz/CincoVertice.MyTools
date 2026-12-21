@@ -1,4 +1,5 @@
 ﻿using CincoVertice.MyTools.Ui.FileExplorer.Interfaces;
+using CincoVertice.MyTools.Ui.FileExplorer.Models;
 
 namespace CincoVertice.MyTools.Ui.Tests.FileExplorer;
 
@@ -24,6 +25,10 @@ internal sealed class FakeFileLauncher : IFileLauncher
 
     /// <summary>Visual Studio Code is there, but doesn't start.</summary>
     public bool CodeFails { get; set; }
+
+    public bool HasGitBash { get; set; } = true;
+
+    public List<(FileTerminal Terminal, string Folder)> OpenedTerminals { get; } = [];
 
     public void Open(string path)
     {
@@ -55,5 +60,15 @@ internal sealed class FakeFileLauncher : IFileLauncher
         }
 
         ComparedInWinMerge.Add(paths);
+    }
+
+    public void OpenTerminal(FileTerminal terminal, string folder)
+    {
+        if (terminal == FileTerminal.GitBash && !HasGitBash)
+        {
+            throw new InvalidOperationException("Git Bash isn't installed.");
+        }
+
+        OpenedTerminals.Add((terminal, folder));
     }
 }

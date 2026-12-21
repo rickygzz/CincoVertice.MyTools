@@ -70,6 +70,9 @@ public interface IFileExplorerView
     /// <summary>Raised to keep a file or folder as WinMerge's left side, for a compare with another.</summary>
     event EventHandler<FilePathsModel>? WinMergeLeftChosen;
 
+    /// <summary>Raised to open a folder in PowerShell or Git Bash.</summary>
+    event EventHandler<FileTerminalRequestModel>? TerminalRequested;
+
     /// <summary>Raised for a new tab in a pane, showing the folder its tab shows.</summary>
     event EventHandler<int>? NewTabRequested;
 
@@ -151,6 +154,9 @@ public interface IFileExplorerView
 
     /// <summary>Whether WinMerge is installed, and the left side chosen for its compare; null for none.</summary>
     void ShowWinMerge(bool isAvailable, string? left);
+
+    /// <summary>Whether Git Bash is installed, for its Open in Git Bash commands.</summary>
+    void ShowGitBashAvailable(bool isAvailable);
 
     /// <summary>The folders in a folder of the tree, sorted by name.</summary>
     void ShowSubfolders(string folder, IReadOnlyList<string> subfolders);

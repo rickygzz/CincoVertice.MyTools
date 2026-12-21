@@ -99,12 +99,16 @@ partial class FileExplorerForm
         AddFavoriteItemsItem = new ToolStripMenuItem();
         ShowItemsInExplorerItem = new ToolStripMenuItem();
         OpenInCodeItem = new ToolStripMenuItem();
+        OpenInPowerShellItem = new ToolStripMenuItem();
+        OpenInGitBashItem = new ToolStripMenuItem();
         SevenZipItem = new ToolStripMenuItem();
         SevenZipWaitItem = new ToolStripMenuItem();
         WinMergeItem = new ToolStripMenuItem();
         WinMergeCompareItem = new ToolStripMenuItem();
         WinMergeLeftItem = new ToolStripMenuItem();
         OpenFolderInCodeItem = new ToolStripMenuItem();
+        OpenFolderInPowerShellItem = new ToolStripMenuItem();
+        OpenFolderInGitBashItem = new ToolStripMenuItem();
         PropertiesItem = new ToolStripMenuItem();
         MoreOptionsSeparator = new ToolStripSeparator();
         MoreOptionsItem = new ToolStripMenuItem();
@@ -513,7 +517,7 @@ partial class FileExplorerForm
         //
         // BackgroundMenu
         //
-        BackgroundMenu.Items.AddRange(new ToolStripItem[] { NewFolderItem, PasteItem, BackgroundSeparator, RefreshItem, CopyPathItem, ShowInExplorerItem, OpenFolderInCodeItem, AddFavoriteMenuItem });
+        BackgroundMenu.Items.AddRange(new ToolStripItem[] { NewFolderItem, PasteItem, BackgroundSeparator, RefreshItem, CopyPathItem, ShowInExplorerItem, OpenFolderInCodeItem, OpenFolderInPowerShellItem, OpenFolderInGitBashItem, AddFavoriteMenuItem });
         BackgroundMenu.Name = "BackgroundMenu";
         BackgroundMenu.Opening += BackgroundMenu_Opening;
         //
@@ -561,6 +565,18 @@ partial class FileExplorerForm
         OpenFolderInCodeItem.Text = "Open in Cod&e";
         OpenFolderInCodeItem.Click += OpenFolderInCodeItem_Click;
         //
+        // OpenFolderInPowerShellItem
+        //
+        OpenFolderInPowerShellItem.Name = "OpenFolderInPowerShellItem";
+        OpenFolderInPowerShellItem.Text = "Open in Power&Shell";
+        OpenFolderInPowerShellItem.Click += OpenFolderInPowerShellItem_Click;
+        //
+        // OpenFolderInGitBashItem
+        //
+        OpenFolderInGitBashItem.Name = "OpenFolderInGitBashItem";
+        OpenFolderInGitBashItem.Text = "Open in &Git Bash";
+        OpenFolderInGitBashItem.Click += OpenFolderInGitBashItem_Click;
+        //
         // AddFavoriteMenuItem
         //
         AddFavoriteMenuItem.Name = "AddFavoriteMenuItem";
@@ -569,7 +585,7 @@ partial class FileExplorerForm
         //
         // ItemMenu
         //
-        ItemMenu.Items.AddRange(new ToolStripItem[] { OpenItem, OpenInTabItem, OpenInCodeItem, ItemSeparator, CutItem, CopyItem, RenameItem, DeleteItem, ItemPlacesSeparator, CopyPathsItem, AddFavoriteItemsItem, RemoveFavoriteItem, ShowItemsInExplorerItem, SevenZipItem, WinMergeItem, PropertiesItem, MoreOptionsSeparator, MoreOptionsItem });
+        ItemMenu.Items.AddRange(new ToolStripItem[] { OpenItem, OpenInTabItem, OpenInCodeItem, OpenInPowerShellItem, OpenInGitBashItem, ItemSeparator, CutItem, CopyItem, RenameItem, DeleteItem, ItemPlacesSeparator, CopyPathsItem, AddFavoriteItemsItem, RemoveFavoriteItem, ShowItemsInExplorerItem, SevenZipItem, WinMergeItem, PropertiesItem, MoreOptionsSeparator, MoreOptionsItem });
         ItemMenu.Name = "ItemMenu";
         //
         // RemoveFavoriteItem
@@ -652,6 +668,18 @@ partial class FileExplorerForm
         OpenInCodeItem.Name = "OpenInCodeItem";
         OpenInCodeItem.Text = "Open in Cod&e";
         OpenInCodeItem.Click += OpenInCodeItem_Click;
+        //
+        // OpenInPowerShellItem
+        //
+        OpenInPowerShellItem.Name = "OpenInPowerShellItem";
+        OpenInPowerShellItem.Text = "Open in Power&Shell";
+        OpenInPowerShellItem.Click += OpenInPowerShellItem_Click;
+        //
+        // OpenInGitBashItem
+        //
+        OpenInGitBashItem.Name = "OpenInGitBashItem";
+        OpenInGitBashItem.Text = "Open in &Git Bash";
+        OpenInGitBashItem.Click += OpenInGitBashItem_Click;
         //
         // SevenZipItem
         //
@@ -806,12 +834,16 @@ partial class FileExplorerForm
     private ToolStripMenuItem AddFavoriteItemsItem;
     private ToolStripMenuItem ShowItemsInExplorerItem;
     private ToolStripMenuItem OpenInCodeItem;
+    private ToolStripMenuItem OpenInPowerShellItem;
+    private ToolStripMenuItem OpenInGitBashItem;
     private ToolStripMenuItem SevenZipItem;
     private ToolStripMenuItem WinMergeItem;
     private ToolStripMenuItem WinMergeCompareItem;
     private ToolStripMenuItem WinMergeLeftItem;
     private ToolStripMenuItem SevenZipWaitItem;
     private ToolStripMenuItem OpenFolderInCodeItem;
+    private ToolStripMenuItem OpenFolderInPowerShellItem;
+    private ToolStripMenuItem OpenFolderInGitBashItem;
     private ToolStripMenuItem PropertiesItem;
     private ToolStripSeparator MoreOptionsSeparator;
     private ToolStripMenuItem MoreOptionsItem;

@@ -43,7 +43,9 @@ The list's columns are Name, Date modified, Type and Size. Click a column's titl
 
 A right click on files or folders, in the list or the tree, or the menu key, shows a short menu at once: **Open**, **Open in new tab** (folders), **Cut**, **Copy**, **Rename**, **Delete**, **Copy as path**, **Add to favorites** or **Remove from favorites**, **Show in Windows Explorer** and **Properties** (**Alt+Enter**).
 
-Three more show when their programs are installed:
+On one folder, **Open in PowerShell** opens PowerShell there (PowerShell 7 when it's installed, else Windows PowerShell), and **Open in Git Bash** opens Git Bash there when Git for Windows is installed. Each opens in its own window, which is Windows Terminal when that's your default terminal.
+
+Three more show, each with its program's icon, when their programs are installed:
 
 - **Open in Code** opens what's selected in Visual Studio Code. A right click on an empty part of the list has it too, for the folder shown.
 - **7-Zip** is 7-Zip's own menu, with the commands and language you chose in 7-Zip's options: add to an archive, extract, test, checksums. Only 7-Zip is asked, and only when you point at it, so the menu still shows at once.
@@ -51,7 +53,7 @@ Three more show when their programs are installed:
 
 **Show more options** at its end opens Windows' own menu for them: open with, share, send to, and what other programs add, such as an archiver's or a version control's commands. Windows takes a moment to gather those, as with Windows 11's own menu. To go straight to it, hold **Shift** while you right-click, or press **Shift+F10**; Shift also shows the longer menu, as in Windows Explorer.
 
-A right click on an empty part of the list has the folder's commands: **New folder**, **Paste**, **Refresh**, **Copy folder's path**, **Open in Windows Explorer**, **Open in Code** and **Add to favorites**.
+A right click on an empty part of the list has the folder's commands: **New folder**, **Paste**, **Refresh**, **Copy folder's path**, **Open in Windows Explorer**, **Open in Code**, **Open in PowerShell**, **Open in Git Bash** and **Add to favorites**.
 
 ## Tabs
 

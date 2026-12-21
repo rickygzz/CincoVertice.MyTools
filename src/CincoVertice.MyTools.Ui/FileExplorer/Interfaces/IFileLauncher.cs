@@ -1,4 +1,6 @@
-﻿namespace CincoVertice.MyTools.Ui.FileExplorer.Interfaces;
+﻿using CincoVertice.MyTools.Ui.FileExplorer.Models;
+
+namespace CincoVertice.MyTools.Ui.FileExplorer.Interfaces;
 
 /// <summary>Opens files with their programs, as a double-click in Windows Explorer does.</summary>
 public interface IFileLauncher
@@ -25,4 +27,11 @@ public interface IFileLauncher
     /// </summary>
     /// <exception cref="InvalidOperationException">It isn't installed or can't start: the message says why.</exception>
     void CompareInWinMerge(IReadOnlyList<string> paths);
+
+    /// <summary>Whether Git for Windows' Bash is installed, read again at each call.</summary>
+    bool HasGitBash { get; }
+
+    /// <summary>Opens a folder in a command line program, in a window of its own.</summary>
+    /// <exception cref="InvalidOperationException">It isn't installed or can't start: the message says why.</exception>
+    void OpenTerminal(FileTerminal terminal, string folder);
 }

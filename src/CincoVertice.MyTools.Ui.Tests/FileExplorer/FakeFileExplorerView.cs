@@ -54,6 +54,8 @@ internal sealed class FakeFileExplorerView : IFileExplorerView
 
     public event EventHandler<FilePathsModel>? WinMergeLeftChosen;
 
+    public event EventHandler<FileTerminalRequestModel>? TerminalRequested;
+
     public event EventHandler<int>? NewTabRequested;
 
     public event EventHandler<FileTabModel>? TabChosen;
@@ -173,6 +175,10 @@ internal sealed class FakeFileExplorerView : IFileExplorerView
 
     public string? WinMergeLeft { get; private set; }
 
+    public bool IsGitBashAvailable { get; private set; }
+
+    public void ShowGitBashAvailable(bool isAvailable) => IsGitBashAvailable = isAvailable;
+
     public void ShowWinMerge(bool isAvailable, string? left)
     {
         IsWinMergeAvailable = isAvailable;
@@ -241,6 +247,9 @@ internal sealed class FakeFileExplorerView : IFileExplorerView
         WinMergeCompareRequested?.Invoke(this, new FilePathsModel(0, paths));
 
     public void ChooseWinMergeLeft(string path) => WinMergeLeftChosen?.Invoke(this, new FilePathsModel(0, [path]));
+
+    public void OpenTerminal(FileTerminal terminal, params string[] paths) =>
+        TerminalRequested?.Invoke(this, new FileTerminalRequestModel(0, paths, terminal));
 
     public void NewTab(int pane) => NewTabRequested?.Invoke(this, pane);
 

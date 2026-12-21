@@ -105,6 +105,7 @@ public sealed class FileExplorerPresenter : IDisposable
         _view.OpenInCodeRequested += View_OpenInCodeRequested;
         _view.WinMergeCompareRequested += View_WinMergeCompareRequested;
         _view.WinMergeLeftChosen += View_WinMergeLeftChosen;
+        _view.TerminalRequested += View_TerminalRequested;
         _view.NewTabRequested += View_NewTabRequested;
         _view.TabChosen += View_TabChosen;
         _view.TabCloseRequested += View_TabCloseRequested;
@@ -186,6 +187,7 @@ public sealed class FileExplorerPresenter : IDisposable
         _view.ShowCodeAvailable(_launcher.HasCode);
         _hasWinMerge = _launcher.HasWinMerge;
         _view.ShowWinMerge(_hasWinMerge, _winMergeLeft);
+        _view.ShowGitBashAvailable(_launcher.HasGitBash);
         _view.ShowRecent(_recent);
         _view.ShowZoom(_zoom);
         ShowIcons();
@@ -885,6 +887,21 @@ public sealed class FileExplorerPresenter : IDisposable
 
     private void View_ShowInExplorerRequested(object? sender, FilePathsModel e) =>
         _launcher.ShowInExplorer(_panes[e.Pane].Tab.Folder, e.Paths.FirstOrDefault());
+
+    // The one folder chosen, else the pane's folder, as Windows Explorer's Open in Terminal does
+    private void View_TerminalRequested(object? sender, FileTerminalRequestModel e)
+    {
+        string folder = e.Paths is [string path] && _files.FolderExists(path) ? path : _panes[e.Pane].Tab.Folder;
+
+        try
+        {
+            _launcher.OpenTerminal(e.Terminal, folder);
+        }
+        catch (InvalidOperationException exception)
+        {
+            _view.ShowError(exception.Message);
+        }
+    }
 
     private void View_OpenInCodeRequested(object? sender, FilePathsModel e)
     {

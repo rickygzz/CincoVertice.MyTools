@@ -664,6 +664,39 @@ public sealed class FileExplorerPresenterTests : IDisposable
     }
 
     [Fact]
+    public async Task Terminal_OpensTheOneFolderChosen_ElseThePanesFolder_AndSaysWhyItCant()
+    {
+        await StartAsync();
+        bool isAvailable = _view.IsGitBashAvailable;
+
+        _view.OpenTerminal(FileTerminal.PowerShell, _lake);
+        _view.OpenTerminal(FileTerminal.GitBash, _plan);
+        _view.OpenTerminal(FileTerminal.PowerShell, _lake, _mountains);
+        _view.OpenTerminal(FileTerminal.GitBash);
+        _launcher.HasGitBash = false;
+        _view.OpenTerminal(FileTerminal.GitBash, _lake);
+
+        Assert.True(isAvailable);
+        Assert.Equal(
+            [
+                (FileTerminal.PowerShell, _lake), (FileTerminal.GitBash, Root), (FileTerminal.PowerShell, Root),
+                (FileTerminal.GitBash, Root),
+            ],
+            _launcher.OpenedTerminals);
+        Assert.Equal(["Git Bash isn't installed."], _view.Errors);
+    }
+
+    [Fact]
+    public async Task GitBash_IsOfferedOnlyWhenInstalled()
+    {
+        _launcher.HasGitBash = false;
+
+        await StartAsync();
+
+        Assert.False(_view.IsGitBashAvailable);
+    }
+
+    [Fact]
     public async Task Recent_ListsTheFoldersShown_LastFirst_EachOnce_KeptAndCleared()
     {
         _store.Settings = new FileExplorerSettingsModel([], RecentFolders: [_mountains]);

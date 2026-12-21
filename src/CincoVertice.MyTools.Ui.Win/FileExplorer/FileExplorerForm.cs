@@ -43,6 +43,7 @@ public partial class FileExplorerForm : Form, IFileExplorerView
     private readonly ToolbarIcons _toolbarIcons;
     private bool _hasCode;
     private bool _hasWinMerge;
+    private bool _hasGitBash;
     private string? _winMergeLeft;
 
     // The lists' and the tree's zoom in percent, the tree's font for it, and a wheel's turn not yet a step
@@ -96,6 +97,8 @@ public partial class FileExplorerForm : Form, IFileExplorerView
         [
             ([OpenInCodeItem, OpenFolderInCodeItem], ShellFileLauncher.CodePath()),
             ([WinMergeItem], ShellFileLauncher.WinMergePath()),
+            ([OpenInPowerShellItem, OpenFolderInPowerShellItem], ShellFileLauncher.PowerShellPath()),
+            ([OpenInGitBashItem, OpenFolderInGitBashItem], ShellFileLauncher.GitBashPath()),
             ([SevenZipItem], _sevenZip is Guid clsid ? ShellMenuExtension.ProgramBeside(clsid, "7zFM.exe") : null),
         ];
         LeftPane.Icons = _icons;
@@ -155,6 +158,8 @@ public partial class FileExplorerForm : Form, IFileExplorerView
     public event EventHandler<FilePathsModel>? WinMergeCompareRequested;
 
     public event EventHandler<FilePathsModel>? WinMergeLeftChosen;
+
+    public event EventHandler<FileTerminalRequestModel>? TerminalRequested;
 
     public event EventHandler<int>? NewTabRequested;
 
@@ -380,6 +385,8 @@ public partial class FileExplorerForm : Form, IFileExplorerView
     }
 
     public void ShowCodeAvailable(bool isAvailable) => _hasCode = isAvailable;
+
+    public void ShowGitBashAvailable(bool isAvailable) => _hasGitBash = isAvailable;
 
     public void ShowWinMerge(bool isAvailable, string? left)
     {
@@ -850,6 +857,8 @@ public partial class FileExplorerForm : Form, IFileExplorerView
 
         OpenInTabItem.Visible = areFolders;
         OpenInCodeItem.Visible = _hasCode;
+        OpenInPowerShellItem.Visible = isOne && areFolders;
+        OpenInGitBashItem.Visible = isOne && areFolders && _hasGitBash;
         RenameItem.Visible = isOne && !isFromTree;
         DeleteItem.Visible = !isFromTree;
         AddFavoriteItemsItem.Visible = isOne && areFolders && !isFavorite;
@@ -1326,6 +1335,18 @@ public partial class FileExplorerForm : Form, IFileExplorerView
 
     private void OpenInCodeItem_Click(object? sender, EventArgs e) => OpenInCodeRequested?.Invoke(this, MenuSelection);
 
+    private void OpenInPowerShellItem_Click(object? sender, EventArgs e) =>
+        TerminalRequested?.Invoke(this, new FileTerminalRequestModel(_menuPane, _menuPaths, FileTerminal.PowerShell));
+
+    private void OpenInGitBashItem_Click(object? sender, EventArgs e) =>
+        TerminalRequested?.Invoke(this, new FileTerminalRequestModel(_menuPane, _menuPaths, FileTerminal.GitBash));
+
+    private void OpenFolderInPowerShellItem_Click(object? sender, EventArgs e) =>
+        TerminalRequested?.Invoke(this, new FileTerminalRequestModel(_activePane, [], FileTerminal.PowerShell));
+
+    private void OpenFolderInGitBashItem_Click(object? sender, EventArgs e) =>
+        TerminalRequested?.Invoke(this, new FileTerminalRequestModel(_activePane, [], FileTerminal.GitBash));
+
     private void WinMergeCompareItem_Click(object? sender, EventArgs e) =>
         WinMergeCompareRequested?.Invoke(this, MenuSelection);
 
@@ -1346,6 +1367,7 @@ public partial class FileExplorerForm : Form, IFileExplorerView
     {
         PasteItem.Enabled = Clipboard.ContainsFileDropList();
         OpenFolderInCodeItem.Visible = _hasCode;
+        OpenFolderInGitBashItem.Visible = _hasGitBash;
     }
 
     // A theme's folders have an open icon

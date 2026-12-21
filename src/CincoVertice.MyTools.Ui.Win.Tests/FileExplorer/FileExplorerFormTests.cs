@@ -266,6 +266,7 @@ public sealed class FileExplorerFormTests : IDisposable
             string packing = Path.Combine(_folder, "packing.txt");
             form.ShowFavorites([lake]);
             form.ShowCodeAvailable(true);
+            form.ShowGitBashAvailable(true);
 
             // Act
             form.PrepareItemMenu([packing], areFolders: false, isFromTree: false);
@@ -287,8 +288,8 @@ public sealed class FileExplorerFormTests : IDisposable
             Assert.DoesNotContain("Re&name", files);
             Assert.Equal(
                 [
-                    "&Open", "Open in new t&ab", "Open in Cod&e", .. always[..3], "Remo&ve from favorites",
-                    .. always[3..], "Show &more options",
+                    "&Open", "Open in new t&ab", "Open in Cod&e", "Open in Power&Shell", "Open in &Git Bash",
+                    .. always[..3], "Remo&ve from favorites", .. always[3..], "Show &more options",
                 ],
                 favorite);
             Assert.Contains("Add to &favorites", folder);
@@ -444,6 +445,12 @@ public sealed class FileExplorerFormTests : IDisposable
         public bool HasCode => true;
 
         public bool HasWinMerge => true;
+
+        public bool HasGitBash => true;
+
+        public void OpenTerminal(FileTerminal terminal, string folder)
+        {
+        }
 
         public void CompareInWinMerge(IReadOnlyList<string> paths)
         {
