@@ -43,10 +43,11 @@ The list's columns are Name, Date modified, Type and Size. Click a column's titl
 
 A right click on files or folders, in the list or the tree, or the menu key, shows a short menu at once: **Open**, **Open in new tab** (folders), **Cut**, **Copy**, **Rename**, **Delete**, **Copy as path**, **Add to favorites** or **Remove from favorites**, **Show in Windows Explorer** and **Properties** (**Alt+Enter**).
 
-Two more show when their programs are installed:
+Three more show when their programs are installed:
 
 - **Open in Code** opens what's selected in Visual Studio Code. A right click on an empty part of the list has it too, for the folder shown.
 - **7-Zip** is 7-Zip's own menu, with the commands and language you chose in 7-Zip's options: add to an archive, extract, test, checksums. Only 7-Zip is asked, and only when you point at it, so the menu still shows at once.
+- **WinMerge** compares in WinMerge: **Compare** with two or three files or folders selected, left to right. With one, **Select left side** keeps it, and **Compare to** and its name, on another, compares the two, as in WinMerge's own menu; **Compare...** alone opens WinMerge with it, asking for the other.
 
 **Show more options** at its end opens Windows' own menu for them: open with, share, send to, and what other programs add, such as an archiver's or a version control's commands. Windows takes a moment to gather those, as with Windows 11's own menu. To go straight to it, hold **Shift** while you right-click, or press **Shift+F10**; Shift also shows the longer menu, as in Windows Explorer.
 

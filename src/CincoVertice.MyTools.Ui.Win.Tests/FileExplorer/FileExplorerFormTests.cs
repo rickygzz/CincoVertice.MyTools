@@ -297,6 +297,43 @@ public sealed class FileExplorerFormTests : IDisposable
     }
 
     [Fact]
+    public void WinMergeMenu_ComparesTwoOrThree_OrOneToTheLeftSide_WhenInstalled()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange
+            using var form = new FileExplorerForm(isWindowsDark: false);
+            string packing = Path.Combine(_folder, "packing.txt");
+            string plan = Path.Combine(_folder, "plan.json");
+            string lake = Path.Combine(_folder, "Lake");
+            form.PrepareItemMenu([packing], areFolders: false, isFromTree: false);
+            bool isHidden = !form.ItemMenuTexts.Contains("W&inMerge");
+            form.ShowWinMerge(true, null);
+
+            // Act
+            form.PrepareItemMenu([packing], areFolders: false, isFromTree: false);
+            IReadOnlyList<string> one = form.WinMergeTexts;
+            bool isShown = form.ItemMenuTexts.Contains("W&inMerge");
+            form.PrepareItemMenu([packing, plan], areFolders: false, isFromTree: false);
+            IReadOnlyList<string> two = form.WinMergeTexts;
+            string mountains = Path.Combine(_folder, "Mountains");
+            form.PrepareItemMenu([packing, plan, lake, mountains], areFolders: false, isFromTree: false);
+            bool isHiddenForFour = !form.ItemMenuTexts.Contains("W&inMerge");
+            form.ShowWinMerge(true, Path.Combine(_folder, "Trips & notes"));
+            form.PrepareItemMenu([plan], areFolders: false, isFromTree: false);
+            IReadOnlyList<string> toLeft = form.WinMergeTexts;
+
+            // Assert
+            Assert.True(isHidden);
+            Assert.True(isShown);
+            Assert.Equal(["&Compare...", "Select &left side"], one);
+            Assert.Equal(["&Compare"], two);
+            Assert.True(isHiddenForFour);
+            Assert.Equal(["&Compare to Trips && notes", "Re-select &left side"], toLeft);
+        });
+    }
+
+    [Fact]
     public void SevenZipMenu_IsSevenZipsOwn_ForTheFilesOfTheMenu()
     {
         Assert.SkipUnless(ShellMenuExtension.Find("7-Zip") is not null, "7-Zip isn't installed.");
@@ -405,6 +442,12 @@ public sealed class FileExplorerFormTests : IDisposable
     private sealed class NoLauncher : IFileLauncher
     {
         public bool HasCode => true;
+
+        public bool HasWinMerge => true;
+
+        public void CompareInWinMerge(IReadOnlyList<string> paths)
+        {
+        }
 
         public void OpenInCode(IReadOnlyList<string> paths)
         {

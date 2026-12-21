@@ -40,6 +40,8 @@ public sealed class FileExplorerPresenter : IDisposable
     private List<string> _recent = [];
     private int _zoom = NoteZoom.Default;
     private FileIconStyle _iconStyle;
+    private bool _hasWinMerge;
+    private string? _winMergeLeft;
     private int _activePane;
     private bool _isTwoPanes;
     private bool _isPreviewShown;
@@ -101,6 +103,8 @@ public sealed class FileExplorerPresenter : IDisposable
         _view.MoveToOtherPaneRequested += View_MoveToOtherPaneRequested;
         _view.ShowInExplorerRequested += View_ShowInExplorerRequested;
         _view.OpenInCodeRequested += View_OpenInCodeRequested;
+        _view.WinMergeCompareRequested += View_WinMergeCompareRequested;
+        _view.WinMergeLeftChosen += View_WinMergeLeftChosen;
         _view.NewTabRequested += View_NewTabRequested;
         _view.TabChosen += View_TabChosen;
         _view.TabCloseRequested += View_TabCloseRequested;
@@ -180,6 +184,8 @@ public sealed class FileExplorerPresenter : IDisposable
         _view.ShowFavorites(_favorites);
         _view.ShowRoots(_files.Roots());
         _view.ShowCodeAvailable(_launcher.HasCode);
+        _hasWinMerge = _launcher.HasWinMerge;
+        _view.ShowWinMerge(_hasWinMerge, _winMergeLeft);
         _view.ShowRecent(_recent);
         _view.ShowZoom(_zoom);
         ShowIcons();
@@ -889,6 +895,47 @@ public sealed class FileExplorerPresenter : IDisposable
         catch (InvalidOperationException exception)
         {
             _view.ShowError(exception.Message);
+        }
+    }
+
+    // One file with the left side chosen before is compared to it, as WinMerge's own menu does; the left side is then
+    // forgotten
+    private void View_WinMergeCompareRequested(object? sender, FilePathsModel e)
+    {
+        string? left = e.Paths.Count == 1 && _winMergeLeft is string chosen && !FileAddress.AreSame(chosen, e.Paths[0])
+            ? chosen
+            : null;
+        IReadOnlyList<string> paths = left is null ? e.Paths : [left, e.Paths[0]];
+
+        if (paths.Count is 0 or > 3)
+        {
+            return;
+        }
+
+        try
+        {
+            _launcher.CompareInWinMerge(paths);
+        }
+        catch (InvalidOperationException exception)
+        {
+            _view.ShowError(exception.Message);
+
+            return;
+        }
+
+        if (left is not null)
+        {
+            _winMergeLeft = null;
+            _view.ShowWinMerge(_hasWinMerge, _winMergeLeft);
+        }
+    }
+
+    private void View_WinMergeLeftChosen(object? sender, FilePathsModel e)
+    {
+        if (e.Paths.Count == 1)
+        {
+            _winMergeLeft = e.Paths[0];
+            _view.ShowWinMerge(_hasWinMerge, _winMergeLeft);
         }
     }
 

@@ -101,6 +101,9 @@ partial class FileExplorerForm
         OpenInCodeItem = new ToolStripMenuItem();
         SevenZipItem = new ToolStripMenuItem();
         SevenZipWaitItem = new ToolStripMenuItem();
+        WinMergeItem = new ToolStripMenuItem();
+        WinMergeCompareItem = new ToolStripMenuItem();
+        WinMergeLeftItem = new ToolStripMenuItem();
         OpenFolderInCodeItem = new ToolStripMenuItem();
         PropertiesItem = new ToolStripMenuItem();
         MoreOptionsSeparator = new ToolStripSeparator();
@@ -566,7 +569,7 @@ partial class FileExplorerForm
         //
         // ItemMenu
         //
-        ItemMenu.Items.AddRange(new ToolStripItem[] { OpenItem, OpenInTabItem, OpenInCodeItem, ItemSeparator, CutItem, CopyItem, RenameItem, DeleteItem, ItemPlacesSeparator, CopyPathsItem, AddFavoriteItemsItem, RemoveFavoriteItem, ShowItemsInExplorerItem, SevenZipItem, PropertiesItem, MoreOptionsSeparator, MoreOptionsItem });
+        ItemMenu.Items.AddRange(new ToolStripItem[] { OpenItem, OpenInTabItem, OpenInCodeItem, ItemSeparator, CutItem, CopyItem, RenameItem, DeleteItem, ItemPlacesSeparator, CopyPathsItem, AddFavoriteItemsItem, RemoveFavoriteItem, ShowItemsInExplorerItem, SevenZipItem, WinMergeItem, PropertiesItem, MoreOptionsSeparator, MoreOptionsItem });
         ItemMenu.Name = "ItemMenu";
         //
         // RemoveFavoriteItem
@@ -662,6 +665,24 @@ partial class FileExplorerForm
         SevenZipWaitItem.Enabled = false;
         SevenZipWaitItem.Name = "SevenZipWaitItem";
         SevenZipWaitItem.Text = "...";
+        //
+        // WinMergeItem
+        //
+        WinMergeItem.DropDownItems.AddRange(new ToolStripItem[] { WinMergeCompareItem, WinMergeLeftItem });
+        WinMergeItem.Name = "WinMergeItem";
+        WinMergeItem.Text = "W&inMerge";
+        //
+        // WinMergeCompareItem
+        //
+        WinMergeCompareItem.Name = "WinMergeCompareItem";
+        WinMergeCompareItem.Text = "&Compare";
+        WinMergeCompareItem.Click += WinMergeCompareItem_Click;
+        //
+        // WinMergeLeftItem
+        //
+        WinMergeLeftItem.Name = "WinMergeLeftItem";
+        WinMergeLeftItem.Text = "Select &left side";
+        WinMergeLeftItem.Click += WinMergeLeftItem_Click;
         //
         // PropertiesItem
         //
@@ -786,6 +807,9 @@ partial class FileExplorerForm
     private ToolStripMenuItem ShowItemsInExplorerItem;
     private ToolStripMenuItem OpenInCodeItem;
     private ToolStripMenuItem SevenZipItem;
+    private ToolStripMenuItem WinMergeItem;
+    private ToolStripMenuItem WinMergeCompareItem;
+    private ToolStripMenuItem WinMergeLeftItem;
     private ToolStripMenuItem SevenZipWaitItem;
     private ToolStripMenuItem OpenFolderInCodeItem;
     private ToolStripMenuItem PropertiesItem;

@@ -37,6 +37,8 @@ public partial class FileExplorerForm : Form, IFileExplorerView
     private readonly Guid? _sevenZip = ShellMenuExtension.Find(SevenZipName);
     private ShellMenuExtension? _sevenZipMenu;
     private bool _hasCode;
+    private bool _hasWinMerge;
+    private string? _winMergeLeft;
 
     // The lists' and the tree's zoom in percent, the tree's font for it, and a wheel's turn not yet a step
     private int _zoom = 100;
@@ -123,6 +125,10 @@ public partial class FileExplorerForm : Form, IFileExplorerView
     public event EventHandler<FilePathsModel>? ShowInExplorerRequested;
 
     public event EventHandler<FilePathsModel>? OpenInCodeRequested;
+
+    public event EventHandler<FilePathsModel>? WinMergeCompareRequested;
+
+    public event EventHandler<FilePathsModel>? WinMergeLeftChosen;
 
     public event EventHandler<int>? NewTabRequested;
 
@@ -348,6 +354,12 @@ public partial class FileExplorerForm : Form, IFileExplorerView
     }
 
     public void ShowCodeAvailable(bool isAvailable) => _hasCode = isAvailable;
+
+    public void ShowWinMerge(bool isAvailable, string? left)
+    {
+        _hasWinMerge = isAvailable;
+        _winMergeLeft = left;
+    }
 
     // The lists and the tree, text and icons; toolbars, path bars and preview keep their size
     public void ShowZoom(int percent)
@@ -818,7 +830,31 @@ public partial class FileExplorerForm : Form, IFileExplorerView
         RemoveFavoriteItem.Visible = isFavorite;
         SevenZipItem.Visible = _sevenZip is not null;
         ForgetSevenZipMenu();
+        PrepareWinMerge(paths);
     }
+
+    // Two or three are compared; one is compared to the left side chosen before, or alone (WinMerge asks for the other)
+    private void PrepareWinMerge(IReadOnlyList<string> paths)
+    {
+        bool isOne = paths.Count == 1;
+        string? left = isOne && _winMergeLeft is string chosen && !FileAddress.AreSame(chosen, paths[0])
+            ? chosen
+            : null;
+
+        WinMergeItem.Visible = _hasWinMerge && paths.Count is >= 1 and <= 3;
+        WinMergeCompareItem.Text = !isOne ? "&Compare"
+            : left is not null ? $"&Compare to {FileAddress.TitleOf(left).Replace("&", "&&", StringComparison.Ordinal)}"
+            : "&Compare...";
+        WinMergeLeftItem.Visible = isOne;
+        WinMergeLeftItem.Text = _winMergeLeft is null ? "Select &left side" : "Re-select &left side";
+    }
+
+    /// <summary>The WinMerge submenu's commands shown, by their text; for the tests.</summary>
+    internal IReadOnlyList<string> WinMergeTexts =>
+    [
+        .. WinMergeItem.DropDownItems.OfType<ToolStripMenuItem>().Where(item => item.Available)
+            .Select(item => item.Text ?? ""),
+    ];
 
     /// <summary>The 7-Zip submenu's text color; for the tests.</summary>
     internal Color SevenZipTextColor => SevenZipItem.DropDown.ForeColor;
@@ -943,7 +979,8 @@ public partial class FileExplorerForm : Form, IFileExplorerView
             RecentMenu.DropDown,
             BackgroundMenu,
             ItemMenu,
-            SevenZipItem.DropDown);
+            SevenZipItem.DropDown,
+            WinMergeItem.DropDown);
 
         NavTree.BackColor = box;
         NavTree.ForeColor = text;
@@ -1225,6 +1262,11 @@ public partial class FileExplorerForm : Form, IFileExplorerView
         OpenInCodeRequested?.Invoke(this, new FilePathsModel(_activePane, []));
 
     private void OpenInCodeItem_Click(object? sender, EventArgs e) => OpenInCodeRequested?.Invoke(this, MenuSelection);
+
+    private void WinMergeCompareItem_Click(object? sender, EventArgs e) =>
+        WinMergeCompareRequested?.Invoke(this, MenuSelection);
+
+    private void WinMergeLeftItem_Click(object? sender, EventArgs e) => WinMergeLeftChosen?.Invoke(this, MenuSelection);
 
     private void SevenZipItem_DropDownOpening(object? sender, EventArgs e) => FillSevenZipMenu();
 

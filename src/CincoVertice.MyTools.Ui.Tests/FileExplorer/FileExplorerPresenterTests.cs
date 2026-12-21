@@ -625,6 +625,45 @@ public sealed class FileExplorerPresenterTests : IDisposable
     }
 
     [Fact]
+    public async Task WinMerge_ComparesTwoOrThree_OrOneToTheLeftSideChosen_WhichIsThenForgotten()
+    {
+        await StartAsync();
+        bool isAvailable = _view.IsWinMergeAvailable;
+
+        _view.CompareInWinMerge(_plan, _packing);
+        _view.CompareInWinMerge(_plan, _packing, _notes);
+        _view.CompareInWinMerge(_plan, _packing, _notes, _booking);
+        _view.CompareInWinMerge(_plan);
+        _view.ChooseWinMergeLeft(_plan);
+        string? left = _view.WinMergeLeft;
+        _view.CompareInWinMerge(_plan);
+        _view.CompareInWinMerge(_notes);
+
+        Assert.True(isAvailable);
+        Assert.Equal(_plan, left);
+        Assert.Equal(
+            [[_plan, _packing], [_plan, _packing, _notes], [_plan], [_plan], [_plan, _notes]],
+            _launcher.ComparedInWinMerge);
+        Assert.Null(_view.WinMergeLeft);
+    }
+
+    [Fact]
+    public async Task WinMerge_SaysWhyItCant_KeepingTheLeftSide_AndIsOfferedOnlyWhenInstalled()
+    {
+        _launcher.HasWinMerge = false;
+        await StartAsync();
+        bool isAvailable = _view.IsWinMergeAvailable;
+
+        _view.ChooseWinMergeLeft(_plan);
+        _launcher.WinMergeFails = true;
+        _view.CompareInWinMerge(_notes);
+
+        Assert.False(isAvailable);
+        Assert.Equal(["WinMerge can't be opened."], _view.Errors);
+        Assert.Equal(_plan, _view.WinMergeLeft);
+    }
+
+    [Fact]
     public async Task Recent_ListsTheFoldersShown_LastFirst_EachOnce_KeptAndCleared()
     {
         _store.Settings = new FileExplorerSettingsModel([], RecentFolders: [_mountains]);

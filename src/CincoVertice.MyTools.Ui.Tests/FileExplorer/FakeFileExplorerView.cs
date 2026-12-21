@@ -50,6 +50,10 @@ internal sealed class FakeFileExplorerView : IFileExplorerView
 
     public event EventHandler<FilePathsModel>? OpenInCodeRequested;
 
+    public event EventHandler<FilePathsModel>? WinMergeCompareRequested;
+
+    public event EventHandler<FilePathsModel>? WinMergeLeftChosen;
+
     public event EventHandler<int>? NewTabRequested;
 
     public event EventHandler<FileTabModel>? TabChosen;
@@ -165,6 +169,16 @@ internal sealed class FakeFileExplorerView : IFileExplorerView
 
     public void ShowCodeAvailable(bool isAvailable) => IsCodeAvailable = isAvailable;
 
+    public bool IsWinMergeAvailable { get; private set; }
+
+    public string? WinMergeLeft { get; private set; }
+
+    public void ShowWinMerge(bool isAvailable, string? left)
+    {
+        IsWinMergeAvailable = isAvailable;
+        WinMergeLeft = left;
+    }
+
     public void ShowSubfolders(string folder, IReadOnlyList<string> subfolders) => Subfolders[folder] = subfolders;
 
     public void StartRename(int pane, string path) => Renaming.Add(path);
@@ -222,6 +236,11 @@ internal sealed class FakeFileExplorerView : IFileExplorerView
 
     public void OpenInCode(int pane, params string[] paths) =>
         OpenInCodeRequested?.Invoke(this, new FilePathsModel(pane, paths));
+
+    public void CompareInWinMerge(params string[] paths) =>
+        WinMergeCompareRequested?.Invoke(this, new FilePathsModel(0, paths));
+
+    public void ChooseWinMergeLeft(string path) => WinMergeLeftChosen?.Invoke(this, new FilePathsModel(0, [path]));
 
     public void NewTab(int pane) => NewTabRequested?.Invoke(this, pane);
 

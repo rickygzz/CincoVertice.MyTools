@@ -15,6 +15,13 @@ internal sealed class FakeFileLauncher : IFileLauncher
 
     public bool HasCode { get; set; } = true;
 
+    public bool HasWinMerge { get; set; } = true;
+
+    public List<IReadOnlyList<string>> ComparedInWinMerge { get; } = [];
+
+    /// <summary>WinMerge is there, but doesn't start.</summary>
+    public bool WinMergeFails { get; set; }
+
     /// <summary>Visual Studio Code is there, but doesn't start.</summary>
     public bool CodeFails { get; set; }
 
@@ -38,5 +45,15 @@ internal sealed class FakeFileLauncher : IFileLauncher
         }
 
         OpenedInCode.Add(paths);
+    }
+
+    public void CompareInWinMerge(IReadOnlyList<string> paths)
+    {
+        if (WinMergeFails)
+        {
+            throw new InvalidOperationException("WinMerge can't be opened.");
+        }
+
+        ComparedInWinMerge.Add(paths);
     }
 }

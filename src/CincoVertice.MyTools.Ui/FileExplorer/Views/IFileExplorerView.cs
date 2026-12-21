@@ -62,6 +62,14 @@ public interface IFileExplorerView
     /// <summary>Raised to open files or folders in Visual Studio Code; none for the pane's folder.</summary>
     event EventHandler<FilePathsModel>? OpenInCodeRequested;
 
+    /// <summary>
+    ///     Raised to compare files or folders in WinMerge: two or three; one with the left side chosen before, or alone.
+    /// </summary>
+    event EventHandler<FilePathsModel>? WinMergeCompareRequested;
+
+    /// <summary>Raised to keep a file or folder as WinMerge's left side, for a compare with another.</summary>
+    event EventHandler<FilePathsModel>? WinMergeLeftChosen;
+
     /// <summary>Raised for a new tab in a pane, showing the folder its tab shows.</summary>
     event EventHandler<int>? NewTabRequested;
 
@@ -140,6 +148,9 @@ public interface IFileExplorerView
 
     /// <summary>Whether Visual Studio Code is installed, for its Open in Code commands.</summary>
     void ShowCodeAvailable(bool isAvailable);
+
+    /// <summary>Whether WinMerge is installed, and the left side chosen for its compare; null for none.</summary>
+    void ShowWinMerge(bool isAvailable, string? left);
 
     /// <summary>The folders in a folder of the tree, sorted by name.</summary>
     void ShowSubfolders(string folder, IReadOnlyList<string> subfolders);

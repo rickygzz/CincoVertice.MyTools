@@ -15,4 +15,14 @@ public interface IFileLauncher
     /// <summary>Opens files and folders in Visual Studio Code, in one window.</summary>
     /// <exception cref="InvalidOperationException">It isn't installed or can't start: the message says why.</exception>
     void OpenInCode(IReadOnlyList<string> paths);
+
+    /// <summary>Whether WinMerge is installed, read again at each call.</summary>
+    bool HasWinMerge { get; }
+
+    /// <summary>
+    ///     Compares two or three files or folders in WinMerge, left to right; one alone opens WinMerge asking for the
+    ///     other.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">It isn't installed or can't start: the message says why.</exception>
+    void CompareInWinMerge(IReadOnlyList<string> paths);
 }
