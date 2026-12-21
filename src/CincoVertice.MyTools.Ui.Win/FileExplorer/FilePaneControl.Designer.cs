@@ -1,0 +1,171 @@
+﻿namespace CincoVertice.MyTools.Ui.Win.FileExplorer;
+
+partial class FilePaneControl
+{
+    /// <summary>
+    ///  Required designer variable.
+    /// </summary>
+    private System.ComponentModel.IContainer components = null;
+
+    /// <summary>
+    ///  Clean up any resources being used.
+    /// </summary>
+    /// <param name="disposing">true if managed resources should be disposed; otherwise, false.</param>
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing && (components != null))
+        {
+            components.Dispose();
+        }
+        base.Dispose(disposing);
+    }
+
+    #region Component Designer generated code
+
+    /// <summary>
+    ///  Required method for Designer support - do not modify
+    ///  the contents of this method with the code editor.
+    /// </summary>
+    private void InitializeComponent()
+    {
+        components = new System.ComponentModel.Container();
+        ActiveMark = new Panel();
+        TabStrip = new ToolStrip();
+        NewTabButton = new ToolStripButton();
+        AddressBox = new TextBox();
+        List = new CincoVertice.MyTools.Ui.Win.Diagramming.BufferedListView();
+        NameColumn = new ColumnHeader();
+        ModifiedColumn = new ColumnHeader();
+        TypeColumn = new ColumnHeader();
+        SizeColumn = new ColumnHeader();
+        SelectionTimer = new System.Windows.Forms.Timer(components);
+        TabStrip.SuspendLayout();
+        SuspendLayout();
+        //
+        // ActiveMark
+        //
+        ActiveMark.Dock = DockStyle.Top;
+        ActiveMark.Location = new Point(0, 0);
+        ActiveMark.Name = "ActiveMark";
+        ActiveMark.Size = new Size(400, 2);
+        ActiveMark.TabIndex = 0;
+        //
+        // TabStrip
+        //
+        TabStrip.GripStyle = ToolStripGripStyle.Hidden;
+        TabStrip.Items.AddRange(new ToolStripItem[] { NewTabButton });
+        TabStrip.Location = new Point(0, 2);
+        TabStrip.Name = "TabStrip";
+        TabStrip.ShowItemToolTips = true;
+        TabStrip.Size = new Size(400, 25);
+        TabStrip.TabIndex = 1;
+        //
+        // NewTabButton
+        //
+        NewTabButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
+        NewTabButton.Name = "NewTabButton";
+        NewTabButton.Text = "+";
+        NewTabButton.ToolTipText = "New tab (Ctrl+T)";
+        NewTabButton.Click += NewTabButton_Click;
+        //
+        // AddressBox
+        //
+        AddressBox.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
+        AddressBox.AutoCompleteSource = AutoCompleteSource.FileSystemDirectories;
+        AddressBox.Dock = DockStyle.Top;
+        AddressBox.Location = new Point(0, 27);
+        AddressBox.Name = "AddressBox";
+        AddressBox.Size = new Size(400, 23);
+        AddressBox.TabIndex = 2;
+        AddressBox.Enter += AddressBox_Enter;
+        AddressBox.KeyDown += AddressBox_KeyDown;
+        //
+        // List
+        //
+        List.AllowDrop = true;
+        List.Columns.AddRange(new ColumnHeader[] { NameColumn, ModifiedColumn, TypeColumn, SizeColumn });
+        List.Dock = DockStyle.Fill;
+        List.FullRowSelect = true;
+        List.HideSelection = false;
+        List.LabelEdit = true;
+        List.Location = new Point(0, 50);
+        List.Name = "List";
+        List.OwnerDraw = true;
+        List.Size = new Size(400, 250);
+        List.TabIndex = 3;
+        List.UseCompatibleStateImageBehavior = false;
+        List.View = View.Details;
+        List.VirtualMode = true;
+        List.AfterLabelEdit += List_AfterLabelEdit;
+        List.BeforeLabelEdit += List_BeforeLabelEdit;
+        List.ColumnClick += List_ColumnClick;
+        List.DrawColumnHeader += List_DrawColumnHeader;
+        List.DrawItem += List_DrawItem;
+        List.DrawSubItem += List_DrawSubItem;
+        List.ItemActivate += List_ItemActivate;
+        List.ItemDrag += List_ItemDrag;
+        List.RetrieveVirtualItem += List_RetrieveVirtualItem;
+        List.SearchForVirtualItem += List_SearchForVirtualItem;
+        List.SelectedIndexChanged += List_SelectedIndexChanged;
+        List.VirtualItemsSelectionRangeChanged += List_VirtualItemsSelectionRangeChanged;
+        List.DragDrop += List_DragDrop;
+        List.DragOver += List_DragOver;
+        List.Enter += List_Enter;
+        List.MouseDown += List_MouseDown;
+        List.MouseUp += List_MouseUp;
+        //
+        // NameColumn
+        //
+        NameColumn.Text = "Name";
+        NameColumn.Width = 220;
+        //
+        // ModifiedColumn
+        //
+        ModifiedColumn.Text = "Date modified";
+        ModifiedColumn.Width = 130;
+        //
+        // TypeColumn
+        //
+        TypeColumn.Text = "Type";
+        TypeColumn.Width = 120;
+        //
+        // SizeColumn
+        //
+        SizeColumn.Text = "Size";
+        SizeColumn.TextAlign = HorizontalAlignment.Right;
+        SizeColumn.Width = 80;
+        //
+        // SelectionTimer
+        //
+        SelectionTimer.Interval = 30;
+        SelectionTimer.Tick += SelectionTimer_Tick;
+        //
+        // FilePaneControl
+        //
+        AutoScaleDimensions = new SizeF(96F, 96F);
+        AutoScaleMode = AutoScaleMode.Dpi;
+        Controls.Add(List);
+        Controls.Add(AddressBox);
+        Controls.Add(TabStrip);
+        Controls.Add(ActiveMark);
+        Name = "FilePaneControl";
+        Size = new Size(400, 300);
+        TabStrip.ResumeLayout(false);
+        TabStrip.PerformLayout();
+        ResumeLayout(false);
+        PerformLayout();
+    }
+
+    #endregion
+
+    private Panel ActiveMark;
+    private ToolStrip TabStrip;
+    private ToolStripButton NewTabButton;
+    private TextBox AddressBox;
+    private CincoVertice.MyTools.Ui.Win.Diagramming.BufferedListView List;
+    private ColumnHeader NameColumn;
+    private ColumnHeader ModifiedColumn;
+    private ColumnHeader TypeColumn;
+    private ColumnHeader SizeColumn;
+    private System.Windows.Forms.Timer SelectionTimer;
+}

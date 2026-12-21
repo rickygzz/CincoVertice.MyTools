@@ -22,6 +22,7 @@ public static class HelpTopics
     public const string Notes = "23-notes.md";
     public const string NotesMarkdown = Notes + "#markdown";
     public const string NotesCodeBlocks = Notes + "#code-blocks";
+    public const string FileExplorer = "24-file-explorer.md";
     public const string HotkeyEditor = "02-hotkeys.md#the-hotkeys-window";
     public const string ColorPicker = Snipping + "#picking-a-color-from-the-screen";
     public const string SettingsBackup = "10-files-and-updates.md#back-up-or-restore-settings";
@@ -31,7 +32,7 @@ public static class HelpTopics
     [
         Calculator, Snipping, DiagramEditor, ConfigEditor, Scripts, CodeReview, WindowZones, ColorPicker, CompareFiles,
         JsonEditor, SettingsBackup, RegexTester, Keyboard, VideoEditor, Notes, NotesMarkdown, NotesCodeBlocks,
-        HotkeyEditor,
+        FileExplorer, HotkeyEditor,
         ForFile("hotkeys.cfg"), ForFile("activity.cfg"), ForFile("recording.cfg"), ForFile("startup.cfg"),
         ForFile("hotstrings.cfg"),
     ];

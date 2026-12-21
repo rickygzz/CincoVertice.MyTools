@@ -48,6 +48,8 @@ using CincoVertice.MyTools.Ui.Win.Hotstrings.Services;
 using CincoVertice.MyTools.Ui.Win.JsonEditor.Actions;
 using CincoVertice.MyTools.Ui.Win.Keyboard.Actions;
 using CincoVertice.MyTools.Ui.Win.Keyboard.Services;
+using CincoVertice.MyTools.Ui.Win.FileExplorer.Actions;
+using CincoVertice.MyTools.Ui.Win.FileExplorer.Services;
 using CincoVertice.MyTools.Ui.Win.Notes.Actions;
 using CincoVertice.MyTools.Ui.Win.Notes.Services;
 using CincoVertice.MyTools.Ui.Win.RegexTester.Actions;
@@ -269,6 +271,8 @@ public static class UiWinSetupExtensions
         services.AddSingleton<NotesWindowService>();
         services.AddSingleton<OpenNotesAction>();
         services.AddSingleton<OpenNewNotesAction>();
+        services.AddSingleton<FileExplorerWindowService>();
+        services.AddSingleton<OpenFileExplorerAction>();
 
         // Settings backup: the config folder to a zip and back; before a restore, the settings go to backups
         services.AddSingleton(_ => new SettingsBackupService(
@@ -333,6 +337,7 @@ public static class UiWinSetupExtensions
         services.AddSingleton<IAppAction>(sp => sp.GetRequiredService<ShowKeyboardAction>());
         services.AddSingleton<IAppAction>(sp => sp.GetRequiredService<OpenNotesAction>());
         services.AddSingleton<IAppAction>(sp => sp.GetRequiredService<OpenNewNotesAction>());
+        services.AddSingleton<IAppAction>(sp => sp.GetRequiredService<OpenFileExplorerAction>());
         services.AddSingleton<IAppAction>(sp => sp.GetRequiredService<BackUpSettingsAction>());
         services.AddSingleton<IAppAction>(sp => sp.GetRequiredService<RestoreSettingsAction>());
         services.AddSingleton<IAppAction>(sp => sp.GetRequiredService<OpenDiagramEditorAction>());

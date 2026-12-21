@@ -21,6 +21,7 @@ The **Keyboard** window (tray → **Keyboard**) shows your hotkeys on a drawn ke
 | Ctrl+Alt+X | Transform the text selected: case, lines, base64, URL, JSON (see [Text Transforms](17-text-transforms.md)) |
 | Ctrl+Alt+J | New JSON editor window (see [JSON Editor](18-json-editor.md)) |
 | Ctrl+Alt+N | Notes, saved as you type (see [Notes](23-notes.md)) |
+| Ctrl+Alt+F | File explorer: tabs, two panes, a preview (see [File Explorer](24-file-explorer.md)) |
 | Left Ctrl, twice | Show where the mouse is: see [Mouse Spotlight](14-mouse-spotlight.md) |
 | Right Ctrl, twice | Show which window is active: see [Mouse Spotlight](14-mouse-spotlight.md#app-spotlight) |
 

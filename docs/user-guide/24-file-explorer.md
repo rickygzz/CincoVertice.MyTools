@@ -1,0 +1,85 @@
+# File Explorer
+
+A window to find and handle files, quicker to open and to move around in than Windows Explorer: tabs, two folders side by side, a preview of the file selected, and your favorite folders on the left. Copying, moving and deleting are Windows' own, so you get its progress window and its questions, and the right-click menu is Windows' menu, with what your other programs add to it. Windows Explorer itself stays as it is.
+
+Open it with **Ctrl+Alt+F**, or from the tray menu, **File explorer**. Asking again while it's open brings it to the front. Press **F1** in the window to open this page.
+
+If you used My Tools before this version, your `hotkeys.cfg` has no line for it yet: give `OpenFileExplorer` a shortcut in the **Hotkeys** window (see [Hotkeys](02-hotkeys.md)), or open it from the tray menu.
+
+## Moving around
+
+- **Double-click** a folder, or select it and press **Enter**, to go into it. **Backspace** or **Alt+Up** goes to the folder above, with the one you left selected.
+- **Alt+Left** and **Alt+Right** go back and forward, as in a browser. Each tab keeps its own history.
+- The address box above the list takes any path: type it, or paste it, and press **Enter**. **Ctrl+L**, **Alt+D** or **F4** puts the cursor there. It also takes a path relative to the folder shown (`..\Photos`), variables such as `%APPDATA%`, quotes, and a file's path, which shows its folder with the file selected.
+- Typing the first letters of a name in the list selects it.
+- The tree on the left has **Favorites**, then **This PC** with each drive; open a folder's arrow to see the folders in it, click one to show it.
+
+A folder that changes, from this window or any program, is read again a moment later. If the folder shown is deleted, the window goes to the nearest folder above it that's still there.
+
+## Files
+
+| To | Do |
+|---|---|
+| Open a file with its program | Double-click it, or **Enter** |
+| Rename | **F2**, or click the name of the file selected |
+| Delete to the Recycle Bin | **Delete** |
+| Delete for good | **Shift+Delete** (Windows asks first) |
+| Copy, cut, paste | **Ctrl+C**, **Ctrl+X**, **Ctrl+V** |
+| Copy the path | **Ctrl+Shift+C**: each path in quotes, or the folder's when nothing is selected |
+| Make a folder | **Ctrl+Shift+N**, then type its name |
+| Select all | **Ctrl+A** |
+| Read the folder again | **F5** |
+
+Files copied or cut here can be pasted in Windows Explorer, and the other way around. Pasting into the folder a file is in makes a copy with a new name, as Windows does.
+
+Dragging works too, between the panes, onto a folder in the list or the tree, and to and from other programs: files move on the same drive and are copied to another one. Hold **Ctrl** to copy, **Shift** to move.
+
+The list's columns are Name, Date modified, Type and Size. Click a column's title to sort by it; click it again to turn the order around. Folders always come first, and numbers in names are sorted by their value: `photo 2` before `photo 10`.
+
+## The right-click menu
+
+A right click on files, or **Shift+F10** or the menu key, shows Windows' own menu for them: open with, share, send to, properties, and what other programs add, such as an archiver's or a version control's commands. Hold **Shift** for the longer menu, as in Windows Explorer.
+
+A right click on an empty part of the list has the folder's commands: **New folder**, **Paste**, **Refresh**, **Copy folder's path**, **Open in Windows Explorer** and **Add to favorites**.
+
+## Tabs
+
+Each pane has tabs above its list, each with a folder of its own.
+
+- **Ctrl+T** or the **+** button opens a new tab at the same folder. A **middle click** on a folder, in the list or the tree, opens it in a new tab.
+- **Ctrl+W** (or **Ctrl+F4**) or a **middle click** on a tab closes it. A pane always keeps one.
+- **Ctrl+Tab** and **Ctrl+Shift+Tab** go to the next and the one before.
+
+The tabs open the next time as you left them.
+
+## Two panes
+
+**View > Two panes** (**F6**) shows a second list beside the first, with tabs of its own, to see two folders at once. The pane you're using has a colored line above it; **Tab** goes to the other one.
+
+- **F7** (**Copy to other pane**) copies what's selected to the folder the other pane shows.
+- **F8** (**Move to other pane**) moves it there.
+
+## Preview
+
+**View > Preview** (**Alt+P**) shows the selected file on the right:
+
+- Pictures (PNG, JPEG, GIF, BMP, icons, TIFF), fitted to the panel.
+- Markdown files as a formatted page, as the [Notes](23-notes.md) preview shows them.
+- Text and code, with JSON, C#, JavaScript, TypeScript, shell and PowerShell in color. Only a large file's start is shown.
+- For anything else, and folders, its name, size and date.
+
+Selecting several shows how many and their size. Text in the preview can be selected and copied.
+
+## Favorites
+
+**View > Add this folder to favorites** (**Ctrl+D**), or **Add to favorites** in the list's right-click menu, puts the folder shown under **Favorites** in the tree. Right-click a favorite to remove it. Files dropped on a favorite are copied or moved into it, as on any folder of the tree.
+
+At first the favorites are your Desktop, Downloads, Documents and Pictures.
+
+## Hidden files and the dark look
+
+**View > Hidden files** (**Ctrl+H**) shows the files and folders Windows hides, such as `desktop.ini`.
+
+The window follows Windows' dark or light mode until you choose with the **Dark**/**Light** button on the right of the toolbar.
+
+The window's size, the tabs, the panes, the preview, the favorites and these choices are kept in `config\fileexplorer.json`.

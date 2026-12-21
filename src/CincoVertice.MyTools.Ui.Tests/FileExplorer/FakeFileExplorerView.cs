@@ -1,0 +1,209 @@
+﻿using CincoVertice.MyTools.Ui.FileExplorer.Models;
+using CincoVertice.MyTools.Ui.FileExplorer.Views;
+
+namespace CincoVertice.MyTools.Ui.Tests.FileExplorer;
+
+/// <summary>The file explorer window as what it was told last, per pane, and the user's doings as methods.</summary>
+internal sealed class FakeFileExplorerView : IFileExplorerView
+{
+    public event EventHandler<FileAddressModel>? NavigateRequested;
+
+    public event EventHandler<FilePathsModel>? OpenRequested;
+
+    public event EventHandler? BackRequested;
+
+    public event EventHandler? ForwardRequested;
+
+    public event EventHandler? UpRequested;
+
+    public event EventHandler? RefreshRequested;
+
+    public event EventHandler<int>? PaneActivated;
+
+    public event EventHandler<FilePathsModel>? SelectionChanged;
+
+    public event EventHandler<FileSortRequestModel>? SortRequested;
+
+    public event EventHandler<FileRenameModel>? RenameRequested;
+
+    public event EventHandler<FileDeleteModel>? DeleteRequested;
+
+    public event EventHandler<FilePathsModel>? CopyRequested;
+
+    public event EventHandler<FilePathsModel>? CutRequested;
+
+    public event EventHandler<FilePathsModel>? CopyPathRequested;
+
+    public event EventHandler<int>? PasteRequested;
+
+    public event EventHandler<int>? NewFolderRequested;
+
+    public event EventHandler<FileDropModel>? FilesDropped;
+
+    public event EventHandler<FilePathsModel>? CopyToOtherPaneRequested;
+
+    public event EventHandler<FilePathsModel>? MoveToOtherPaneRequested;
+
+    public event EventHandler<FilePathsModel>? ShowInExplorerRequested;
+
+    public event EventHandler<int>? NewTabRequested;
+
+    public event EventHandler<FileTabModel>? TabChosen;
+
+    public event EventHandler<FileTabModel>? TabCloseRequested;
+
+    public event EventHandler? TwoPanesToggled;
+
+    public event EventHandler? PreviewToggled;
+
+    public event EventHandler? HiddenToggled;
+
+    public event EventHandler? ThemeToggled;
+
+    public event EventHandler<string>? FavoriteAdded;
+
+    public event EventHandler<string>? FavoriteRemoved;
+
+    public event EventHandler<string>? SubfoldersRequested;
+
+    public event EventHandler<FileExplorerClosingModel>? WindowClosing;
+
+    public bool IsDark { get; set; }
+
+    public bool? ShownDark { get; private set; }
+
+    public FileExplorerWindowModel? Window { get; private set; }
+
+    public FileLayoutModel? Layout { get; private set; }
+
+    public FileFolderModel?[] Folders { get; } = new FileFolderModel?[2];
+
+    public IReadOnlyList<string>[] TabTitles { get; } = [[], []];
+
+    public int[] ShownTabs { get; } = new int[2];
+
+    public int ActivePane { get; private set; }
+
+    public FileNavigationModel? Navigation { get; private set; }
+
+    public string Status { get; private set; } = string.Empty;
+
+    public FilePreviewModel? Preview { get; private set; }
+
+    public IReadOnlyList<string> Favorites { get; private set; } = [];
+
+    public IReadOnlyList<string> Roots { get; private set; } = [];
+
+    public Dictionary<string, IReadOnlyList<string>> Subfolders { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public List<string> Renaming { get; } = [];
+
+    public List<string> Errors { get; } = [];
+
+    /// <summary>The names the pane shows, in order.</summary>
+    public IReadOnlyList<string> NamesOf(int pane) => [.. Folders[pane]?.Entries.Select(entry => entry.Name) ?? []];
+
+    public void ShowWindow(FileExplorerWindowModel window) => Window = window;
+
+    public void ShowTheme(bool isDark) => ShownDark = isDark;
+
+    public void ShowLayout(FileLayoutModel layout) => Layout = layout;
+
+    public void ShowTabs(int pane, IReadOnlyList<string> titles, int shown)
+    {
+        TabTitles[pane] = titles;
+        ShownTabs[pane] = shown;
+    }
+
+    public void ShowFolder(int pane, FileFolderModel folder) => Folders[pane] = folder;
+
+    public void ShowActivePane(int pane) => ActivePane = pane;
+
+    public void ShowNavigation(FileNavigationModel navigation) => Navigation = navigation;
+
+    public void ShowStatus(string status) => Status = status;
+
+    public void ShowPreview(FilePreviewModel? preview) => Preview = preview;
+
+    public void ShowFavorites(IReadOnlyList<string> folders) => Favorites = [.. folders];
+
+    public void ShowRoots(IReadOnlyList<string> roots) => Roots = roots;
+
+    public void ShowSubfolders(string folder, IReadOnlyList<string> subfolders) => Subfolders[folder] = subfolders;
+
+    public void StartRename(int pane, string path) => Renaming.Add(path);
+
+    public void ShowError(string message) => Errors.Add(message);
+
+    public void Navigate(string text, int pane = 0, bool inNewTab = false) =>
+        NavigateRequested?.Invoke(this, new FileAddressModel(pane, text, inNewTab));
+
+    public void Open(int pane, params string[] paths) => OpenRequested?.Invoke(this, new FilePathsModel(pane, paths));
+
+    public void Back() => BackRequested?.Invoke(this, EventArgs.Empty);
+
+    public void Forward() => ForwardRequested?.Invoke(this, EventArgs.Empty);
+
+    public void Up() => UpRequested?.Invoke(this, EventArgs.Empty);
+
+    public void Refresh() => RefreshRequested?.Invoke(this, EventArgs.Empty);
+
+    public void Activate(int pane) => PaneActivated?.Invoke(this, pane);
+
+    public void Select(int pane, params string[] paths) =>
+        SelectionChanged?.Invoke(this, new FilePathsModel(pane, paths));
+
+    public void Sort(int pane, FileSortColumn column) =>
+        SortRequested?.Invoke(this, new FileSortRequestModel(pane, column));
+
+    public void Rename(int pane, string path, string newName) =>
+        RenameRequested?.Invoke(this, new FileRenameModel(pane, path, newName));
+
+    public void Delete(int pane, bool isPermanent, params string[] paths) =>
+        DeleteRequested?.Invoke(this, new FileDeleteModel(pane, paths, isPermanent));
+
+    public void Copy(int pane, params string[] paths) => CopyRequested?.Invoke(this, new FilePathsModel(pane, paths));
+
+    public void Cut(int pane, params string[] paths) => CutRequested?.Invoke(this, new FilePathsModel(pane, paths));
+
+    public void CopyPath(int pane, params string[] paths) =>
+        CopyPathRequested?.Invoke(this, new FilePathsModel(pane, paths));
+
+    public void Paste(int pane) => PasteRequested?.Invoke(this, pane);
+
+    public void NewFolder(int pane) => NewFolderRequested?.Invoke(this, pane);
+
+    public void Drop(FileDropModel drop) => FilesDropped?.Invoke(this, drop);
+
+    public void CopyToOtherPane(int pane, params string[] paths) =>
+        CopyToOtherPaneRequested?.Invoke(this, new FilePathsModel(pane, paths));
+
+    public void MoveToOtherPane(int pane, params string[] paths) =>
+        MoveToOtherPaneRequested?.Invoke(this, new FilePathsModel(pane, paths));
+
+    public void ShowInExplorer(int pane, params string[] paths) =>
+        ShowInExplorerRequested?.Invoke(this, new FilePathsModel(pane, paths));
+
+    public void NewTab(int pane) => NewTabRequested?.Invoke(this, pane);
+
+    public void ChooseTab(int pane, int tab) => TabChosen?.Invoke(this, new FileTabModel(pane, tab));
+
+    public void CloseTab(int pane, int tab) => TabCloseRequested?.Invoke(this, new FileTabModel(pane, tab));
+
+    public void ToggleTwoPanes() => TwoPanesToggled?.Invoke(this, EventArgs.Empty);
+
+    public void TogglePreview() => PreviewToggled?.Invoke(this, EventArgs.Empty);
+
+    public void ToggleHidden() => HiddenToggled?.Invoke(this, EventArgs.Empty);
+
+    public void ToggleTheme() => ThemeToggled?.Invoke(this, EventArgs.Empty);
+
+    public void AddFavorite(string folder) => FavoriteAdded?.Invoke(this, folder);
+
+    public void RemoveFavorite(string folder) => FavoriteRemoved?.Invoke(this, folder);
+
+    public void ExpandFolder(string folder) => SubfoldersRequested?.Invoke(this, folder);
+
+    public void Close(FileExplorerWindowModel window) =>
+        WindowClosing?.Invoke(this, new FileExplorerClosingModel(window));
+}

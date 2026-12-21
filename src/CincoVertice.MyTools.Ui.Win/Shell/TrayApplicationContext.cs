@@ -15,6 +15,7 @@ using CincoVertice.MyTools.Ui.Win.Help.Actions;
 using CincoVertice.MyTools.Ui.Win.JsonEditor.Actions;
 using CincoVertice.MyTools.Ui.Win.HotkeyEditor.Actions;
 using CincoVertice.MyTools.Ui.Win.Keyboard.Actions;
+using CincoVertice.MyTools.Ui.Win.FileExplorer.Actions;
 using CincoVertice.MyTools.Ui.Win.Notes.Actions;
 using CincoVertice.MyTools.Ui.Win.RegexTester.Actions;
 using CincoVertice.MyTools.Ui.Win.VideoEditor.Actions;
@@ -83,6 +84,7 @@ public sealed class TrayApplicationContext : ApplicationContext, ITrayView, IUpd
         OpenVideoEditorAction openVideoEditorAction,
         ShowKeyboardAction showKeyboardAction,
         OpenNotesAction openNotesAction,
+        OpenFileExplorerAction openFileExplorerAction,
         ShowHelpAction showHelpAction,
         FixerSelection fixerSelection,
         BackUpSettingsAction backUpSettingsAction,
@@ -105,6 +107,7 @@ public sealed class TrayApplicationContext : ApplicationContext, ITrayView, IUpd
         var open = AddItem(menu.Items, "&Open", ShowMainForm);
         open.Font = new Font(open.Font, FontStyle.Bold);
         AddAction(menu.Items, "&Notes", openNotesAction);
+        AddAction(menu.Items, "File ex&plorer", openFileExplorerAction);
         AddAction(menu.Items, "&Diagram editor", openDiagramEditorAction);
         AddAction(menu.Items, "&Compare files...", compareFilesAction);
         AddAction(menu.Items, "&JSON editor", openJsonEditorAction);

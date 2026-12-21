@@ -1,0 +1,175 @@
+﻿using System.Drawing;
+using System.Windows.Forms;
+using CincoVertice.MyTools.Ui.FileExplorer.Interfaces;
+using CincoVertice.MyTools.Ui.FileExplorer.Models;
+using CincoVertice.MyTools.Ui.FileExplorer.Presenters;
+using CincoVertice.MyTools.Ui.FileExplorer.Services;
+using CincoVertice.MyTools.Ui.Win.FileExplorer;
+using CincoVertice.MyTools.Ui.Win.Tests.JsonEditor;
+using Xunit;
+
+namespace CincoVertice.MyTools.Ui.Win.Tests.FileExplorer;
+
+/// <summary>The file explorer window on a folder of its own, shown out of sight, with the disk read for real.</summary>
+public sealed class FileExplorerFormTests : IDisposable
+{
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"explorer-{Guid.NewGuid():N}");
+    private readonly MemorySettings _settings = new();
+
+    public FileExplorerFormTests()
+    {
+        Directory.CreateDirectory(Path.Combine(_folder, "Lake"));
+        Directory.CreateDirectory(Path.Combine(_folder, "Mountains"));
+        File.WriteAllText(Path.Combine(_folder, "packing.txt"), "Rain jacket");
+        File.WriteAllText(Path.Combine(_folder, "plan.json"), "{ \"nights\": 2 }");
+    }
+
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
+
+    [Fact]
+    public void Shows_TheFolder_ItsTabAndAddress_AndTheFavorites()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange
+            using FileExplorerForm form = Open(out FileExplorerPresenter presenter);
+
+            // Assert
+            Assert.Equal(["Lake", "Mountains", "packing.txt", "plan.json"], form.LeftFiles.Names);
+            Assert.Equal([Path.GetFileName(_folder)], form.LeftFiles.TabTitles);
+            Assert.Equal(_folder, form.LeftFiles.AddressText);
+            Assert.Equal("4 items", form.Status);
+            Assert.Equal(["Lake"], form.FavoriteTitles);
+            presenter.Dispose();
+        });
+    }
+
+    [Fact]
+    public void Navigate_ToAFile_ShowsItsFolder_AndItsPreview()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange
+            _settings.Settings = new FileExplorerSettingsModel([], IsPreviewShown: true);
+            using FileExplorerForm form = Open(out FileExplorerPresenter presenter);
+
+            // Act
+            presenter.Navigate(Path.Combine(_folder, "Lake"));
+            Until(() => form.LeftFiles.AddressText.EndsWith("Lake", StringComparison.Ordinal));
+            presenter.Navigate(Path.Combine(_folder, "plan.json"));
+            Until(() => form.PreviewText.StartsWith("plan.json", StringComparison.Ordinal));
+
+            // Assert
+            Assert.Equal([Path.Combine(_folder, "plan.json")], form.LeftFiles.SelectedPaths);
+            Assert.Contains("1 selected", form.Status, StringComparison.Ordinal);
+            presenter.Dispose();
+        });
+    }
+
+    [Fact]
+    public void AFileAddedByAnotherProgram_Shows()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange
+            using FileExplorerForm form = Open(out FileExplorerPresenter presenter);
+
+            // Act
+            File.WriteAllText(Path.Combine(_folder, "tickets.txt"), "Train at 08:15");
+
+            // Assert
+            Until(() => form.LeftFiles.Names.Contains("tickets.txt"));
+            presenter.Dispose();
+        });
+    }
+
+    private FileExplorerForm Open(out FileExplorerPresenter presenter)
+    {
+        // The UI thread's, as in the app: the presenter's readings come back to the window's thread
+        SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
+        var form = new FileExplorerForm(isWindowsDark: false)
+        {
+            ShowInTaskbar = false,
+            StartPosition = FormStartPosition.Manual,
+            Location = new Point(-5000, 100),
+        };
+        form.Show();
+        presenter = new FileExplorerPresenter(
+            form,
+            new DiskFileSystem(),
+            new NoOperations(),
+            new NoClipboard(),
+            new NoLauncher(),
+            new DiskFolderWatcher(),
+            _settings,
+            [Path.Combine(_folder, "Lake")],
+            _folder);
+        presenter.Start();
+        Until(() => form.LeftFiles.Names.Count > 0);
+
+        return form;
+    }
+
+    // Lets the window's messages and the presenter's readings come, for up to five seconds. DoEvents takes the
+    // thread's context away when it returns, and the presenter's next reading would then end on another thread.
+    private static void Until(Func<bool> condition)
+    {
+        SynchronizationContext? context = SynchronizationContext.Current;
+        DateTime end = DateTime.UtcNow.AddSeconds(5);
+
+        while (!condition() && DateTime.UtcNow < end)
+        {
+            Application.DoEvents();
+            SynchronizationContext.SetSynchronizationContext(context);
+            Thread.Sleep(10);
+        }
+
+        Assert.True(condition());
+    }
+
+    private sealed class MemorySettings : IFileExplorerSettingsStore
+    {
+        public FileExplorerSettingsModel? Settings { get; set; }
+
+        public FileExplorerSettingsModel? Load() => Settings;
+
+        public void Save(FileExplorerSettingsModel settings) => Settings = settings;
+    }
+
+    private sealed class NoOperations : IFileOperations
+    {
+        public bool Copy(IReadOnlyList<string> paths, string folder) => false;
+
+        public bool Move(IReadOnlyList<string> paths, string folder) => false;
+
+        public bool Delete(IReadOnlyList<string> paths, bool permanently) => false;
+    }
+
+    private sealed class NoClipboard : IFileClipboard
+    {
+        public void PutFiles(IReadOnlyList<string> paths, bool isCut)
+        {
+        }
+
+        public FileClipboardModel? ReadFiles() => null;
+
+        public void PutText(string text)
+        {
+        }
+
+        public void Clear()
+        {
+        }
+    }
+
+    private sealed class NoLauncher : IFileLauncher
+    {
+        public void Open(string path)
+        {
+        }
+
+        public void ShowInExplorer(string folder, string? selected = null)
+        {
+        }
+    }
+}

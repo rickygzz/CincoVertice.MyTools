@@ -1,0 +1,818 @@
+﻿using CincoVertice.Common.WinApi.Helpers;
+using CincoVertice.MyTools.Ui.FileExplorer.Models;
+using CincoVertice.MyTools.Ui.FileExplorer.Services;
+using CincoVertice.MyTools.Ui.FileExplorer.Views;
+using CincoVertice.MyTools.Ui.Help.Services.Highlighting;
+using CincoVertice.MyTools.Ui.Win.Behaviors;
+using CincoVertice.MyTools.Ui.Win.FileExplorer.Services;
+
+namespace CincoVertice.MyTools.Ui.Win.FileExplorer;
+
+/// <summary>
+///     The file explorer window: favorites and drives on the left, one or two <see cref="FilePaneControl" />s, and a
+///     preview. Right-clicking files shows Windows Explorer's own menu (<see cref="ShellContextMenu" />).
+///     <see cref="Ui.FileExplorer.Presenters.FileExplorerPresenter" /> decides everything; this only shows it.
+/// </summary>
+public partial class FileExplorerForm : Form, IFileExplorerView
+{
+    // Coloring is slow per span: a longer text shows in one color
+    private const int MaxColoredLength = 60_000;
+
+    private static readonly object Placeholder = new();
+
+    private readonly ShellIcons _icons = new();
+    private readonly TreeNode _favoritesNode = new("Favorites");
+    private readonly TreeNode _drivesNode = new("This PC");
+    private readonly bool _isWindowsDark;
+    private readonly int[] _tabCounts = [1, 1];
+    private readonly int[] _shownTabs = [0, 0];
+
+    private bool _isDark;
+    private bool _isTwoPanes;
+    private bool _isPreviewShown;
+    private int _activePane;
+
+    // The menu made when the right button went down, shown when it comes up if it's for the same files
+    private ShellContextMenu? _pressedMenu;
+
+    public FileExplorerForm()
+        : this(DarkMode.IsOn())
+    {
+    }
+
+    /// <param name="isWindowsDark">Windows' mode, for a window that hasn't chosen; for the tests.</param>
+    internal FileExplorerForm(bool isWindowsDark)
+    {
+        InitializeComponent();
+        VersionInTitle.Attach(this);
+        _isWindowsDark = isWindowsDark;
+        _isDark = isWindowsDark;
+
+        LeftPane.Icons = _icons;
+        RightPane.Icons = _icons;
+        NavTree.ImageList = _icons.Images;
+        NavTree.Nodes.AddRange([_favoritesNode, _drivesNode]);
+        _favoritesNode.ImageIndex = _favoritesNode.SelectedImageIndex = -1;
+
+        DpiFollower.Attach(this, FollowDpi);
+        ApplyColors();
+    }
+
+    public event EventHandler<FileAddressModel>? NavigateRequested;
+
+    public event EventHandler<FilePathsModel>? OpenRequested;
+
+    public event EventHandler? BackRequested;
+
+    public event EventHandler? ForwardRequested;
+
+    public event EventHandler? UpRequested;
+
+    public event EventHandler? RefreshRequested;
+
+    public event EventHandler<int>? PaneActivated;
+
+    public event EventHandler<FilePathsModel>? SelectionChanged;
+
+    public event EventHandler<FileSortRequestModel>? SortRequested;
+
+    public event EventHandler<FileRenameModel>? RenameRequested;
+
+    public event EventHandler<FileDeleteModel>? DeleteRequested;
+
+    public event EventHandler<FilePathsModel>? CopyRequested;
+
+    public event EventHandler<FilePathsModel>? CutRequested;
+
+    public event EventHandler<FilePathsModel>? CopyPathRequested;
+
+    public event EventHandler<int>? PasteRequested;
+
+    public event EventHandler<int>? NewFolderRequested;
+
+    public event EventHandler<FileDropModel>? FilesDropped;
+
+    public event EventHandler<FilePathsModel>? CopyToOtherPaneRequested;
+
+    public event EventHandler<FilePathsModel>? MoveToOtherPaneRequested;
+
+    public event EventHandler<FilePathsModel>? ShowInExplorerRequested;
+
+    public event EventHandler<int>? NewTabRequested;
+
+    public event EventHandler<FileTabModel>? TabChosen;
+
+    public event EventHandler<FileTabModel>? TabCloseRequested;
+
+    public event EventHandler? TwoPanesToggled;
+
+    public event EventHandler? PreviewToggled;
+
+    public event EventHandler? HiddenToggled;
+
+    public event EventHandler? ThemeToggled;
+
+    public event EventHandler<string>? FavoriteAdded;
+
+    public event EventHandler<string>? FavoriteRemoved;
+
+    public event EventHandler<string>? SubfoldersRequested;
+
+    public event EventHandler<FileExplorerClosingModel>? WindowClosing;
+
+    public bool IsDark => _isWindowsDark;
+
+    /// <summary>Whether the window shows dark; for tests.</summary>
+    internal bool IsShownDark => _isDark;
+
+    internal FilePaneControl LeftFiles => LeftPane;
+
+    internal FilePaneControl RightFiles => RightPane;
+
+    internal string Status => StatusLabel.Text ?? string.Empty;
+
+    internal string PreviewText => PreviewSummary.Text;
+
+    /// <summary>The favorites' titles in the tree; for tests.</summary>
+    internal IReadOnlyList<string> FavoriteTitles =>
+        [.. _favoritesNode.Nodes.Cast<TreeNode>().Select(node => node.Text)];
+
+    private FilePaneControl ActivePane => _activePane == 1 ? RightPane : LeftPane;
+
+    public void ShowWindow(FileExplorerWindowModel window)
+    {
+        Size = new Size(window.Width, window.Height);
+
+        if (window.IsMaximized)
+        {
+            WindowState = FormWindowState.Maximized;
+        }
+    }
+
+    public void ShowTheme(bool isDark)
+    {
+        _isDark = isDark;
+        ApplyColors();
+
+        if (IsHandleCreated)
+        {
+            ApplyWindowTheme();
+        }
+    }
+
+    public void ShowLayout(FileLayoutModel layout)
+    {
+        bool wasTwoPanes = _isTwoPanes;
+        bool wasPreviewShown = _isPreviewShown;
+
+        _isTwoPanes = layout.IsTwoPanes;
+        _isPreviewShown = layout.IsPreviewShown;
+
+        PanesSplit.Panel2Collapsed = !_isTwoPanes;
+        ContentSplit.Panel2Collapsed = !_isPreviewShown;
+
+        if (_isTwoPanes && !wasTwoPanes)
+        {
+            SplitPanesInHalves();
+        }
+
+        if (_isPreviewShown && !wasPreviewShown)
+        {
+            ContentSplit.SplitterDistance = Math.Max(
+                ContentSplit.Panel1MinSize, ContentSplit.Width - LogicalToDeviceUnits(340));
+        }
+
+        TwoPanesItem.Checked = _isTwoPanes;
+        PreviewItem.Checked = _isPreviewShown;
+        HiddenItem.Checked = layout.ShowsHidden;
+        CopyToOtherButton.Visible = _isTwoPanes;
+        MoveToOtherButton.Visible = _isTwoPanes;
+        ShowActiveMarks();
+    }
+
+    public void ShowTabs(int pane, IReadOnlyList<string> titles, int shown)
+    {
+        _tabCounts[pane] = titles.Count;
+        _shownTabs[pane] = shown;
+        PaneOf(pane).ShowTabs(titles, shown);
+
+        if (pane == _activePane)
+        {
+            ShowTitle();
+        }
+    }
+
+    public void ShowFolder(int pane, FileFolderModel folder)
+    {
+        PaneOf(pane).ShowFolder(folder);
+
+        // Windows' menu for a folder and a file, once a run, so the first right-click is quicker
+        ShellContextMenu.WarmUp(
+        [
+            folder.Folder,
+            .. folder.Entries.Where(entry => !entry.IsFolder).Take(1).Select(entry => entry.Path),
+        ]);
+
+        if (pane == _activePane)
+        {
+            ShowTitle();
+        }
+    }
+
+    public void ShowActivePane(int pane)
+    {
+        _activePane = pane;
+        ShowActiveMarks();
+        ShowTitle();
+    }
+
+    public void ShowNavigation(FileNavigationModel navigation)
+    {
+        BackButton.Enabled = navigation.CanGoBack;
+        ForwardButton.Enabled = navigation.CanGoForward;
+        UpButton.Enabled = navigation.CanGoUp;
+    }
+
+    public void ShowStatus(string status) => StatusLabel.Text = status;
+
+    public void ShowPreview(FilePreviewModel? preview)
+    {
+        PreviewSummary.Text = preview?.Summary ?? "Select a file to see it here.";
+        PreviewCode.Visible = false;
+        PreviewPage.Visible = false;
+        PreviewImage.Visible = false;
+
+        Image? old = PreviewImage.Image;
+        PreviewImage.Image = null;
+        old?.Dispose();
+
+        switch (preview?.Kind)
+        {
+            case FilePreviewKind.Text when preview.Text is string text:
+                PreviewCode.SetCode(text);
+                PreviewCode.SetHighlights(
+                    text.Length <= MaxColoredLength && CodeBlockHighlighters.For(preview.Language) is { } highlighter
+                        ? highlighter.Find(text)
+                        : []);
+                PreviewCode.Visible = true;
+                break;
+
+            case FilePreviewKind.Markdown when preview.Document is { } document:
+                PreviewPage.ShowDocument(document);
+                PreviewPage.Visible = true;
+                break;
+
+            case FilePreviewKind.Image when preview.Image is byte[] bytes:
+                ShowImage(bytes);
+                break;
+        }
+    }
+
+    public void ShowFavorites(IReadOnlyList<string> folders)
+    {
+        NavTree.BeginUpdate();
+        _favoritesNode.Nodes.Clear();
+
+        foreach (string folder in folders)
+        {
+            _favoritesNode.Nodes.Add(FolderNode(folder, FileAddress.TitleOf(folder), _icons.FolderIndex));
+        }
+
+        _favoritesNode.Expand();
+        NavTree.EndUpdate();
+    }
+
+    public void ShowRoots(IReadOnlyList<string> roots)
+    {
+        NavTree.BeginUpdate();
+        _drivesNode.Nodes.Clear();
+
+        foreach (string root in roots)
+        {
+            _drivesNode.Nodes.Add(FolderNode(root, root.TrimEnd('\\'), _icons.IndexOfDrive(root)));
+        }
+
+        _drivesNode.Expand();
+        NavTree.EndUpdate();
+    }
+
+    public void ShowSubfolders(string folder, IReadOnlyList<string> subfolders)
+    {
+        NavTree.BeginUpdate();
+
+        foreach (TreeNode node in NodesOf(NavTree.Nodes).Where(node => IsWaiting(node, folder)).ToList())
+        {
+            node.Nodes.Clear();
+
+            foreach (string subfolder in subfolders)
+            {
+                node.Nodes.Add(FolderNode(subfolder, FileAddress.TitleOf(subfolder), _icons.FolderIndex));
+            }
+        }
+
+        NavTree.EndUpdate();
+    }
+
+    public void StartRename(int pane, string path) => PaneOf(pane).StartRename(path);
+
+    public void ShowError(string message) =>
+        MessageBox.Show(this, message, "File explorer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (ProcessWindowKey(keyData))
+        {
+            return true;
+        }
+
+        // Only while a list has the keys: a name being edited, an address or the preview keep a text box's keys
+        if (ActivePane.IsListFocused && ProcessListKey(keyData))
+        {
+            return true;
+        }
+
+        return base.ProcessCmdKey(ref msg, keyData);
+    }
+
+    // Keys that work wherever the keys are
+    private bool ProcessWindowKey(Keys keyData)
+    {
+        switch (keyData)
+        {
+            case Keys.Control | Keys.T:
+                NewTabRequested?.Invoke(this, _activePane);
+                return true;
+            case Keys.Control | Keys.W:
+            case Keys.Control | Keys.F4:
+                TabCloseRequested?.Invoke(this, new FileTabModel(_activePane, _shownTabs[_activePane]));
+                return true;
+            case Keys.Control | Keys.Tab:
+                ChooseTab(1);
+                return true;
+            case Keys.Control | Keys.Shift | Keys.Tab:
+                ChooseTab(-1);
+                return true;
+            case Keys.Control | Keys.L:
+            case Keys.Alt | Keys.D:
+            case Keys.F4:
+                ActivePane.FocusAddress();
+                return true;
+            case Keys.Alt | Keys.Left:
+                BackRequested?.Invoke(this, EventArgs.Empty);
+                return true;
+            case Keys.Alt | Keys.Right:
+                ForwardRequested?.Invoke(this, EventArgs.Empty);
+                return true;
+            case Keys.Alt | Keys.Up:
+                UpRequested?.Invoke(this, EventArgs.Empty);
+                return true;
+            case Keys.F5:
+                RefreshRequested?.Invoke(this, EventArgs.Empty);
+                return true;
+            case Keys.F6:
+                TwoPanesToggled?.Invoke(this, EventArgs.Empty);
+                return true;
+            case Keys.Alt | Keys.P:
+                PreviewToggled?.Invoke(this, EventArgs.Empty);
+                return true;
+            case Keys.Control | Keys.H:
+                HiddenToggled?.Invoke(this, EventArgs.Empty);
+                return true;
+            case Keys.Control | Keys.D:
+                FavoriteAdded?.Invoke(this, ActivePane.Folder);
+                return true;
+            case Keys.F7:
+                CopyToOtherPaneRequested?.Invoke(this, Selection);
+                return true;
+            case Keys.F8:
+                MoveToOtherPaneRequested?.Invoke(this, Selection);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    // Keys about the files of the pane in use
+    private bool ProcessListKey(Keys keyData)
+    {
+        switch (keyData)
+        {
+            case Keys.Back:
+                UpRequested?.Invoke(this, EventArgs.Empty);
+                return true;
+            case Keys.F2:
+                ActivePane.StartRenameFocused();
+                return true;
+            case Keys.Delete:
+                DeleteRequested?.Invoke(this, new FileDeleteModel(_activePane, ActivePane.SelectedPaths));
+                return true;
+            case Keys.Shift | Keys.Delete:
+                DeleteRequested?.Invoke(
+                    this, new FileDeleteModel(_activePane, ActivePane.SelectedPaths, IsPermanent: true));
+                return true;
+            case Keys.Control | Keys.C:
+                CopyRequested?.Invoke(this, Selection);
+                return true;
+            case Keys.Control | Keys.X:
+                CutRequested?.Invoke(this, Selection);
+                return true;
+            case Keys.Control | Keys.V:
+                PasteRequested?.Invoke(this, _activePane);
+                return true;
+            case Keys.Control | Keys.Shift | Keys.C:
+                CopyPathRequested?.Invoke(this, Selection);
+                return true;
+            case Keys.Control | Keys.A:
+                ActivePane.SelectAll();
+                return true;
+            case Keys.Control | Keys.Shift | Keys.N:
+                NewFolderRequested?.Invoke(this, _activePane);
+                return true;
+            case Keys.Apps:
+            case Keys.Shift | Keys.F10:
+                ShowContextMenu(ActivePane, ActivePane.MenuPoint());
+                return true;
+            case Keys.Tab when _isTwoPanes:
+                PaneOf(_activePane == 0 ? 1 : 0).FocusList();
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private FilePathsModel Selection => new(_activePane, ActivePane.SelectedPaths);
+
+    private FilePaneControl PaneOf(int pane) => pane == 1 ? RightPane : LeftPane;
+
+    private void ChooseTab(int step)
+    {
+        int count = _tabCounts[_activePane];
+
+        if (count > 1)
+        {
+            TabChosen?.Invoke(this, new FileTabModel(_activePane, (_shownTabs[_activePane] + step + count) % count));
+        }
+    }
+
+    private void ShowTitle()
+    {
+        string folder = ActivePane.Folder;
+
+        Text = folder.Length > 0 ? $"{FileAddress.TitleOf(folder)} - File explorer" : "File explorer";
+    }
+
+    private void ShowActiveMarks()
+    {
+        LeftPane.IsActive = _isTwoPanes && _activePane == 0;
+        RightPane.IsActive = _isTwoPanes && _activePane == 1;
+    }
+
+    private void SplitPanesInHalves()
+    {
+        if (PanesSplit.Width > PanesSplit.Panel1MinSize + PanesSplit.Panel2MinSize)
+        {
+            PanesSplit.SplitterDistance = PanesSplit.Width / 2;
+        }
+    }
+
+    private void ShowImage(byte[] bytes)
+    {
+        try
+        {
+            using var stream = new MemoryStream(bytes);
+            using var loaded = Image.FromStream(stream);
+
+            // A copy, since an image read from a stream needs the stream for as long as it lives
+            PreviewImage.Image = new Bitmap(loaded);
+            PreviewImage.Visible = true;
+        }
+        catch (Exception exception) when (exception is ArgumentException or OutOfMemoryException)
+        {
+            PreviewSummary.Text += " · it can't be shown";
+        }
+    }
+
+    private static TreeNode FolderNode(string path, string title, int image)
+    {
+        var node = new TreeNode(title, image, image) { Tag = path, ToolTipText = path };
+
+        // Opened, it asks for its folders
+        node.Nodes.Add(new TreeNode("…") { Tag = Placeholder });
+
+        return node;
+    }
+
+    private static bool IsWaiting(TreeNode node, string folder) =>
+        node.Tag is string path
+        && FileAddress.AreSame(path, folder)
+        && node.Nodes.Count == 1
+        && node.Nodes[0].Tag == Placeholder;
+
+    private static IEnumerable<TreeNode> NodesOf(TreeNodeCollection nodes)
+    {
+        foreach (TreeNode node in nodes)
+        {
+            yield return node;
+
+            foreach (TreeNode inner in NodesOf(node.Nodes))
+            {
+                yield return inner;
+            }
+        }
+    }
+
+    // The folder of a tree node under a point of the screen, for a drop on it
+    private string? TreeFolderAt(Point screen) => NavTree.GetNodeAt(NavTree.PointToClient(screen))?.Tag as string;
+
+    private void ShowContextMenu(FilePaneControl pane, Point screen)
+    {
+        IReadOnlyList<string> paths = pane.SelectedPaths;
+
+        if (paths.Count == 0)
+        {
+            BackgroundMenu.Show(screen);
+
+            return;
+        }
+
+        string? verb = ShowShellMenu(paths, screen);
+
+        if (verb == ShellContextMenu.RenameVerb)
+        {
+            pane.StartRenameFocused();
+        }
+    }
+
+    // Windows' menu, the one made when the button went down if it's for the same files and Shift
+    private string? ShowShellMenu(IReadOnlyList<string> paths, Point screen)
+    {
+        bool isExtended = (ModifierKeys & Keys.Shift) != 0;
+        ShellContextMenu? pressed = _pressedMenu;
+        _pressedMenu = null;
+
+        if (pressed is not null
+            && (pressed.IsExtended != isExtended
+                || !pressed.Paths.SequenceEqual(paths, StringComparer.OrdinalIgnoreCase)))
+        {
+            pressed.Dispose();
+            pressed = null;
+        }
+
+        using ShellContextMenu? menu = pressed ?? ShellContextMenu.Create(Handle, paths, isExtended);
+
+        return menu?.Show(this, screen);
+    }
+
+    // Making Windows' menu takes a while: it's made while the button is down
+    private void PressMenu(IReadOnlyList<string> paths)
+    {
+        _pressedMenu?.Dispose();
+        _pressedMenu = paths.Count > 0
+            ? ShellContextMenu.Create(Handle, paths, (ModifierKeys & Keys.Shift) != 0)
+            : null;
+    }
+
+    private void ApplyColors()
+    {
+        Color back = _isDark ? DarkColorTable.Background : SystemColors.Control;
+        Color box = DarkColorTable.BoxOf(_isDark);
+        Color text = _isDark ? DarkColorTable.Text : SystemColors.ControlText;
+
+        BackColor = back;
+        ForeColor = text;
+
+        DarkToolStrips.Apply(
+            _isDark, Tools, StatusBar, LeftPane.Tabs, RightPane.Tabs, ViewMenu.DropDown, BackgroundMenu, FavoriteMenu);
+
+        NavTree.BackColor = box;
+        NavTree.ForeColor = text;
+        MainSplit.BackColor = back;
+        ContentSplit.BackColor = back;
+        PanesSplit.BackColor = back;
+        LeftPane.ApplyColors(_isDark);
+        RightPane.ApplyColors(_isDark);
+        PreviewPanel.BackColor = box;
+        PreviewSummary.BackColor = box;
+        PreviewSummary.ForeColor = text;
+        PreviewImage.BackColor = box;
+        PreviewCode.IsDark = _isDark;
+        PreviewPage.IsDark = _isDark;
+        ThemeButton.Text = _isDark ? "&Light" : "&Dark";
+        ThemeButton.ToolTipText = _isDark ? "Show the window in light colors" : "Show the window in dark colors";
+    }
+
+    private void ApplyWindowTheme()
+    {
+        DarkMode.UseDarkTitleBar(Handle, _isDark);
+        DarkMode.UseDarkScrollBars(NavTree.Handle, _isDark);
+        DarkMode.UseDarkScrollBars(PreviewCode.Handle, _isDark);
+        DarkMode.UseDarkScrollBars(PreviewPage.Handle, _isDark);
+    }
+
+    // The icons drawn at the monitor's scaling; the tree's nodes take theirs again
+    private void FollowDpi(int dpi)
+    {
+        _icons.Resize(16 * dpi / 96);
+        LeftPane.RefreshIcons();
+        RightPane.RefreshIcons();
+
+        foreach (TreeNode node in NodesOf(NavTree.Nodes))
+        {
+            if (node.Tag is string path)
+            {
+                node.ImageIndex = node.SelectedImageIndex = node.Parent == _drivesNode
+                    ? _icons.IndexOfDrive(path)
+                    : _icons.FolderIndex;
+            }
+        }
+    }
+
+    private void FileExplorerForm_Load(object? sender, EventArgs e) => ApplyWindowTheme();
+
+    private void FileExplorerForm_FormClosing(object? sender, FormClosingEventArgs e)
+    {
+        Rectangle bounds = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+
+        WindowClosing?.Invoke(
+            this,
+            new FileExplorerClosingModel(new FileExplorerWindowModel(
+                bounds.Width, bounds.Height, WindowState == FormWindowState.Maximized)));
+    }
+
+    private void PanesSplit_SizeChanged(object? sender, EventArgs e)
+    {
+        if (_isTwoPanes)
+        {
+            SplitPanesInHalves();
+        }
+    }
+
+    private void Pane_PaneEntered(object? sender, EventArgs e)
+    {
+        if (sender is FilePaneControl pane && pane.Pane != _activePane)
+        {
+            PaneActivated?.Invoke(this, pane.Pane);
+        }
+    }
+
+    private void Pane_NavigateRequested(object? sender, FileAddressModel e) => NavigateRequested?.Invoke(this, e);
+
+    private void Pane_OpenRequested(object? sender, FilePathsModel e) => OpenRequested?.Invoke(this, e);
+
+    private void Pane_SelectionChanged(object? sender, FilePathsModel e) => SelectionChanged?.Invoke(this, e);
+
+    private void Pane_SortRequested(object? sender, FileSortRequestModel e) => SortRequested?.Invoke(this, e);
+
+    private void Pane_RenameRequested(object? sender, FileRenameModel e) => RenameRequested?.Invoke(this, e);
+
+    private void Pane_FilesDropped(object? sender, FileDropModel e) => FilesDropped?.Invoke(this, e);
+
+    private void Pane_TabChosen(object? sender, FileTabModel e) => TabChosen?.Invoke(this, e);
+
+    private void Pane_TabCloseRequested(object? sender, FileTabModel e) => TabCloseRequested?.Invoke(this, e);
+
+    private void Pane_NewTabRequested(object? sender, int e) => NewTabRequested?.Invoke(this, e);
+
+    private void Pane_ContextMenuPressed(object? sender, Point e)
+    {
+        if (sender is FilePaneControl pane)
+        {
+            PressMenu(pane.PathsAt(e));
+        }
+    }
+
+    private void Pane_ContextMenuRequested(object? sender, Point e)
+    {
+        if (sender is FilePaneControl pane)
+        {
+            ShowContextMenu(pane, e);
+        }
+    }
+
+    private void BackButton_Click(object? sender, EventArgs e) => BackRequested?.Invoke(this, EventArgs.Empty);
+
+    private void ForwardButton_Click(object? sender, EventArgs e) => ForwardRequested?.Invoke(this, EventArgs.Empty);
+
+    private void UpButton_Click(object? sender, EventArgs e) => UpRequested?.Invoke(this, EventArgs.Empty);
+
+    private void RefreshButton_Click(object? sender, EventArgs e) => RefreshRequested?.Invoke(this, EventArgs.Empty);
+
+    private void NewFolderButton_Click(object? sender, EventArgs e) => NewFolderRequested?.Invoke(this, _activePane);
+
+    private void CopyToOtherButton_Click(object? sender, EventArgs e) =>
+        CopyToOtherPaneRequested?.Invoke(this, Selection);
+
+    private void MoveToOtherButton_Click(object? sender, EventArgs e) =>
+        MoveToOtherPaneRequested?.Invoke(this, Selection);
+
+    private void TwoPanesItem_Click(object? sender, EventArgs e) => TwoPanesToggled?.Invoke(this, EventArgs.Empty);
+
+    private void PreviewItem_Click(object? sender, EventArgs e) => PreviewToggled?.Invoke(this, EventArgs.Empty);
+
+    private void HiddenItem_Click(object? sender, EventArgs e) => HiddenToggled?.Invoke(this, EventArgs.Empty);
+
+    private void ThemeButton_Click(object? sender, EventArgs e) => ThemeToggled?.Invoke(this, EventArgs.Empty);
+
+    private void AddFavoriteItem_Click(object? sender, EventArgs e) => FavoriteAdded?.Invoke(this, ActivePane.Folder);
+
+    private void RemoveFavoriteItem_Click(object? sender, EventArgs e)
+    {
+        if (FavoriteMenu.Tag is string folder)
+        {
+            FavoriteRemoved?.Invoke(this, folder);
+        }
+    }
+
+    private void PasteItem_Click(object? sender, EventArgs e) => PasteRequested?.Invoke(this, _activePane);
+
+    // The folder's path: nothing is selected when this menu shows
+    private void CopyPathItem_Click(object? sender, EventArgs e) =>
+        CopyPathRequested?.Invoke(this, new FilePathsModel(_activePane, []));
+
+    private void ShowInExplorerItem_Click(object? sender, EventArgs e) =>
+        ShowInExplorerRequested?.Invoke(this, new FilePathsModel(_activePane, []));
+
+    private void BackgroundMenu_Opening(object? sender, System.ComponentModel.CancelEventArgs e) =>
+        PasteItem.Enabled = Clipboard.ContainsFileDropList();
+
+    private void NavTree_BeforeExpand(object? sender, TreeViewCancelEventArgs e)
+    {
+        if (e.Node?.Tag is string folder && IsWaiting(e.Node, folder))
+        {
+            SubfoldersRequested?.Invoke(this, folder);
+        }
+    }
+
+    // Left goes there, middle opens a tab, right shows the menu: a favorite's, or Windows Explorer's for a folder
+    private void NavTree_NodeMouseClick(object? sender, TreeNodeMouseClickEventArgs e)
+    {
+        if (e.Node is not TreeNode node || node.Tag is not string folder)
+        {
+            return;
+        }
+
+        if (e.Button == MouseButtons.Left)
+        {
+            NavigateRequested?.Invoke(this, new FileAddressModel(_activePane, folder));
+        }
+        else if (e.Button == MouseButtons.Middle)
+        {
+            NavigateRequested?.Invoke(this, new FileAddressModel(_activePane, folder, InNewTab: true));
+        }
+        else if (e.Button == MouseButtons.Right && node.Parent == _favoritesNode)
+        {
+            FavoriteMenu.Tag = folder;
+            FavoriteMenu.Show(NavTree, e.Location);
+        }
+        else if (e.Button == MouseButtons.Right)
+        {
+            ShowShellMenu([folder], NavTree.PointToScreen(e.Location));
+        }
+    }
+
+    private void NavTree_MouseDown(object? sender, MouseEventArgs e)
+    {
+        if (e.Button == MouseButtons.Right
+            && NavTree.GetNodeAt(e.Location) is { Tag: string folder } node
+            && node.Parent != _favoritesNode)
+        {
+            PressMenu([folder]);
+        }
+    }
+
+    private void NavTree_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.KeyCode == Keys.Enter && NavTree.SelectedNode?.Tag is string folder)
+        {
+            e.SuppressKeyPress = true;
+            NavigateRequested?.Invoke(this, new FileAddressModel(_activePane, folder, e.Control));
+        }
+    }
+
+    private void NavTree_DragOver(object? sender, DragEventArgs e)
+    {
+        e.Effect = DragDropEffects.None;
+
+        if (e.Data?.GetData(DataFormats.FileDrop) is string[] { Length: > 0 } paths
+            && TreeFolderAt(new Point(e.X, e.Y)) is string folder)
+        {
+            FileDropEffect effect = FileDrops.EffectOf(paths, folder, (e.KeyState & 8) != 0, (e.KeyState & 4) != 0);
+
+            if (FileDrops.CanDrop(paths, folder, effect))
+            {
+                e.Effect = effect == FileDropEffect.Move ? DragDropEffects.Move : DragDropEffects.Copy;
+            }
+        }
+    }
+
+    private void NavTree_DragDrop(object? sender, DragEventArgs e)
+    {
+        if (e.Effect != DragDropEffects.None
+            && e.Data?.GetData(DataFormats.FileDrop) is string[] { Length: > 0 } paths
+            && TreeFolderAt(new Point(e.X, e.Y)) is string folder)
+        {
+            var drop = new FileDropModel(_activePane, paths, folder, (e.KeyState & 8) != 0, (e.KeyState & 4) != 0);
+            BeginInvoke(() => FilesDropped?.Invoke(this, drop));
+        }
+    }
+}

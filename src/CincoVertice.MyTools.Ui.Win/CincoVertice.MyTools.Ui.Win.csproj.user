@@ -44,6 +44,12 @@
     <Compile Update="Diff\DiffTextControl.cs">
       <SubType>Component</SubType>
     </Compile>
+    <Compile Update="FileExplorer\FileExplorerForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Update="FileExplorer\FilePaneControl.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
     <Compile Update="Help\HelpForm.cs">
       <SubType>Form</SubType>
     </Compile>

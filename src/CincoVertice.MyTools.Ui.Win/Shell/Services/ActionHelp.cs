@@ -25,6 +25,7 @@ public static class ActionHelp
         ["ShowKeyboard"] = "Shows a keyboard with your hotkeys on its keys, or what your keyboard layout types",
         ["OpenNotes"] = "Opens your notes: markdown, a tab per note, saved as you type and open again next time",
         ["OpenNewNotes"] = "Opens your notes with a new note to type in; one left empty isn't opened again",
+        ["OpenFileExplorer"] = "Opens the file explorer: tabs, two panes side by side, a preview, favorites and Windows' own right-click menu",
         ["OpenHotkeyEditor"] = "Opens the hotkeys window: each action's shortcut, to assign by pressing it or remove",
         ["CheckFolder"] = "Picks a folder and checks the C# standard",
         ["FixFolder"] = "Picks a folder and fixes it in place, with the fixers ticked in the tray menu",

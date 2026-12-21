@@ -1,0 +1,605 @@
+﻿using CincoVertice.MyTools.Ui.FileExplorer.Models;
+using CincoVertice.MyTools.Ui.FileExplorer.Presenters;
+using Xunit;
+
+namespace CincoVertice.MyTools.Ui.Tests.FileExplorer;
+
+public sealed class FileExplorerPresenterTests : IDisposable
+{
+    private static readonly string Root = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "Trips"));
+
+    private readonly FakeFileExplorerView _view = new();
+    private readonly FakeFileSystem _files = new(Root);
+    private readonly FakeFileOperations _operations = new();
+    private readonly FakeFileClipboard _clipboard = new();
+    private readonly FakeFileLauncher _launcher = new();
+    private readonly FakeFolderWatcher _watcher = new();
+    private readonly FakeFileExplorerSettingsStore _store = new();
+    private readonly string _lake;
+    private readonly string _mountains;
+    private readonly string _packing;
+    private readonly string _plan;
+    private readonly string _notes;
+    private readonly string _booking;
+    private readonly string _hidden;
+    private FileExplorerPresenter? _presenter;
+
+    public FileExplorerPresenterTests()
+    {
+        _lake = _files.AddFolder(At("Lake"));
+        _mountains = _files.AddFolder(At("Mountains"));
+        _files.AddFile(At("Lake", "photo 10.jpg"), [0xFF, 0xD8, 0xFF]);
+        _files.AddFile(At("Lake", "photo 2.jpg"), [0xFF, 0xD8, 0xFF]);
+        _packing = _files.AddFile(At("packing.txt"), "Rain jacket");
+        _plan = _files.AddFile(At("plan.json"), "{ \"nights\": 2 }");
+        _notes = _files.AddFile(At("notes.md"), "# Weekend\n\nBy the lake");
+        _booking = _files.AddFile(At("booking.pdf"), [0x25, 0x50, 0x00, 0x46, 0x00, 0x00]);
+        _hidden = _files.AddFile(At("desktop.ini"), "[.ShellClassInfo]", isHidden: true);
+    }
+
+    public void Dispose() => _presenter?.Dispose();
+
+    [Fact]
+    public async Task Start_ShowsTheStartFolder_FoldersFirst_InNaturalOrder()
+    {
+        await StartAsync();
+
+        Assert.Equal(["Lake", "Mountains", "booking.pdf", "notes.md", "packing.txt", "plan.json"], _view.NamesOf(0));
+        Assert.Equal(["Trips"], _view.TabTitles[0]);
+        Assert.Equal("6 items", _view.Status);
+        Assert.Equal([Root], _view.Roots);
+        Assert.Equal([Root], _watcher.Folders);
+    }
+
+    [Fact]
+    public async Task Start_BringsBackTabsAndFavorites_LeavingOutFoldersGone()
+    {
+        string gone = At("Gone");
+        _store.Settings = new FileExplorerSettingsModel(
+            [new FilePaneSettingsModel([_lake, gone, _mountains], Shown: 1)],
+            Favorites: [_mountains]);
+
+        await StartAsync();
+
+        Assert.Equal(["Lake", "Mountains"], _view.TabTitles[0]);
+        Assert.Equal(1, _view.ShownTabs[0]);
+        Assert.Equal(_mountains, _view.Folders[0]?.Folder);
+        Assert.Equal([_mountains], _view.Favorites);
+    }
+
+    [Fact]
+    public async Task Start_WithoutSettings_OffersTheDefaultFavorites()
+    {
+        await StartAsync();
+
+        Assert.Equal([Root, _lake], _view.Favorites);
+    }
+
+    [Fact]
+    public async Task Open_AFolder_GoesIntoIt_AndBack_SelectsIt()
+    {
+        await StartAsync();
+
+        _view.Open(0, _lake);
+        await IdleAsync();
+
+        Assert.Equal(["photo 2.jpg", "photo 10.jpg"], _view.NamesOf(0));
+        Assert.Equal(new FileNavigationModel(CanGoBack: true, CanGoForward: false, CanGoUp: true), _view.Navigation);
+        Assert.Equal(["Lake"], _view.TabTitles[0]);
+
+        _view.Back();
+        await IdleAsync();
+
+        Assert.Equal(Root, _view.Folders[0]?.Folder);
+        Assert.Equal([_lake], _view.Folders[0]?.Selected);
+        Assert.True(_view.Navigation?.CanGoForward);
+
+        _view.Forward();
+        await IdleAsync();
+
+        Assert.Equal(_lake, _view.Folders[0]?.Folder);
+    }
+
+    [Fact]
+    public async Task Up_ShowsTheFolderAbove_WithTheOneLeftSelected()
+    {
+        await StartAsync();
+        _view.Navigate(_mountains);
+        await IdleAsync();
+
+        _view.Up();
+        await IdleAsync();
+
+        Assert.Equal(Root, _view.Folders[0]?.Folder);
+        Assert.Equal([_mountains], _view.Folders[0]?.Selected);
+        Assert.Equal(_mountains, _view.Folders[0]?.Focused);
+    }
+
+    [Fact]
+    public async Task Open_Files_OpensEach_AndSaysWhyOneCant()
+    {
+        await StartAsync();
+        _launcher.Failing.Add(_booking);
+
+        _view.Open(0, _packing, _booking, _plan);
+
+        Assert.Equal([_packing], _launcher.Opened);
+        Assert.Equal(["booking.pdf can't be opened."], _view.Errors);
+    }
+
+    [Fact]
+    public async Task Open_SeveralFolders_OpensEachInATab()
+    {
+        await StartAsync();
+
+        _view.Open(0, _lake, _mountains);
+        await IdleAsync();
+
+        Assert.Equal(["Trips", "Lake", "Mountains"], _view.TabTitles[0]);
+        Assert.Equal(2, _view.ShownTabs[0]);
+    }
+
+    [Fact]
+    public async Task Navigate_AFilesPath_ShowsItsFolder_WithItSelected()
+    {
+        await StartAsync();
+        _view.Navigate(_lake);
+        await IdleAsync();
+
+        _view.Navigate(_plan);
+        await IdleAsync();
+
+        Assert.Equal(Root, _view.Folders[0]?.Folder);
+        Assert.Equal([_plan], _view.Folders[0]?.Selected);
+    }
+
+    [Fact]
+    public async Task Navigate_RelativeToTheFolderShown()
+    {
+        await StartAsync();
+
+        _view.Navigate("Lake");
+        await IdleAsync();
+        Assert.Equal(_lake, _view.Folders[0]?.Folder);
+
+        _view.Navigate("..\\Mountains");
+        await IdleAsync();
+        Assert.Equal(_mountains, _view.Folders[0]?.Folder);
+    }
+
+    [Fact]
+    public async Task Navigate_ToAFolderNotThere_SaysSo_AndStays()
+    {
+        await StartAsync();
+
+        _view.Navigate(At("Beach"));
+        await IdleAsync();
+
+        Assert.Equal(Root, _view.Folders[0]?.Folder);
+        Assert.Equal([$"{At("Beach")} isn't there."], _view.Errors);
+    }
+
+    [Fact]
+    public async Task Navigate_InNewTab_AddsATabAfterTheOneShown()
+    {
+        await StartAsync();
+
+        _view.Navigate(_lake, inNewTab: true);
+        await IdleAsync();
+
+        Assert.Equal(["Trips", "Lake"], _view.TabTitles[0]);
+        Assert.Equal(1, _view.ShownTabs[0]);
+        Assert.Equal([_lake], _watcher.Folders);
+    }
+
+    [Fact]
+    public async Task AFolderNotReadable_ShowsWhy_WithNothingInIt()
+    {
+        _files.Denied[_mountains] = "Access to the path is denied.";
+        await StartAsync();
+
+        _view.Navigate(_mountains);
+        await IdleAsync();
+
+        Assert.Empty(_view.NamesOf(0));
+        Assert.Equal("Access to the path is denied.", _view.Folders[0]?.Error);
+        Assert.Equal("Access to the path is denied.", _view.Status);
+    }
+
+    [Fact]
+    public async Task TheFolderShownDeleted_ShowsTheNearestStillThere()
+    {
+        await StartAsync();
+        _view.Navigate(_lake);
+        await IdleAsync();
+
+        _files.DeleteFolder(_lake);
+        _view.Refresh();
+        await IdleAsync();
+
+        Assert.Equal(Root, _view.Folders[0]?.Folder);
+        Assert.Equal(["Trips"], _view.TabTitles[0]);
+        Assert.False(_view.Navigation?.CanGoForward);
+    }
+
+    [Fact]
+    public async Task AChangeInTheFolder_ReadsItAgain_KeepingTheSelection()
+    {
+        await StartAsync();
+        _view.Select(0, _plan);
+
+        _files.AddFile(At("tickets.txt"), "Train at 08:15");
+        _watcher.Change(Root);
+        await UntilAsync(() => _view.NamesOf(0).Contains("tickets.txt"));
+
+        Assert.Equal([_plan], _view.Folders[0]?.Selected);
+    }
+
+    [Fact]
+    public async Task HiddenFiles_ShowOnlyWhenAsked()
+    {
+        await StartAsync();
+        Assert.DoesNotContain("desktop.ini", _view.NamesOf(0));
+
+        _view.ToggleHidden();
+        await IdleAsync();
+
+        Assert.Contains("desktop.ini", _view.NamesOf(0));
+        Assert.True(_view.Layout?.ShowsHidden);
+        Assert.True(_store.Settings?.ShowsHidden);
+        Assert.Contains(_hidden, _view.Folders[0]!.Entries.Select(entry => entry.Path));
+    }
+
+    [Fact]
+    public async Task Sort_ByAColumn_ThenTheOtherWay_FoldersStayFirst()
+    {
+        await StartAsync();
+
+        _view.Sort(0, FileSortColumn.Size);
+        Assert.Equal(["Lake", "Mountains", "booking.pdf", "packing.txt", "plan.json", "notes.md"], _view.NamesOf(0));
+
+        _view.Sort(0, FileSortColumn.Size);
+        Assert.Equal(new FileSortModel(FileSortColumn.Size, IsDescending: true), _view.Folders[0]?.Sort);
+        Assert.Equal(["Mountains", "Lake", "notes.md", "plan.json", "packing.txt", "booking.pdf"], _view.NamesOf(0));
+    }
+
+    [Fact]
+    public async Task Select_ShowsHowManyAndTheirSize()
+    {
+        await StartAsync();
+
+        _view.Select(0, _packing, _plan, _lake);
+
+        Assert.Equal("6 items  |  3 selected, 26 bytes", _view.Status);
+    }
+
+    [Theory]
+    [InlineData("", "A name can't be empty.")]
+    [InlineData("a:b.txt", @"A name can't have any of these: \ / : * ? "" < > |")]
+    [InlineData("CON.txt", "CON is a name Windows keeps for itself.")]
+    [InlineData("plan.json", "There's already something named plan.json here.")]
+    public async Task Rename_ToANameThatCantBe_SaysWhy(string name, string expected)
+    {
+        await StartAsync();
+
+        _view.Rename(0, _packing, name);
+
+        Assert.Equal([expected], _view.Errors);
+    }
+
+    [Fact]
+    public async Task Rename_ShowsTheNewName_Selected()
+    {
+        await StartAsync();
+
+        _view.Rename(0, _packing, " packing list.txt ");
+        await IdleAsync();
+
+        string renamed = At("packing list.txt");
+        Assert.Contains("packing list.txt", _view.NamesOf(0));
+        Assert.Equal([renamed], _view.Folders[0]?.Selected);
+        Assert.Empty(_view.Errors);
+    }
+
+    [Fact]
+    public async Task NewFolder_TakesTheNextFreeName_AndStartsItsRename()
+    {
+        _files.AddFolder(At("New folder"));
+        await StartAsync();
+
+        _view.NewFolder(0);
+        await IdleAsync();
+
+        string created = At("New folder (2)");
+        Assert.Contains("New folder (2)", _view.NamesOf(0));
+        Assert.Equal([created], _view.Folders[0]?.Selected);
+        Assert.Equal([created], _view.Renaming);
+    }
+
+    [Fact]
+    public async Task Delete_GoesToTheRecycleBin_OrForGood()
+    {
+        await StartAsync();
+
+        _view.Delete(0, isPermanent: false, _packing);
+        _view.Delete(0, isPermanent: true, _plan, _notes);
+        _view.Delete(0, isPermanent: false);
+
+        Assert.Equal(["Recycle packing.txt", "Delete for good plan.json, notes.md"], _operations.Done);
+    }
+
+    [Fact]
+    public async Task CutAndPaste_MovesIntoTheFolderShown_AndEmptiesTheClipboard()
+    {
+        await StartAsync();
+        _view.Cut(0, _packing);
+        _view.Navigate(_lake);
+        await IdleAsync();
+
+        _view.Paste(0);
+        await IdleAsync();
+
+        Assert.Equal(["Move packing.txt -> Lake"], _operations.Done);
+        Assert.Null(_clipboard.Files);
+    }
+
+    [Fact]
+    public async Task CopyAndPaste_CopiesAndKeepsTheClipboard_EvenIntoItsOwnFolder()
+    {
+        await StartAsync();
+        _view.Copy(0, _packing);
+
+        _view.Paste(0);
+
+        Assert.Equal(["Copy packing.txt -> Trips"], _operations.Done);
+        Assert.NotNull(_clipboard.Files);
+    }
+
+    [Fact]
+    public async Task CutAndPaste_IntoTheFolderItsIn_DoesNothing()
+    {
+        await StartAsync();
+        _view.Cut(0, _packing);
+
+        _view.Paste(0);
+
+        Assert.Empty(_operations.Done);
+    }
+
+    [Fact]
+    public async Task Paste_Cancelled_KeepsWhatWasCut()
+    {
+        await StartAsync();
+        _view.Cut(0, _packing);
+        _view.Navigate(_lake);
+        await IdleAsync();
+        _operations.Result = false;
+
+        _view.Paste(0);
+
+        Assert.True(_clipboard.Files?.IsCut);
+    }
+
+    [Fact]
+    public async Task CopyPath_QuotesEachPath_OrTheFolderWhenNoneIsSelected()
+    {
+        await StartAsync();
+
+        _view.CopyPath(0, _packing, _plan);
+        Assert.Equal($"\"{_packing}\"{Environment.NewLine}\"{_plan}\"", _clipboard.Text);
+
+        _view.CopyPath(0);
+        Assert.Equal($"\"{Root}\"", _clipboard.Text);
+    }
+
+    [Fact]
+    public async Task Drop_OnTheSameDriveMoves_WithCtrlCopies_IntoAFolderDroppedOn()
+    {
+        await StartAsync();
+
+        _view.Drop(new FileDropModel(0, [_packing], _lake));
+        _view.Drop(new FileDropModel(0, [_plan], _lake, IsControlDown: true));
+        _view.Drop(new FileDropModel(0, [_lake], _lake));
+
+        Assert.Equal(["Move packing.txt -> Lake", "Copy plan.json -> Lake"], _operations.Done);
+    }
+
+    [Fact]
+    public async Task TwoPanes_CopyToTheOtherPane_ReadsBoth()
+    {
+        await StartAsync();
+        _view.CopyToOtherPane(0, _packing);
+        Assert.Empty(_operations.Done);
+
+        _view.ToggleTwoPanes();
+        await IdleAsync();
+        _view.Navigate(_lake, pane: 1);
+        await IdleAsync();
+        Assert.Equal(1, _view.ActivePane);
+
+        _view.CopyToOtherPane(0, _packing);
+        _view.MoveToOtherPane(1, Path.Combine(_lake, "photo 2.jpg"));
+        await IdleAsync();
+
+        Assert.Equal(["Copy packing.txt -> Lake", "Move photo 2.jpg -> Trips"], _operations.Done);
+        Assert.Equal([Root, _lake], _watcher.Folders);
+        Assert.True(_store.Settings?.IsTwoPanes);
+    }
+
+    [Fact]
+    public async Task TwoPanes_Off_UsesTheFirst_AndStopsWatchingTheSecond()
+    {
+        await StartAsync();
+        _view.ToggleTwoPanes();
+        _view.Activate(1);
+        await IdleAsync();
+
+        _view.ToggleTwoPanes();
+
+        Assert.Equal(0, _view.ActivePane);
+        Assert.Equal([Root], _watcher.Folders);
+    }
+
+    [Fact]
+    public async Task Tabs_NewChooseAndClose_TheLastStays()
+    {
+        await StartAsync();
+        _view.NewTab(0);
+        await IdleAsync();
+        _view.Navigate(_lake);
+        await IdleAsync();
+        Assert.Equal(["Trips", "Lake"], _view.TabTitles[0]);
+
+        _view.ChooseTab(0, 0);
+        await IdleAsync();
+        Assert.Equal(Root, _view.Folders[0]?.Folder);
+        Assert.Equal(0, _store.Settings?.Panes[0].Shown);
+
+        _view.CloseTab(0, 0);
+        await IdleAsync();
+        Assert.Equal(["Lake"], _view.TabTitles[0]);
+        Assert.Equal(_lake, _view.Folders[0]?.Folder);
+
+        _view.CloseTab(0, 0);
+        Assert.Equal(["Lake"], _view.TabTitles[0]);
+        Assert.Equal([_lake], _store.Settings?.Panes[0].Tabs);
+    }
+
+    [Fact]
+    public async Task Preview_ShowsText_InItsLanguage()
+    {
+        await StartAsync();
+        _view.TogglePreview();
+
+        _view.Select(0, _plan);
+        await IdleAsync();
+
+        Assert.Equal(FilePreviewKind.Text, _view.Preview?.Kind);
+        Assert.Equal("{ \"nights\": 2 }", _view.Preview?.Text);
+        Assert.Equal("json", _view.Preview?.Language);
+        Assert.StartsWith("plan.json · 15 bytes · ", _view.Preview?.Summary);
+    }
+
+    [Fact]
+    public async Task Preview_ShowsMarkdownAsAPage_PicturesAsBytes_OtherFilesAsSummary()
+    {
+        await StartAsync();
+        _view.TogglePreview();
+
+        _view.Select(0, _notes);
+        await IdleAsync();
+        Assert.Equal(FilePreviewKind.Markdown, _view.Preview?.Kind);
+        Assert.NotNull(_view.Preview?.Document);
+
+        _view.Select(0, _booking);
+        await IdleAsync();
+        Assert.Equal(FilePreviewKind.Summary, _view.Preview?.Kind);
+
+        _view.Navigate(_lake);
+        await IdleAsync();
+        _view.Select(0, Path.Combine(_lake, "photo 2.jpg"));
+        await IdleAsync();
+        Assert.Equal(FilePreviewKind.Image, _view.Preview?.Kind);
+        Assert.Equal([0xFF, 0xD8, 0xFF], _view.Preview?.Image);
+    }
+
+    [Fact]
+    public async Task Preview_OfAFolderOrSeveral_IsASummary_AndNothingWhileHidden()
+    {
+        await StartAsync();
+        _view.Select(0, _plan);
+        await IdleAsync();
+        Assert.Null(_view.Preview);
+
+        _view.TogglePreview();
+        await IdleAsync();
+        Assert.StartsWith("plan.json", _view.Preview?.Summary);
+
+        _view.Select(0, _lake);
+        Assert.StartsWith("Lake · Folder · ", _view.Preview?.Summary);
+
+        _view.Select(0, _packing, _plan);
+        Assert.Equal("2 items selected · 26 bytes", _view.Preview?.Summary);
+
+        _view.Select(0);
+        Assert.Null(_view.Preview);
+    }
+
+    [Fact]
+    public async Task Favorites_AddedOnce_Removed_AndKept()
+    {
+        await StartAsync();
+
+        _view.AddFavorite(_mountains);
+        _view.AddFavorite(_mountains.ToUpperInvariant());
+        Assert.Equal([Root, _lake, _mountains], _view.Favorites);
+
+        _view.RemoveFavorite(_lake);
+        Assert.Equal([Root, _mountains], _view.Favorites);
+        Assert.Equal([Root, _mountains], _store.Settings?.Favorites);
+    }
+
+    [Fact]
+    public async Task ExpandFolder_GivesItsFolders_InOrder()
+    {
+        _files.AddFolder(At("Lake", "Day 10"));
+        _files.AddFolder(At("Lake", "Day 2"));
+        await StartAsync();
+
+        _view.ExpandFolder(_lake);
+        await IdleAsync();
+
+        Assert.Equal([At("Lake", "Day 2"), At("Lake", "Day 10")], _view.Subfolders[_lake]);
+    }
+
+    [Fact]
+    public async Task Theme_FollowsWindows_UntilChosen_AndClosingKeepsTheSize()
+    {
+        _view.IsDark = true;
+        await StartAsync();
+        Assert.True(_view.ShownDark);
+
+        _view.ToggleTheme();
+        Assert.False(_view.ShownDark);
+
+        _view.Close(new FileExplorerWindowModel(1200, 700));
+
+        Assert.False(_store.Settings?.IsDark ?? true);
+        Assert.Equal(new FileExplorerWindowModel(1200, 700), _store.Settings?.Window);
+        Assert.Empty(_watcher.Folders);
+    }
+
+    [Fact]
+    public async Task ShowInExplorer_TheSelectedFile_OrTheFolder()
+    {
+        await StartAsync();
+
+        _view.ShowInExplorer(0, _plan);
+        _view.ShowInExplorer(0);
+
+        Assert.Equal([_plan, Root], _launcher.ShownInExplorer);
+    }
+
+    private static string At(params string[] parts) => Path.Combine([Root, .. parts]);
+
+    private async Task StartAsync()
+    {
+        _presenter = new FileExplorerPresenter(
+            _view, _files, _operations, _clipboard, _launcher, _watcher, _store, [Root, _lake], Root);
+        _presenter.Start();
+        await IdleAsync();
+    }
+
+    private Task IdleAsync() => _presenter!.WhenIdle();
+
+    private async Task UntilAsync(Func<bool> condition)
+    {
+        for (int attempt = 0; attempt < 200 && !condition(); attempt++)
+        {
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+            await IdleAsync();
+        }
+
+        Assert.True(condition());
+    }
+}

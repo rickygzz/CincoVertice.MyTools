@@ -49,3 +49,4 @@ picture, record a how-to, compare notes, draw a plan, arrange windows, calculate
 - [Keyboard](21-keyboard.md)
 - [Video Editor](22-video-editor.md)
 - [Notes](23-notes.md)
+- [File Explorer](24-file-explorer.md)
