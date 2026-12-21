@@ -18,10 +18,42 @@ public partial class DiffForm : Form, IDiffView
     {
         InitializeComponent();
         VersionInTitle.Attach(this);
+        new ToolbarIcons
+        {
+            { LeftFileButton, ToolbarGlyphs.OpenLeftPane },
+            { RightFileButton, ToolbarGlyphs.OpenRightPane },
+            { SaveButton, ToolbarGlyphs.Save },
+            { PasteLeftButton, (graphics, area, color) => DrawPasteTo(graphics, area, color, isLeft: true) },
+            { PasteRightButton, (graphics, area, color) => DrawPasteTo(graphics, area, color, isLeft: false) },
+            { SwapButton, ToolbarGlyphs.Switch },
+            { ReloadButton, ToolbarGlyphs.Refresh },
+            { PreviousButton, ToolbarGlyphs.ChevronUp },
+            { NextButton, ToolbarGlyphs.ChevronDown },
+            { IgnoreWhitespaceButton, ToolbarGlyphs.Space },
+            { IgnoreCaseButton, ToolbarGlyphs.Characters },
+        }.Attach(this);
         DpiRescaleOnDrop.Attach(this);
 
         // The side titles line up with the sides, which stop before the change strip and the scroll bar
         HeaderTable.Padding = new Padding(0, 0, DiffText.RightMargin, 0);
+    }
+
+    // Paste's clipboard with a filled triangle on the side it pastes into, pointing that way
+    private static void DrawPasteTo(Graphics graphics, Rectangle area, Color color, bool isLeft)
+    {
+        float size = area.Width;
+        float clipboard = size * 0.8f;
+        float left = isLeft ? area.Right - clipboard : area.Left;
+
+        ToolbarIcons.DrawGlyph(graphics, ToolbarGlyphs.Paste, new RectangleF(left, area.Top, clipboard, size), color);
+
+        float tip = isLeft ? area.Left : area.Right;
+        float back = isLeft ? area.Left + (size * 0.32f) : area.Right - (size * 0.32f);
+        float middle = area.Top + (size * 0.62f);
+        float half = size * 0.24f;
+
+        using var brush = new SolidBrush(color);
+        graphics.FillPolygon(brush, [new PointF(tip, middle), new PointF(back, middle - half), new PointF(back, middle + half)]);
     }
 
     public event EventHandler<DiffFilesModel>? FilesChosen;

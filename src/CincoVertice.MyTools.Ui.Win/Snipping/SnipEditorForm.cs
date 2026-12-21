@@ -90,6 +90,18 @@ public partial class SnipEditorForm : Form, ISnipEditorView
     {
         InitializeComponent();
         VersionInTitle.Attach(this);
+        new ToolbarIcons
+        {
+            { ApplyCropButton, ToolbarGlyphs.Accept },
+            { CancelCropButton, ToolbarGlyphs.Close },
+            { CopyButton, ToolbarGlyphs.Copy },
+            { CopyTextButton, ToolbarGlyphs.Font },
+            { SaveButton, ToolbarGlyphs.Save },
+            { PreviousSnipButton, ToolbarGlyphs.ChevronLeft },
+            { NextSnipButton, ToolbarGlyphs.ChevronRight },
+            { OptionsDropDownButton, ToolbarGlyphs.Settings },
+            { DoneButton, ToolbarGlyphs.Accept },
+        }.Attach(this);
 
         if (overlayTitle is not null)
         {

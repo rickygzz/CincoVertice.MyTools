@@ -45,6 +45,15 @@ public partial class ZoneEditorForm : Form, IZoneEditorView
     {
         InitializeComponent();
         VersionInTitle.Attach(this);
+        new ToolbarIcons
+        {
+            { LayoutDropDownButton, ToolbarGlyphs.Tiles },
+            { UseDefaultButton, ToolbarGlyphs.Reset },
+            { UndoButton, ToolbarGlyphs.Undo },
+            { RedoButton, ToolbarGlyphs.Redo },
+            { SaveButton, ToolbarGlyphs.Save },
+            { EditAsTextButton, ToolbarGlyphs.Code },
+        }.Attach(this);
         DpiRescaleOnDrop.Attach(this);
     }
 

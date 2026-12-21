@@ -47,6 +47,21 @@ public sealed class ShellMenuExtension : IDisposable
         return null;
     }
 
+    /// <summary>A program beside the extension's DLL (as 7-Zip's 7zFM.exe), for its icon; null when it isn't there.</summary>
+    public static string? ProgramBeside(Guid clsid, string fileName)
+    {
+        using RegistryKey? key = Registry.ClassesRoot.OpenSubKey($@"CLSID\{clsid:B}\InprocServer32");
+
+        if (key?.GetValue(null) is not string server || Path.GetDirectoryName(server.Trim('"')) is not { } folder)
+        {
+            return null;
+        }
+
+        string program = Path.Combine(folder, fileName);
+
+        return File.Exists(program) ? program : null;
+    }
+
     /// <summary>Makes the extension for files of one folder and reads its menu; null when it fails.</summary>
     public static ShellMenuExtension? Create(nint owner, Guid clsid, IReadOnlyList<string> paths)
     {

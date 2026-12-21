@@ -24,6 +24,7 @@ public partial class JsonEditorForm : Form, IJsonEditorView
     // An array or object shows at most this many of its values in the tree, then how many more
     private const int MaxTreeChildren = 1000;
 
+    private readonly ToolbarIcons _toolbarIcons;
     private bool _isDark;
     private Color _textColor = SystemColors.ControlText;
     private Color _detailColor = SystemColors.GrayText;
@@ -48,6 +49,25 @@ public partial class JsonEditorForm : Form, IJsonEditorView
     {
         InitializeComponent();
         VersionInTitle.Attach(this);
+        _toolbarIcons = new ToolbarIcons
+        {
+            { NewButton, ToolbarGlyphs.NewDocument },
+            { OpenButton, ToolbarGlyphs.Open },
+            { SaveButton, ToolbarGlyphs.Save },
+            { SaveAsButton, ToolbarGlyphs.SaveAs },
+            { FormatButton, ToolbarGlyphs.Lines },
+            { MinifyButton, ToolbarGlyphs.Shrink },
+            { CollapseAllButton, ToolbarGlyphs.ChevronUp },
+            { ExpandAllButton, ToolbarGlyphs.ChevronDown },
+            { TreeButton, ToolbarGlyphs.PaneRight },
+            { SortKeysButton, ToolbarGlyphs.Sort },
+            { RepairButton, ToolbarGlyphs.Repair },
+            { CompareButton, ToolbarGlyphs.SideBySide },
+            { ConvertButton, ToolbarGlyphs.Switch },
+            { SchemaButton, ToolbarGlyphs.CheckList },
+            { ThemeButton, ToolbarGlyphs.Moon },
+        };
+        _toolbarIcons.Attach(this);
         _editors.Add(FirstEditor);
         _tabButtons.Add(TabButtonOf("Untitled"));
         _tabButtons[0].Checked = true;
@@ -757,6 +777,7 @@ public partial class JsonEditorForm : Form, IJsonEditorView
             ResultMenu);
 
         ThemeButton.Text = _isDark ? "&Light" : "&Dark";
+        _toolbarIcons.Set(ThemeButton, _isDark ? ToolbarGlyphs.Sun : ToolbarGlyphs.Moon);
         ThemeButton.ToolTipText = _isDark ? "Show the editor in light colors" : "Show the editor in dark colors";
         SearchLayout.BackColor = back;
         Split.BackColor = back;

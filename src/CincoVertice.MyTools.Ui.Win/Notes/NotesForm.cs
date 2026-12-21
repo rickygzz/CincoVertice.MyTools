@@ -26,6 +26,7 @@ public partial class NotesForm : Form, INotesView
 {
     private readonly List<NoteTextControl> _editors = [];
     private readonly List<NoteTabButton> _tabButtons = [];
+    private readonly ToolbarIcons _toolbarIcons;
     private int _shown;
     private bool _isDark;
 
@@ -60,6 +61,25 @@ public partial class NotesForm : Form, INotesView
     {
         InitializeComponent();
         VersionInTitle.Attach(this);
+        _toolbarIcons = new ToolbarIcons
+        {
+            { NewButton, ToolbarGlyphs.NewNote },
+            { OpenButton, ToolbarGlyphs.Open },
+            { RenameButton, ToolbarGlyphs.Rename },
+            { CloseTabButton, ToolbarGlyphs.Close },
+            { ExportMenu, ToolbarGlyphs.Export },
+            { CodeBlockMenu, ToolbarGlyphs.Code },
+            { FindButton, ToolbarGlyphs.Find },
+            { SearchButton, ToolbarGlyphs.SearchAll },
+            { ViewMenu, ToolbarGlyphs.View },
+            { HelpMenu, ToolbarGlyphs.Help },
+            { ThemeButton, ToolbarGlyphs.Moon },
+            { FindPreviousButton, ToolbarGlyphs.ChevronUp },
+            { FindNextButton, ToolbarGlyphs.ChevronDown },
+            { FindCloseButton, ToolbarGlyphs.Close },
+            { SearchCloseButton, ToolbarGlyphs.Close },
+        };
+        _toolbarIcons.Attach(this);
         AddEmojiGroups();
         AddCodeLanguages();
         DpiFollower.Attach(this, FollowDpi);
@@ -894,6 +914,7 @@ public partial class NotesForm : Form, INotesView
         PreviewBox.IsDark = _isDark;
         PreviewPanel.BackColor = PreviewBox.BackColor;
         ThemeButton.Text = _isDark ? "&Light" : "&Dark";
+        _toolbarIcons.Set(ThemeButton, _isDark ? ToolbarGlyphs.Sun : ToolbarGlyphs.Moon);
         ThemeButton.ToolTipText = _isDark ? "Show the notes in light colors" : "Show the notes in dark colors";
     }
 

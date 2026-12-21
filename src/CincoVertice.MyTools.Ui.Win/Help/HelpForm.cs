@@ -25,6 +25,8 @@ public partial class HelpForm : Form, IHelpView
     // How many lines show above a text found by a search, for what it's in
     private const int LinesAboveFound = 3;
 
+    private readonly ToolbarIcons _toolbarIcons;
+
     // As Windows' apps are when the window opens, or as chosen with its button
     private bool _isDark;
 
@@ -48,6 +50,15 @@ public partial class HelpForm : Form, IHelpView
         _isDark = isDark;
         InitializeComponent();
         VersionInTitle.Attach(this);
+        _toolbarIcons = new ToolbarIcons
+        {
+            { BackButton, ToolbarGlyphs.Back },
+            { ForwardButton, ToolbarGlyphs.Forward },
+            { OutlineButton, ToolbarGlyphs.List },
+            { FindNextButton, ToolbarGlyphs.ChevronDown },
+            { ThemeButton, ToolbarGlyphs.Moon },
+        };
+        _toolbarIcons.Attach(this);
         _boldFont = new Font(PagesListBox.Font, FontStyle.Bold);
         ActiveControl = PageTextBox;
         ApplyColors();
@@ -279,6 +290,7 @@ public partial class HelpForm : Form, IHelpView
 
         DarkToolStrips.Apply(_isDark, Tools, OutlineButton.DropDown);
         ThemeButton.Text = _isDark ? "&Light" : "&Dark";
+        _toolbarIcons.Set(ThemeButton, _isDark ? ToolbarGlyphs.Sun : ToolbarGlyphs.Moon);
         ThemeButton.ToolTipText = _isDark ? "Show the help in light colors" : "Show the help in dark colors";
         FindTextBox.BackColor = side;
         FindTextBox.ForeColor = text;

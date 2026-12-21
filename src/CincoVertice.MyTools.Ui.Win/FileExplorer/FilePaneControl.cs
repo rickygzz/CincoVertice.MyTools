@@ -38,6 +38,7 @@ public partial class FilePaneControl : UserControl
     public FilePaneControl()
     {
         InitializeComponent();
+        new ToolbarIcons { { NewTabButton, ToolbarGlyphs.Add } }.Attach(this);
     }
 
     /// <summary>Raised when the pane is clicked or gets the keys.</summary>

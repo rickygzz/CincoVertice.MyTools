@@ -111,6 +111,21 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
         InitializeComponent();
         VersionInTitle.Attach(this);
 
+        var icons = new ToolbarIcons
+        {
+            { FileDropDownButton, ToolbarGlyphs.NewDocument },
+            { EditDropDownButton, ToolbarGlyphs.Edit },
+            { DashedButton, DrawDashedLine },
+            { ResetRouteButton, ToolbarGlyphs.Reset },
+            { FrontButton, ToolbarGlyphs.Upload },
+            { BackButton, ToolbarGlyphs.Download },
+            { AlignDropDownButton, ToolbarGlyphs.AlignCenter },
+            { ViewDropDownButton, ToolbarGlyphs.View },
+            { PanelsButton, ToolbarGlyphs.PaneRight },
+            { QuickStylesButton, ToolbarGlyphs.Palette },
+        };
+        icons.Attach(this);
+
         foreach (ToolStripDropDownButton button in ColorButtons())
         {
             ((ToolStripDropDownMenu)button.DropDown).ShowImageMargin = false;
@@ -1204,6 +1219,17 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
 
     private ToolStripDropDownButton[] ColorButtons() =>
         [FillDropDownButton, LineDropDownButton, TextColorDropDownButton, TextOutlineDropDownButton];
+
+    // The Dashed button's icon: a dashed line across
+    private static void DrawDashedLine(Graphics graphics, Rectangle area, Color color)
+    {
+        float width = Math.Max(1.5f, area.Height / 8f);
+
+        using var pen = new Pen(color, width) { DashStyle = System.Drawing.Drawing2D.DashStyle.Dash };
+        float middle = area.Top + (area.Height / 2f);
+
+        graphics.DrawLine(pen, area.Left + 1, middle, area.Right - 1, middle);
+    }
 
     private Image Keep(Image image)
     {

@@ -36,6 +36,11 @@ public partial class FileExplorerForm : Form, IFileExplorerView
     // 7-Zip's context menu, when it's installed: its submenu is read from it when it opens, for the files of the menu
     private readonly Guid? _sevenZip = ShellMenuExtension.Find(SevenZipName);
     private ShellMenuExtension? _sevenZipMenu;
+
+    // The programs whose icons the item menus show beside their items, and those icons, drawn for the monitor
+    private readonly (ToolStripMenuItem[] Items, string? Program)[] _programs;
+    private readonly List<Bitmap> _programIcons = [];
+    private readonly ToolbarIcons _toolbarIcons;
     private bool _hasCode;
     private bool _hasWinMerge;
     private string? _winMergeLeft;
@@ -74,6 +79,25 @@ public partial class FileExplorerForm : Form, IFileExplorerView
         _isWindowsDark = isWindowsDark;
         _isDark = isWindowsDark;
 
+        _toolbarIcons = new ToolbarIcons
+        {
+            { BackButton, ToolbarGlyphs.Back },
+            { ForwardButton, ToolbarGlyphs.Forward },
+            { UpButton, ToolbarGlyphs.Up },
+            { RecentMenu, ToolbarGlyphs.History },
+            { RefreshButton, ToolbarGlyphs.Refresh },
+            { NewFolderButton, ToolbarGlyphs.NewFolder },
+            { CopyToOtherButton, ToolbarGlyphs.Copy },
+            { MoveToOtherButton, ToolbarGlyphs.MoveToFolder },
+            { ViewMenu, ToolbarGlyphs.View },
+            { ThemeButton, ToolbarGlyphs.Moon },
+        };
+        _programs =
+        [
+            ([OpenInCodeItem, OpenFolderInCodeItem], ShellFileLauncher.CodePath()),
+            ([WinMergeItem], ShellFileLauncher.WinMergePath()),
+            ([SevenZipItem], _sevenZip is Guid clsid ? ShellMenuExtension.ProgramBeside(clsid, "7zFM.exe") : null),
+        ];
         LeftPane.Icons = _icons;
         RightPane.Icons = _icons;
         NavTree.ImageList = _icons.Images;
@@ -82,6 +106,8 @@ public partial class FileExplorerForm : Form, IFileExplorerView
 
         DpiFollower.Attach(this, FollowDpi);
         ApplyColors();
+        _toolbarIcons.Attach(this);
+        Disposed += (_, _) => FreeProgramIcons();
     }
 
     public event EventHandler<FileAddressModel>? NavigateRequested;
@@ -997,6 +1023,7 @@ public partial class FileExplorerForm : Form, IFileExplorerView
         PreviewPage.IsDark = _isDark;
         ThemeButton.Text = _isDark ? "&Light" : "&Dark";
         ThemeButton.ToolTipText = _isDark ? "Show the window in light colors" : "Show the window in dark colors";
+        _toolbarIcons.Set(ThemeButton, _isDark ? ToolbarGlyphs.Sun : ToolbarGlyphs.Moon);
 
         // Some of a theme's icons have light versions
         if (_icons.ShowTheme(_icons.Theme, !_isDark))
@@ -1016,8 +1043,44 @@ public partial class FileExplorerForm : Form, IFileExplorerView
     // The icons drawn at the monitor's scaling and the zoom
     private void FollowDpi(int dpi)
     {
+        ShowProgramIcons(dpi);
         _icons.Resize((int)Math.Round(16f * dpi / 96 * _zoom / 100));
         RefreshIcons();
+    }
+
+    // Code's, WinMerge's and 7-Zip's own icons beside their items, at the menu's size for the monitor
+    private void ShowProgramIcons(int dpi)
+    {
+        FreeProgramIcons();
+        int size = DpiFollower.Scaled(16, dpi);
+
+        foreach ((ToolStripMenuItem[] items, string? program) in _programs)
+        {
+            using Icon? icon = program is null ? null : Icon.ExtractIcon(program, 0, size);
+            Bitmap? picture = icon?.ToBitmap();
+
+            if (picture is not null)
+            {
+                _programIcons.Add(picture);
+            }
+
+            foreach (ToolStripMenuItem item in items)
+            {
+                item.ImageScaling = ToolStripItemImageScaling.None;
+                item.Image = picture;
+            }
+        }
+    }
+
+    private void FreeProgramIcons()
+    {
+        foreach (ToolStripMenuItem item in _programs.SelectMany(program => program.Items))
+        {
+            item.Image = null;
+        }
+
+        _programIcons.ForEach(picture => picture.Dispose());
+        _programIcons.Clear();
     }
 
     // The lists and the tree's nodes take their icons again, as made now

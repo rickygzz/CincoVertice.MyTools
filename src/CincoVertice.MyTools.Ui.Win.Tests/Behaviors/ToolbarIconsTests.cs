@@ -1,0 +1,120 @@
+﻿using System.Drawing;
+using System.Windows.Forms;
+using CincoVertice.Common.WinApi.Libs.Enums;
+using CincoVertice.MyTools.Ui.Win.Behaviors;
+using Xunit;
+
+namespace CincoVertice.MyTools.Ui.Win.Tests.Behaviors;
+
+public sealed class ToolbarIconsTests
+{
+    [Fact]
+    public void DrawGlyph_DrawsTheIconInTheColor()
+    {
+        // Act
+        using Bitmap picture = ToolbarIcons.DrawGlyph(ToolbarGlyphs.Save, 32, Color.Red);
+
+        // Assert
+        Color[] ink = [.. Pixels(picture).Where(pixel => pixel.A > 200)];
+        Assert.NotEmpty(ink);
+        Assert.All(ink, pixel => Assert.True(pixel.R > 200 && pixel.G < 60 && pixel.B < 60, $"{pixel}"));
+    }
+
+    [Fact]
+    public void Attach_ShowsIconsOnly_InTheToolbarsTextColor_AtTheScaling_AndAgainWhenTheColorChanges()
+    {
+        // Arrange
+        using var form = new Form();
+        using var bar = new ToolStrip { ForeColor = Color.Black };
+        using var save = new ToolStripButton("&Save");
+        using var speed = new ToolStripDropDownButton("Speed 2x");
+        bar.Items.AddRange([save, speed]);
+        form.Controls.Add(bar);
+        var icons = new ToolbarIcons { { save, ToolbarGlyphs.Save } };
+        icons.Add(speed, ToolbarGlyphs.Stopwatch, keepsText: true);
+
+        // Act
+        icons.Attach(form);
+
+        // Assert
+        int size = DpiFollower.Scaled(16, form.DeviceDpi);
+        Assert.Equal(ToolStripItemDisplayStyle.Image, save.DisplayStyle);
+        Assert.Equal(ToolStripItemDisplayStyle.ImageAndText, speed.DisplayStyle);
+        Assert.True(save.AutoToolTip);
+        Assert.Equal(new Size(size, size), save.Image?.Size);
+        Assert.Contains(Pixels((Bitmap)save.Image!), pixel => pixel is { A: > 200, R: < 60, B: < 60 });
+
+        // Act
+        bar.ForeColor = Color.White;
+
+        // Assert
+        Assert.Contains(Pixels((Bitmap)save.Image!), pixel => pixel is { A: > 200, R: > 200, B: > 200 });
+        Assert.DoesNotContain(Pixels((Bitmap)save.Image!), pixel => pixel is { A: > 200, R: < 60 });
+    }
+
+    [Fact]
+    public void Set_DrawsAnotherGlyph_AsPlayBecomingPause()
+    {
+        // Arrange
+        using var form = new Form();
+        using var bar = new ToolStrip();
+        using var play = new ToolStripButton("Play");
+        bar.Items.Add(play);
+        form.Controls.Add(bar);
+        var icons = new ToolbarIcons { { play, ToolbarGlyphs.Play } };
+        icons.Attach(form);
+        Color[] before = Pixels((Bitmap)play.Image!);
+
+        // Act
+        icons.Set(play, ToolbarGlyphs.Pause);
+
+        // Assert
+        Assert.NotEqual(before, Pixels((Bitmap)play.Image!));
+    }
+
+    [Fact]
+    public void AltAndALetter_ClickTheButtonShownAsAnIcon_WhichWinFormsLeavesToButtonsShowingText()
+    {
+        // Arrange
+        using var form = new Form
+        {
+            StartPosition = FormStartPosition.Manual,
+            Location = new Point(-3000, -3000),
+            ShowInTaskbar = false,
+        };
+        using var bar = new ToolStrip();
+        using var theme = new ToolStripButton("&Dark");
+        using var off = new ToolStripButton("&Off") { Enabled = false };
+        bar.Items.AddRange([theme, off]);
+        form.Controls.Add(bar);
+        var icons = new ToolbarIcons { { theme, ToolbarGlyphs.Moon }, { off, ToolbarGlyphs.Close } };
+        icons.Attach(form);
+        int clicks = 0;
+        theme.Click += (_, _) => clicks++;
+        form.Show();
+
+        // Act
+        bool isD = Send(icons, bar, 'd');
+        bool isX = Send(icons, bar, 'x');
+        bool isO = Send(icons, bar, 'o');
+
+        // Assert
+        Assert.True(isD);
+        Assert.False(isX);
+        Assert.False(isO);
+        Assert.Equal(1, clicks);
+    }
+
+    private static bool Send(ToolbarIcons icons, Control target, char letter)
+    {
+        Message message = Message.Create(target.Handle, (int)WM.WM_SYSCHAR, letter, 0);
+
+        return icons.PreFilterMessage(ref message);
+    }
+
+    private static Color[] Pixels(Bitmap picture) =>
+    [
+        .. Enumerable.Range(0, picture.Width * picture.Height)
+            .Select(i => picture.GetPixel(i % picture.Width, i / picture.Width)),
+    ];
+}

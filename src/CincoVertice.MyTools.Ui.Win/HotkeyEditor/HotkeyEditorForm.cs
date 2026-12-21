@@ -18,6 +18,7 @@ public partial class HotkeyEditorForm : Form, IHotkeyEditorView
 
     // The lists collapsed: kept while the rows are shown again, as after each change
     private readonly HashSet<HotkeyCategory> _collapsed = [];
+    private readonly ToolbarIcons _toolbarIcons;
     private IReadOnlyList<HotkeyRowModel> _rows = [];
     private HotkeyRowModel? _capturing;
     private bool _isDark;
@@ -33,6 +34,14 @@ public partial class HotkeyEditorForm : Form, IHotkeyEditorView
     {
         InitializeComponent();
         VersionInTitle.Attach(this);
+        _toolbarIcons = new ToolbarIcons
+        {
+            { AssignButton, ToolbarGlyphs.Keyboard },
+            { RemoveButton, ToolbarGlyphs.Delete },
+            { EditAsTextButton, ToolbarGlyphs.Code },
+            { ThemeButton, ToolbarGlyphs.Moon },
+        };
+        _toolbarIcons.Attach(this);
         DpiFollower.Attach(this, _ => { });
         _isDark = isDark;
         ApplyColors();
@@ -287,6 +296,7 @@ public partial class HotkeyEditorForm : Form, IHotkeyEditorView
         DarkToolStrips.Apply(_isDark, Tools, Status);
 
         ThemeButton.Text = _isDark ? "&Light" : "&Dark";
+        _toolbarIcons.Set(ThemeButton, _isDark ? ToolbarGlyphs.Sun : ToolbarGlyphs.Moon);
         ThemeButton.ToolTipText = _isDark ? "Show the window in light colors" : "Show the window in dark colors";
         StatusLabel.ForeColor = StatusLabel.Tag is true ? ProblemColor : TextColor;
         ActionsList.BackColor = ListBack;

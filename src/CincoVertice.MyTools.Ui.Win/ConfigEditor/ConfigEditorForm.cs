@@ -20,6 +20,8 @@ public partial class ConfigEditorForm : Form, IConfigEditorView
     private const int SuggestionsWidth = 560;
     private const int SuggestionNameWidth = 220;
 
+    private readonly ToolbarIcons _toolbarIcons;
+
     // The list and the text are being set from the presenter, not by the user
     private bool _isShowing;
 
@@ -41,6 +43,15 @@ public partial class ConfigEditorForm : Form, IConfigEditorView
     {
         InitializeComponent();
         VersionInTitle.Attach(this);
+        _toolbarIcons = new ToolbarIcons
+        {
+            { NewScriptButton, ToolbarGlyphs.NewDocument },
+            { SaveButton, ToolbarGlyphs.Save },
+            { RefreshButton, ToolbarGlyphs.Refresh },
+            { HotkeysWindowButton, ToolbarGlyphs.KeyboardShortcut },
+            { ThemeButton, ToolbarGlyphs.Moon },
+        };
+        _toolbarIcons.Attach(this);
         _isDark = isDark;
         ApplyColors();
 
@@ -328,6 +339,7 @@ public partial class ConfigEditorForm : Form, IConfigEditorView
 
         DarkToolStrips.Apply(_isDark, ToolStrip);
         ThemeButton.Text = _isDark ? "&Light" : "&Dark";
+        _toolbarIcons.Set(ThemeButton, _isDark ? ToolbarGlyphs.Sun : ToolbarGlyphs.Moon);
         ThemeButton.ToolTipText = _isDark ? "Show the editor in light colors" : "Show the editor in dark colors";
 
         foreach (ListBox list in new[] { FilesList, ProblemsList, SuggestionsList })

@@ -83,7 +83,7 @@ public sealed class ShellFileLauncher : IFileLauncher
     }
 
     // Code.exe, as its installer registers it for Open with (for one user or all), else where it installs by default
-    private static string? CodePath()
+    internal static string? CodePath()
     {
         using RegistryKey? key = Registry.ClassesRoot.OpenSubKey(@"Applications\Code.exe\shell\open\command");
         string? registered = key?.GetValue(null) is string command ? ProgramOf(command) : null;
@@ -103,7 +103,7 @@ public sealed class ShellFileLauncher : IFileLauncher
     }
 
     // WinMergeU.exe, as its installer registers it (for all users or one), else where it installs by default
-    private static string? WinMergePath()
+    internal static string? WinMergePath()
     {
         const string key = @"SOFTWARE\Thingamahoochie\WinMerge";
 

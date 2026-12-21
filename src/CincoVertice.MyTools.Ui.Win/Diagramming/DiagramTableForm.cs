@@ -2,6 +2,7 @@
 using CincoVertice.MyTools.Ui.Diagramming.Models;
 using CincoVertice.MyTools.Ui.Diagramming.Services;
 using CincoVertice.MyTools.Ui.Win.Behaviors;
+using CincoVertice.MyTools.Ui.Win.Diagramming.Services;
 
 namespace CincoVertice.MyTools.Ui.Win.Diagramming;
 
@@ -31,6 +32,16 @@ public partial class DiagramTableForm : Form
     {
         InitializeComponent();
         VersionInTitle.Attach(this);
+        new ToolbarIcons
+        {
+            { RowAboveButton, DiagramTableIcons.Insert(DiagramTableIcons.Side.Top) },
+            { RowBelowButton, DiagramTableIcons.Insert(DiagramTableIcons.Side.Bottom) },
+            { ColumnLeftButton, DiagramTableIcons.Insert(DiagramTableIcons.Side.Left) },
+            { ColumnRightButton, DiagramTableIcons.Insert(DiagramTableIcons.Side.Right) },
+            { DeleteRowButton, DiagramTableIcons.Delete(DiagramTableIcons.Side.Bottom) },
+            { DeleteColumnButton, DiagramTableIcons.Delete(DiagramTableIcons.Side.Right) },
+            { HeaderButton, DiagramTableIcons.Header },
+        }.Attach(this);
         DpiFollower.Attach(this, _ => { });
         _table = DiagramTable.Normalized(table);
         _apply = apply;

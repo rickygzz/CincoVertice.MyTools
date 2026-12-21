@@ -23,6 +23,11 @@ public partial class KeyboardForm : Form, IKeyboardView
     {
         InitializeComponent();
         VersionInTitle.Attach(this);
+        new ToolbarIcons
+        {
+            { HotkeysButton, ToolbarGlyphs.KeyboardShortcut },
+            { CharactersButton, ToolbarGlyphs.Font },
+        }.Attach(this);
         _isDark = isDark;
         ApplyColors();
 

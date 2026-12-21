@@ -39,6 +39,8 @@ public partial class VideoEditorForm : Form, IVideoEditorView
     private TimeSpan _playhead;
 
 
+    private readonly ToolbarIcons _toolbarIcons;
+
     // Draws over a frame with the snip editor; null without one, as in tests, where Draw does nothing
     private readonly VideoDrawingEditor? _drawingEditor;
     private bool _canAddDrawing;
@@ -59,6 +61,25 @@ public partial class VideoEditorForm : Form, IVideoEditorView
         _drawingEditor = drawingEditor;
         InitializeComponent();
         VersionInTitle.Attach(this);
+        _toolbarIcons = new ToolbarIcons
+        {
+            { OpenButton, ToolbarGlyphs.Open },
+            { PlayButton, ToolbarGlyphs.Play },
+            { SplitButton, ToolbarGlyphs.Cut },
+            { DeleteButton, ToolbarGlyphs.Delete },
+            { FindWaitsButton, ToolbarGlyphs.Clock },
+            { AddVideoButton, ToolbarGlyphs.Video },
+            { DrawButton, ToolbarGlyphs.Pen },
+            { AddSoundButton, ToolbarGlyphs.Music },
+            { RecordVoiceButton, ToolbarGlyphs.Microphone },
+            { UndoButton, ToolbarGlyphs.Undo },
+            { RedoButton, ToolbarGlyphs.Redo },
+            { ExportButton, ToolbarGlyphs.SaveAs },
+            { CancelExportButton, ToolbarGlyphs.Close },
+        };
+        _toolbarIcons.Add(SpeedButton, ToolbarGlyphs.Stopwatch, keepsText: true);
+        _toolbarIcons.Add(VolumeButton, ToolbarGlyphs.Volume, keepsText: true);
+        _toolbarIcons.Attach(this);
         DpiFollower.Attach(this, _ => { });
 
         // A choice per speed offered; their clicks come through the button's DropDownItemClicked
@@ -404,6 +425,7 @@ public partial class VideoEditorForm : Form, IVideoEditorView
         RecordVoiceButton.Enabled = commands.CanRecord;
         RecordVoiceButton.Checked = commands.IsRecording;
         RecordVoiceButton.Text = commands.IsRecording ? "Stop recording" : "Record voice";
+        _toolbarIcons.Set(RecordVoiceButton, commands.IsRecording ? ToolbarGlyphs.Stop : ToolbarGlyphs.Microphone);
         _canAddDrawing = commands.CanAddDrawing && _drawingEditor is not null;
         DrawButton.Enabled = _canAddDrawing;
         AddVideoButton.Enabled = commands.CanAddVideo;
@@ -561,6 +583,7 @@ public partial class VideoEditorForm : Form, IVideoEditorView
     public void ShowPlaying(bool isPlaying)
     {
         PlayButton.Text = isPlaying ? "Pause" : "Play";
+        _toolbarIcons.Set(PlayButton, isPlaying ? ToolbarGlyphs.Pause : ToolbarGlyphs.Play);
         PlaybackTimer.Enabled = isPlaying;
     }
 
