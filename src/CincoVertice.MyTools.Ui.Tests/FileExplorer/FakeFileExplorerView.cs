@@ -58,6 +58,8 @@ internal sealed class FakeFileExplorerView : IFileExplorerView
 
     public event EventHandler? HiddenToggled;
 
+    public event EventHandler? TreeToggled;
+
     public event EventHandler? ThemeToggled;
 
     public event EventHandler<string>? FavoriteAdded;
@@ -195,6 +197,8 @@ internal sealed class FakeFileExplorerView : IFileExplorerView
     public void TogglePreview() => PreviewToggled?.Invoke(this, EventArgs.Empty);
 
     public void ToggleHidden() => HiddenToggled?.Invoke(this, EventArgs.Empty);
+
+    public void ToggleTree() => TreeToggled?.Invoke(this, EventArgs.Empty);
 
     public void ToggleTheme() => ThemeToggled?.Invoke(this, EventArgs.Empty);
 

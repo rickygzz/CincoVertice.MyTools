@@ -35,6 +35,7 @@ public sealed class FileExplorerPresenter : IDisposable
     private bool _isTwoPanes;
     private bool _isPreviewShown;
     private bool _showsHidden;
+    private bool _isTreeShown = true;
     private bool? _isDark;
     private FileExplorerWindowModel? _window;
     private int _previewVersion;
@@ -93,6 +94,7 @@ public sealed class FileExplorerPresenter : IDisposable
         _view.TwoPanesToggled += View_TwoPanesToggled;
         _view.PreviewToggled += View_PreviewToggled;
         _view.HiddenToggled += View_HiddenToggled;
+        _view.TreeToggled += View_TreeToggled;
         _view.ThemeToggled += View_ThemeToggled;
         _view.FavoriteAdded += View_FavoriteAdded;
         _view.FavoriteRemoved += View_FavoriteRemoved;
@@ -139,6 +141,7 @@ public sealed class FileExplorerPresenter : IDisposable
         _isTwoPanes = settings?.IsTwoPanes ?? false;
         _isPreviewShown = settings?.IsPreviewShown ?? false;
         _showsHidden = settings?.ShowsHidden ?? false;
+        _isTreeShown = settings?.IsTreeShown ?? true;
         _isDark = settings?.IsDark;
         _window = settings?.Window;
         _panes =
@@ -180,7 +183,7 @@ public sealed class FileExplorerPresenter : IDisposable
 
     private bool IsDark => _isDark ?? _view.IsDark;
 
-    private FileLayoutModel Layout => new(_isTwoPanes, _isPreviewShown, _showsHidden);
+    private FileLayoutModel Layout => new(_isTwoPanes, _isPreviewShown, _showsHidden, _isTreeShown);
 
     private FileExplorerPane Active => _panes[_activePane];
 
@@ -563,7 +566,8 @@ public sealed class FileExplorerPresenter : IDisposable
             _showsHidden,
             _favorites,
             _window,
-            _isDark);
+            _isDark,
+            _isTreeShown);
 
     private void Save() => _store.Save(Settings);
 
@@ -902,6 +906,13 @@ public sealed class FileExplorerPresenter : IDisposable
         _isPreviewShown = !_isPreviewShown;
         _view.ShowLayout(Layout);
         ShowPreview();
+        Save();
+    }
+
+    private void View_TreeToggled(object? sender, EventArgs e)
+    {
+        _isTreeShown = !_isTreeShown;
+        _view.ShowLayout(Layout);
         Save();
     }
 

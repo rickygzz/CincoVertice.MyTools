@@ -71,6 +71,9 @@ public interface IFileExplorerView
 
     event EventHandler? HiddenToggled;
 
+    /// <summary>Raised to show or hide the folder tree.</summary>
+    event EventHandler? TreeToggled;
+
     event EventHandler? ThemeToggled;
 
     event EventHandler<string>? FavoriteAdded;

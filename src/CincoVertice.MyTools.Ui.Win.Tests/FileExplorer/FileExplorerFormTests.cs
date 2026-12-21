@@ -84,6 +84,25 @@ public sealed class FileExplorerFormTests : IDisposable
     }
 
     [Fact]
+    public void TheTree_FollowsTheFolderShown()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange: hidden files shown, since the temporary folder is inside AppData, which is hidden
+            _settings.Settings = new FileExplorerSettingsModel([], ShowsHidden: true);
+            using FileExplorerForm form = Open(out FileExplorerPresenter presenter);
+            Until(() => form.TreeSelection == _folder);
+
+            // Act
+            presenter.Navigate(Path.Combine(_folder, "Mountains"));
+
+            // Assert
+            Until(() => form.TreeSelection == Path.Combine(_folder, "Mountains"));
+            presenter.Dispose();
+        });
+    }
+
+    [Fact]
     public void ItemMenu_ShowsTheCommandsThatApply()
     {
         StaThread.Run(() =>

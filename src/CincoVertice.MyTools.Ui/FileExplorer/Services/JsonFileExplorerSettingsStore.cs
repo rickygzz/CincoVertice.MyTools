@@ -42,7 +42,8 @@ public sealed class JsonFileExplorerSettingsStore : IFileExplorerSettingsStore
             file.Hidden,
             file.Favorites?.Where(path => !string.IsNullOrWhiteSpace(path)).Select(path => path!).ToList(),
             window,
-            file.Dark);
+            file.Dark,
+            file.Tree);
     }
 
     // Kept for this run only when it can't be written
@@ -59,7 +60,8 @@ public sealed class JsonFileExplorerSettingsStore : IFileExplorerSettingsStore
                 settings.Window?.Width ?? 0,
                 settings.Window?.Height ?? 0,
                 settings.Window?.IsMaximized ?? false,
-                settings.IsDark));
+                settings.IsDark,
+                settings.IsTreeShown));
 
     private sealed record SettingsFile(
         List<PaneFile?>? Panes = null,
@@ -71,7 +73,8 @@ public sealed class JsonFileExplorerSettingsStore : IFileExplorerSettingsStore
         int Width = 0,
         int Height = 0,
         bool Maximized = false,
-        bool? Dark = null);
+        bool? Dark = null,
+        bool Tree = true);
 
     private sealed record PaneFile(List<string?>? Tabs = null, int Shown = 0);
 }

@@ -38,6 +38,9 @@ public partial class FileExplorerForm : Form, IFileExplorerView
     // What the item menu shown last is for: files of a pane, or a folder of the tree
     private IReadOnlyList<string> _menuPaths = [];
     private int _menuPane;
+
+    // The folder the tree is opening down to, while it waits for a folder's subfolders on the way
+    private string? _revealedFolder;
     private bool _isMenuFromTree;
     private Point _menuPoint;
 
@@ -116,6 +119,8 @@ public partial class FileExplorerForm : Form, IFileExplorerView
 
     public event EventHandler? HiddenToggled;
 
+    public event EventHandler? TreeToggled;
+
     public event EventHandler? ThemeToggled;
 
     public event EventHandler<string>? FavoriteAdded;
@@ -175,6 +180,7 @@ public partial class FileExplorerForm : Form, IFileExplorerView
         _isPreviewShown = layout.IsPreviewShown;
 
         PanesSplit.Panel2Collapsed = !_isTwoPanes;
+        MainSplit.Panel1Collapsed = !layout.IsTreeShown;
         ContentSplit.Panel2Collapsed = !_isPreviewShown;
 
         if (_isTwoPanes && !wasTwoPanes)
@@ -191,6 +197,8 @@ public partial class FileExplorerForm : Form, IFileExplorerView
         TwoPanesItem.Checked = _isTwoPanes;
         PreviewItem.Checked = _isPreviewShown;
         HiddenItem.Checked = layout.ShowsHidden;
+        TreeItem.Checked = layout.IsTreeShown;
+        RevealInTree();
         CopyToOtherButton.Visible = _isTwoPanes;
         MoveToOtherButton.Visible = _isTwoPanes;
         ShowActiveMarks();
@@ -222,6 +230,7 @@ public partial class FileExplorerForm : Form, IFileExplorerView
         if (pane == _activePane)
         {
             ShowTitle();
+            RevealInTree();
         }
     }
 
@@ -230,6 +239,7 @@ public partial class FileExplorerForm : Form, IFileExplorerView
         _activePane = pane;
         ShowActiveMarks();
         ShowTitle();
+        RevealInTree();
     }
 
     public void ShowNavigation(FileNavigationModel navigation)
@@ -301,6 +311,7 @@ public partial class FileExplorerForm : Form, IFileExplorerView
 
         _drivesNode.Expand();
         NavTree.EndUpdate();
+        RevealInTree();
     }
 
     public void ShowSubfolders(string folder, IReadOnlyList<string> subfolders)
@@ -318,6 +329,12 @@ public partial class FileExplorerForm : Form, IFileExplorerView
         }
 
         NavTree.EndUpdate();
+
+        // One step further down to the folder shown
+        if (_revealedFolder is not null)
+        {
+            ContinueReveal();
+        }
     }
 
     public void StartRename(int pane, string path) => PaneOf(pane).StartRename(path);
@@ -381,6 +398,9 @@ public partial class FileExplorerForm : Form, IFileExplorerView
                 return true;
             case Keys.Alt | Keys.P:
                 PreviewToggled?.Invoke(this, EventArgs.Empty);
+                return true;
+            case Keys.Control | Keys.B:
+                TreeToggled?.Invoke(this, EventArgs.Empty);
                 return true;
             case Keys.Control | Keys.H:
                 HiddenToggled?.Invoke(this, EventArgs.Empty);
@@ -510,6 +530,75 @@ public partial class FileExplorerForm : Form, IFileExplorerView
         node.Nodes.Add(new TreeNode("…") { Tag = Placeholder });
 
         return node;
+    }
+
+    /// <summary>The tree node selected, by its folder; for the tests.</summary>
+    internal string? TreeSelection => NavTree.SelectedNode?.Tag as string;
+
+    // The tree follows the folder of the pane in use, as Windows Explorer's: its drive opened down to it, selected.
+    // A favorite clicked stays selected while it's the folder shown.
+    private void RevealInTree()
+    {
+        string folder = ActivePane.Folder;
+
+        if (MainSplit.Panel1Collapsed
+            || folder.Length == 0
+            || (NavTree.SelectedNode?.Tag is string selected && FileAddress.AreSame(selected, folder)))
+        {
+            _revealedFolder = null;
+
+            return;
+        }
+
+        _revealedFolder = folder;
+        ContinueReveal();
+    }
+
+    // Goes down from the drive; a folder whose subfolders aren't read yet is opened, which asks for them, and
+    // ShowSubfolders comes back here. A folder the tree doesn't list (hidden) leaves the deepest one selected.
+    private void ContinueReveal()
+    {
+        if (_revealedFolder is not string target)
+        {
+            return;
+        }
+
+        TreeNode? node = _drivesNode.Nodes.Cast<TreeNode>()
+            .FirstOrDefault(drive => drive.Tag is string root && FileAddress.IsInside(target, root));
+
+        while (node is { Tag: string path })
+        {
+            if (FileAddress.AreSame(path, target))
+            {
+                break;
+            }
+
+            if (IsWaiting(node, path))
+            {
+                node.Expand();
+
+                return;
+            }
+
+            TreeNode? inner = node.Nodes.Cast<TreeNode>()
+                .FirstOrDefault(child => child.Tag is string childPath && FileAddress.IsInside(target, childPath));
+
+            if (inner is null)
+            {
+                break;
+            }
+
+            node.Expand();
+            node = inner;
+        }
+
+        _revealedFolder = null;
+
+        if (node is not null)
+        {
+            NavTree.SelectedNode = node;
+            node.EnsureVisible();
+        }
     }
 
     private static bool IsWaiting(TreeNode node, string folder) =>
@@ -729,6 +818,8 @@ public partial class FileExplorerForm : Form, IFileExplorerView
     private void PreviewItem_Click(object? sender, EventArgs e) => PreviewToggled?.Invoke(this, EventArgs.Empty);
 
     private void HiddenItem_Click(object? sender, EventArgs e) => HiddenToggled?.Invoke(this, EventArgs.Empty);
+
+    private void TreeItem_Click(object? sender, EventArgs e) => TreeToggled?.Invoke(this, EventArgs.Empty);
 
     private void ThemeButton_Click(object? sender, EventArgs e) => ThemeToggled?.Invoke(this, EventArgs.Empty);
 

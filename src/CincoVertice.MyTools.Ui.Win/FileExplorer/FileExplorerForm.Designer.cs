@@ -48,6 +48,7 @@ partial class FileExplorerForm
         TwoPanesItem = new ToolStripMenuItem();
         PreviewItem = new ToolStripMenuItem();
         HiddenItem = new ToolStripMenuItem();
+        TreeItem = new ToolStripMenuItem();
         ViewSeparator = new ToolStripSeparator();
         AddFavoriteItem = new ToolStripMenuItem();
         ThemeButton = new ToolStripButton();
@@ -184,7 +185,7 @@ partial class FileExplorerForm
         // ViewMenu
         //
         ViewMenu.DisplayStyle = ToolStripItemDisplayStyle.Text;
-        ViewMenu.DropDownItems.AddRange(new ToolStripItem[] { TwoPanesItem, PreviewItem, HiddenItem, ViewSeparator, AddFavoriteItem });
+        ViewMenu.DropDownItems.AddRange(new ToolStripItem[] { TwoPanesItem, PreviewItem, HiddenItem, TreeItem, ViewSeparator, AddFavoriteItem });
         ViewMenu.Name = "ViewMenu";
         ViewMenu.Text = "&View";
         //
@@ -208,6 +209,13 @@ partial class FileExplorerForm
         HiddenItem.ShortcutKeyDisplayString = "Ctrl+H";
         HiddenItem.Text = "&Hidden files";
         HiddenItem.Click += HiddenItem_Click;
+        //
+        // TreeItem
+        //
+        TreeItem.Name = "TreeItem";
+        TreeItem.ShortcutKeyDisplayString = "Ctrl+B";
+        TreeItem.Text = "Folder &tree";
+        TreeItem.Click += TreeItem_Click;
         //
         // ViewSeparator
         //
@@ -616,6 +624,7 @@ partial class FileExplorerForm
     private ToolStripMenuItem TwoPanesItem;
     private ToolStripMenuItem PreviewItem;
     private ToolStripMenuItem HiddenItem;
+    private ToolStripMenuItem TreeItem;
     private ToolStripSeparator ViewSeparator;
     private ToolStripMenuItem AddFavoriteItem;
     private ToolStripButton ThemeButton;

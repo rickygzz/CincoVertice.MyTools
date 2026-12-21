@@ -12,7 +12,7 @@ If you used My Tools before this version, your `hotkeys.cfg` has no line for it 
 - **Alt+Left** and **Alt+Right** go back and forward, as in a browser. Each tab keeps its own history.
 - The address box above the list takes any path: type it, or paste it, and press **Enter**. **Ctrl+L**, **Alt+D** or **F4** puts the cursor there. It also takes a path relative to the folder shown (`..\Photos`), variables such as `%APPDATA%`, quotes, and a file's path, which shows its folder with the file selected.
 - Typing the first letters of a name in the list selects it.
-- The tree on the left has **Favorites**, then **This PC** with each drive; open a folder's arrow to see the folders in it, click one to show it.
+- The tree on the left has **Favorites**, then **This PC** with each drive; open a folder's arrow to see the folders in it, click one to show it. It follows the list you're using: its drive opens down to the folder shown, which is selected. **View > Folder tree** (**Ctrl+B**) hides it, or shows it again; the window remembers which.
 
 A folder that changes, from this window or any program, is read again a moment later. If the folder shown is deleted, the window goes to the nearest folder above it that's still there.
 

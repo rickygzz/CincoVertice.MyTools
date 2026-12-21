@@ -251,6 +251,22 @@ public sealed class FileExplorerPresenterTests : IDisposable
     }
 
     [Fact]
+    public async Task FolderTree_ShownAtFirst_HiddenWhenAsked_AndKept()
+    {
+        await StartAsync();
+        Assert.True(_view.Layout?.IsTreeShown);
+
+        _view.ToggleTree();
+
+        Assert.False(_view.Layout?.IsTreeShown);
+        Assert.False(_store.Settings?.IsTreeShown);
+
+        _presenter!.Dispose();
+        await StartAsync();
+        Assert.False(_view.Layout?.IsTreeShown);
+    }
+
+    [Fact]
     public async Task Sort_ByAColumn_ThenTheOtherWay_FoldersStayFirst()
     {
         await StartAsync();
