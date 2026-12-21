@@ -83,6 +83,42 @@ public sealed class FileExplorerFormTests : IDisposable
         });
     }
 
+    [Fact]
+    public void ItemMenu_ShowsTheCommandsThatApply()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange
+            using var form = new FileExplorerForm(isWindowsDark: false);
+            string lake = Path.Combine(_folder, "Lake");
+            string packing = Path.Combine(_folder, "packing.txt");
+            form.ShowFavorites([lake]);
+
+            // Act
+            form.PrepareItemMenu([packing], areFolders: false, isFromTree: false);
+            IReadOnlyList<string> file = form.ItemMenuTexts;
+            form.PrepareItemMenu([packing, Path.Combine(_folder, "plan.json")], areFolders: false, isFromTree: false);
+            IReadOnlyList<string> files = form.ItemMenuTexts;
+            form.PrepareItemMenu([lake], areFolders: true, isFromTree: true);
+            IReadOnlyList<string> favorite = form.ItemMenuTexts;
+            form.PrepareItemMenu([Path.Combine(_folder, "Mountains")], areFolders: true, isFromTree: false);
+            IReadOnlyList<string> folder = form.ItemMenuTexts;
+
+            // Assert
+            string[] always = ["Cu&t", "&Copy", "Copy as &path", "Show in &Windows Explorer", "P&roperties"];
+            Assert.Equal(["&Open", .. always[..2], "Re&name", "&Delete", .. always[2..], "Show &more options"], file);
+            Assert.DoesNotContain("Re&name", files);
+            Assert.Equal(
+                [
+                    "&Open", "Open in new t&ab", .. always[..3], "Remo&ve from favorites", .. always[3..],
+                    "Show &more options",
+                ],
+                favorite);
+            Assert.Contains("Add to &favorites", folder);
+            Assert.DoesNotContain("Remo&ve from favorites", folder);
+        });
+    }
+
     private FileExplorerForm Open(out FileExplorerPresenter presenter)
     {
         // The UI thread's, as in the app: the presenter's readings come back to the window's thread

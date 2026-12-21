@@ -52,9 +52,6 @@ public partial class FilePaneControl : UserControl
 
     public event EventHandler<int>? NewTabRequested;
 
-    /// <summary>Raised when the right button goes down in the list, at that point of the screen.</summary>
-    public event EventHandler<Point>? ContextMenuPressed;
-
     /// <summary>Raised for a right-click in the list, at that point of the screen, the click's row selected.</summary>
     public event EventHandler<Point>? ContextMenuRequested;
 
@@ -330,20 +327,13 @@ public partial class FilePaneControl : UserControl
     private FilePathsModel Selection => new(Pane, SelectedPaths);
 
     // The folder under a point of the screen, for a drop on it; null over a file or empty space
-    /// <summary>
-    ///     What a right-click at a point of the screen is for, before the list selects: the selection when on a row of
-    ///     it, else the row's file alone, or nothing away from the rows.
-    /// </summary>
-    public IReadOnlyList<string> PathsAt(Point screen)
+    /// <summary>Whether all the paths are folders this list shows.</summary>
+    public bool AreAllFolders(IReadOnlyList<string> paths)
     {
-        ListViewItem? item = List.HitTest(List.PointToClient(screen)).Item;
+        var folders = new HashSet<string>(
+            _entries.Where(entry => entry.IsFolder).Select(entry => entry.Path), StringComparer.OrdinalIgnoreCase);
 
-        if (item is null || item.Index >= _entries.Count)
-        {
-            return [];
-        }
-
-        return List.SelectedIndices.Contains(item.Index) ? SelectedPaths : [_entries[item.Index].Path];
+        return paths.Count > 0 && paths.All(folders.Contains);
     }
 
     private string? FolderAt(Point screen)
@@ -506,11 +496,6 @@ public partial class FilePaneControl : UserControl
     private void List_MouseDown(object? sender, MouseEventArgs e)
     {
         PaneEntered?.Invoke(this, EventArgs.Empty);
-
-        if (e.Button == MouseButtons.Right)
-        {
-            ContextMenuPressed?.Invoke(this, List.PointToScreen(e.Location));
-        }
 
         // A folder middle-clicked opens in a new tab
         if (e.Button == MouseButtons.Middle && FolderAt(List.PointToScreen(e.Location)) is string folder)

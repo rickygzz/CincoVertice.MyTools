@@ -17,6 +17,7 @@ public partial class FileExplorerForm : Form, IFileExplorerView
 {
     // Coloring is slow per span: a longer text shows in one color
     private const int MaxColoredLength = 60_000;
+    private const string PropertiesVerb = "properties";
 
     private static readonly object Placeholder = new();
 
@@ -32,8 +33,13 @@ public partial class FileExplorerForm : Form, IFileExplorerView
     private bool _isPreviewShown;
     private int _activePane;
 
-    // The menu made when the right button went down, shown when it comes up if it's for the same files
-    private ShellContextMenu? _pressedMenu;
+    private IReadOnlyList<string> _favorites = [];
+
+    // What the item menu shown last is for: files of a pane, or a folder of the tree
+    private IReadOnlyList<string> _menuPaths = [];
+    private int _menuPane;
+    private bool _isMenuFromTree;
+    private Point _menuPoint;
 
     public FileExplorerForm()
         : this(DarkMode.IsOn())
@@ -270,6 +276,7 @@ public partial class FileExplorerForm : Form, IFileExplorerView
 
     public void ShowFavorites(IReadOnlyList<string> folders)
     {
+        _favorites = [.. folders];
         NavTree.BeginUpdate();
         _favoritesNode.Nodes.Clear();
 
@@ -432,6 +439,9 @@ public partial class FileExplorerForm : Form, IFileExplorerView
             case Keys.Shift | Keys.F10:
                 ShowContextMenu(ActivePane, ActivePane.MenuPoint());
                 return true;
+            case Keys.Alt | Keys.Enter when ActivePane.SelectedPaths.Count > 0:
+                ShellContextMenu.Run(this, ActivePane.SelectedPaths, PropertiesVerb);
+                return true;
             case Keys.Tab when _isTwoPanes:
                 PaneOf(_activePane == 0 ? 1 : 0).FocusList();
                 return true;
@@ -535,41 +545,58 @@ public partial class FileExplorerForm : Form, IFileExplorerView
             return;
         }
 
-        string? verb = ShowShellMenu(paths, screen);
-
-        if (verb == ShellContextMenu.RenameVerb)
-        {
-            pane.StartRenameFocused();
-        }
+        ShowItemMenu(paths, pane.Pane, pane.AreAllFolders(paths), isFromTree: false, screen);
     }
 
-    // Windows' menu, the one made when the button went down if it's for the same files and Shift
-    private string? ShowShellMenu(IReadOnlyList<string> paths, Point screen)
+    // Our menu, quick to show; with Shift, Windows' at once, as Windows 11 does
+    private void ShowItemMenu(
+        IReadOnlyList<string> paths, int pane, bool areFolders, bool isFromTree, Point screen)
+    {
+        _menuPaths = paths;
+        _menuPane = pane;
+        _isMenuFromTree = isFromTree;
+        _menuPoint = screen;
+
+        if ((ModifierKeys & Keys.Shift) != 0)
+        {
+            ShowShellMenu();
+
+            return;
+        }
+
+        PrepareItemMenu(paths, areFolders, isFromTree);
+        ItemMenu.Show(screen);
+    }
+
+    /// <summary>Shows the item menu's commands that apply to these files; for the tests.</summary>
+    internal void PrepareItemMenu(IReadOnlyList<string> paths, bool areFolders, bool isFromTree)
+    {
+        bool isOne = paths.Count == 1;
+        bool isFavorite = isOne && _favorites.Any(favorite => FileAddress.AreSame(favorite, paths[0]));
+
+        OpenInTabItem.Visible = areFolders;
+        RenameItem.Visible = isOne && !isFromTree;
+        DeleteItem.Visible = !isFromTree;
+        AddFavoriteItemsItem.Visible = isOne && areFolders && !isFavorite;
+        RemoveFavoriteItem.Visible = isFavorite;
+    }
+
+    /// <summary>The item menu's commands shown, by their text; for the tests.</summary>
+    internal IReadOnlyList<string> ItemMenuTexts =>
+    [
+        .. ItemMenu.Items.OfType<ToolStripMenuItem>().Where(item => item.Available).Select(item => item.Text ?? ""),
+    ];
+
+    // Windows' own menu for the item menu's files; Rename is done in the list
+    private void ShowShellMenu()
     {
         bool isExtended = (ModifierKeys & Keys.Shift) != 0;
-        ShellContextMenu? pressed = _pressedMenu;
-        _pressedMenu = null;
+        string? verb = ShellContextMenu.Show(this, _menuPaths, _menuPoint, isExtended);
 
-        if (pressed is not null
-            && (pressed.IsExtended != isExtended
-                || !pressed.Paths.SequenceEqual(paths, StringComparer.OrdinalIgnoreCase)))
+        if (verb == ShellContextMenu.RenameVerb && !_isMenuFromTree)
         {
-            pressed.Dispose();
-            pressed = null;
+            PaneOf(_menuPane).StartRenameFocused();
         }
-
-        using ShellContextMenu? menu = pressed ?? ShellContextMenu.Create(Handle, paths, isExtended);
-
-        return menu?.Show(this, screen);
-    }
-
-    // Making Windows' menu takes a while: it's made while the button is down
-    private void PressMenu(IReadOnlyList<string> paths)
-    {
-        _pressedMenu?.Dispose();
-        _pressedMenu = paths.Count > 0
-            ? ShellContextMenu.Create(Handle, paths, (ModifierKeys & Keys.Shift) != 0)
-            : null;
     }
 
     private void ApplyColors()
@@ -582,7 +609,7 @@ public partial class FileExplorerForm : Form, IFileExplorerView
         ForeColor = text;
 
         DarkToolStrips.Apply(
-            _isDark, Tools, StatusBar, LeftPane.Tabs, RightPane.Tabs, ViewMenu.DropDown, BackgroundMenu, FavoriteMenu);
+            _isDark, Tools, StatusBar, LeftPane.Tabs, RightPane.Tabs, ViewMenu.DropDown, BackgroundMenu, ItemMenu);
 
         NavTree.BackColor = box;
         NavTree.ForeColor = text;
@@ -673,14 +700,6 @@ public partial class FileExplorerForm : Form, IFileExplorerView
 
     private void Pane_NewTabRequested(object? sender, int e) => NewTabRequested?.Invoke(this, e);
 
-    private void Pane_ContextMenuPressed(object? sender, Point e)
-    {
-        if (sender is FilePaneControl pane)
-        {
-            PressMenu(pane.PathsAt(e));
-        }
-    }
-
     private void Pane_ContextMenuRequested(object? sender, Point e)
     {
         if (sender is FilePaneControl pane)
@@ -715,13 +734,52 @@ public partial class FileExplorerForm : Form, IFileExplorerView
 
     private void AddFavoriteItem_Click(object? sender, EventArgs e) => FavoriteAdded?.Invoke(this, ActivePane.Folder);
 
-    private void RemoveFavoriteItem_Click(object? sender, EventArgs e)
+    private void RemoveFavoriteItem_Click(object? sender, EventArgs e) => FavoriteRemoved?.Invoke(this, _menuPaths[0]);
+
+    private FilePathsModel MenuSelection => new(_menuPane, _menuPaths);
+
+    // A folder of the tree is gone to, files of a list opened as Enter does
+    private void OpenItem_Click(object? sender, EventArgs e)
     {
-        if (FavoriteMenu.Tag is string folder)
+        if (_isMenuFromTree)
         {
-            FavoriteRemoved?.Invoke(this, folder);
+            NavigateRequested?.Invoke(this, new FileAddressModel(_menuPane, _menuPaths[0]));
+        }
+        else
+        {
+            OpenRequested?.Invoke(this, MenuSelection);
         }
     }
+
+    private void OpenInTabItem_Click(object? sender, EventArgs e)
+    {
+        foreach (string folder in _menuPaths)
+        {
+            NavigateRequested?.Invoke(this, new FileAddressModel(_menuPane, folder, InNewTab: true));
+        }
+    }
+
+    private void CutItem_Click(object? sender, EventArgs e) => CutRequested?.Invoke(this, MenuSelection);
+
+    private void CopyItem_Click(object? sender, EventArgs e) => CopyRequested?.Invoke(this, MenuSelection);
+
+    private void RenameItem_Click(object? sender, EventArgs e) => PaneOf(_menuPane).StartRenameFocused();
+
+    private void DeleteItem_Click(object? sender, EventArgs e) =>
+        DeleteRequested?.Invoke(this, new FileDeleteModel(_menuPane, _menuPaths));
+
+    private void CopyPathsItem_Click(object? sender, EventArgs e) => CopyPathRequested?.Invoke(this, MenuSelection);
+
+    private void AddFavoriteItemsItem_Click(object? sender, EventArgs e) => FavoriteAdded?.Invoke(this, _menuPaths[0]);
+
+    private void ShowItemsInExplorerItem_Click(object? sender, EventArgs e) =>
+        ShowInExplorerRequested?.Invoke(this, MenuSelection);
+
+    private void PropertiesItem_Click(object? sender, EventArgs e) =>
+        ShellContextMenu.Run(this, _menuPaths, PropertiesVerb);
+
+    // Once this menu has closed, or Windows' would open over it
+    private void MoreOptionsItem_Click(object? sender, EventArgs e) => BeginInvoke(ShowShellMenu);
 
     private void PasteItem_Click(object? sender, EventArgs e) => PasteRequested?.Invoke(this, _activePane);
 
@@ -743,7 +801,7 @@ public partial class FileExplorerForm : Form, IFileExplorerView
         }
     }
 
-    // Left goes there, middle opens a tab, right shows the menu: a favorite's, or Windows Explorer's for a folder
+    // Left goes there, middle opens a tab, right shows the item menu (with Shift, Windows Explorer's)
     private void NavTree_NodeMouseClick(object? sender, TreeNodeMouseClickEventArgs e)
     {
         if (e.Node is not TreeNode node || node.Tag is not string folder)
@@ -759,24 +817,9 @@ public partial class FileExplorerForm : Form, IFileExplorerView
         {
             NavigateRequested?.Invoke(this, new FileAddressModel(_activePane, folder, InNewTab: true));
         }
-        else if (e.Button == MouseButtons.Right && node.Parent == _favoritesNode)
-        {
-            FavoriteMenu.Tag = folder;
-            FavoriteMenu.Show(NavTree, e.Location);
-        }
         else if (e.Button == MouseButtons.Right)
         {
-            ShowShellMenu([folder], NavTree.PointToScreen(e.Location));
-        }
-    }
-
-    private void NavTree_MouseDown(object? sender, MouseEventArgs e)
-    {
-        if (e.Button == MouseButtons.Right
-            && NavTree.GetNodeAt(e.Location) is { Tag: string folder } node
-            && node.Parent != _favoritesNode)
-        {
-            PressMenu([folder]);
+            ShowItemMenu([folder], _activePane, areFolders: true, isFromTree: true, NavTree.PointToScreen(e.Location));
         }
     }
 

@@ -7,9 +7,9 @@ namespace CincoVertice.MyTools.Ui.Win.FileExplorer.Services;
 /// <summary>
 ///     Windows Explorer's own context menu for files: every program's commands (7-Zip, Git, Open with...), Send to,
 ///     Properties. Their commands run as Explorer runs them; Rename is left to the caller, which edits the name in its
-///     list. Making it takes a while (each program's extension is asked for its commands: 100 ms and more, measured),
-///     so it can be made when the button goes down and shown when it comes up (<see cref="Create" />, then
-///     <see cref="Show(Form, Point)" />), and <see cref="WarmUp" /> loads the extensions before the first one.
+///     list. Making it takes a while (each program's extension is asked for its commands: 100 ms and more, measured,
+///     twice that the first time), so the file explorer shows its own menu first and this one under "Show more
+///     options", as Windows 11 does, and <see cref="WarmUp" /> loads the extensions before the first one.
 /// </summary>
 public sealed class ShellContextMenu : IDisposable
 {
@@ -55,6 +55,40 @@ public sealed class ShellContextMenu : IDisposable
 
     /// <summary>Made with Shift held: with the commands shown only then, as Copy as path.</summary>
     public bool IsExtended { get; }
+
+    private string? Folder => Path.GetDirectoryName(Paths[0]);
+
+    /// <summary>Runs one of Windows' commands for files without showing the menu, as "properties".</summary>
+    /// <returns>Whether Windows has that command for them.</returns>
+    public static bool Run(Form owner, IReadOnlyList<string> paths, string verb)
+    {
+        using ShellContextMenu? menu = Create(owner.Handle, paths, isExtended: false);
+
+        if (menu is null)
+        {
+            return false;
+        }
+
+        nint verbAnsi = Marshal.StringToHGlobalAnsi(verb);
+        nint verbUnicode = Marshal.StringToHGlobalUni(verb);
+
+        try
+        {
+            Invoke(
+                (Shell32.IContextMenu)menu._contextMenu, owner, verbAnsi, verbUnicode, menu.Folder, Cursor.Position);
+
+            return true;
+        }
+        catch (COMException)
+        {
+            return false;
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(verbAnsi);
+            Marshal.FreeHGlobal(verbUnicode);
+        }
+    }
 
     /// <summary>Shows the menu for files of one folder at a point of the screen, and runs what's chosen.</summary>
     /// <param name="owner">The window in front, which gets the menu's messages.</param>
@@ -201,7 +235,7 @@ public sealed class ShellContextMenu : IDisposable
                 return RenameVerb;
             }
 
-            Invoke(commands, owner, offset, Path.GetDirectoryName(Paths[0]), screen);
+            Invoke(commands, owner, (nint)offset, (nint)offset, Folder, screen);
 
             return verb ?? string.Empty;
         }
@@ -260,7 +294,9 @@ public sealed class ShellContextMenu : IDisposable
         }
     }
 
-    private static void Invoke(Shell32.IContextMenu commands, Form owner, uint offset, string? folder, Point screen)
+    // The command by its place in the menu (an offset passed as a pointer) or by its verb, in ANSI and Unicode
+    private static void Invoke(
+        Shell32.IContextMenu commands, Form owner, nint verbAnsi, nint verbUnicode, string? folder, Point screen)
     {
         nint directory = folder is null ? 0 : Marshal.StringToHGlobalUni(folder);
         nint directoryAnsi = folder is null ? 0 : Marshal.StringToHGlobalAnsi(folder);
@@ -275,8 +311,8 @@ public sealed class ShellContextMenu : IDisposable
                     | (modifiers.HasFlag(Keys.Control) ? Shell32.InvokeCommandFlags.CMIC_MASK_CONTROL_DOWN : 0)
                     | (modifiers.HasFlag(Keys.Shift) ? Shell32.InvokeCommandFlags.CMIC_MASK_SHIFT_DOWN : 0),
                 hwnd = owner.Handle,
-                lpVerb = (nint)offset,
-                lpVerbW = (nint)offset,
+                lpVerb = verbAnsi,
+                lpVerbW = verbUnicode,
                 lpDirectory = directoryAnsi,
                 lpDirectoryW = directory,
                 nShow = (int)SW.SW_SHOWNORMAL,

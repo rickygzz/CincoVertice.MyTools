@@ -21,7 +21,6 @@ partial class FileExplorerForm
         {
             PreviewImage.Image?.Dispose();
             _icons.Dispose();
-            _pressedMenu?.Dispose();
         }
         base.Dispose(disposing);
     }
@@ -73,8 +72,22 @@ partial class FileExplorerForm
         CopyPathItem = new ToolStripMenuItem();
         ShowInExplorerItem = new ToolStripMenuItem();
         AddFavoriteMenuItem = new ToolStripMenuItem();
-        FavoriteMenu = new ContextMenuStrip(components);
+        ItemMenu = new ContextMenuStrip(components);
         RemoveFavoriteItem = new ToolStripMenuItem();
+        OpenItem = new ToolStripMenuItem();
+        OpenInTabItem = new ToolStripMenuItem();
+        ItemSeparator = new ToolStripSeparator();
+        CutItem = new ToolStripMenuItem();
+        CopyItem = new ToolStripMenuItem();
+        RenameItem = new ToolStripMenuItem();
+        DeleteItem = new ToolStripMenuItem();
+        ItemPlacesSeparator = new ToolStripSeparator();
+        CopyPathsItem = new ToolStripMenuItem();
+        AddFavoriteItemsItem = new ToolStripMenuItem();
+        ShowItemsInExplorerItem = new ToolStripMenuItem();
+        PropertiesItem = new ToolStripMenuItem();
+        MoreOptionsSeparator = new ToolStripSeparator();
+        MoreOptionsItem = new ToolStripMenuItem();
         Tools.SuspendLayout();
         ((System.ComponentModel.ISupportInitialize)MainSplit).BeginInit();
         MainSplit.Panel1.SuspendLayout();
@@ -92,7 +105,7 @@ partial class FileExplorerForm
         ((System.ComponentModel.ISupportInitialize)PreviewImage).BeginInit();
         StatusBar.SuspendLayout();
         BackgroundMenu.SuspendLayout();
-        FavoriteMenu.SuspendLayout();
+        ItemMenu.SuspendLayout();
         SuspendLayout();
         //
         // Tools
@@ -247,7 +260,6 @@ partial class FileExplorerForm
         NavTree.TabIndex = 0;
         NavTree.BeforeExpand += NavTree_BeforeExpand;
         NavTree.NodeMouseClick += NavTree_NodeMouseClick;
-        NavTree.MouseDown += NavTree_MouseDown;
         NavTree.DragDrop += NavTree_DragDrop;
         NavTree.DragOver += NavTree_DragOver;
         NavTree.KeyDown += NavTree_KeyDown;
@@ -309,7 +321,6 @@ partial class FileExplorerForm
         LeftPane.TabCloseRequested += Pane_TabCloseRequested;
         LeftPane.NewTabRequested += Pane_NewTabRequested;
         LeftPane.ContextMenuRequested += Pane_ContextMenuRequested;
-        LeftPane.ContextMenuPressed += Pane_ContextMenuPressed;
         //
         // RightPane
         //
@@ -330,7 +341,6 @@ partial class FileExplorerForm
         RightPane.TabCloseRequested += Pane_TabCloseRequested;
         RightPane.NewTabRequested += Pane_NewTabRequested;
         RightPane.ContextMenuRequested += Pane_ContextMenuRequested;
-        RightPane.ContextMenuPressed += Pane_ContextMenuPressed;
         //
         // PreviewPanel
         //
@@ -453,16 +463,103 @@ partial class FileExplorerForm
         AddFavoriteMenuItem.Text = "&Add to favorites";
         AddFavoriteMenuItem.Click += AddFavoriteItem_Click;
         //
-        // FavoriteMenu
+        // ItemMenu
         //
-        FavoriteMenu.Items.AddRange(new ToolStripItem[] { RemoveFavoriteItem });
-        FavoriteMenu.Name = "FavoriteMenu";
+        ItemMenu.Items.AddRange(new ToolStripItem[] { OpenItem, OpenInTabItem, ItemSeparator, CutItem, CopyItem, RenameItem, DeleteItem, ItemPlacesSeparator, CopyPathsItem, AddFavoriteItemsItem, RemoveFavoriteItem, ShowItemsInExplorerItem, PropertiesItem, MoreOptionsSeparator, MoreOptionsItem });
+        ItemMenu.Name = "ItemMenu";
         //
         // RemoveFavoriteItem
         //
         RemoveFavoriteItem.Name = "RemoveFavoriteItem";
-        RemoveFavoriteItem.Text = "&Remove from favorites";
+        RemoveFavoriteItem.Text = "Remo&ve from favorites";
         RemoveFavoriteItem.Click += RemoveFavoriteItem_Click;
+        //
+        // OpenItem
+        //
+        OpenItem.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+        OpenItem.Name = "OpenItem";
+        OpenItem.ShortcutKeyDisplayString = "Enter";
+        OpenItem.Text = "&Open";
+        OpenItem.Click += OpenItem_Click;
+        //
+        // OpenInTabItem
+        //
+        OpenInTabItem.Name = "OpenInTabItem";
+        OpenInTabItem.Text = "Open in new t&ab";
+        OpenInTabItem.Click += OpenInTabItem_Click;
+        //
+        // ItemSeparator
+        //
+        ItemSeparator.Name = "ItemSeparator";
+        //
+        // CutItem
+        //
+        CutItem.Name = "CutItem";
+        CutItem.ShortcutKeyDisplayString = "Ctrl+X";
+        CutItem.Text = "Cu&t";
+        CutItem.Click += CutItem_Click;
+        //
+        // CopyItem
+        //
+        CopyItem.Name = "CopyItem";
+        CopyItem.ShortcutKeyDisplayString = "Ctrl+C";
+        CopyItem.Text = "&Copy";
+        CopyItem.Click += CopyItem_Click;
+        //
+        // RenameItem
+        //
+        RenameItem.Name = "RenameItem";
+        RenameItem.ShortcutKeyDisplayString = "F2";
+        RenameItem.Text = "Re&name";
+        RenameItem.Click += RenameItem_Click;
+        //
+        // DeleteItem
+        //
+        DeleteItem.Name = "DeleteItem";
+        DeleteItem.ShortcutKeyDisplayString = "Del";
+        DeleteItem.Text = "&Delete";
+        DeleteItem.Click += DeleteItem_Click;
+        //
+        // ItemPlacesSeparator
+        //
+        ItemPlacesSeparator.Name = "ItemPlacesSeparator";
+        //
+        // CopyPathsItem
+        //
+        CopyPathsItem.Name = "CopyPathsItem";
+        CopyPathsItem.ShortcutKeyDisplayString = "Ctrl+Shift+C";
+        CopyPathsItem.Text = "Copy as &path";
+        CopyPathsItem.Click += CopyPathsItem_Click;
+        //
+        // AddFavoriteItemsItem
+        //
+        AddFavoriteItemsItem.Name = "AddFavoriteItemsItem";
+        AddFavoriteItemsItem.Text = "Add to &favorites";
+        AddFavoriteItemsItem.Click += AddFavoriteItemsItem_Click;
+        //
+        // ShowItemsInExplorerItem
+        //
+        ShowItemsInExplorerItem.Name = "ShowItemsInExplorerItem";
+        ShowItemsInExplorerItem.Text = "Show in &Windows Explorer";
+        ShowItemsInExplorerItem.Click += ShowItemsInExplorerItem_Click;
+        //
+        // PropertiesItem
+        //
+        PropertiesItem.Name = "PropertiesItem";
+        PropertiesItem.ShortcutKeyDisplayString = "Alt+Enter";
+        PropertiesItem.Text = "P&roperties";
+        PropertiesItem.Click += PropertiesItem_Click;
+        //
+        // MoreOptionsSeparator
+        //
+        MoreOptionsSeparator.Name = "MoreOptionsSeparator";
+        //
+        // MoreOptionsItem
+        //
+        MoreOptionsItem.Name = "MoreOptionsItem";
+        MoreOptionsItem.ShortcutKeyDisplayString = "Shift+F10";
+        MoreOptionsItem.Text = "Show &more options";
+        MoreOptionsItem.Click += MoreOptionsItem_Click;
         //
         // FileExplorerForm
         //
@@ -498,7 +595,7 @@ partial class FileExplorerForm
         StatusBar.ResumeLayout(false);
         StatusBar.PerformLayout();
         BackgroundMenu.ResumeLayout(false);
-        FavoriteMenu.ResumeLayout(false);
+        ItemMenu.ResumeLayout(false);
         ResumeLayout(false);
         PerformLayout();
     }
@@ -543,6 +640,20 @@ partial class FileExplorerForm
     private ToolStripMenuItem CopyPathItem;
     private ToolStripMenuItem ShowInExplorerItem;
     private ToolStripMenuItem AddFavoriteMenuItem;
-    private ContextMenuStrip FavoriteMenu;
+    private ContextMenuStrip ItemMenu;
     private ToolStripMenuItem RemoveFavoriteItem;
+    private ToolStripMenuItem OpenItem;
+    private ToolStripMenuItem OpenInTabItem;
+    private ToolStripSeparator ItemSeparator;
+    private ToolStripMenuItem CutItem;
+    private ToolStripMenuItem CopyItem;
+    private ToolStripMenuItem RenameItem;
+    private ToolStripMenuItem DeleteItem;
+    private ToolStripSeparator ItemPlacesSeparator;
+    private ToolStripMenuItem CopyPathsItem;
+    private ToolStripMenuItem AddFavoriteItemsItem;
+    private ToolStripMenuItem ShowItemsInExplorerItem;
+    private ToolStripMenuItem PropertiesItem;
+    private ToolStripSeparator MoreOptionsSeparator;
+    private ToolStripMenuItem MoreOptionsItem;
 }

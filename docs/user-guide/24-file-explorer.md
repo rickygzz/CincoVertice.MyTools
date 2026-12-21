@@ -26,6 +26,7 @@ A folder that changes, from this window or any program, is read again a moment l
 | Delete for good | **Shift+Delete** (Windows asks first) |
 | Copy, cut, paste | **Ctrl+C**, **Ctrl+X**, **Ctrl+V** |
 | Copy the path | **Ctrl+Shift+C**: each path in quotes, or the folder's when nothing is selected |
+| See its properties | **Alt+Enter** |
 | Make a folder | **Ctrl+Shift+N**, then type its name |
 | Select all | **Ctrl+A** |
 | Read the folder again | **F5** |
@@ -38,7 +39,9 @@ The list's columns are Name, Date modified, Type and Size. Click a column's titl
 
 ## The right-click menu
 
-A right click on files, or **Shift+F10** or the menu key, shows Windows' own menu for them: open with, share, send to, properties, and what other programs add, such as an archiver's or a version control's commands. Hold **Shift** for the longer menu, as in Windows Explorer.
+A right click on files or folders, in the list or the tree, or the menu key, shows a short menu at once: **Open**, **Open in new tab** (folders), **Cut**, **Copy**, **Rename**, **Delete**, **Copy as path**, **Add to favorites** or **Remove from favorites**, **Show in Windows Explorer** and **Properties** (**Alt+Enter**).
+
+**Show more options** at its end opens Windows' own menu for them: open with, share, send to, and what other programs add, such as an archiver's or a version control's commands. Windows takes a moment to gather those, as with Windows 11's own menu. To go straight to it, hold **Shift** while you right-click, or press **Shift+F10**; Shift also shows the longer menu, as in Windows Explorer.
 
 A right click on an empty part of the list has the folder's commands: **New folder**, **Paste**, **Refresh**, **Copy folder's path**, **Open in Windows Explorer** and **Add to favorites**.
 
