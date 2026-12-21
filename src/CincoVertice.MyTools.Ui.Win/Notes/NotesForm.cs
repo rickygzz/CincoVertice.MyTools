@@ -624,7 +624,7 @@ public partial class NotesForm : Form, INotesView
     {
         // Ctrl and a number: one of the first ten tabs. Always taken, even past the last tab: RichEdit would change the
         // line spacing
-        if ((keyData & Keys.Modifiers) == Keys.Control && TabOfKey(keyData & Keys.KeyCode) is int tab)
+        if ((keyData & Keys.Modifiers) == Keys.Control && NoteTabButton.IndexOfKey(keyData & Keys.KeyCode) is int tab)
         {
             ChooseTab(tab);
 
@@ -797,18 +797,9 @@ public partial class NotesForm : Form, INotesView
     {
         for (int i = 0; i < _tabButtons.Count; i++)
         {
-            _tabButtons[i].Number = i < 10 ? ((i + 1) % 10).ToString(CultureInfo.InvariantCulture) : null;
+            _tabButtons[i].Number = NoteTabButton.NumberOf(i);
         }
     }
-
-    /// <returns>The tab Ctrl and this key choose, from 0 (the 1 key) to 9 (the 0 key); null for another key.</returns>
-    private static int? TabOfKey(Keys key) => key switch
-    {
-        >= Keys.D1 and <= Keys.D9 => key - Keys.D1,
-        >= Keys.NumPad1 and <= Keys.NumPad9 => key - Keys.NumPad1,
-        Keys.D0 or Keys.NumPad0 => 9,
-        _ => null,
-    };
 
     // The user's choice of a tab: shown here, then the presenter knows
     private void ChooseTab(int index)

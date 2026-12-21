@@ -17,6 +17,9 @@ public sealed class FileExplorerPresenter : IDisposable
 {
     private const int PaneCount = 2;
 
+    /// <summary>How many folders the Recent menu lists.</summary>
+    public const int MaxRecent = 15;
+
     private readonly IFileExplorerView _view;
     private readonly IFileSystem _files;
     private readonly IFileOperations _operations;
@@ -31,6 +34,7 @@ public sealed class FileExplorerPresenter : IDisposable
 
     private FileExplorerPane[] _panes = [];
     private List<string> _favorites = [];
+    private List<string> _recent = [];
     private int _activePane;
     private bool _isTwoPanes;
     private bool _isPreviewShown;
@@ -92,6 +96,8 @@ public sealed class FileExplorerPresenter : IDisposable
         _view.NewTabRequested += View_NewTabRequested;
         _view.TabChosen += View_TabChosen;
         _view.TabCloseRequested += View_TabCloseRequested;
+        _view.TabMoved += View_TabMoved;
+        _view.RecentCleared += View_RecentCleared;
         _view.TwoPanesToggled += View_TwoPanesToggled;
         _view.PreviewToggled += View_PreviewToggled;
         _view.HiddenToggled += View_HiddenToggled;
@@ -139,6 +145,7 @@ public sealed class FileExplorerPresenter : IDisposable
         FileExplorerSettingsModel? settings = _store.Load();
 
         _favorites = [.. settings?.Favorites ?? _defaultFavorites];
+        _recent = [.. (settings?.RecentFolders ?? []).Take(MaxRecent)];
         _isTwoPanes = settings?.IsTwoPanes ?? false;
         _isPreviewShown = settings?.IsPreviewShown ?? false;
         _showsHidden = settings?.ShowsHidden ?? false;
@@ -161,6 +168,7 @@ public sealed class FileExplorerPresenter : IDisposable
         _view.ShowFavorites(_favorites);
         _view.ShowRoots(_files.Roots());
         _view.ShowCodeAvailable(_launcher.HasCode);
+        _view.ShowRecent(_recent);
 
         for (int pane = 0; pane < PaneCount; pane++)
         {
@@ -379,7 +387,22 @@ public sealed class FileExplorerPresenter : IDisposable
         ShowTabs(pane);
         Load(pane, selected ?? [], selected?.FirstOrDefault());
         ShowNavigation();
+        Remember(path);
         Save();
+    }
+
+    // The folder first in the Recent menu, once
+    private void Remember(string folder)
+    {
+        _recent.RemoveAll(other => FileAddress.AreSame(other, folder));
+        _recent.Insert(0, folder);
+
+        if (_recent.Count > MaxRecent)
+        {
+            _recent.RemoveRange(MaxRecent, _recent.Count - MaxRecent);
+        }
+
+        _view.ShowRecent(_recent);
     }
 
     private void Activate(int pane)
@@ -569,7 +592,8 @@ public sealed class FileExplorerPresenter : IDisposable
             _favorites,
             _window,
             _isDark,
-            _isTreeShown);
+            _isTreeShown,
+            [.. _recent]);
 
     private void Save() => _store.Save(Settings);
 
@@ -620,6 +644,8 @@ public sealed class FileExplorerPresenter : IDisposable
             ShowTabs(_activePane);
             Load(_activePane, [from], from);
             ShowNavigation();
+            Remember(Active.Tab.Folder);
+            Save();
         }
     }
 
@@ -630,6 +656,8 @@ public sealed class FileExplorerPresenter : IDisposable
             ShowTabs(_activePane);
             Load(_activePane, []);
             ShowNavigation();
+            Remember(Active.Tab.Folder);
+            Save();
         }
     }
 
@@ -894,6 +922,31 @@ public sealed class FileExplorerPresenter : IDisposable
             ShowPreview();
         }
 
+        Save();
+    }
+
+    // The view has moved its button already; the same tab stays shown
+    private void View_TabMoved(object? sender, FileTabMoveModel e)
+    {
+        FileExplorerPane owner = _panes[e.Pane];
+
+        if (e.From == e.To || Math.Min(e.From, e.To) < 0 || Math.Max(e.From, e.To) >= owner.Tabs.Count)
+        {
+            return;
+        }
+
+        FileExplorerTab shown = owner.Tab;
+        FileExplorerTab moved = owner.Tabs[e.From];
+        owner.Tabs.RemoveAt(e.From);
+        owner.Tabs.Insert(e.To, moved);
+        owner.Shown = owner.Tabs.IndexOf(shown);
+        Save();
+    }
+
+    private void View_RecentCleared(object? sender, EventArgs e)
+    {
+        _recent.Clear();
+        _view.ShowRecent(_recent);
         Save();
     }
 

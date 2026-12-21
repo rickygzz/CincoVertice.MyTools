@@ -5,6 +5,7 @@ using CincoVertice.MyTools.Ui.FileExplorer.Models;
 using CincoVertice.MyTools.Ui.FileExplorer.Services;
 using CincoVertice.MyTools.Ui.Win.Behaviors;
 using CincoVertice.MyTools.Ui.Win.FileExplorer.Services;
+using CincoVertice.MyTools.Ui.Win.Notes;
 
 namespace CincoVertice.MyTools.Ui.Win.FileExplorer;
 
@@ -25,6 +26,10 @@ public partial class FilePaneControl : UserControl
     private bool _isActive;
     private bool _isDark;
     private bool _isEditingName;
+
+    // The tab pressed, while it may be dragged to another place, and where the press was on the tab bar
+    private int _draggedTab = -1;
+    private Point _pressedAt;
 
     public FilePaneControl()
     {
@@ -49,6 +54,9 @@ public partial class FilePaneControl : UserControl
     public event EventHandler<FileTabModel>? TabChosen;
 
     public event EventHandler<FileTabModel>? TabCloseRequested;
+
+    /// <summary>Raised when a tab was dragged to another place; its button has moved already.</summary>
+    public event EventHandler<FileTabMoveModel>? TabMoved;
 
     public event EventHandler<int>? NewTabRequested;
 
@@ -115,16 +123,24 @@ public partial class FilePaneControl : UserControl
 
     /// <summary>The tabs' titles; for tests.</summary>
     internal IReadOnlyList<string> TabTitles =>
-        [.. TabButtons.Select(button => button.Text ?? string.Empty)];
+        [.. TabButtons.Select(button => (button.Text ?? string.Empty).Replace("&&", "&", StringComparison.Ordinal))];
 
-    private IEnumerable<ToolStripButton> TabButtons =>
-        TabStrip.Items.OfType<ToolStripButton>().Where(button => button.Tag is int);
+    /// <summary>The numbers the tabs show, null for none; for tests.</summary>
+    internal IReadOnlyList<string?> TabNumbers => [.. TabButtons.Select(button => button.Number)];
+
+    /// <summary>The tab marked as shown; for tests.</summary>
+    internal int MarkedTab => TabButtons.ToList().FindIndex(button => button.Checked);
+
+    // The notes' tabs, numbered as theirs; the strip's other item is the + button
+    private List<NoteTabButton> TabButtons => [.. TabStrip.Items.OfType<NoteTabButton>()];
 
     internal string AddressText => AddressBox.Text;
 
     public void ShowTabs(IReadOnlyList<string> titles, int shown)
     {
-        foreach (ToolStripItem old in TabButtons.ToList())
+        _draggedTab = -1;
+
+        foreach (ToolStripItem old in TabButtons)
         {
             TabStrip.Items.Remove(old);
             old.Dispose();
@@ -132,15 +148,30 @@ public partial class FilePaneControl : UserControl
 
         for (int index = 0; index < titles.Count; index++)
         {
-            var button = new ToolStripButton(titles[index].Replace("&", "&&", StringComparison.Ordinal))
+            var button = new NoteTabButton(titles[index].Replace("&", "&&", StringComparison.Ordinal))
             {
-                Tag = index,
                 Checked = index == shown,
-                DisplayStyle = ToolStripItemDisplayStyle.Text,
-                ToolTipText = titles.Count > 1 ? "Middle-click or Ctrl+W to close" : null,
+                Number = NoteTabButton.NumberOf(index),
+                ToolTipText = "Drag to move; middle-click or Ctrl+W to close; Ctrl and its number to show it",
             };
+
+            // Made for each list of tabs, so wired here: the designer never sees them
+            button.Click += TabButton_Click;
+            button.MouseDown += TabButton_MouseDown;
+            button.MouseMove += TabButton_MouseMove;
             button.MouseUp += TabButton_MouseUp;
             TabStrip.Items.Insert(index, button);
+        }
+    }
+
+    /// <summary>Marks a tab as the one shown, as a click on it does.</summary>
+    public void MarkTab(int index)
+    {
+        List<NoteTabButton> buttons = TabButtons;
+
+        for (int i = 0; i < buttons.Count; i++)
+        {
+            buttons[i].Checked = i == index;
         }
     }
 
@@ -370,27 +401,93 @@ public partial class FilePaneControl : UserControl
 
     private void NewTabButton_Click(object? sender, EventArgs e) => NewTabRequested?.Invoke(this, Pane);
 
-    // Left shows the tab, middle closes it, as in a browser
+    // A click shows the tab (one just dragged too, as in a browser)
+    private void TabButton_Click(object? sender, EventArgs e)
+    {
+        if (sender is NoteTabButton button && TabButtons.IndexOf(button) is int tab and >= 0)
+        {
+            MarkTab(tab);
+            TabChosen?.Invoke(this, new FileTabModel(Pane, tab));
+        }
+    }
+
+    // A middle click closes it; any release ends a drag
     private void TabButton_MouseUp(object? sender, MouseEventArgs e)
     {
-        if (sender is not ToolStripButton { Tag: int tab })
+        _draggedTab = -1;
+
+        if (e.Button == MouseButtons.Middle && sender is NoteTabButton button && TabButtons.IndexOf(button) is int tab
+            and >= 0)
+        {
+            TabCloseRequested?.Invoke(this, new FileTabModel(Pane, tab));
+        }
+    }
+
+    // A ToolStrip raises its own mouse events only away from its items: a press on a tab is the button's, and moves
+    // are the button's under the mouse. Both are followed, in the strip's own coordinates, from the pointer.
+    private void TabButton_MouseDown(object? sender, MouseEventArgs e)
+    {
+        _draggedTab = e.Button == MouseButtons.Left && sender is NoteTabButton button
+            ? TabButtons.IndexOf(button)
+            : -1;
+        _pressedAt = TabStrip.PointToClient(Cursor.Position);
+    }
+
+    private void TabButton_MouseMove(object? sender, MouseEventArgs e) => DragTabToPointer();
+
+    private void TabStrip_MouseMove(object? sender, MouseEventArgs e) => DragTabToPointer();
+
+    private void TabStrip_MouseUp(object? sender, MouseEventArgs e) => _draggedTab = -1;
+
+    // Dragged over another tab, the tab takes its place at once, as the notes' tabs do
+    private void DragTabToPointer()
+    {
+        if (_draggedTab < 0)
         {
             return;
         }
 
-        if (e.Button == MouseButtons.Middle)
+        if (MouseButtons != MouseButtons.Left)
         {
-            TabCloseRequested?.Invoke(this, new FileTabModel(Pane, tab));
-        }
-        else if (e.Button == MouseButtons.Left)
-        {
-            foreach (ToolStripButton button in TabStrip.Items.OfType<ToolStripButton>().Where(item => item.Tag is int))
-            {
-                button.Checked = button.Tag is int index && index == tab;
-            }
+            _draggedTab = -1;
 
-            TabChosen?.Invoke(this, new FileTabModel(Pane, tab));
+            return;
         }
+
+        Point pointer = TabStrip.PointToClient(Cursor.Position);
+        List<NoteTabButton> buttons = TabButtons;
+
+        if (Math.Abs(pointer.X - _pressedAt.X) >= SystemInformation.DragSize.Width
+            && TabStrip.GetItemAt(pointer.X, _pressedAt.Y) is NoteTabButton over
+            && buttons.IndexOf(over) is int target and >= 0
+            && target != _draggedTab)
+        {
+            MoveTab(_draggedTab, target);
+            _draggedTab = target;
+        }
+    }
+
+    /// <summary>Moves a tab's button to another place, renumbering them, as a drag does.</summary>
+    internal void MoveTab(int from, int to)
+    {
+        List<NoteTabButton> buttons = TabButtons;
+
+        if (from == to || from < 0 || to < 0 || from >= buttons.Count || to >= buttons.Count)
+        {
+            return;
+        }
+
+        NoteTabButton button = buttons[from];
+        TabStrip.Items.Remove(button);
+        TabStrip.Items.Insert(to, button);
+        buttons = TabButtons;
+
+        for (int index = 0; index < buttons.Count; index++)
+        {
+            buttons[index].Number = NoteTabButton.NumberOf(index);
+        }
+
+        TabMoved?.Invoke(this, new FileTabMoveModel(Pane, from, to));
     }
 
     private void AddressBox_Enter(object? sender, EventArgs e) => PaneEntered?.Invoke(this, EventArgs.Empty);

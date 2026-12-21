@@ -621,6 +621,56 @@ public sealed class FileExplorerPresenterTests : IDisposable
         Assert.False(_view.IsCodeAvailable);
     }
 
+    [Fact]
+    public async Task Recent_ListsTheFoldersShown_LastFirst_EachOnce_KeptAndCleared()
+    {
+        _store.Settings = new FileExplorerSettingsModel([], RecentFolders: [_mountains]);
+        await StartAsync();
+
+        _view.Navigate(_lake);
+        await IdleAsync();
+        _view.Up();
+        await IdleAsync();
+        _view.Back();
+        await IdleAsync();
+        IReadOnlyList<string> shown = _view.Recent;
+        IReadOnlyList<string>? kept = _store.Settings?.RecentFolders;
+        _view.ClearRecent();
+
+        Assert.Equal([_lake, Root, _mountains], shown);
+        Assert.Equal(shown, kept);
+        Assert.Empty(_view.Recent);
+        Assert.Empty(_store.Settings?.RecentFolders ?? ["not saved"]);
+    }
+
+    [Fact]
+    public async Task Recent_KeepsTheLastFifteen()
+    {
+        await StartAsync();
+
+        for (int index = 0; index < FileExplorerPresenter.MaxRecent + 3; index++)
+        {
+            _view.Navigate(_files.AddFolder(At($"Day {index}")));
+            await IdleAsync();
+        }
+
+        Assert.Equal(FileExplorerPresenter.MaxRecent, _view.Recent.Count);
+        Assert.Equal(At($"Day {FileExplorerPresenter.MaxRecent + 2}"), _view.Recent[0]);
+    }
+
+    [Fact]
+    public async Task TabMoved_KeepsItsPlace_AndTheTabShown()
+    {
+        _store.Settings = new FileExplorerSettingsModel(
+            [new FilePaneSettingsModel([Root, _lake, _mountains], Shown: 1)]);
+        await StartAsync();
+
+        _view.MoveTab(0, from: 0, to: 2);
+
+        Assert.Equal([_lake, _mountains, Root], _store.Settings?.Panes[0].Tabs);
+        Assert.Equal(0, _store.Settings?.Panes[0].Shown);
+    }
+
     private static string At(params string[] parts) => Path.Combine([Root, .. parts]);
 
     private async Task StartAsync()

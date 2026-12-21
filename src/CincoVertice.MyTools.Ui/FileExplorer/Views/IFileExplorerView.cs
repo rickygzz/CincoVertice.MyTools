@@ -68,6 +68,12 @@ public interface IFileExplorerView
 
     event EventHandler<FileTabModel>? TabCloseRequested;
 
+    /// <summary>Raised when the user dragged a tab to another place; the view has already moved it.</summary>
+    event EventHandler<FileTabMoveModel>? TabMoved;
+
+    /// <summary>Raised to empty the list of folders shown lately.</summary>
+    event EventHandler? RecentCleared;
+
     event EventHandler? TwoPanesToggled;
 
     event EventHandler? PreviewToggled;
@@ -114,6 +120,9 @@ public interface IFileExplorerView
     void ShowFavorites(IReadOnlyList<string> folders);
 
     void ShowRoots(IReadOnlyList<string> roots);
+
+    /// <summary>The folders shown lately, the last first, for the Recent menu.</summary>
+    void ShowRecent(IReadOnlyList<string> folders);
 
     /// <summary>Whether Visual Studio Code is installed, for its Open in Code commands.</summary>
     void ShowCodeAvailable(bool isAvailable);

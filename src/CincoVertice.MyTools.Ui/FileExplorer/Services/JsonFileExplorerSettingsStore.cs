@@ -4,7 +4,7 @@ using CincoVertice.MyTools.Ui.FileExplorer.Models;
 
 namespace CincoVertice.MyTools.Ui.FileExplorer.Services;
 
-/// <summary>The file explorer's tabs, favorites and size, in config\fileexplorer.json.</summary>
+/// <summary>The file explorer's tabs, favorites, recent folders and size, in config\fileexplorer.json.</summary>
 public sealed class JsonFileExplorerSettingsStore : IFileExplorerSettingsStore
 {
     public JsonFileExplorerSettingsStore(string filePath)
@@ -43,7 +43,8 @@ public sealed class JsonFileExplorerSettingsStore : IFileExplorerSettingsStore
             file.Favorites?.Where(path => !string.IsNullOrWhiteSpace(path)).Select(path => path!).ToList(),
             window,
             file.Dark,
-            file.Tree);
+            file.Tree,
+            file.Recent?.Where(path => !string.IsNullOrWhiteSpace(path)).Select(path => path!).ToList());
     }
 
     // Kept for this run only when it can't be written
@@ -61,7 +62,8 @@ public sealed class JsonFileExplorerSettingsStore : IFileExplorerSettingsStore
                 settings.Window?.Height ?? 0,
                 settings.Window?.IsMaximized ?? false,
                 settings.IsDark,
-                settings.IsTreeShown));
+                settings.IsTreeShown,
+                settings.RecentFolders?.ToList<string?>()));
 
     private sealed record SettingsFile(
         List<PaneFile?>? Panes = null,
@@ -74,7 +76,8 @@ public sealed class JsonFileExplorerSettingsStore : IFileExplorerSettingsStore
         int Height = 0,
         bool Maximized = false,
         bool? Dark = null,
-        bool Tree = true);
+        bool Tree = true,
+        List<string?>? Recent = null);
 
     private sealed record PaneFile(List<string?>? Tabs = null, int Shown = 0);
 }

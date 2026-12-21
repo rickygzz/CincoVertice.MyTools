@@ -60,6 +60,8 @@ partial class FilePaneControl
         TabStrip.ShowItemToolTips = true;
         TabStrip.Size = new Size(400, 25);
         TabStrip.TabIndex = 1;
+        TabStrip.MouseMove += TabStrip_MouseMove;
+        TabStrip.MouseUp += TabStrip_MouseUp;
         //
         // NewTabButton
         //

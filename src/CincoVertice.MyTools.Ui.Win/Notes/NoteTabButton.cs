@@ -1,4 +1,5 @@
 ﻿using System.Drawing.Drawing2D;
+using System.Globalization;
 
 namespace CincoVertice.MyTools.Ui.Win.Notes;
 
@@ -18,6 +19,19 @@ public sealed class NoteTabButton : ToolStripButton
         DisplayStyle = ToolStripItemDisplayStyle.Text;
         TextAlign = ContentAlignment.MiddleRight;
     }
+
+    /// <summary>The number the tab at this place shows, for Ctrl and it: 1 to 9, then 0; null past ten.</summary>
+    public static string? NumberOf(int index) =>
+        index is >= 0 and < 10 ? ((index + 1) % 10).ToString(CultureInfo.InvariantCulture) : null;
+
+    /// <returns>The tab Ctrl and this key choose, from 0 (the 1 key) to 9 (the 0 key); null for another key.</returns>
+    public static int? IndexOfKey(Keys key) => key switch
+    {
+        >= Keys.D1 and <= Keys.D9 => key - Keys.D1,
+        >= Keys.NumPad1 and <= Keys.NumPad9 => key - Keys.NumPad1,
+        Keys.D0 or Keys.NumPad0 => 9,
+        _ => null,
+    };
 
     /// <summary>The number shown before the title; null for none, as past the tenth tab.</summary>
     [System.ComponentModel.Browsable(false)]

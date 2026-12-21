@@ -10,6 +10,7 @@ If you used My Tools before this version, your `hotkeys.cfg` has no line for it 
 
 - **Double-click** a folder, or select it and press **Enter**, to go into it. **Backspace** or **Alt+Up** goes to the folder above, with the one you left selected.
 - **Alt+Left** and **Alt+Right** go back and forward, as in a browser. Each tab keeps its own history.
+- **Recent** on the toolbar lists the last 15 folders you went to, in any tab, the latest first; choose one to go there. **Clear the list** at its end empties it. The list is kept for next time.
 - The path above the list is a row of buttons, one per folder from the drive down. Click one to list the folders beside it, itself ticked, and choose where to go; the drive's button lists your drives. **Middle-click** a button to open its folder in a new tab. The **›** after a folder lists the folders in it, the next one of the path ticked. When the path is longer than the pane, the first folders go into the **«** menu at its start.
 - To type a path, click the empty part after the buttons, or press **Ctrl+L**, **Alt+D** or **F4**: the buttons become a box with the path selected. Type or paste a path and press **Enter**; **Esc**, or clicking elsewhere, brings the buttons back. The box also takes a path relative to the folder shown (`..\Photos`), variables such as `%APPDATA%`, quotes, and a file's path, which shows its folder with the file selected.
 - Typing the first letters of a name in the list selects it.
@@ -53,11 +54,13 @@ A right click on an empty part of the list has the folder's commands: **New fold
 
 ## Tabs
 
-Each pane has tabs above its list, each with a folder of its own.
+Each pane has tabs above its list, each with a folder of its own. They look and work as the [Notes](23-notes.md) tabs: each of the first ten shows its number in a red circle.
 
 - **Ctrl+T** or the **+** button opens a new tab at the same folder. A **middle click** on a folder, in the list or the tree, opens it in a new tab.
 - **Ctrl+W** (or **Ctrl+F4**) or a **middle click** on a tab closes it. A pane always keeps one.
+- **Ctrl** and a tab's number (**Ctrl+1** to **Ctrl+9**, then **Ctrl+0** for the tenth) shows that tab of the pane you're using.
 - **Ctrl+Tab** and **Ctrl+Shift+Tab** go to the next and the one before.
+- Drag a tab left or right to move it.
 
 The tabs open the next time as you left them.
 

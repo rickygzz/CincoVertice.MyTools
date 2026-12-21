@@ -139,6 +139,45 @@ public sealed class FileExplorerFormTests : IDisposable
     }
 
     [Fact]
+    public void Tabs_AreNumbered_CtrlAndANumberShowsOne_ADragMovesOne_AndRecentListsTheFolders()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange
+            string lake = Path.Combine(_folder, "Lake");
+            string mountains = Path.Combine(_folder, "Mountains");
+            _settings.Settings = new FileExplorerSettingsModel(
+                [new FilePaneSettingsModel([_folder, lake, mountains], 0)]);
+            using FileExplorerForm form = Open(out FileExplorerPresenter presenter);
+            FilePaneControl pane = form.LeftFiles;
+            IReadOnlyList<string?> numbers = pane.TabNumbers;
+
+            // Act
+            bool isTaken = form.PressWindowKeys(Keys.Control | Keys.D3);
+            Until(() => pane.AddressText == mountains);
+            int marked = pane.MarkedTab;
+            pane.MoveTab(2, 0);
+            IReadOnlyList<string> moved = pane.TabTitles;
+            form.PressWindowKeys(Keys.Control | Keys.Tab);
+            Until(() => pane.AddressText == _folder);
+            IReadOnlyList<string>? saved = _settings.Settings?.Panes[0].Tabs;
+            int shownAfterMove = pane.MarkedTab;
+            presenter.Navigate(lake);
+            Until(() => form.RecentTitles.Count > 0);
+
+            // Assert
+            Assert.Equal(["1", "2", "3"], numbers);
+            Assert.True(isTaken);
+            Assert.Equal(2, marked);
+            Assert.Equal(["Mountains", Path.GetFileName(_folder), "Lake"], moved);
+            Assert.Equal([mountains, _folder, lake], saved);
+            Assert.Equal(1, shownAfterMove);
+            Assert.Equal([lake], form.RecentTitles);
+            presenter.Dispose();
+        });
+    }
+
+    [Fact]
     public void ItemMenu_ShowsTheCommandsThatApply()
     {
         StaThread.Run(() =>

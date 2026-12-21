@@ -30,7 +30,8 @@ public sealed class JsonFileExplorerSettingsStoreTests : IDisposable
             Favorites: ["C:\\Trips"],
             Window: new FileExplorerWindowModel(1200, 700, IsMaximized: true),
             IsDark: false,
-            IsTreeShown: false);
+            IsTreeShown: false,
+            RecentFolders: ["C:\\Trips\\Lake", "D:\\"]);
 
         store.Save(settings);
         FileExplorerSettingsModel? loaded = store.Load();
@@ -46,6 +47,7 @@ public sealed class JsonFileExplorerSettingsStoreTests : IDisposable
         Assert.Equal(settings.Window, loaded.Window);
         Assert.False(loaded.IsDark);
         Assert.False(loaded.IsTreeShown);
+        Assert.Equal(["C:\\Trips\\Lake", "D:\\"], loaded.RecentFolders);
     }
 
     [Fact]
@@ -70,5 +72,6 @@ public sealed class JsonFileExplorerSettingsStoreTests : IDisposable
         Assert.Null(loaded.Window);
         Assert.Null(loaded.IsDark);
         Assert.True(loaded.IsTreeShown);
+        Assert.Null(loaded.RecentFolders);
     }
 }

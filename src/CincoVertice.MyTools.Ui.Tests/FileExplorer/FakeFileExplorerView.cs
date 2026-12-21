@@ -54,6 +54,10 @@ internal sealed class FakeFileExplorerView : IFileExplorerView
 
     public event EventHandler<FileTabModel>? TabCloseRequested;
 
+    public event EventHandler<FileTabMoveModel>? TabMoved;
+
+    public event EventHandler? RecentCleared;
+
     public event EventHandler? TwoPanesToggled;
 
     public event EventHandler? PreviewToggled;
@@ -133,6 +137,10 @@ internal sealed class FakeFileExplorerView : IFileExplorerView
 
     public void ShowRoots(IReadOnlyList<string> roots) => Roots = roots;
 
+    public IReadOnlyList<string> Recent { get; private set; } = [];
+
+    public void ShowRecent(IReadOnlyList<string> folders) => Recent = [.. folders];
+
     public bool? IsCodeAvailable { get; private set; }
 
     public void ShowCodeAvailable(bool isAvailable) => IsCodeAvailable = isAvailable;
@@ -200,6 +208,10 @@ internal sealed class FakeFileExplorerView : IFileExplorerView
     public void ChooseTab(int pane, int tab) => TabChosen?.Invoke(this, new FileTabModel(pane, tab));
 
     public void CloseTab(int pane, int tab) => TabCloseRequested?.Invoke(this, new FileTabModel(pane, tab));
+
+    public void MoveTab(int pane, int from, int to) => TabMoved?.Invoke(this, new FileTabMoveModel(pane, from, to));
+
+    public void ClearRecent() => RecentCleared?.Invoke(this, EventArgs.Empty);
 
     public void ToggleTwoPanes() => TwoPanesToggled?.Invoke(this, EventArgs.Empty);
 

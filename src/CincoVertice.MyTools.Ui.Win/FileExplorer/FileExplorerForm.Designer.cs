@@ -39,6 +39,9 @@ partial class FileExplorerForm
         BackButton = new ToolStripButton();
         ForwardButton = new ToolStripButton();
         UpButton = new ToolStripButton();
+        RecentMenu = new ToolStripDropDownButton();
+        RecentSeparator = new ToolStripSeparator();
+        RecentClearItem = new ToolStripMenuItem();
         RefreshButton = new ToolStripButton();
         NavigationSeparator = new ToolStripSeparator();
         NewFolderButton = new ToolStripButton();
@@ -117,7 +120,7 @@ partial class FileExplorerForm
         // Tools
         //
         Tools.GripStyle = ToolStripGripStyle.Hidden;
-        Tools.Items.AddRange(new ToolStripItem[] { BackButton, ForwardButton, UpButton, RefreshButton, NavigationSeparator, NewFolderButton, FilesSeparator, CopyToOtherButton, MoveToOtherButton, ViewMenu, ThemeButton });
+        Tools.Items.AddRange(new ToolStripItem[] { BackButton, ForwardButton, UpButton, RecentMenu, RefreshButton, NavigationSeparator, NewFolderButton, FilesSeparator, CopyToOtherButton, MoveToOtherButton, ViewMenu, ThemeButton });
         Tools.Location = new Point(0, 0);
         Tools.Name = "Tools";
         Tools.Size = new Size(1000, 25);
@@ -146,6 +149,24 @@ partial class FileExplorerForm
         UpButton.Text = "↑ Up";
         UpButton.ToolTipText = "The folder above (Alt+Up or Backspace)";
         UpButton.Click += UpButton_Click;
+        //
+        // RecentMenu
+        //
+        RecentMenu.DisplayStyle = ToolStripItemDisplayStyle.Text;
+        RecentMenu.DropDownItems.AddRange(new ToolStripItem[] { RecentSeparator, RecentClearItem });
+        RecentMenu.Name = "RecentMenu";
+        RecentMenu.Text = "Recent";
+        RecentMenu.ToolTipText = "The folders shown lately";
+        //
+        // RecentSeparator
+        //
+        RecentSeparator.Name = "RecentSeparator";
+        //
+        // RecentClearItem
+        //
+        RecentClearItem.Name = "RecentClearItem";
+        RecentClearItem.Text = "&Clear the list";
+        RecentClearItem.Click += RecentClearItem_Click;
         //
         // RefreshButton
         //
@@ -332,6 +353,7 @@ partial class FileExplorerForm
         LeftPane.FilesDropped += Pane_FilesDropped;
         LeftPane.TabChosen += Pane_TabChosen;
         LeftPane.TabCloseRequested += Pane_TabCloseRequested;
+        LeftPane.TabMoved += Pane_TabMoved;
         LeftPane.NewTabRequested += Pane_NewTabRequested;
         LeftPane.ContextMenuRequested += Pane_ContextMenuRequested;
         LeftPane.SubfoldersRequested += Pane_SubfoldersRequested;
@@ -353,6 +375,7 @@ partial class FileExplorerForm
         RightPane.FilesDropped += Pane_FilesDropped;
         RightPane.TabChosen += Pane_TabChosen;
         RightPane.TabCloseRequested += Pane_TabCloseRequested;
+        RightPane.TabMoved += Pane_TabMoved;
         RightPane.NewTabRequested += Pane_NewTabRequested;
         RightPane.ContextMenuRequested += Pane_ContextMenuRequested;
         RightPane.SubfoldersRequested += Pane_SubfoldersRequested;
@@ -646,6 +669,9 @@ partial class FileExplorerForm
     private ToolStripButton BackButton;
     private ToolStripButton ForwardButton;
     private ToolStripButton UpButton;
+    private ToolStripDropDownButton RecentMenu;
+    private ToolStripSeparator RecentSeparator;
+    private ToolStripMenuItem RecentClearItem;
     private ToolStripButton RefreshButton;
     private ToolStripSeparator NavigationSeparator;
     private ToolStripButton NewFolderButton;

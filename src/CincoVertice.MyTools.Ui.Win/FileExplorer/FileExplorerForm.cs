@@ -5,6 +5,7 @@ using CincoVertice.MyTools.Ui.FileExplorer.Views;
 using CincoVertice.MyTools.Ui.Help.Services.Highlighting;
 using CincoVertice.MyTools.Ui.Win.Behaviors;
 using CincoVertice.MyTools.Ui.Win.FileExplorer.Services;
+using CincoVertice.MyTools.Ui.Win.Notes;
 
 namespace CincoVertice.MyTools.Ui.Win.FileExplorer;
 
@@ -123,6 +124,10 @@ public partial class FileExplorerForm : Form, IFileExplorerView
 
     public event EventHandler<FileTabModel>? TabCloseRequested;
 
+    public event EventHandler<FileTabMoveModel>? TabMoved;
+
+    public event EventHandler? RecentCleared;
+
     public event EventHandler? TwoPanesToggled;
 
     public event EventHandler? PreviewToggled;
@@ -147,6 +152,9 @@ public partial class FileExplorerForm : Form, IFileExplorerView
     internal bool IsShownDark => _isDark;
 
     internal FilePaneControl LeftFiles => LeftPane;
+
+    /// <summary>Presses keys that work anywhere in the window, as the keyboard would; for the tests.</summary>
+    internal bool PressWindowKeys(Keys keys) => ProcessWindowKey(keys);
 
     internal FilePaneControl RightFiles => RightPane;
 
@@ -311,6 +319,37 @@ public partial class FileExplorerForm : Form, IFileExplorerView
 
     public void ShowCodeAvailable(bool isAvailable) => _hasCode = isAvailable;
 
+    public void ShowRecent(IReadOnlyList<string> folders)
+    {
+        foreach (ToolStripItem old in RecentMenu.DropDownItems.OfType<ToolStripMenuItem>()
+                     .Where(item => item.Tag is string)
+                     .ToList())
+        {
+            RecentMenu.DropDownItems.Remove(old);
+            old.Dispose();
+        }
+
+        for (int index = 0; index < folders.Count; index++)
+        {
+            var item = new ToolStripMenuItem(folders[index].Replace("&", "&&", StringComparison.Ordinal))
+            {
+                Tag = folders[index],
+            };
+            item.Click += RecentItem_Click;
+            RecentMenu.DropDownItems.Insert(index, item);
+        }
+
+        RecentSeparator.Visible = folders.Count > 0;
+        RecentClearItem.Enabled = folders.Count > 0;
+    }
+
+    /// <summary>The Recent menu's folders, in order; for the tests.</summary>
+    internal IReadOnlyList<string> RecentTitles =>
+    [
+        .. RecentMenu.DropDownItems.OfType<ToolStripMenuItem>().Where(item => item.Tag is string)
+            .Select(item => (string)item.Tag!),
+    ];
+
     public void ShowRoots(IReadOnlyList<string> roots)
     {
         LeftPane.ShowRoots(roots);
@@ -431,6 +470,15 @@ public partial class FileExplorerForm : Form, IFileExplorerView
                 MoveToOtherPaneRequested?.Invoke(this, Selection);
                 return true;
             default:
+                // Ctrl and a tab's number shows it, as in the notes
+                if ((keyData & Keys.Modifiers) == Keys.Control
+                    && NoteTabButton.IndexOfKey(keyData & Keys.KeyCode) is int tab)
+                {
+                    ChooseTabAt(tab);
+
+                    return true;
+                }
+
                 return false;
         }
     }
@@ -496,8 +544,21 @@ public partial class FileExplorerForm : Form, IFileExplorerView
 
         if (count > 1)
         {
-            TabChosen?.Invoke(this, new FileTabModel(_activePane, (_shownTabs[_activePane] + step + count) % count));
+            ChooseTabAt((_shownTabs[_activePane] + step + count) % count);
         }
+    }
+
+    // A tab of the pane in use, by its place: marked here, then the presenter shows its folder
+    private void ChooseTabAt(int index)
+    {
+        if (index == _shownTabs[_activePane] || index < 0 || index >= _tabCounts[_activePane])
+        {
+            return;
+        }
+
+        _shownTabs[_activePane] = index;
+        ActivePane.MarkTab(index);
+        TabChosen?.Invoke(this, new FileTabModel(_activePane, index));
     }
 
     private void ShowTitle()
@@ -811,6 +872,7 @@ public partial class FileExplorerForm : Form, IFileExplorerView
             LeftPane.Tabs,
             RightPane.Tabs,
             ViewMenu.DropDown,
+            RecentMenu.DropDown,
             BackgroundMenu,
             ItemMenu,
             SevenZipItem.DropDown);
@@ -898,7 +960,43 @@ public partial class FileExplorerForm : Form, IFileExplorerView
 
     private void Pane_FilesDropped(object? sender, FileDropModel e) => FilesDropped?.Invoke(this, e);
 
-    private void Pane_TabChosen(object? sender, FileTabModel e) => TabChosen?.Invoke(this, e);
+    private void Pane_TabChosen(object? sender, FileTabModel e)
+    {
+        _shownTabs[e.Pane] = e.Tab;
+        TabChosen?.Invoke(this, e);
+    }
+
+    // The tab shown stays shown, wherever it went
+    private void Pane_TabMoved(object? sender, FileTabMoveModel e)
+    {
+        int shown = _shownTabs[e.Pane];
+
+        if (shown == e.From)
+        {
+            _shownTabs[e.Pane] = e.To;
+        }
+        else if (e.From < shown && shown <= e.To)
+        {
+            _shownTabs[e.Pane] = shown - 1;
+        }
+        else if (e.To <= shown && shown < e.From)
+        {
+            _shownTabs[e.Pane] = shown + 1;
+        }
+
+        TabMoved?.Invoke(this, e);
+    }
+
+    private void RecentClearItem_Click(object? sender, EventArgs e) => RecentCleared?.Invoke(this, EventArgs.Empty);
+
+    // Made from the list each time it changes, so wired here
+    private void RecentItem_Click(object? sender, EventArgs e)
+    {
+        if (sender is ToolStripMenuItem { Tag: string folder })
+        {
+            NavigateRequested?.Invoke(this, new FileAddressModel(_activePane, folder));
+        }
+    }
 
     private void Pane_TabCloseRequested(object? sender, FileTabModel e) => TabCloseRequested?.Invoke(this, e);
 
