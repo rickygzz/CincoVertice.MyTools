@@ -12,6 +12,7 @@ namespace CincoVertice.MyTools.Ui.Win.Behaviors;
 ///     changes: dark windows set their toolbars' colors through <see cref="DarkToolStrips" />, which this follows.
 ///     WinForms takes Alt and a letter only for a button that shows its text, so this takes them for the buttons
 ///     shown as icons, while a window of the owner's form has the focus.
+///     Menu items keep their text, the icon in the menu's image margin, as Windows' own menus show them.
 ///     A window makes one, lists its buttons, then attaches it:
 ///     <code>_icons = new ToolbarIcons { { SaveButton, ToolbarGlyphs.Save } }; _icons.Attach(this);</code>
 /// </summary>
@@ -38,6 +39,17 @@ public sealed class ToolbarIcons : IEnumerable<ToolStripItem>, IMessageFilter
     public void Add(ToolStripItem item, Action<Graphics, Rectangle, Color> draw) =>
         Add(item, new IconSpec(default, false, draw));
 
+    /// <summary>No icon for the item any more, as for a menu item about to be removed.</summary>
+    public void Remove(ToolStripItem item)
+    {
+        if (_icons.Remove(item))
+        {
+            Image? image = item.Image;
+            item.Image = null;
+            image?.Dispose();
+        }
+    }
+
     /// <summary>Another glyph for a button listed, as Play becoming Pause; drawn at once when attached.</summary>
     public void Set(ToolStripItem item, char glyph)
     {
@@ -58,18 +70,27 @@ public sealed class ToolbarIcons : IEnumerable<ToolStripItem>, IMessageFilter
     {
         _owner = owner;
 
-        foreach (ToolStrip strip in _icons.Keys.Select(item => item.Owner).OfType<ToolStrip>().Distinct())
+        foreach (ToolStripItem item in _icons.Keys)
         {
-            if (_followed.Add(strip))
-            {
-                strip.ForeColorChanged += Strip_ForeColorChanged;
-            }
+            Follow(item);
         }
 
         // Handlers of a reusable behavior, as DragMover's: attached here, not in the designer
         owner.Disposed += Owner_Disposed;
         Application.AddMessageFilter(this);
         DpiFollower.Attach(owner, DrawAll);
+
+        // A tray menu keeps the scaling of the monitor it was made on until it opens on another
+        if (owner is ToolStripDropDown menu)
+        {
+            menu.Opened += (_, _) =>
+            {
+                if (menu.DeviceDpi != _dpi)
+                {
+                    DrawAll(menu.DeviceDpi);
+                }
+            };
+        }
     }
 
     /// <summary>Alt and a letter for a button shown as an icon, as WinForms does it for one showing its text.</summary>
@@ -140,9 +161,30 @@ public sealed class ToolbarIcons : IEnumerable<ToolStripItem>, IMessageFilter
     private void Add(ToolStripItem item, IconSpec icon)
     {
         _icons[item] = icon;
-        item.DisplayStyle = icon.KeepsText ? ToolStripItemDisplayStyle.ImageAndText : ToolStripItemDisplayStyle.Image;
         item.ImageScaling = ToolStripItemImageScaling.None;
-        item.AutoToolTip = true;
+
+        if (item is not ToolStripMenuItem)
+        {
+            item.DisplayStyle = icon.KeepsText
+                ? ToolStripItemDisplayStyle.ImageAndText
+                : ToolStripItemDisplayStyle.Image;
+            item.AutoToolTip = true;
+        }
+
+        // One added once attached, as a menu item made later, is drawn at once
+        if (_owner is not null)
+        {
+            Follow(item);
+            Draw(item);
+        }
+    }
+
+    private void Follow(ToolStripItem item)
+    {
+        if (item.Owner is ToolStrip strip && _followed.Add(strip))
+        {
+            strip.ForeColorChanged += Strip_ForeColorChanged;
+        }
     }
 
     private void DrawAll(int dpi)

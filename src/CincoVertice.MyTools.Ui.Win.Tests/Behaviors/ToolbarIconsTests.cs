@@ -53,6 +53,30 @@ public sealed class ToolbarIconsTests
     }
 
     [Fact]
+    public void MenuItems_KeepTheirText_AndOneAddedOnceAttachedIsDrawnAtOnce_UntilRemoved()
+    {
+        // Arrange
+        using var menu = new ContextMenuStrip();
+        using var open = new ToolStripMenuItem("&Open");
+        using var problems = new ToolStripMenuItem("Hotkey &problems (2)...");
+        menu.Items.Add(open);
+        var icons = new ToolbarIcons { { open, ToolbarGlyphs.Home } };
+        icons.Attach(menu);
+
+        // Act
+        menu.Items.Add(problems);
+        icons.Add(problems, ToolbarGlyphs.Warning);
+        Image? drawn = problems.Image;
+        icons.Remove(problems);
+
+        // Assert
+        Assert.Equal(ToolStripItemDisplayStyle.ImageAndText, open.DisplayStyle);
+        Assert.NotNull(open.Image);
+        Assert.NotNull(drawn);
+        Assert.Null(problems.Image);
+    }
+
+    [Fact]
     public void Set_DrawsAnotherGlyph_AsPlayBecomingPause()
     {
         // Arrange

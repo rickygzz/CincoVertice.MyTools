@@ -74,4 +74,15 @@ public static class ToolbarGlyphs
     public const char Reset = '\uE777';
     public const char Tiles = '\uECA5';
     public const char Space = '\uE75D';
+    public const char Home = '\uE80F';
+    public const char Folder = '\uE8B7';
+    public const char Diagram = '\uF003';
+    public const char CheckCircle = '\uE930';
+    public const char Lightning = '\uE945';
+    public const char Gears = '\uE9F5';
+    public const char Archive = '\uE7B8';
+    public const char Sync = '\uE895';
+    public const char Info = '\uE946';
+    public const char Power = '\uE7E8';
+    public const char Warning = '\uE7BA';
 }

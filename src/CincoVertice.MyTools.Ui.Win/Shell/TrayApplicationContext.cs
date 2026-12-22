@@ -55,6 +55,9 @@ public sealed class TrayApplicationContext : ApplicationContext, ITrayView, IUpd
     private readonly ToolStripMenuItem _startWithWindowsItem;
     private readonly ToolStripMenuItem _checkAtStartItem;
 
+    // Each item's icon beside its text; the toggles keep their tick alone
+    private readonly ToolbarIcons _menuIcons = new();
+
     private ToolStripMenuItem? _hotkeyProblemsItem;
 
     // The page the notification shown last opens when clicked; null when it opens nothing
@@ -106,34 +109,49 @@ public sealed class TrayApplicationContext : ApplicationContext, ITrayView, IUpd
         var menu = new ContextMenuStrip();
         var open = AddItem(menu.Items, "&Open", ShowMainForm);
         open.Font = new Font(open.Font, FontStyle.Bold);
-        AddAction(menu.Items, "&Notes", openNotesAction);
-        AddAction(menu.Items, "File ex&plorer", openFileExplorerAction);
-        AddAction(menu.Items, "&Diagram editor", openDiagramEditorAction);
-        AddAction(menu.Items, "&Compare files...", compareFilesAction);
-        AddAction(menu.Items, "&JSON editor", openJsonEditorAction);
-        AddAction(menu.Items, "Rege&x tester", openRegexTesterAction);
-        AddAction(menu.Items, "&Video editor", openVideoEditorAction);
-        AddAction(menu.Items, "Key&board", showKeyboardAction);
-        AddAction(menu.Items, "Check folder for &standard...", checkFolderAction);
-        menu.Items.Add(CreateFixMenu(fixFolderAction, fixerSelection));
+        _menuIcons.Add(open, ToolbarGlyphs.Home);
+        _menuIcons.Add(AddAction(menu.Items, "&Notes", openNotesAction), ToolbarGlyphs.NewNote);
+        _menuIcons.Add(AddAction(menu.Items, "File ex&plorer", openFileExplorerAction), ToolbarGlyphs.Folder);
+        _menuIcons.Add(AddAction(menu.Items, "&Diagram editor", openDiagramEditorAction), ToolbarGlyphs.Diagram);
+        _menuIcons.Add(AddAction(menu.Items, "&Compare files...", compareFilesAction), ToolbarGlyphs.SideBySide);
+        _menuIcons.Add(AddAction(menu.Items, "&JSON editor", openJsonEditorAction), ToolbarGlyphs.Code);
+        _menuIcons.Add(AddAction(menu.Items, "Rege&x tester", openRegexTesterAction), ToolbarGlyphs.Find);
+        _menuIcons.Add(AddAction(menu.Items, "&Video editor", openVideoEditorAction), ToolbarGlyphs.Video);
+        _menuIcons.Add(AddAction(menu.Items, "Key&board", showKeyboardAction), ToolbarGlyphs.Keyboard);
+        _menuIcons.Add(
+            AddAction(menu.Items, "Check folder for &standard...", checkFolderAction), ToolbarGlyphs.CheckCircle);
+        ToolStripMenuItem fixMenu = CreateFixMenu(fixFolderAction, fixerSelection);
+        _menuIcons.Add(fixMenu, ToolbarGlyphs.Repair);
+        menu.Items.Add(fixMenu);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(_actionsMenu);
         menu.Items.Add(_scriptsMenu);
-        AddAction(menu.Items, "Hotke&ys...", openHotkeyEditorAction);
+        _menuIcons.Add(_actionsMenu, ToolbarGlyphs.Lightning);
+        _menuIcons.Add(_scriptsMenu, ToolbarGlyphs.Gears);
+        _menuIcons.Add(
+            AddAction(menu.Items, "Hotke&ys...", openHotkeyEditorAction), ToolbarGlyphs.KeyboardShortcut);
         _editHotkeysItem = AddAction(menu.Items, "Edit &hotkeys...", editHotkeysAction);
+        _menuIcons.Add(_editHotkeysItem, ToolbarGlyphs.Edit);
 
         // For when the file watcher misses a change, e.g. on a network drive
-        AddItem(menu.Items, "&Reload hotkeys", () => ReloadHotkeysRequested?.Invoke(this, EventArgs.Empty));
+        _menuIcons.Add(
+            AddItem(menu.Items, "&Reload hotkeys", () => ReloadHotkeysRequested?.Invoke(this, EventArgs.Empty)),
+            ToolbarGlyphs.Refresh);
 
         // Ticked while on; separate, so the computer can be kept awake with the mouse mover off
         ToolStripMenuItem mouseMoverItem = AddAction(menu.Items, "&Mouse mover", toggleActivityAction);
         ToolStripMenuItem keepAwakeItem = AddAction(menu.Items, "&Keep awake", toggleKeepAwakeAction);
-        AddAction(menu.Items, "Edit &activity settings...", editActivitySettingsAction);
-        AddAction(menu.Items, "Edit window &zones...", editZonesAction);
+        _menuIcons.Add(
+            AddAction(menu.Items, "Edit &activity settings...", editActivitySettingsAction), ToolbarGlyphs.Settings);
+        _menuIcons.Add(AddAction(menu.Items, "Edit window &zones...", editZonesAction), ToolbarGlyphs.Tiles);
         menu.Items.Add(new ToolStripSeparator());
         ToolStripMenuItem backupMenu = new("Back up or restore &settings");
-        AddAction(backupMenu.DropDownItems, "&Back up settings...", backUpSettingsAction);
-        AddAction(backupMenu.DropDownItems, "&Restore settings from a backup...", restoreSettingsAction);
+        _menuIcons.Add(backupMenu, ToolbarGlyphs.Archive);
+        _menuIcons.Add(
+            AddAction(backupMenu.DropDownItems, "&Back up settings...", backUpSettingsAction), ToolbarGlyphs.Save);
+        _menuIcons.Add(
+            AddAction(backupMenu.DropDownItems, "&Restore settings from a backup...", restoreSettingsAction),
+            ToolbarGlyphs.History);
         menu.Items.Add(backupMenu);
         menu.Items.Add(new ToolStripSeparator());
         _startWithWindowsItem = AddItem(
@@ -145,10 +163,15 @@ public sealed class TrayApplicationContext : ApplicationContext, ITrayView, IUpd
             "Check for updates at s&tart",
             () => CheckAtStartRequested?.Invoke(this, !_checkAtStartItem!.Checked));
         menu.Items.Add(new ToolStripSeparator());
-        AddItem(menu.Items, "Check for &updates...", () => CheckForUpdatesRequested?.Invoke(this, EventArgs.Empty));
-        AddAction(menu.Items, "He&lp...", showHelpAction);
-        AddItem(menu.Items, "A&bout My Tools...", () => AboutRequested?.Invoke(this, EventArgs.Empty));
-        AddItem(menu.Items, "&Exit", Exit);
+        _menuIcons.Add(
+            AddItem(menu.Items, "Check for &updates...", () => CheckForUpdatesRequested?.Invoke(this, EventArgs.Empty)),
+            ToolbarGlyphs.Sync);
+        _menuIcons.Add(AddAction(menu.Items, "He&lp...", showHelpAction), ToolbarGlyphs.Help);
+        _menuIcons.Add(
+            AddItem(menu.Items, "A&bout My Tools...", () => AboutRequested?.Invoke(this, EventArgs.Empty)),
+            ToolbarGlyphs.Info);
+        _menuIcons.Add(AddItem(menu.Items, "&Exit", Exit), ToolbarGlyphs.Power);
+        _menuIcons.Attach(menu);
         menu.Opening += (_, _) =>
         {
             mouseMoverItem.Checked = toggleActivityAction.IsOn;
@@ -307,6 +330,7 @@ public sealed class TrayApplicationContext : ApplicationContext, ITrayView, IUpd
     {
         if (_hotkeyProblemsItem is not null)
         {
+            _menuIcons.Remove(_hotkeyProblemsItem);
             _notifyIcon.ContextMenuStrip!.Items.Remove(_hotkeyProblemsItem);
             _hotkeyProblemsItem.Dispose();
             _hotkeyProblemsItem = null;
@@ -327,6 +351,7 @@ public sealed class TrayApplicationContext : ApplicationContext, ITrayView, IUpd
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Warning));
         items.Insert(items.IndexOf(_editHotkeysItem), _hotkeyProblemsItem);
+        _menuIcons.Add(_hotkeyProblemsItem, ToolbarGlyphs.Warning);
     }
 
     public void ShowNotification(string title, string text, bool isWarning)
