@@ -48,8 +48,14 @@ On Windows with the repository's .NET SDK and dependencies available, run from t
 ```
 
 The helper builds into `artifacts/marketing-capture`, opens the real application forms with sample data, and saves
-fifty window-only PNGs in `docs/user-guide/images`, which the guide's pages and the app's help window show. It also
+fifty-four window-only PNGs in `docs/user-guide/images`, which the guide's pages and the app's help window show. It also
 regenerates `docs/tutorials/samples/weekend-plan.svg`, the editable diagram shown in the capture. It briefly shows each demo window while Windows paints it, then disposes it.
+
+To retake only some while working on them, name them without `.png`:
+
+```powershell
+.\scripts\Capture-Marketing.ps1 -Only file-explorer,file-explorer-dark
+```
 
 The capture does not start the tray application, register global shortcuts, capture desktop pixels, read the clipboard,
 run scripts, write user configuration, or install fonts. It captures each demo window using Windows' `PrintWindow`,
@@ -95,6 +101,9 @@ for f in docs/user-guide/[0-9]*.md; do printf "%s %s\n" "$(grep -c '!\[' "$f")" 
   `IsDark`), so the pictures match on any computer. Show dark colors only in a picture meant to show them.
 - Write anything that depends on the computer into the fixture, such as the keyboard layout (a US layout) or the
   date for time-zone offsets, so the pictures come out the same everywhere.
+- Give the file explorer a disk held in memory (`SampleDisk`), and leave out the menu commands of programs a computer
+  may have or not (Code, Git Bash, 7-Zip, WinMerge). Choose file types whose names and icons rarely come from an
+  installed program: `.png`, `.md`, `.json`, `.zip`.
 - Use the weekend-trip theme of the other samples. No real names, paths, email addresses, or accounts.
 
 ## Keep the assets current

@@ -16,6 +16,8 @@ Try these first:
   MP4 or GIF.
 - **Ctrl+Alt+N:** keep notes in Markdown tabs, saved as you type, with tasks, nested lists, tables, colored code
   blocks, emoji, a preview, and search across all notes; export one as HTML or PDF.
+- **Ctrl+Alt+F:** find and handle files in tabs, with two folders side by side, a preview, favorite folders, and
+  Windows' own right-click menu when you need it.
 - **Ctrl+Alt+C:** calculate or convert; try `10 km to mi`. Translate a line too: `en: Bom dia` (online, through
   Google Translate).
 - **Ctrl+Alt+D:** draw a diagram with shapes and tables, restyled from the bar above the selection, or write a

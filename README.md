@@ -44,7 +44,7 @@ Windows may ask you to confirm an unsigned application; see [Troubleshooting](do
 | Put a plan into a picture | Draw shapes, connectors, and tables, or write a Mermaid flowchart that lays itself out; save editable SVG and export PNG or PDF | **Ctrl+Alt+D** · [Tutorial](docs/user-guide/16-tutorials.md#5-draw-a-plan-you-can-share) |
 | Fix the text you selected | Change its case, sort or trim lines, encode or decode it, format JSON, in any program | **Ctrl+Alt+X** · [Guide](docs/user-guide/17-text-transforms.md) |
 | Keep notes that are always there | Write in Markdown, a tab per note, with tasks, nested lists, tables, colored code, emoji, a preview, and search; each is saved as you type, and exports to HTML or PDF | **Ctrl+Alt+N** · [Guide](docs/user-guide/23-notes.md) |
-| Find and handle files quickly | Browse folders in tabs and two panes side by side, preview pictures, text and Markdown, keep favorite folders, with Windows' own right-click menu | **Ctrl+Alt+F** · [Guide](docs/user-guide/24-file-explorer.md) |
+| Find and handle files quickly | Browse in tabs and two folders side by side, preview pictures, text and Markdown, keep favorite and recent folders, and open a folder in PowerShell, Git Bash, or VS Code | **Ctrl+Alt+F** · [Guide](docs/user-guide/24-file-explorer.md) |
 | Stop typing the same phrase | Type a short name, such as `btw`, and get the full text | Tray → **Edit hotkeys...**, then `hotstrings.cfg` · [Guide](docs/user-guide/19-hotstrings.md) |
 | Keep your workspace organized | Design window zones and drop windows into them | **Shift while dragging a window** · [Tutorial](docs/user-guide/16-tutorials.md#6-set-up-a-workspace-that-fits-your-task) |
 | Reuse a color you see | Pick a screen color, copy its values, and explore matching shades | **Ctrl+Alt+P** · [Guide](docs/user-guide/04-snipping.md#picking-a-color-from-the-screen) |
@@ -137,6 +137,21 @@ show as you type; **Tab** puts a list item a level in, and the toolbar inserts e
 
 [Notes guide](docs/user-guide/23-notes.md) · [Markdown in notes](docs/user-guide/23-notes.md#markdown) · [Code blocks](docs/user-guide/23-notes.md#code-blocks)
 
+### Find and handle files
+
+**Useful for:** sorting photos, comparing a folder with its backup, or finding a file without opening five of them.
+
+Press **Ctrl+Alt+F**. Each tab is a folder, and **F6** shows a second one beside it: **F7** copies what's selected
+across, **F8** moves it. **Alt+P** previews pictures, text, code, and Markdown. Click any folder in the path to jump
+to one beside it, and keep the ones you use most as favorites. The right-click menu has **Open in PowerShell**, plus
+Git Bash, VS Code, 7-Zip, and WinMerge when you have them; Windows' own menu is one click further.
+
+![The file explorer with numbered tabs, a folder tree with favorites, a folder of trip photos, and the selected photo of a lake in the preview](docs/user-guide/images/file-explorer.png)
+
+![Two folders side by side in the file explorer, a trip and its backup, each with its own tabs and path](docs/user-guide/images/file-explorer-two-panes.png)
+
+[File explorer guide](docs/user-guide/24-file-explorer.md) · [Two panes](docs/user-guide/24-file-explorer.md#two-panes) · [Right-click menu](docs/user-guide/24-file-explorer.md#the-right-click-menu)
+
 ### Calculate, convert, and get back to work
 
 **Useful for:** a quick total, a measurement in another unit, or planning across time zones.
@@ -203,7 +218,7 @@ lighter and darker shades and colors that go well together.
 
 Choose **Hotkeys...** from the tray. Every action and script is listed with its shortcut, in three lists: Actions,
 Configuration, and Scripts. Select one, click **Assign shortcut...**, and press the keys you want; it works at once.
-**Remove shortcut** turns one off. Prefer the light or dark look? The **Dark** button switches.
+**Remove shortcut** turns one off. Prefer the light or dark look? The moon or sun button on the right switches.
 
 ![The hotkeys window listing actions and scripts with their shortcuts, in Actions, Configuration, and Scripts lists](docs/user-guide/images/hotkeys-window.png)
 
@@ -260,7 +275,7 @@ repair almost-JSON, check a schema, and convert to YAML or CSV.
   </tr>
   <tr>
     <td><a href="docs/user-guide/19-hotstrings.md"><img src="docs/user-guide/images/hotstrings.png" alt="Sample hotstrings such as btw and omw in hotstrings.cfg"></a><br><b>Hotstrings</b>: type <code>btw</code>, get "by the way".</td>
-    <td><a href="docs/user-guide/18-json-editor.md#dark-or-light"><img src="docs/user-guide/images/json-editor-dark.png" alt="The JSON editor in dark colors"></a><br><b>Dark or light</b>: the JSON editor, notes, config editor, hotkeys, and help windows switch.</td>
+    <td><a href="docs/user-guide/18-json-editor.md#dark-or-light"><img src="docs/user-guide/images/json-editor-dark.png" alt="The JSON editor in dark colors"></a><br><b>Dark or light</b>: the JSON editor, notes, file explorer, config editor, hotkeys, and help windows switch.</td>
   </tr>
   <tr>
     <td><a href="docs/user-guide/05-diagram-editor.md#tables"><img src="docs/user-guide/images/diagram-table.png" alt="A packing list drawn as a table in the diagram editor, with a header row"></a><br><b>Diagram tables</b>: rows and columns of text, pasted from a spreadsheet or edited in a grid.</td>
@@ -275,7 +290,8 @@ repair almost-JSON, check a schema, and convert to YAML or CSV.
     <td><a href="docs/user-guide/03-calculator.md#dates"><img src="docs/user-guide/images/calculator-dates.png" alt="Calculator history with a date plus 30 days, the days between two dates, and the workdays in June"></a><br><b>Dates</b>: days between dates, a date plus a month, workdays.</td>
   </tr>
   <tr>
-    <td colspan="2" align="center"><a href="docs/user-guide/01-getting-started.md#the-tray-icon-and-menu"><img src="docs/user-guide/images/help-window.png" width="70%" alt="The help window showing a page of the guide with its picture"></a><br><b>Help, built in</b>: <b>F1</b> opens the guide at the page you need, with pictures and search.</td>
+    <td><a href="docs/user-guide/24-file-explorer.md#material-icons"><img src="docs/user-guide/images/file-explorer-dark.png" alt="The file explorer in dark colors with Material icons, previewing a Markdown plan"></a><br><b>Material icons</b>: folders and files you can tell apart at a glance, in light or dark.</td>
+    <td><a href="docs/user-guide/01-getting-started.md#the-tray-icon-and-menu"><img src="docs/user-guide/images/help-window.png" alt="The help window showing a page of the guide with its picture"></a><br><b>Help, built in</b>: <b>F1</b> opens the guide at the page you need, with pictures and search.</td>
   </tr>
 </table>
 

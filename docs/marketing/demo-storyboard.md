@@ -56,6 +56,12 @@ captioning makes the demo understandable without audio.
 | A phrase typed for you | Add `omw = On my way!` to hotstrings.cfg → save → type `omw` and Space in Notepad | [Hotstrings](../user-guide/19-hotstrings.md) |
 | Which window has the keys | Two sample windows side by side → click one → tap Right Ctrl twice | [App spotlight](../user-guide/14-mouse-spotlight.md#app-spotlight) |
 | A window kept in view | Open the sample notes → Ctrl+Alt+Win+T → click another window → the notes stay on top | [Keeping a window on top](../user-guide/13-window-zones.md#keeping-a-window-on-top) |
+| Two folders side by side | Ctrl+Alt+F → a folder of sample photos → F6, the second pane → open a backup folder there → select two files → F7, copied across | [Two panes](../user-guide/24-file-explorer.md#two-panes) |
+| A look without opening | File explorer → Alt+P → arrow down through sample pictures, a note and a JSON file → each shows on the right | [Preview](../user-guide/24-file-explorer.md#preview) |
+| Around by the path | File explorer → click › after a folder → choose one inside it → click a folder's name, choose the one beside it → Recent, back to the first | [Moving around](../user-guide/24-file-explorer.md#moving-around) |
+| From a folder to another tool | Right-click a sample folder → Open in PowerShell → back, select two text files → WinMerge → Compare (with WinMerge installed) | [The right-click menu](../user-guide/24-file-explorer.md#the-right-click-menu) |
+| Folders you can tell apart | File explorer → View → Material icons → open the sample folders → Dark | [Material icons](../user-guide/24-file-explorer.md#material-icons) |
+| The tray menu at a glance | Right-click the tray icon → the tools, each with its icon → Keep awake → right-click again, now ticked | [The tray menu](../user-guide/01-getting-started.md#the-tray-icon-and-menu) |
 
 ## Before sharing a recording
 

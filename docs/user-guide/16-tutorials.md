@@ -3,6 +3,8 @@
 Pick something useful and try it. These walkthroughs start with the default shortcuts; you can also run tools from
 the tray icon's **Actions** menu. If a shortcut is unavailable, check **Hotkey problems** in the tray menu.
 
+Toolbar buttons are icons. Hold the pointer over one to see its name, which is what these steps call it.
+
 First time here? [Start MyTools](01-getting-started.md), then try the first tutorial. You can see the finished examples
 in the [online screenshot tour](https://github.com/rickygzz/CincoVertice.MyTools#see-it-in-action).
 
@@ -195,12 +197,13 @@ The video you opened is never changed.
 **Try next:** **Add video...** puts another clip on the second track, which you can show small in a corner, and
 **Add sound...** adds music under it all, and **R** records your voice over it. [Video editor](22-video-editor.md).
 
-## Three more tools to try
+## More tools to try
 
 | Task | Try this | More help |
 |---|---|---|
 | Match a color you can see | **Ctrl+Alt+P**, pick the color, then copy its HEX or RGB value | [Color picker](04-snipping.md#picking-a-color-from-the-screen) |
 | Find the pointer while presenting | Tap **Left Ctrl twice**, then move the pointer; a click or key dismisses the spotlight | [Mouse spotlight](14-mouse-spotlight.md) |
 | Keep the screen on temporarily | **Ctrl+Alt+K** turns Keep Awake on; press it again when finished | [Keep Awake](06-mouse-mover.md#keeping-the-computer-awake) |
+| Find a file and check it without opening it | **Ctrl+Alt+F**, open a folder, then press **Alt+P** and select a picture, text or Markdown file | [File explorer](24-file-explorer.md) |
 
 [Quick shortcut reference](12-quick-reference.md) · [All tools and settings](README.md)

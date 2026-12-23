@@ -56,6 +56,12 @@ using CincoVertice.MyTools.Ui.Notes.Models;
 using CincoVertice.MyTools.Ui.Notes.Presenters;
 using CincoVertice.MyTools.Ui.Notes.Services;
 using CincoVertice.MyTools.Ui.Win.Notes;
+using CincoVertice.MyTools.Ui.FileExplorer.Interfaces;
+using CincoVertice.MyTools.Ui.FileExplorer.Models;
+using CincoVertice.MyTools.Ui.FileExplorer.Presenters;
+using CincoVertice.MyTools.Ui.FileExplorer.Services;
+using CincoVertice.MyTools.Ui.Win.FileExplorer;
+using CincoVertice.MyTools.Ui.Win.FileExplorer.Services;
 
 // This is a screenshot fixture, not another tray application. It shows real product forms with sample data.
 // It does not register hotkeys, run scripts, read the clipboard, capture the desktop, or change user settings.
@@ -64,11 +70,15 @@ internal static class Program
     private static string _root = string.Empty;
     private static string _images = string.Empty;
 
+    /// <summary>The pictures to take, by name; all of them when empty.</summary>
+    private static HashSet<string> _only = [];
+
     [STAThread]
     private static void Main(string[] args)
     {
-        _root = Path.GetFullPath(args.Single());
+        _root = Path.GetFullPath(args[0]);
         _images = Path.Combine(_root, "docs", "user-guide", "images");
+        _only = [.. args.Skip(1)];
         Directory.CreateDirectory(_images);
         Application.SetHighDpiMode(HighDpiMode.DpiUnaware);
         Application.EnableVisualStyles();
@@ -122,11 +132,17 @@ internal static class Program
         Notes("notes-code-block", shown: 2, isDark: false,
             open: tools => ((ToolStripDropDownButton)tools.Items["CodeBlockMenu"]!).ShowDropDown());
         CalculatorTranslations();
+        FileExplorers();
     }
 
     /// <param name="shown">What to do once the form is on the screen, such as opening one of its menus.</param>
     private static void Capture(Form form, string name, Size? size = null, Action? shown = null)
     {
+        if (_only.Count > 0 && !_only.Contains(name))
+        {
+            form.Dispose();
+            return;
+        }
         using (form)
         {
             using var icons = new AppIconService();
@@ -142,6 +158,8 @@ internal static class Program
                 Pump();
             }
             form.Refresh();
+            // What was just drawn takes a moment to reach the screen: printed at once, lines of text were missing
+            Pump();
             using Bitmap bitmap = Print(form);
             // A menu or a drop-down list open on the form is a window of its own: drawn over the form where it is
             using (var graphics = Graphics.FromImage(bitmap))
@@ -153,7 +171,11 @@ internal static class Program
                     popup.Close();
                 }
             }
-            Save(bitmap, name);
+            // The border a window is resized by is invisible on the screen, but Windows draws it here in black
+            int border = (form.Width - form.ClientSize.Width) / 2;
+            var visible = new Rectangle(border, 0, form.ClientSize.Width, form.Height - border);
+            using Bitmap window = bitmap.Clone(visible, bitmap.PixelFormat);
+            Save(window, name);
             form.Hide();
         }
     }
@@ -640,7 +662,11 @@ internal static class Program
         form.ShowLayersPanel(false);
         form.ShowZoom(100);
         form.ShowScene(new(diagram, new HashSet<int> { 3 }, new HashSet<int>(), new(1, Point.Empty), null, [], null, null, null));
-        Capture(form, "diagram-table", new Size(1060, 480));
+        Capture(form, "diagram-table", new Size(1060, 480), () => form.ShowProperties(new DiagramPropertiesModel(
+            "Table", new Rectangle(new Point(340, 100), natural), Fill: cells.Fill, Line: cells.Line,
+            LineWidth: cells.LineWidth, Dashed: false, TextColor: cells.TextColor, FontSize: cells.FontSize,
+            FontFamily: cells.FontFamily, TextAlignment: cells.TextAlignment, HasHeader: true,
+            TextFormat: DiagramTextFormat.None)));
     }
 
     // The grid a table is edited in, with the second row's first cell chosen
@@ -658,7 +684,9 @@ internal static class Program
         [
             ("CompareFiles", null, HotkeyCategory.Actions),
             ("DiagramEditor", "Ctrl+Alt+D", HotkeyCategory.Actions),
+            ("OpenFileExplorer", "Ctrl+Alt+F", HotkeyCategory.Actions),
             ("OpenJsonEditor", "Ctrl+Alt+J", HotkeyCategory.Actions),
+            ("OpenNotes", "Ctrl+Alt+N", HotkeyCategory.Actions),
             ("PickColor", "Ctrl+Alt+P", HotkeyCategory.Actions),
             ("RecordScreen", "Ctrl+Alt+R", HotkeyCategory.Actions),
             ("ShowCalculator", "Ctrl+Alt+C", HotkeyCategory.Actions),
@@ -684,7 +712,7 @@ internal static class Program
         ];
         var form = new HotkeyEditorForm();
         form.ShowTheme(false);
-        form.ShowRows(rows, rows.First(row => row.ActionName == "SnipAndEdit"));
+        form.ShowRows(rows, rows.First(row => row.ActionName == "PasteAsText"));
         form.ShowStatus("Choose an action, then Assign and press its shortcut; or Remove to turn its hotkey off.");
         Capture(form, "hotkeys-window", new Size(1000, 600));
     }
@@ -846,8 +874,11 @@ internal static class Program
             ("RecordScreen", "Ctrl+Alt+R", 'R'), ("PickColor", "Ctrl+Alt+P", 'P'), ("DiagramEditor", "Ctrl+Alt+D", 'D'),
             ("ToggleActivity", "Ctrl+Alt+M", 'M'), ("ToggleKeepAwake", "Ctrl+Alt+K", 'K'),
             ("TransformText", "Ctrl+Alt+X", 'X'), ("OpenJsonEditor", "Ctrl+Alt+J", 'J'),
+            ("OpenNotes", "Ctrl+Alt+N", 'N'), ("OpenFileExplorer", "Ctrl+Alt+F", 'F'),
         ];
-        var form = new KeyboardForm();
+        // Its colors follow Windows' mode, but for this constructor, which the tests use
+        var form = (KeyboardForm)Activator.CreateInstance(typeof(KeyboardForm),
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance, null, [false], null)!;
         var presenter = new KeyboardPresenter(
             form,
             new UsLayout(),
@@ -1389,5 +1420,208 @@ internal static class Program
         public void Save(NotesSettingsModel saved)
         {
         }
+    }
+
+    /// <summary>
+    ///     The file explorer on a disk that exists only here, so no folder, drive or date of this computer shows.
+    /// </summary>
+    private static void FileExplorer(
+        string name, FileExplorerSettingsModel settings, string? selected = null, string? menuOf = null)
+    {
+        var form = new FileExplorerForm();
+        var presenter = new FileExplorerPresenter(form, new SampleDisk(), new NoFileOperations(), new NoFileClipboard(),
+            new NoFileLauncher(), new NoFolderWatcher(), new SampleExplorerSettings(settings), [], @"D:\Trips",
+            new JsonFileIconThemeStore(
+                Path.Combine(FileExplorerWindowService.MaterialIconsFolder, "material-icons.json"),
+                Path.Combine(FileExplorerWindowService.MaterialIconsFolder, "icons"),
+                Path.Combine(Path.GetTempPath(), "mytools-marketing-no-icons.json")));
+        presenter.Start();
+        Capture(form, name, new Size(1280, 620), () =>
+        {
+            // Folders are read in the background, and the tree opens down to the one shown a step at a time
+            for (int i = 0; i < 3; i++) Pump();
+            ListView list = form.Controls.Find("LeftPane", true).Single().Controls.Find("List", true).OfType<ListView>().Single();
+            if ((selected ?? menuOf) is string file)
+            {
+                int index = Enumerable.Range(0, list.VirtualListSize).First(i => list.Items[i].Text == file);
+                list.Focus();
+                list.SelectedIndices.Clear();
+                list.SelectedIndices.Add(index);
+                list.FocusedItem = list.Items[index];
+                for (int i = 0; i < 3; i++) Pump();
+                if (menuOf is not null) OpenItemMenu(form, list, index);
+            }
+        });
+        presenter.Dispose();
+    }
+
+    /// <summary>The right-click menu of a folder, without the commands of programs this computer may have.</summary>
+    private static void OpenItemMenu(FileExplorerForm form, ListView list, int index)
+    {
+        const System.Reflection.BindingFlags Hidden =
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        T Field<T>(string field) => (T)typeof(FileExplorerForm).GetField(field, Hidden)!.GetValue(form)!;
+        typeof(FileExplorerForm).GetMethod("PrepareItemMenu", Hidden)!
+            .Invoke(form, [new[] { Path.Combine(@"D:\Trips", list.Items[index].Text) }, true, false]);
+        Field<ToolStripMenuItem>("SevenZipItem").Visible = false;
+        Rectangle row = list.GetItemRect(index);
+        Field<ContextMenuStrip>("ItemMenu").Show(list.PointToScreen(new Point(150, row.Top + (row.Height / 2))));
+    }
+
+    private static readonly string[] ExplorerFavorites = [@"D:\Trips", @"D:\Trips\Photos", @"D:\Recipes"];
+
+    private static void FileExplorers()
+    {
+        FilePaneSettingsModel photos = new([@"D:\Trips", @"D:\Trips\Photos", @"D:\Recipes"], 1);
+        FilePaneSettingsModel trips = photos with { Shown = 0 };
+        FileExplorer("file-explorer", new([photos], IsPreviewShown: true, Favorites: ExplorerFavorites, IsDark: false),
+            selected: "Lake at noon.png");
+        FileExplorer("file-explorer-two-panes",
+            new([trips, new([@"D:\Backup\Trips"])], IsTwoPanes: true, Favorites: ExplorerFavorites, IsDark: false),
+            selected: "Weekend plan.md");
+        FileExplorer("file-explorer-menu", new([trips], Favorites: ExplorerFavorites, IsDark: false), menuOf: "Photos");
+        FileExplorer("file-explorer-dark", new([trips], IsPreviewShown: true, Favorites: ExplorerFavorites,
+            IsDark: true, Icons: FileIconStyle.Material), selected: "Weekend plan.md");
+    }
+
+    /// <summary>A small disk of trip files, held in memory.</summary>
+    private sealed class SampleDisk : IFileSystem
+    {
+        private const string Plan = """
+            # Weekend by the lake
+
+            Train leaves at **08:15**, platform 4.
+
+            - [x] Book the cabin
+            - [x] Buy train tickets
+            - [ ] Pack the camera
+
+            | Day | Stop | Time |
+            |---|---|---|
+            | Sat | Lake trail | 11:00 |
+            | Sun | Boat rental | 10:00 |
+            """;
+
+        private static readonly DateTime Day = new(2026, 6, 13, 9, 30, 0);
+
+        private readonly Dictionary<string, FileEntryModel> _entries = new(StringComparer.OrdinalIgnoreCase);
+
+        public SampleDisk()
+        {
+            foreach (string folder in new[]
+                     {
+                         @"D:\Backup", @"D:\Backup\Trips", @"D:\Backup\Trips\Photos", @"D:\Music", @"D:\Recipes",
+                         @"D:\Trips", @"D:\Trips\Maps", @"D:\Trips\Music", @"D:\Trips\Photos", @"D:\Trips\Videos",
+                     })
+            {
+                Add(folder, null, _entries.Count);
+            }
+
+            (string Path, long Size)[] files =
+            [
+                (@"D:\Trips\Weekend plan.md", Plan.Length), (@"D:\Trips\Packing list.md", 268),
+                (@"D:\Trips\Booking.json", 1_310), (@"D:\Trips\Tickets.zip", 184_320),
+                (@"D:\Trips\Lake photos.zip", 48_234_496),
+                (@"D:\Trips\Photos\Lake at dawn.png", 2_411_000), (@"D:\Trips\Photos\Lake at noon.png", 2_875_000),
+                (@"D:\Trips\Photos\Pier 2.png", 1_960_000), (@"D:\Trips\Photos\Pier 10.png", 2_120_000),
+                (@"D:\Trips\Photos\Trail map.png", 840_000), (@"D:\Trips\Photos\Captions.md", 620),
+                (@"D:\Backup\Trips\Weekend plan.md", 377), (@"D:\Backup\Trips\Packing list.md", 268),
+                (@"D:\Recipes\Trail mix.md", 540),
+            ];
+            foreach ((string path, long size) in files) Add(path, size, _entries.Count);
+        }
+
+        private void Add(string path, long? size, int index) => _entries[path] = new FileEntryModel(
+            Path.GetFileName(path), path, size is null, size, Day.AddDays(-index).AddMinutes(index * 47));
+
+        public IReadOnlyList<FileEntryModel> List(string folder, bool includeHidden) =>
+            [.. _entries.Values.Where(entry => string.Equals(
+                Path.GetDirectoryName(entry.Path), folder, StringComparison.OrdinalIgnoreCase))];
+
+        public bool FolderExists(string path) =>
+            path.TrimEnd('\\') == "D:" || (_entries.TryGetValue(path, out FileEntryModel? entry) && entry.IsFolder);
+
+        public bool FileExists(string path) => _entries.TryGetValue(path, out FileEntryModel? entry) && !entry.IsFolder;
+
+        public IReadOnlyList<string> Roots() => [@"D:\"];
+
+        public string Rename(string path, string newName) => path;
+
+        public string CreateFolder(string parent, string name) => Path.Combine(parent, name);
+
+        public byte[] ReadStart(string path, int maxBytes) => Path.GetExtension(path) == ".png"
+            ? TripFrame(null, TimeSpan.FromSeconds(13), 960, 540)
+            : System.Text.Encoding.UTF8.GetBytes(Plan);
+
+        public long LengthOf(string path) => _entries[path].Size ?? 0;
+    }
+
+    private sealed class SampleExplorerSettings(FileExplorerSettingsModel settings) : IFileExplorerSettingsStore
+    {
+        public FileExplorerSettingsModel? Load() => settings;
+
+        public void Save(FileExplorerSettingsModel saved)
+        {
+        }
+    }
+
+    private sealed class NoFileOperations : IFileOperations
+    {
+        public bool Copy(IReadOnlyList<string> paths, string folder) => false;
+
+        public bool Move(IReadOnlyList<string> paths, string folder) => false;
+
+        public bool Delete(IReadOnlyList<string> paths, bool permanently) => false;
+    }
+
+    private sealed class NoFileClipboard : IFileClipboard
+    {
+        public void PutFiles(IReadOnlyList<string> paths, bool isCut)
+        {
+        }
+
+        public FileClipboardModel? ReadFiles() => null;
+
+        public void PutText(string text)
+        {
+        }
+
+        public void Clear()
+        {
+        }
+    }
+
+    private sealed class NoFileLauncher : IFileLauncher
+    {
+        public bool HasCode => false;
+
+        public bool HasWinMerge => false;
+
+        public bool HasGitBash => false;
+
+        public void Open(string path)
+        {
+        }
+
+        public void ShowInExplorer(string folder, string? selected = null)
+        {
+        }
+
+        public void OpenInCode(IReadOnlyList<string> paths)
+        {
+        }
+
+        public void CompareInWinMerge(IReadOnlyList<string> paths)
+        {
+        }
+
+        public void OpenTerminal(FileTerminal terminal, string folder)
+        {
+        }
+    }
+
+    private sealed class NoFolderWatcher : IFolderWatcher
+    {
+        public IDisposable Watch(string folder, Action changed) => new MemoryStream();
     }
 }

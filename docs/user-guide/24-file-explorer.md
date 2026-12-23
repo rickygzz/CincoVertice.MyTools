@@ -2,6 +2,8 @@
 
 A window to find and handle files, quicker to open and to move around in than Windows Explorer: tabs, two folders side by side, a preview of the file selected, and your favorite folders on the left. Copying, moving and deleting are Windows' own, so you get its progress window and its questions, and the right-click menu is Windows' menu, with what your other programs add to it. Windows Explorer itself stays as it is.
 
+![The file explorer with numbered tabs, a folder tree with favorites, a folder of trip photos, and the selected photo of a lake in the preview on the right](images/file-explorer.png)
+
 Open it with **Ctrl+Alt+F**, or from the tray menu, **File explorer**. Asking again while it's open brings it to the front. Press **F1** in the window to open this page.
 
 If you used My Tools before this version, your `hotkeys.cfg` has no line for it yet: give `OpenFileExplorer` a shortcut in the **Hotkeys** window (see [Hotkeys](02-hotkeys.md)), or open it from the tray menu.
@@ -43,6 +45,8 @@ The list's columns are Name, Date modified, Type and Size. Click a column's titl
 
 A right click on files or folders, in the list or the tree, or the menu key, shows a short menu at once: **Open**, **Open in new tab** (folders), **Cut**, **Copy**, **Rename**, **Delete**, **Copy as path**, **Add to favorites** or **Remove from favorites**, **Show in Windows Explorer** and **Properties** (**Alt+Enter**).
 
+![The right-click menu of a Photos folder: open, open in a new tab or in PowerShell, cut, copy, rename, delete, copy as path, favorites, properties and more options](images/file-explorer-menu.png)
+
 On one folder, **Open in PowerShell** opens PowerShell there (PowerShell 7 when it's installed, else Windows PowerShell), and **Open in Git Bash** opens Git Bash there when Git for Windows is installed. Each opens in its own window, which is Windows Terminal when that's your default terminal.
 
 Three more show, each with its program's icon, when their programs are installed:
@@ -71,6 +75,8 @@ The tabs open the next time as you left them.
 
 **View > Two panes** (**F6**) shows a second list beside the first, with tabs of its own, to see two folders at once. The pane you're using has a colored line above it; **Tab** goes to the other one.
 
+![Two folders side by side, a trip and its backup, each with its own tabs and path; a line above the left one shows it is in use](images/file-explorer-two-panes.png)
+
 - **F7** (**Copy to other pane**) copies what's selected to the folder the other pane shows.
 - **F8** (**Move to other pane**) moves it there.
 
@@ -94,6 +100,8 @@ At first the favorites are your Desktop, Downloads, Documents and Pictures.
 ## Material icons
 
 **View > Material icons** shows the icons of VS Code's Material Icon Theme instead of Windows': each folder by its name (`src`, `docs`, `test`, `node_modules` and thousands more, with an open folder in the tree), each file by its name (`package.json`) or its extension (`.cs`, `.ts`, `.md`). **View > Windows icons** goes back. Programs, shortcuts and icon files keep their own icon, and drives keep Windows'.
+
+![The file explorer in dark colors with Material icons: folders such as Music and Photos have icons of their own, and a Markdown plan shows as a formatted page](images/file-explorer-dark.png)
 
 To give your own folders and files an icon of the theme, write `config\fileexplorericons.json` as Material Icon Theme's settings in VS Code, and press **F5**:
 
