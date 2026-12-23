@@ -2201,6 +2201,7 @@ partial class DiagramEditorForm
         FormClosing += DiagramEditorForm_FormClosing;
         KeyDown += DiagramEditorForm_KeyDown;
         Activated += DiagramEditorForm_Activated;
+        Deactivate += DiagramEditorForm_Deactivate;
         KeyUp += DiagramEditorForm_KeyUp;
         ToolsStrip.ResumeLayout(false);
         ToolsStrip.PerformLayout();

@@ -2620,6 +2620,12 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
         }
     }
 
+    // Space released in another window tells nothing here, and every press would go on dragging the view
+    private void DiagramEditorForm_Deactivate(object? sender, EventArgs e)
+    {
+        _isSpaceDown = false;
+    }
+
     private void DiagramEditorForm_KeyDown(object? sender, KeyEventArgs e)
     {
         // Not with Alt, which closes the window
@@ -2656,7 +2662,8 @@ public partial class DiagramEditorForm : Form, IDiagramEditorView
             return;
         }
 
-        if (e.KeyCode == Keys.Space)
+        // Not with Alt, which opens the window's menu, and the menu takes the key's release
+        if (e.KeyCode == Keys.Space && !e.Alt)
         {
             _isSpaceDown = true;
         }

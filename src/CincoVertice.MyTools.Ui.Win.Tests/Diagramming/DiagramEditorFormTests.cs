@@ -1404,6 +1404,36 @@ public class DiagramEditorFormTests
         }
     }
 
+    [Theory]
+    [InlineData(Keys.Space, false, true)]
+    [InlineData(Keys.Space, true, false)]
+    [InlineData(Keys.Alt | Keys.Space, false, false)]
+    public void Space_DragsTheView_OnlyWhileHeldInThisWindow(Keys key, bool leavesWindow, bool pans)
+    {
+        // Arrange
+        using var form = new DiagramEditorForm();
+        DiagramPointerModel? pressed = null;
+
+        form.PointerPressed += (_, pointer) => pressed = pointer;
+
+        void Call(string method, params object[] arguments) => typeof(DiagramEditorForm)
+            .GetMethod(method, BindingFlags.NonPublic | BindingFlags.Instance)!
+            .Invoke(form, arguments);
+
+        // Act: no KeyUp, which goes to the other window, or to the window menu Alt+Space opens
+        Call("DiagramEditorForm_KeyDown", form, new KeyEventArgs(key));
+
+        if (leavesWindow)
+        {
+            Call("OnDeactivate", EventArgs.Empty);
+        }
+
+        Call("Canvas_MouseDown", form, new MouseEventArgs(MouseButtons.Left, 1, 50, 50, 0));
+
+        // Assert
+        Assert.Equal(pans, pressed!.Pan);
+    }
+
     private sealed class NoSettings : IDiagramEditorSettingsStore
     {
         public DiagramEditorSettingsModel? Load() => null;
