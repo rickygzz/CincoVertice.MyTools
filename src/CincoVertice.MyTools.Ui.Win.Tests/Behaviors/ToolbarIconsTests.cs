@@ -20,6 +20,26 @@ public sealed class ToolbarIconsTests
         Assert.All(ink, pixel => Assert.True(pixel.R > 200 && pixel.G < 60 && pixel.B < 60, $"{pixel}"));
     }
 
+    /// <summary>The tests' window is at one scaling; the icons were empty at 125% and 150%, and only there.</summary>
+    [Theory]
+    [InlineData(96)]
+    [InlineData(120)]
+    [InlineData(144)]
+    [InlineData(168)]
+    [InlineData(192)]
+    [InlineData(216)]
+    [InlineData(240)]
+    [InlineData(288)]
+    public void DrawGlyph_DrawsTheIcon_AtEveryScaling(int dpi)
+    {
+        // Act
+        using Bitmap picture =
+            ToolbarIcons.DrawGlyph(ToolbarGlyphs.Save, DpiFollower.Scaled(16, dpi), Color.Black);
+
+        // Assert
+        Assert.Contains(Pixels(picture), pixel => pixel.A > 200);
+    }
+
     [Fact]
     public void Attach_ShowsIconsOnly_InTheToolbarsTextColor_AtTheScaling_AndAgainWhenTheColorChanges()
     {

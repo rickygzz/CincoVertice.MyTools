@@ -145,6 +145,10 @@ public sealed class ToolbarIcons : IEnumerable<ToolStripItem>, IMessageFilter
         {
             Alignment = StringAlignment.Center,
             LineAlignment = StringAlignment.Center,
+
+            // Without typographic's LineLimit: it leaves out a line that doesn't fit whole, and the glyph is as high as
+            // its place, so rounding left every icon empty at 125% and 150%
+            FormatFlags = StringFormatFlags.NoClip,
         };
 
         graphics.DrawString(glyph.ToString(), font, brush, place, format);
