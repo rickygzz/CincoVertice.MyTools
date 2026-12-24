@@ -291,11 +291,11 @@ public partial class FileExplorerForm : Form, IFileExplorerView
         ShowActiveMarks();
     }
 
-    public void ShowTabs(int pane, IReadOnlyList<string> titles, int shown)
+    public void ShowTabs(int pane, IReadOnlyList<string> folders, int shown)
     {
-        _tabCounts[pane] = titles.Count;
+        _tabCounts[pane] = folders.Count;
         _shownTabs[pane] = shown;
-        PaneOf(pane).ShowTabs(titles, shown);
+        PaneOf(pane).ShowTabs(folders, shown);
 
         if (pane == _activePane)
         {
@@ -374,6 +374,8 @@ public partial class FileExplorerForm : Form, IFileExplorerView
     public void ShowFavorites(IReadOnlyList<string> folders)
     {
         _favorites = [.. folders];
+        LeftPane.Favorites = _favorites;
+        RightPane.Favorites = _favorites;
         NavTree.BeginUpdate();
         _favoritesNode.Nodes.Clear();
 
@@ -1231,6 +1233,10 @@ public partial class FileExplorerForm : Form, IFileExplorerView
     private void Pane_TabCloseRequested(object? sender, FileTabModel e) => TabCloseRequested?.Invoke(this, e);
 
     private void Pane_TabDuplicateRequested(object? sender, FileTabModel e) => TabDuplicateRequested?.Invoke(this, e);
+
+    private void Pane_FavoriteAdded(object? sender, string e) => FavoriteAdded?.Invoke(this, e);
+
+    private void Pane_FavoriteRemoved(object? sender, string e) => FavoriteRemoved?.Invoke(this, e);
 
     private void Pane_NewTabRequested(object? sender, int e) => NewTabRequested?.Invoke(this, e);
 

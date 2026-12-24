@@ -449,7 +449,7 @@ public sealed class FileExplorerPresenter : IDisposable
     {
         FileExplorerPane owner = _panes[pane];
 
-        _view.ShowTabs(pane, [.. owner.Tabs.Select(tab => FileAddress.TitleOf(tab.Folder))], owner.Shown);
+        _view.ShowTabs(pane, [.. owner.Tabs.Select(tab => tab.Folder)], owner.Shown);
     }
 
     private void ShowNavigation()

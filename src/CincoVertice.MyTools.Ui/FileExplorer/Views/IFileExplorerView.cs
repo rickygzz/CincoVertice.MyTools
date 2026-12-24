@@ -126,7 +126,8 @@ public interface IFileExplorerView
 
     void ShowLayout(FileLayoutModel layout);
 
-    void ShowTabs(int pane, IReadOnlyList<string> titles, int shown);
+    /// <summary>A pane's tabs, by the folder each shows, which names it.</summary>
+    void ShowTabs(int pane, IReadOnlyList<string> folders, int shown);
 
     void ShowFolder(int pane, FileFolderModel folder);
 

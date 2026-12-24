@@ -131,9 +131,9 @@ internal sealed class FakeFileExplorerView : IFileExplorerView
 
     public void ShowLayout(FileLayoutModel layout) => Layout = layout;
 
-    public void ShowTabs(int pane, IReadOnlyList<string> titles, int shown)
+    public void ShowTabs(int pane, IReadOnlyList<string> folders, int shown)
     {
-        TabTitles[pane] = titles;
+        TabTitles[pane] = [.. folders.Select(FileAddress.TitleOf)];
         ShownTabs[pane] = shown;
     }
 

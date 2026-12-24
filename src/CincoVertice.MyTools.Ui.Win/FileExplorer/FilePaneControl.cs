@@ -71,6 +71,11 @@ public partial class FilePaneControl : UserControl
 
     public event EventHandler<FileTabModel>? TabDuplicateRequested;
 
+    /// <summary>Raised to add a tab's folder to the favorites.</summary>
+    public event EventHandler<string>? FavoriteAdded;
+
+    public event EventHandler<string>? FavoriteRemoved;
+
     /// <summary>Raised when a tab was dragged to another place; its button has moved already.</summary>
     public event EventHandler<FileTabMoveModel>? TabMoved;
 
@@ -88,6 +93,10 @@ public partial class FilePaneControl : UserControl
     /// <summary>Which pane this is: 0 the left, 1 the right.</summary>
     [DefaultValue(0)]
     public int Pane { get; set; }
+
+    /// <summary>The favorite folders, for the tab menu to offer adding a tab's or removing it.</summary>
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public IReadOnlyList<string> Favorites { get; set; } = [];
 
     /// <summary>The folder shown.</summary>
     public string Folder => _folder?.Folder ?? string.Empty;
@@ -159,7 +168,7 @@ public partial class FilePaneControl : UserControl
 
     internal string AddressText => AddressBox.Text;
 
-    public void ShowTabs(IReadOnlyList<string> titles, int shown)
+    public void ShowTabs(IReadOnlyList<string> folders, int shown)
     {
         _draggedTab = -1;
 
@@ -169,10 +178,13 @@ public partial class FilePaneControl : UserControl
             old.Dispose();
         }
 
-        for (int index = 0; index < titles.Count; index++)
+        for (int index = 0; index < folders.Count; index++)
         {
-            var button = new NoteTabButton(titles[index].Replace("&", "&&", StringComparison.Ordinal))
+            string title = FileAddress.TitleOf(folders[index]);
+            var button = new NoteTabButton(title.Replace("&", "&&", StringComparison.Ordinal))
             {
+                // Its folder, which moves with it when it's dragged
+                Tag = folders[index],
                 Checked = index == shown,
                 Number = NoteTabButton.NumberOf(index),
                 ToolTipText = "Drag to move; middle-click or Ctrl+W to close; right-click for more; "
@@ -486,17 +498,29 @@ public partial class FilePaneControl : UserControl
     /// <summary>The menu of a tab right-clicked; for tests.</summary>
     internal ContextMenuStrip TabsMenu => TabMenu;
 
-    /// <summary>Makes the tab menu this tab's: the last one can't be closed.</summary>
+    /// <summary>Makes the tab menu this tab's: the last one can't be closed, and a favorite can be removed, not added.</summary>
     internal ContextMenuStrip PrepareTabMenu(int tab)
     {
         _menuTab = tab;
         CloseTabItem.Enabled = TabButtons.Count > 1;
+
+        bool isFavorite = Favorites.Any(favorite => FileAddress.AreSame(favorite, MenuFolder));
+        AddTabFavoriteItem.Visible = !isFavorite;
+        RemoveTabFavoriteItem.Visible = isFavorite;
 
         return TabMenu;
     }
 
     private void DuplicateTabItem_Click(object? sender, EventArgs e) =>
         TabDuplicateRequested?.Invoke(this, new FileTabModel(Pane, _menuTab));
+
+    // The folder of the tab the menu is for
+    private string MenuFolder => (string)TabButtons[_menuTab].Tag!;
+
+    private void AddTabFavoriteItem_Click(object? sender, EventArgs e) => FavoriteAdded?.Invoke(this, MenuFolder);
+
+    private void RemoveTabFavoriteItem_Click(object? sender, EventArgs e) =>
+        FavoriteRemoved?.Invoke(this, MenuFolder);
 
     private void CloseTabItem_Click(object? sender, EventArgs e) =>
         TabCloseRequested?.Invoke(this, new FileTabModel(Pane, _menuTab));

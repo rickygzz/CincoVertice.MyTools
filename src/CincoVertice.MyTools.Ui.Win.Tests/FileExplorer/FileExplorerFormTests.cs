@@ -211,6 +211,47 @@ public sealed class FileExplorerFormTests : IDisposable
     }
 
     [Fact]
+    public void TheTabMenu_AddsTheFolderOfTheTabRightClickedToTheFavorites_OrRemovesIt_AlsoOnceMoved()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange: Lake is a favorite already, and the first tab is shown
+            string lake = Path.Combine(_folder, "Lake");
+            string mountains = Path.Combine(_folder, "Mountains");
+            _settings.Settings = new FileExplorerSettingsModel(
+                [new FilePaneSettingsModel([_folder, lake, mountains], 0)], Favorites: [lake]);
+            using FileExplorerForm form = Open(out FileExplorerPresenter presenter);
+            FilePaneControl pane = form.LeftFiles;
+
+            // Act
+            IReadOnlyList<string> forLake = Offered(pane.PrepareTabMenu(1));
+            IReadOnlyList<string> forMountains = Offered(pane.PrepareTabMenu(2));
+            pane.TabsMenu.Items["AddTabFavoriteItem"]!.PerformClick();
+            IReadOnlyList<string> added = form.FavoriteTitles;
+            // A copy: the memory settings hold the presenter's own list
+            IReadOnlyList<string> kept = [.. _settings.Settings?.Favorites ?? []];
+            pane.MoveTab(1, 0);
+            pane.PrepareTabMenu(0).Items["RemoveTabFavoriteItem"]!.PerformClick();
+
+            // Assert
+            Assert.Equal(["RemoveTabFavoriteItem"], forLake);
+            Assert.Equal(["AddTabFavoriteItem"], forMountains);
+            Assert.Equal(["Lake", "Mountains"], added);
+            Assert.Equal([lake, mountains], kept);
+            Assert.Equal(["Mountains"], form.FavoriteTitles);
+            Assert.Equal(_folder, pane.AddressText);
+            presenter.Dispose();
+        });
+
+        static IReadOnlyList<string> Offered(ContextMenuStrip menu) =>
+        [
+            .. menu.Items.Cast<ToolStripItem>()
+                .Where(item => item.Available && item.Name!.EndsWith("FavoriteItem", StringComparison.Ordinal))
+                .Select(item => item.Name!),
+        ];
+    }
+
+    [Fact]
     public void ARightClickOnATab_ShowsItsMenu_WithoutShowingTheTab()
     {
         StaThread.Run(() =>

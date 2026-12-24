@@ -48,6 +48,8 @@ partial class FilePaneControl
         TabMenu = new ContextMenuStrip(components);
         NewTabItem = new ToolStripMenuItem();
         DuplicateTabItem = new ToolStripMenuItem();
+        AddTabFavoriteItem = new ToolStripMenuItem();
+        RemoveTabFavoriteItem = new ToolStripMenuItem();
         CloseTabItem = new ToolStripMenuItem();
         TabStrip.SuspendLayout();
         TabMenu.SuspendLayout();
@@ -170,7 +172,7 @@ partial class FilePaneControl
         //
         // TabMenu
         //
-        TabMenu.Items.AddRange(new ToolStripItem[] { NewTabItem, DuplicateTabItem, CloseTabItem });
+        TabMenu.Items.AddRange(new ToolStripItem[] { NewTabItem, DuplicateTabItem, AddTabFavoriteItem, RemoveTabFavoriteItem, CloseTabItem });
         TabMenu.Name = "TabMenu";
         //
         // NewTabItem
@@ -185,6 +187,18 @@ partial class FilePaneControl
         DuplicateTabItem.Name = "DuplicateTabItem";
         DuplicateTabItem.Text = "&Duplicate tab";
         DuplicateTabItem.Click += DuplicateTabItem_Click;
+        //
+        // AddTabFavoriteItem
+        //
+        AddTabFavoriteItem.Name = "AddTabFavoriteItem";
+        AddTabFavoriteItem.Text = "Add to &favorites";
+        AddTabFavoriteItem.Click += AddTabFavoriteItem_Click;
+        //
+        // RemoveTabFavoriteItem
+        //
+        RemoveTabFavoriteItem.Name = "RemoveTabFavoriteItem";
+        RemoveTabFavoriteItem.Text = "Remo&ve from favorites";
+        RemoveTabFavoriteItem.Click += RemoveTabFavoriteItem_Click;
         //
         // CloseTabItem
         //
@@ -227,5 +241,7 @@ partial class FilePaneControl
     private ContextMenuStrip TabMenu;
     private ToolStripMenuItem NewTabItem;
     private ToolStripMenuItem DuplicateTabItem;
+    private ToolStripMenuItem AddTabFavoriteItem;
+    private ToolStripMenuItem RemoveTabFavoriteItem;
     private ToolStripMenuItem CloseTabItem;
 }
