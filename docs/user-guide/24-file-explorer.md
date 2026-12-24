@@ -39,7 +39,7 @@ Files copied or cut here can be pasted in Windows Explorer, and the other way ar
 
 Dragging works too, between the panes, onto a folder in the list or the tree, and to and from other programs: files move on the same drive and are copied to another one. Hold **Ctrl** to copy, **Shift** to move.
 
-The list's columns are Name, Date modified, Type and Size. Click a column's title to sort by it; click it again to turn the order around. Folders always come first, and numbers in names are sorted by their value: `photo 2` before `photo 10`.
+The list's columns are Name, Date modified, Type and Size. Click a column's title to sort by it; click it again to turn the order around. Folders always come first, and numbers in names are sorted by their value: `photo 2` before `photo 10`. Each tab keeps its own sorting; a new tab starts with that of the tab it was opened from.
 
 ## The right-click menu
 
@@ -69,7 +69,7 @@ Each pane has tabs above its list, each with a folder of its own. They look and 
 - **Ctrl+Tab** and **Ctrl+Shift+Tab** go to the next and the one before.
 - Drag a tab left or right to move it.
 
-The tabs open the next time as you left them.
+The tabs open the next time as you left them, each sorted as it was.
 
 ## Two panes
 

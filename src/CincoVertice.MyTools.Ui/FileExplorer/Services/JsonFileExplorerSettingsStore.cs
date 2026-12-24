@@ -26,9 +26,7 @@ public sealed class JsonFileExplorerSettingsStore : IFileExplorerSettingsStore
         [
             .. (file.Panes ?? [])
                 .Where(pane => pane is not null)
-                .Select(pane => new FilePaneSettingsModel(
-                    [.. (pane!.Tabs ?? []).Where(tab => !string.IsNullOrWhiteSpace(tab)).Select(tab => tab!)],
-                    Math.Max(pane.Shown, 0))),
+                .Select(pane => PaneOf(pane!)),
         ];
         FileExplorerWindowModel? window = file.Width > 0 && file.Height > 0
             ? new FileExplorerWindowModel(file.Width, file.Height, file.Maximized)
@@ -56,7 +54,10 @@ public sealed class JsonFileExplorerSettingsStore : IFileExplorerSettingsStore
         JsonSettingsFile.Write(
             FilePath,
             new SettingsFile(
-                [.. settings.Panes.Select(pane => new PaneFile([.. pane.Tabs], pane.Shown))],
+                [.. settings.Panes.Select(pane => new PaneFile(
+                    [.. pane.Tabs],
+                    pane.Shown,
+                    pane.Sorts?.Select(sort => (SortFile?)new SortFile(sort.Column.ToString(), sort.IsDescending)).ToList()))],
                 settings.ActivePane,
                 settings.IsTwoPanes,
                 settings.IsPreviewShown,
@@ -70,6 +71,27 @@ public sealed class JsonFileExplorerSettingsStore : IFileExplorerSettingsStore
                 settings.RecentFolders?.ToList<string?>(),
                 settings.Zoom,
                 settings.Icons.ToString()));
+
+    // Each tab with its sort before the blank ones are left out, which would shift them
+    private static FilePaneSettingsModel PaneOf(PaneFile pane)
+    {
+        List<(string Folder, FileSortModel Sort)> tabs =
+        [
+            .. (pane.Tabs ?? [])
+                .Select((tab, i) => (Folder: tab ?? string.Empty, Sort: SortOf(pane.Sorts?.ElementAtOrDefault(i))))
+                .Where(tab => !string.IsNullOrWhiteSpace(tab.Folder)),
+        ];
+
+        return new FilePaneSettingsModel(
+            [.. tabs.Select(tab => tab.Folder)],
+            Math.Max(pane.Shown, 0),
+            [.. tabs.Select(tab => tab.Sort)]);
+    }
+
+    private static FileSortModel SortOf(SortFile? sort) =>
+        Enum.TryParse(sort?.Column, ignoreCase: true, out FileSortColumn column) && Enum.IsDefined(column)
+            ? new FileSortModel(column, sort?.Descending ?? false)
+            : FileSortModel.Default;
 
     private sealed record SettingsFile(
         List<PaneFile?>? Panes = null,
@@ -89,5 +111,8 @@ public sealed class JsonFileExplorerSettingsStore : IFileExplorerSettingsStore
         // Its name, read by hand: a name mistyped would make the whole file unreadable as an enum
         string? Icons = null);
 
-    private sealed record PaneFile(List<string?>? Tabs = null, int Shown = 0);
+    private sealed record PaneFile(List<string?>? Tabs = null, int Shown = 0, List<SortFile?>? Sorts = null);
+
+    // The column's name, read by hand as the icons'
+    private sealed record SortFile(string? Column = null, bool Descending = false);
 }

@@ -223,7 +223,10 @@ public sealed class FileExplorerPresenter : IDisposable
     {
         List<FileExplorerTab> tabs =
         [
-            .. (settings?.Tabs ?? []).Where(_files.FolderExists).Select(folder => new FileExplorerTab(folder)),
+            // Each with its sort before the folders gone are left out, which would shift them
+            .. (settings?.Tabs ?? [])
+                .Select((folder, i) => new FileExplorerTab(folder, settings?.Sorts?.ElementAtOrDefault(i)))
+                .Where(tab => _files.FolderExists(tab.Folder)),
         ];
 
         if (tabs.Count == 0)
@@ -606,7 +609,12 @@ public sealed class FileExplorerPresenter : IDisposable
 
     private FileExplorerSettingsModel Settings =>
         new(
-            [.. _panes.Select(pane => new FilePaneSettingsModel([.. pane.Tabs.Select(tab => tab.Folder)], pane.Shown))],
+            [
+                .. _panes.Select(pane => new FilePaneSettingsModel(
+                    [.. pane.Tabs.Select(tab => tab.Folder)],
+                    pane.Shown,
+                    [.. pane.Tabs.Select(tab => tab.Sort)])),
+            ],
             _activePane,
             _isTwoPanes,
             _isPreviewShown,
@@ -738,6 +746,7 @@ public sealed class FileExplorerPresenter : IDisposable
             : new FileSortModel(e.Column);
         tab.Entries = FileSorter.Sorted(tab.Entries, tab.Sort);
         _view.ShowFolder(e.Pane, FolderOf(tab));
+        Save();
     }
 
     private void View_RenameRequested(object? sender, FileRenameModel e)

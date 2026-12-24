@@ -270,6 +270,42 @@ public sealed class FileExplorerPresenterTests : IDisposable
     }
 
     [Fact]
+    public async Task Sort_IsSavedAtOnce_ForItsTabOnly()
+    {
+        _store.Settings = new FileExplorerSettingsModel([new FilePaneSettingsModel([_lake, _mountains], Shown: 1)]);
+        await StartAsync();
+
+        _view.Sort(0, FileSortColumn.Size);
+        _view.Sort(0, FileSortColumn.Size);
+
+        Assert.Equal(
+            [FileSortModel.Default, new FileSortModel(FileSortColumn.Size, IsDescending: true)],
+            _store.Settings?.Panes[0].Sorts);
+    }
+
+    [Fact]
+    public async Task Start_BringsBackEachTabsSort_AlsoAfterAFolderGone()
+    {
+        var byName = new FileSortModel(FileSortColumn.Name, IsDescending: true);
+        _store.Settings = new FileExplorerSettingsModel(
+            [
+                new FilePaneSettingsModel(
+                    [At("Gone"), _lake, _mountains],
+                    Shown: 0,
+                    [new FileSortModel(FileSortColumn.Type), byName, new FileSortModel(FileSortColumn.Size)]),
+            ]);
+
+        await StartAsync();
+
+        Assert.Equal(byName, _view.Folders[0]?.Sort);
+        Assert.Equal(["photo 10.jpg", "photo 2.jpg"], _view.NamesOf(0));
+
+        _view.ChooseTab(0, 1);
+
+        Assert.Equal(new FileSortModel(FileSortColumn.Size), _view.Folders[0]?.Sort);
+    }
+
+    [Fact]
     public async Task Sort_ByAColumn_ThenTheOtherWay_FoldersStayFirst()
     {
         await StartAsync();

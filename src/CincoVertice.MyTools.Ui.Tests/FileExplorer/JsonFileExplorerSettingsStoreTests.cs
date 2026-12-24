@@ -89,4 +89,44 @@ public sealed class JsonFileExplorerSettingsStoreTests : IDisposable
         File.WriteAllText(path, """{ "icons": "material" }""");
         Assert.Equal(FileIconStyle.Material, store.Load()?.Icons);
     }
+
+    [Fact]
+    public void SaveThenLoad_KeepsEachTabsSort()
+    {
+        var store = new JsonFileExplorerSettingsStore(Path.Combine(_folder, "fileexplorer.json"));
+        FileSortModel[] sorts = [new(FileSortColumn.Size, IsDescending: true), new(FileSortColumn.Modified)];
+
+        store.Save(new FileExplorerSettingsModel(
+            [new FilePaneSettingsModel(["C:\\Trips", "C:\\Trips\\Lake"], 0, sorts)]));
+
+        Assert.Equal(sorts, store.Load()?.Panes[0].Sorts);
+    }
+
+    [Fact]
+    public void Load_ATabWithoutASortOrWithOneMistyped_IsByName_AndABlankTabTakesItsSortWithIt()
+    {
+        string path = Path.Combine(_folder, "fileexplorer.json");
+        var store = new JsonFileExplorerSettingsStore(path);
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(
+            path,
+            """
+            { "panes": [ {
+                "tabs": [ "C:\\A", " ", "C:\\B", "C:\\C", "C:\\D" ],
+                "sorts": [ { "column": "Sise", "descending": true }, { "column": "Type" }, { "column": "size", "descending": true }, null ]
+            } ] }
+            """);
+
+        FilePaneSettingsModel? pane = store.Load()?.Panes[0];
+
+        Assert.Equal(["C:\\A", "C:\\B", "C:\\C", "C:\\D"], pane?.Tabs);
+        Assert.Equal(
+            [
+                FileSortModel.Default,
+                new FileSortModel(FileSortColumn.Size, IsDescending: true),
+                FileSortModel.Default,
+                FileSortModel.Default,
+            ],
+            pane?.Sorts);
+    }
 }
