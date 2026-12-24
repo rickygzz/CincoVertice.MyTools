@@ -77,6 +77,35 @@ public class CodeTextControlTests
         Assert.True(control.GetPositionFromCharIndex(0).X >= control.GutterWidth);
     }
 
+    /// <summary>
+    ///     RichEdit draws its font and margin smaller or larger than asked when its monitor's scaling isn't the one
+    ///     Windows started at (0.8 on a monitor at 100% beside a laptop at 125%), and the numbers then covered part of
+    ///     each line's first letter. Its zoom, set without the control knowing, does the same to both.
+    /// </summary>
+    [Theory]
+    [InlineData(4, 5)]
+    [InlineData(5, 4)]
+    [InlineData(2, 3)]
+    public void Gutter_StaysOutOfTheTextsWay_WhenRichEditDrawsAtAnotherScale(int numerator, int denominator)
+    {
+        // Arrange
+        const uint EM_SETZOOM = 0x04E1;
+        const uint WM_DPICHANGED_AFTERPARENT = 0x02E3;
+        using TestControl control = Create();
+        int gap = control.GetPositionFromCharIndex(0).X - control.GutterWidth;
+        int width = control.GutterWidth;
+        _ = User32.SendMessage(control.Handle, EM_SETZOOM, numerator, denominator);
+
+        // Act
+        _ = User32.SendMessage(control.Handle, WM_DPICHANGED_AFTERPARENT, 0, 0);
+
+        // Assert: the text as far from the numbers as before, which are as large as the text
+        Assert.InRange(control.GetPositionFromCharIndex(0).X - control.GutterWidth, gap, gap + 2);
+        Assert.Equal(numerator > denominator, control.GutterWidth > width);
+        Assert.Equal(control.GutterWidth, GutterOf(control).Width);
+        Assert.Equal(100, control.ZoomPercent);
+    }
+
     /// <summary>The window the numbers are in, wherever it is.</summary>
     private static Control GutterOf(CodeTextControl control) => Assert.Single(
         control.Controls.Cast<Control>().Concat(control.Parent!.Controls.Cast<Control>()),
