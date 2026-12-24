@@ -2,6 +2,8 @@
 using CincoVertice.Common.WinApi.Libs.Structs;
 using CincoVertice.MyTools.Ui.Help.Models;
 using CincoVertice.MyTools.Ui.Help.Services;
+using CincoVertice.MyTools.Ui.Notes.Models;
+using CincoVertice.MyTools.Ui.Notes.Services;
 using CincoVertice.MyTools.Ui.Win.Help.Models;
 using CincoVertice.MyTools.Ui.Win.Help.Services;
 
@@ -16,6 +18,8 @@ namespace CincoVertice.MyTools.Ui.Win.Help;
 public class MarkdownPreviewControl : RichTextBox
 {
     private const int WM_MOUSEWHEEL = 0x020A;
+    private const int MK_CONTROL = 0x0008;
+    private const int WheelNotch = 120;
 
     // Where each link is in the text, once the marks are taken out, and each heading
     private readonly List<(int Start, int Length, string Target)> _links = [];
@@ -30,6 +34,9 @@ public class MarkdownPreviewControl : RichTextBox
     private bool _isDark;
     private int _laidOutWidth;
     private float _zoom = 1;
+
+    // The wheel turned with Ctrl, not a whole notch yet
+    private int _wheel;
 
     public MarkdownPreviewControl()
     {
@@ -47,7 +54,7 @@ public class MarkdownPreviewControl : RichTextBox
 
     /// <summary>
     ///     Raised for the wheel turned with Ctrl, with how far (120 a notch, away from the user above zero), when
-    ///     its owner zooms the page; without one, RichEdit zooms it itself.
+    ///     its owner zooms the page; without one, the page zooms itself, a step a notch.
     /// </summary>
     public event EventHandler<int>? ZoomWheeled;
 
@@ -260,9 +267,6 @@ public class MarkdownPreviewControl : RichTextBox
 
         _laidOutWidth = ClientSize.Width;
 
-        // Some room on the right, as there is on the left
-        int pixels = Math.Max(0, ClientSize.Width - LogicalToDeviceUnits(16));
-        HelpRtfModel page = MarkdownRtfWriter.Write(_document, (int)(pixels * 1440 / (DeviceDpi * _zoom)), _isDark);
         var scroll = default(POINT);
         _ = User32.SendMessage(Handle, User32.EM_GETSCROLLPOS, 0, ref scroll);
 
@@ -278,13 +282,13 @@ public class MarkdownPreviewControl : RichTextBox
         try
         {
             ReadOnly = false;
+
+            // Some room on the right, as there is on the left
+            int pixels = Math.Max(0, ClientSize.Width - LogicalToDeviceUnits(16));
+            HelpRtfModel page = MarkdownRtfWriter.Write(_document, (int)(pixels * 1440 / PixelsPerInch()), _isDark);
             Rtf = page.Rtf;
 
-            // Read first: RichEdit may have put it back to 1 with the new text, and WinForms sets only a change
-            if (ZoomFactor != _zoom)
-            {
-                ZoomFactor = _zoom;
-            }
+            ApplyZoom();
 
             TakeMarks(page.Marks);
             ReadEmoji();
@@ -302,6 +306,37 @@ public class MarkdownPreviewControl : RichTextBox
         }
     }
 
+    // Read first: RichEdit may have put it back to 1 with the new text, and WinForms sets only a change
+    private void ApplyZoom()
+    {
+        if (ZoomFactor != _zoom)
+        {
+            ZoomFactor = _zoom;
+        }
+    }
+
+    /// <summary>The scaling WinForms says the box is at, which RichEdit may not draw at; a test gives another.</summary>
+    protected virtual int ExpectedDpi => DeviceDpi;
+
+    /// <summary>
+    ///     How many pixels RichEdit draws an inch of the page at, zoom included, read from where it puts text two
+    ///     inches in: beside a monitor with other scaling, it may draw at another than <see cref="Control.DeviceDpi" />,
+    ///     and tables then ran out of the box. It replaces the text, so only while laying out.
+    /// </summary>
+    private float PixelsPerInch()
+    {
+        const int inches = 2;
+        float expected = ExpectedDpi * _zoom;
+
+        Rtf = @"{\rtf1\pard\li0 a\par\pard\li" + (inches * 1440) + " b}";
+        ApplyZoom();
+
+        float measured = (GetPositionFromCharIndex(2).X - GetPositionFromCharIndex(0).X) / (float)inches;
+
+        // As expected but for rounding, or nothing sensible, as in a box narrower than that
+        return measured < expected / 3 || Math.Abs((measured / expected) - 1) < 0.02f ? expected : measured;
+    }
+
     protected override void WndProc(ref Message m)
     {
         // Emoji in color over RichEdit's black and white ones
@@ -314,14 +349,37 @@ public class MarkdownPreviewControl : RichTextBox
             return;
         }
 
-        if (m.Msg == WM_MOUSEWHEEL && (ModifierKeys & Keys.Control) != 0 && ZoomWheeled is not null)
+        // Never RichEdit's own zoom, which leaves tables and code boxes as wide as they were, out of the box
+        if (m.Msg == WM_MOUSEWHEEL && (((long)m.WParam & MK_CONTROL) != 0 || (ModifierKeys & Keys.Control) != 0))
         {
-            ZoomWheeled(this, (short)((long)m.WParam >> 16));
+            int delta = (short)((long)m.WParam >> 16);
+
+            if (ZoomWheeled is not null)
+            {
+                ZoomWheeled(this, delta);
+            }
+            else
+            {
+                ZoomByWheel(delta);
+            }
 
             return;
         }
 
         base.WndProc(ref m);
+    }
+
+    // A step a notch; a touchpad sends a notch in small parts
+    private void ZoomByWheel(int delta)
+    {
+        _wheel += delta;
+
+        while (Math.Abs(_wheel) >= WheelNotch)
+        {
+            NoteZoomStep step = _wheel > 0 ? NoteZoomStep.In : NoteZoomStep.Out;
+            Zoom = NoteZoom.Of((int)Math.Round(_zoom * 100), step) / 100f;
+            _wheel -= Math.Sign(_wheel) * WheelNotch;
+        }
     }
 
     private float EmojiPointsAt(int index) =>
