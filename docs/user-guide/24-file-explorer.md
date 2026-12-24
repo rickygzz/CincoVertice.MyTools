@@ -63,8 +63,9 @@ A right click on an empty part of the list has the folder's commands: **New fold
 
 Each pane has tabs above its list, each with a folder of its own. They look and work as the [Notes](23-notes.md) tabs: each of the first ten shows its number in a red circle.
 
-- **Ctrl+T** or the **+** button opens a new tab at the same folder. A **middle click** on a folder, in the list or the tree, opens it in a new tab.
+- **Ctrl+T** or the **+** button opens a new tab at `C:\`. A **middle click** on a folder, in the list or the tree, opens it in a new tab.
 - **Ctrl+W** (or **Ctrl+F4**) or a **middle click** on a tab closes it. A pane always keeps one.
+- **Right-click** a tab for its menu: **New tab**, **Duplicate tab**, which opens another at the same folder beside it, sorted the same, and **Close tab**.
 - **Ctrl** and a tab's number (**Ctrl+1** to **Ctrl+9**, then **Ctrl+0** for the tenth) shows that tab of the pane you're using.
 - **Ctrl+Tab** and **Ctrl+Shift+Tab** go to the next and the one before.
 - Drag a tab left or right to move it.

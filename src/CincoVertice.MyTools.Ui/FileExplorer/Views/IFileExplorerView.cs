@@ -73,13 +73,16 @@ public interface IFileExplorerView
     /// <summary>Raised to open a folder in PowerShell or Git Bash.</summary>
     event EventHandler<FileTerminalRequestModel>? TerminalRequested;
 
-    /// <summary>Raised for a new tab in a pane, showing the folder its tab shows.</summary>
+    /// <summary>Raised for a new tab in a pane, at the drive's root.</summary>
     event EventHandler<int>? NewTabRequested;
 
     /// <summary>Raised when the user shows another tab; the view has already marked it.</summary>
     event EventHandler<FileTabModel>? TabChosen;
 
     event EventHandler<FileTabModel>? TabCloseRequested;
+
+    /// <summary>Raised for another tab beside one, at the same folder and sorted as it.</summary>
+    event EventHandler<FileTabModel>? TabDuplicateRequested;
 
     /// <summary>Raised when the user dragged a tab to another place; the view has already moved it.</summary>
     event EventHandler<FileTabMoveModel>? TabMoved;

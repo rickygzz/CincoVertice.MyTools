@@ -1,5 +1,6 @@
 ﻿using System.Drawing;
 using System.Windows.Forms;
+using CincoVertice.Common.WinApi.Libs;
 using CincoVertice.MyTools.Ui.FileExplorer.Interfaces;
 using CincoVertice.MyTools.Ui.FileExplorer.Models;
 using CincoVertice.MyTools.Ui.FileExplorer.Presenters;
@@ -173,6 +174,69 @@ public sealed class FileExplorerFormTests : IDisposable
             Assert.Equal([mountains, _folder, lake], saved);
             Assert.Equal(1, shownAfterMove);
             Assert.Equal([lake], form.RecentTitles);
+            presenter.Dispose();
+        });
+    }
+
+    [Fact]
+    public void TheTabMenu_DuplicatesAndClosesTheTabRightClicked_ButNotTheLast()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange
+            string lake = Path.Combine(_folder, "Lake");
+            string mountains = Path.Combine(_folder, "Mountains");
+            File.WriteAllText(Path.Combine(mountains, "map.txt"), "North");
+            _settings.Settings = new FileExplorerSettingsModel([new FilePaneSettingsModel([lake, mountains], 1)]);
+            using FileExplorerForm form = Open(out FileExplorerPresenter presenter);
+            FilePaneControl pane = form.LeftFiles;
+
+            // Act
+            pane.PrepareTabMenu(0).Items["DuplicateTabItem"]!.PerformClick();
+            IReadOnlyList<string> duplicated = pane.TabTitles;
+            int shown = pane.MarkedTab;
+            pane.PrepareTabMenu(2).Items["CloseTabItem"]!.PerformClick();
+            IReadOnlyList<string> closed = pane.TabTitles;
+            pane.PrepareTabMenu(0).Items["CloseTabItem"]!.PerformClick();
+            ToolStripItem closeLast = pane.PrepareTabMenu(0).Items["CloseTabItem"]!;
+
+            // Assert
+            Assert.Equal(["Lake", "Lake", "Mountains"], duplicated);
+            Assert.Equal(1, shown);
+            Assert.Equal(["Lake", "Lake"], closed);
+            Assert.Equal(["Lake"], pane.TabTitles);
+            Assert.False(closeLast.Enabled);
+            presenter.Dispose();
+        });
+    }
+
+    [Fact]
+    public void ARightClickOnATab_ShowsItsMenu_WithoutShowingTheTab()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange
+            string lake = Path.Combine(_folder, "Lake");
+            _settings.Settings = new FileExplorerSettingsModel([new FilePaneSettingsModel([_folder, lake], 0)]);
+            using FileExplorerForm form = Open(out FileExplorerPresenter presenter);
+            FilePaneControl pane = form.LeftFiles;
+            Rectangle tab = pane.Tabs.Items[1].Bounds;
+            nint at = (tab.Left + (tab.Width / 2)) | ((tab.Top + (tab.Height / 2)) << 16);
+            const int rightButton = 2;
+            const uint WM_MOUSEMOVE = 0x0200;
+            const uint WM_RBUTTONDOWN = 0x0204;
+            const uint WM_RBUTTONUP = 0x0205;
+
+            // Act
+            _ = User32.SendMessage(pane.Tabs.Handle, WM_MOUSEMOVE, 0, at);
+            _ = User32.SendMessage(pane.Tabs.Handle, WM_RBUTTONDOWN, rightButton, at);
+            _ = User32.SendMessage(pane.Tabs.Handle, WM_RBUTTONUP, 0, at);
+            bool isShown = pane.TabsMenu.Visible;
+            pane.TabsMenu.Close();
+
+            // Assert
+            Assert.True(isShown);
+            Assert.Equal(0, pane.MarkedTab);
             presenter.Dispose();
         });
     }

@@ -109,6 +109,7 @@ public sealed class FileExplorerPresenter : IDisposable
         _view.NewTabRequested += View_NewTabRequested;
         _view.TabChosen += View_TabChosen;
         _view.TabCloseRequested += View_TabCloseRequested;
+        _view.TabDuplicateRequested += View_TabDuplicateRequested;
         _view.TabMoved += View_TabMoved;
         _view.RecentCleared += View_RecentCleared;
         _view.ZoomRequested += View_ZoomRequested;
@@ -965,7 +966,37 @@ public sealed class FileExplorerPresenter : IDisposable
         }
     }
 
-    private void View_NewTabRequested(object? sender, int e) => GoTo(e, _panes[e].Tab.Folder, inNewTab: true);
+    // At C:, or the first drive of a computer without one
+    private void View_NewTabRequested(object? sender, int e)
+    {
+        IReadOnlyList<string> roots = _files.Roots();
+        string root = roots.FirstOrDefault(path => path.StartsWith("C:", StringComparison.OrdinalIgnoreCase))
+            ?? roots.FirstOrDefault()
+            ?? _panes[e].Tab.Folder;
+
+        GoTo(e, root, inNewTab: true);
+    }
+
+    // Beside it, at its folder and sorted as it, with a history of its own
+    private void View_TabDuplicateRequested(object? sender, FileTabModel e)
+    {
+        FileExplorerPane owner = _panes[e.Pane];
+
+        if (e.Tab < 0 || e.Tab >= owner.Tabs.Count)
+        {
+            return;
+        }
+
+        FileExplorerTab tab = owner.Tabs[e.Tab];
+
+        owner.Tabs.Insert(e.Tab + 1, new FileExplorerTab(tab.Folder, tab.Sort));
+        owner.Shown = e.Tab + 1;
+        Activate(e.Pane);
+        ShowTabs(e.Pane);
+        Load(e.Pane);
+        ShowNavigation();
+        Save();
+    }
 
     private void View_TabChosen(object? sender, FileTabModel e)
     {

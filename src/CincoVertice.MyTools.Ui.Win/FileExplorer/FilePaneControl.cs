@@ -31,6 +31,9 @@ public partial class FilePaneControl : UserControl
     private int _draggedTab = -1;
     private Point _pressedAt;
 
+    // The tab right-clicked, which the tab menu is for
+    private int _menuTab;
+
     // The list's zoom in percent, and the font it was given for it
     private int _zoom = 100;
     private Font? _zoomFont;
@@ -38,7 +41,13 @@ public partial class FilePaneControl : UserControl
     public FilePaneControl()
     {
         InitializeComponent();
-        new ToolbarIcons { { NewTabButton, ToolbarGlyphs.Add } }.Attach(this);
+        new ToolbarIcons
+        {
+            { NewTabButton, ToolbarGlyphs.Add },
+            { NewTabItem, ToolbarGlyphs.Add },
+            { DuplicateTabItem, ToolbarGlyphs.Copy },
+            { CloseTabItem, ToolbarGlyphs.Close },
+        }.Attach(this);
     }
 
     /// <summary>Raised when the pane is clicked or gets the keys.</summary>
@@ -59,6 +68,8 @@ public partial class FilePaneControl : UserControl
     public event EventHandler<FileTabModel>? TabChosen;
 
     public event EventHandler<FileTabModel>? TabCloseRequested;
+
+    public event EventHandler<FileTabModel>? TabDuplicateRequested;
 
     /// <summary>Raised when a tab was dragged to another place; its button has moved already.</summary>
     public event EventHandler<FileTabMoveModel>? TabMoved;
@@ -164,7 +175,8 @@ public partial class FilePaneControl : UserControl
             {
                 Checked = index == shown,
                 Number = NoteTabButton.NumberOf(index),
-                ToolTipText = "Drag to move; middle-click or Ctrl+W to close; Ctrl and its number to show it",
+                ToolTipText = "Drag to move; middle-click or Ctrl+W to close; right-click for more; "
+                    + "Ctrl and its number to show it",
             };
 
             // Made for each list of tabs, so wired here: the designer never sees them
@@ -367,6 +379,7 @@ public partial class FilePaneControl : UserControl
         AddressBox.ForeColor = text;
         AddressBox.BorderStyle = isDark ? BorderStyle.FixedSingle : BorderStyle.Fixed3D;
         PathBar.IsDark = isDark;
+        DarkToolStrips.Apply(isDark, TabMenu);
         ShowActiveMark();
 
         if (List.IsHandleCreated)
@@ -449,17 +462,44 @@ public partial class FilePaneControl : UserControl
         }
     }
 
-    // A middle click closes it; any release ends a drag
+    // A middle click closes it, a right one shows its menu; any release ends a drag
     private void TabButton_MouseUp(object? sender, MouseEventArgs e)
     {
         _draggedTab = -1;
 
-        if (e.Button == MouseButtons.Middle && sender is NoteTabButton button && TabButtons.IndexOf(button) is int tab
-            and >= 0)
+        if (sender is not NoteTabButton button || TabButtons.IndexOf(button) is not (int tab and >= 0))
+        {
+            return;
+        }
+
+        if (e.Button == MouseButtons.Middle)
         {
             TabCloseRequested?.Invoke(this, new FileTabModel(Pane, tab));
         }
+        else if (e.Button == MouseButtons.Right)
+        {
+            PrepareTabMenu(tab);
+            TabMenu.Show(Cursor.Position);
+        }
     }
+
+    /// <summary>The menu of a tab right-clicked; for tests.</summary>
+    internal ContextMenuStrip TabsMenu => TabMenu;
+
+    /// <summary>Makes the tab menu this tab's: the last one can't be closed.</summary>
+    internal ContextMenuStrip PrepareTabMenu(int tab)
+    {
+        _menuTab = tab;
+        CloseTabItem.Enabled = TabButtons.Count > 1;
+
+        return TabMenu;
+    }
+
+    private void DuplicateTabItem_Click(object? sender, EventArgs e) =>
+        TabDuplicateRequested?.Invoke(this, new FileTabModel(Pane, _menuTab));
+
+    private void CloseTabItem_Click(object? sender, EventArgs e) =>
+        TabCloseRequested?.Invoke(this, new FileTabModel(Pane, _menuTab));
 
     // A ToolStrip raises its own mouse events only away from its items: a press on a tab is the button's, and moves
     // are the button's under the mouse. Both are followed, in the strip's own coordinates, from the pointer.

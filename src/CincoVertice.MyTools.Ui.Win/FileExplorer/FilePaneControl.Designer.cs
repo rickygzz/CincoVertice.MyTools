@@ -45,7 +45,12 @@ partial class FilePaneControl
         TypeColumn = new ColumnHeader();
         SizeColumn = new ColumnHeader();
         SelectionTimer = new System.Windows.Forms.Timer(components);
+        TabMenu = new ContextMenuStrip(components);
+        NewTabItem = new ToolStripMenuItem();
+        DuplicateTabItem = new ToolStripMenuItem();
+        CloseTabItem = new ToolStripMenuItem();
         TabStrip.SuspendLayout();
+        TabMenu.SuspendLayout();
         SuspendLayout();
         //
         // ActiveMark
@@ -163,6 +168,31 @@ partial class FilePaneControl
         SelectionTimer.Interval = 30;
         SelectionTimer.Tick += SelectionTimer_Tick;
         //
+        // TabMenu
+        //
+        TabMenu.Items.AddRange(new ToolStripItem[] { NewTabItem, DuplicateTabItem, CloseTabItem });
+        TabMenu.Name = "TabMenu";
+        //
+        // NewTabItem
+        //
+        NewTabItem.Name = "NewTabItem";
+        NewTabItem.ShortcutKeyDisplayString = "Ctrl+T";
+        NewTabItem.Text = "&New tab";
+        NewTabItem.Click += NewTabButton_Click;
+        //
+        // DuplicateTabItem
+        //
+        DuplicateTabItem.Name = "DuplicateTabItem";
+        DuplicateTabItem.Text = "&Duplicate tab";
+        DuplicateTabItem.Click += DuplicateTabItem_Click;
+        //
+        // CloseTabItem
+        //
+        CloseTabItem.Name = "CloseTabItem";
+        CloseTabItem.ShortcutKeyDisplayString = "Ctrl+W";
+        CloseTabItem.Text = "&Close tab";
+        CloseTabItem.Click += CloseTabItem_Click;
+        //
         // FilePaneControl
         //
         AutoScaleDimensions = new SizeF(96F, 96F);
@@ -176,6 +206,7 @@ partial class FilePaneControl
         Size = new Size(400, 300);
         TabStrip.ResumeLayout(false);
         TabStrip.PerformLayout();
+        TabMenu.ResumeLayout(false);
         ResumeLayout(false);
         PerformLayout();
     }
@@ -193,4 +224,8 @@ partial class FilePaneControl
     private ColumnHeader TypeColumn;
     private ColumnHeader SizeColumn;
     private System.Windows.Forms.Timer SelectionTimer;
+    private ContextMenuStrip TabMenu;
+    private ToolStripMenuItem NewTabItem;
+    private ToolStripMenuItem DuplicateTabItem;
+    private ToolStripMenuItem CloseTabItem;
 }

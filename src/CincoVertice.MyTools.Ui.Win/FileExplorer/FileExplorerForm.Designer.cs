@@ -415,6 +415,7 @@ partial class FileExplorerForm
         LeftPane.FilesDropped += Pane_FilesDropped;
         LeftPane.TabChosen += Pane_TabChosen;
         LeftPane.TabCloseRequested += Pane_TabCloseRequested;
+        LeftPane.TabDuplicateRequested += Pane_TabDuplicateRequested;
         LeftPane.TabMoved += Pane_TabMoved;
         LeftPane.ZoomWheeled += Pane_ZoomWheeled;
         LeftPane.NewTabRequested += Pane_NewTabRequested;
@@ -438,6 +439,7 @@ partial class FileExplorerForm
         RightPane.FilesDropped += Pane_FilesDropped;
         RightPane.TabChosen += Pane_TabChosen;
         RightPane.TabCloseRequested += Pane_TabCloseRequested;
+        RightPane.TabDuplicateRequested += Pane_TabDuplicateRequested;
         RightPane.TabMoved += Pane_TabMoved;
         RightPane.ZoomWheeled += Pane_ZoomWheeled;
         RightPane.NewTabRequested += Pane_NewTabRequested;

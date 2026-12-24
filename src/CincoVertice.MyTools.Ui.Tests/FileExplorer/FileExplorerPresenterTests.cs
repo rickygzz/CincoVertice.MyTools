@@ -521,6 +521,40 @@ public sealed class FileExplorerPresenterTests : IDisposable
     }
 
     [Fact]
+    public async Task NewTab_OpensAtTheRoot_NotTheFolderShown()
+    {
+        await StartAsync();
+        _view.Navigate(_lake);
+        await IdleAsync();
+
+        _view.NewTab(0);
+        await IdleAsync();
+
+        Assert.Equal(["Lake", "Trips"], _view.TabTitles[0]);
+        Assert.Equal(1, _view.ShownTabs[0]);
+        Assert.Equal(Root, _view.Folders[0]?.Folder);
+    }
+
+    [Fact]
+    public async Task DuplicateTab_AddsItBesideIt_SortedAsIt_AndShowsIt_AlsoWhenAnotherIsShown()
+    {
+        var bySize = new FileSortModel(FileSortColumn.Size, IsDescending: true);
+        _store.Settings = new FileExplorerSettingsModel(
+            [new FilePaneSettingsModel([_lake, _mountains], Shown: 1, [bySize, FileSortModel.Default])]);
+        await StartAsync();
+
+        _view.DuplicateTab(0, 0);
+        await IdleAsync();
+
+        Assert.Equal(["Lake", "Lake", "Mountains"], _view.TabTitles[0]);
+        Assert.Equal(1, _view.ShownTabs[0]);
+        Assert.Equal(_lake, _view.Folders[0]?.Folder);
+        Assert.Equal(["photo 2.jpg", "photo 10.jpg"], _view.NamesOf(0).Order(StringComparer.Ordinal).Reverse());
+        Assert.Equal([_lake, _lake, _mountains], _store.Settings?.Panes[0].Tabs);
+        Assert.Equal([bySize, bySize, FileSortModel.Default], _store.Settings?.Panes[0].Sorts);
+    }
+
+    [Fact]
     public async Task Preview_ShowsText_InItsLanguage()
     {
         await StartAsync();

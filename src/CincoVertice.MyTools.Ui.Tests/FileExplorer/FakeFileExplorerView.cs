@@ -62,6 +62,8 @@ internal sealed class FakeFileExplorerView : IFileExplorerView
 
     public event EventHandler<FileTabModel>? TabCloseRequested;
 
+    public event EventHandler<FileTabModel>? TabDuplicateRequested;
+
     public event EventHandler<FileTabMoveModel>? TabMoved;
 
     public event EventHandler? RecentCleared;
@@ -256,6 +258,9 @@ internal sealed class FakeFileExplorerView : IFileExplorerView
     public void ChooseTab(int pane, int tab) => TabChosen?.Invoke(this, new FileTabModel(pane, tab));
 
     public void CloseTab(int pane, int tab) => TabCloseRequested?.Invoke(this, new FileTabModel(pane, tab));
+
+    public void DuplicateTab(int pane, int tab) =>
+        TabDuplicateRequested?.Invoke(this, new FileTabModel(pane, tab));
 
     public void MoveTab(int pane, int from, int to) => TabMoved?.Invoke(this, new FileTabMoveModel(pane, from, to));
 

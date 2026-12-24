@@ -167,6 +167,8 @@ public partial class FileExplorerForm : Form, IFileExplorerView
 
     public event EventHandler<FileTabModel>? TabCloseRequested;
 
+    public event EventHandler<FileTabModel>? TabDuplicateRequested;
+
     public event EventHandler<FileTabMoveModel>? TabMoved;
 
     public event EventHandler? RecentCleared;
@@ -1227,6 +1229,8 @@ public partial class FileExplorerForm : Form, IFileExplorerView
     }
 
     private void Pane_TabCloseRequested(object? sender, FileTabModel e) => TabCloseRequested?.Invoke(this, e);
+
+    private void Pane_TabDuplicateRequested(object? sender, FileTabModel e) => TabDuplicateRequested?.Invoke(this, e);
 
     private void Pane_NewTabRequested(object? sender, int e) => NewTabRequested?.Invoke(this, e);
 
