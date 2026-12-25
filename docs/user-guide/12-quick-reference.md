@@ -93,6 +93,7 @@ All other actions have no default hotkey. Add them in `hotkeys.cfg`.
 | F5 | Read the list of files again |
 | Ctrl+0 | Reset zoom |
 | Ctrl+wheel | Zoom |
+| Shift+wheel | Scroll sideways |
 | Ctrl+Space | Suggestions; Enter or Tab writes the one chosen, Esc closes them |
 
 ## Compare files

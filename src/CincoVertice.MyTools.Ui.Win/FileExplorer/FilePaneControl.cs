@@ -1,6 +1,7 @@
 ﻿using System.ComponentModel;
 using System.Globalization;
 using CincoVertice.Common.WinApi.Helpers;
+using CincoVertice.Common.WinApi.Libs;
 using CincoVertice.MyTools.Ui.FileExplorer.Models;
 using CincoVertice.MyTools.Ui.FileExplorer.Services;
 using CincoVertice.MyTools.Ui.Win.Behaviors;
@@ -733,7 +734,9 @@ public partial class FilePaneControl : UserControl
     // Ctrl and the wheel zoom, as in the notes and Windows Explorer; the list doesn't scroll then
     private void List_MouseWheel(object? sender, MouseEventArgs e)
     {
-        if ((ModifierKeys & Keys.Control) == 0)
+        bool isZoom = (ModifierKeys & Keys.Control) != 0;
+
+        if (!isZoom && (ModifierKeys & Keys.Shift) == 0)
         {
             return;
         }
@@ -743,8 +746,34 @@ public partial class FilePaneControl : UserControl
             handled.Handled = true;
         }
 
-        ZoomWheeled?.Invoke(this, e.Delta);
+        if (isZoom)
+        {
+            ZoomWheeled?.Invoke(this, e.Delta);
+        }
+        else
+        {
+            ScrollSideways(e.Delta);
+        }
     }
+
+    /// <summary>
+    ///     Scrolls the list sideways, as Shift and the wheel do: right for a turn towards the user, as far as the same
+    ///     turn scrolls up or down.
+    /// </summary>
+    internal void ScrollSideways(int delta)
+    {
+        const uint LVM_SCROLL = 0x1014;
+        const int notch = 120;
+        int lines = SystemInformation.MouseWheelScrollLines is > 0 and int set ? set : 3;
+
+        _ = User32.SendMessage(List.Handle, LVM_SCROLL, -(delta * lines * List.Font.Height / notch), 0);
+    }
+
+    /// <summary>Where the first column starts, below zero once scrolled sideways; for tests.</summary>
+    internal int ListLeft => List.Items[0].Bounds.Left;
+
+    /// <summary>How wide the columns are together; for tests.</summary>
+    internal int ListColumnsWidth => List.Columns.Cast<ColumnHeader>().Sum(column => column.Width);
 
     private void List_MouseDown(object? sender, MouseEventArgs e)
     {

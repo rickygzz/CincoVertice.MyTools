@@ -252,6 +252,35 @@ public sealed class FileExplorerFormTests : IDisposable
     }
 
     [Fact]
+    public void ShiftAndTheWheel_ScrollTheListSideways_NotPastItsColumns_AndBack()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange: a pane narrower than its columns
+            using FileExplorerForm form = Open(out FileExplorerPresenter presenter);
+            FilePaneControl pane = form.LeftFiles;
+            form.Size = form.MinimumSize;
+            pane.ShowZoom(300);
+            Application.DoEvents();
+            int start = pane.ListLeft;
+
+            // Act
+            pane.ScrollSideways(-120);
+            int once = pane.ListLeft;
+            pane.ScrollSideways(-120 * 100);
+            int end = pane.ListLeft;
+            pane.ScrollSideways(120 * 100);
+
+            // Assert
+            Assert.True(once < start);
+            Assert.True(end < once);
+            Assert.InRange(end + pane.ListColumnsWidth, 1, pane.Width + 5);
+            Assert.Equal(start, pane.ListLeft);
+            presenter.Dispose();
+        });
+    }
+
+    [Fact]
     public void ARightClickOnATab_ShowsItsMenu_WithoutShowingTheTab()
     {
         StaThread.Run(() =>

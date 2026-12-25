@@ -106,6 +106,39 @@ public class CodeTextControlTests
         Assert.Equal(100, control.ZoomPercent);
     }
 
+    [Fact]
+    public void ShiftAndTheWheel_ScrollSideways_NotPastTheLongestLine_AndBack()
+    {
+        // Arrange
+        const int notch = 120;
+        using TestControl control = Create(string.Join('\n', Enumerable.Repeat(new string('x', 120), 40)));
+        int start = control.GetPositionFromCharIndex(0).X;
+        int top = control.GetPositionFromCharIndex(0).Y;
+
+        // Act
+        Wheel(control, -notch);
+        int once = control.GetPositionFromCharIndex(0).X;
+        Wheel(control, -notch * 100);
+        int lineEnd = control.GetPositionFromCharIndex(119).X;
+        int vertical = control.GetPositionFromCharIndex(0).Y;
+        Wheel(control, notch * 100);
+
+        // Assert: the end of the lines still in sight, and the text not moved up or down
+        Assert.True(once < start);
+        Assert.InRange(lineEnd, control.GutterWidth, control.ClientSize.Width);
+        Assert.Equal(top, vertical);
+        Assert.Equal(start, control.GetPositionFromCharIndex(0).X);
+        Assert.Equal(100, control.ZoomPercent);
+
+        static void Wheel(TestControl control, int delta)
+        {
+            const uint WM_MOUSEWHEEL = 0x020A;
+            const int MK_SHIFT = 0x0004;
+
+            _ = User32.SendMessage(control.Handle, WM_MOUSEWHEEL, (nint)((delta << 16) | MK_SHIFT), 0);
+        }
+    }
+
     /// <summary>The window the numbers are in, wherever it is.</summary>
     private static Control GutterOf(CodeTextControl control) => Assert.Single(
         control.Controls.Cast<Control>().Concat(control.Parent!.Controls.Cast<Control>()),
