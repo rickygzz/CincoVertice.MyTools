@@ -264,6 +264,42 @@ public sealed class RegexTesterFormTests : IDisposable
         Assert.Equal(@"(\d)", form.Pattern.SelectedText);
     }
 
+    [Theory]
+    [InlineData(Keys.D1, 0)]
+    [InlineData(Keys.D2, 1)]
+    [InlineData(Keys.D3, 2)]
+    [InlineData(Keys.NumPad4, 3)]
+    [InlineData(Keys.D5, 1)]
+    public void CtrlAndANumber_ChoosesThatTab_FromTheTextToo_AndTypingGoesOnWhereItWas(Keys key, int expected)
+    {
+        // Arrange
+        using RegexTesterForm form = Open(new RegexInputModel("a", "abc"));
+        form.Tabs.SelectedIndex = expected == 1 && key == Keys.D5 ? 1 : (expected + 1) % 4;
+        form.Sample.Focus();
+        form.Sample.Select(1, 1);
+
+        // Act: as Windows sends it to the box with the focus, which asks its form
+        var message = Message.Create(form.Sample.Handle, 0x100, (nint)key, 0);
+        ModifiedKey(form.Sample, ref message, Keys.Control | key);
+
+        // Assert
+        Assert.Equal(expected, form.Tabs.SelectedIndex);
+        Assert.True(form.Sample.Focused);
+        Assert.Equal((1, 1), (form.Sample.SelectionStart, form.Sample.SelectionLength));
+        Assert.Equal([0, 1, 2, 3], form.Tabs.TabPages.Cast<TabPage>().Select(page => page.ImageIndex));
+        Assert.Equal(4, form.Tabs.ImageList!.Images.Count);
+    }
+
+    // Control.ProcessCmdKey is protected
+    private static void ModifiedKey(Control box, ref Message message, Keys keys)
+    {
+        object[] arguments = [message, keys];
+
+        typeof(Control)
+            .GetMethod("ProcessCmdKey", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .Invoke(box, arguments);
+    }
+
     [Fact]
     public void DraggingTheDivider_SavesItAtOnce_ButNotLayingOutTheWindow()
     {

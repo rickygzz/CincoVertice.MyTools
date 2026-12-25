@@ -19,6 +19,8 @@ A window to write a regular expression and see at once what it matches in a text
 - **Quick reference**, the last tab: the parts of a pattern and what each means (see [Quick reference](#quick-reference)).
 - The status bar says how many matches there are, or why the pattern can't run.
 
+Each tab shows its number: **Ctrl+1** to **Ctrl+4** choose it, and what you were typing keeps the caret, so you can look at a tab and go on.
+
 Drag the divider between the text and the tabs to give either more room.
 
 ![The Result tab beside the sample plan: each time rewritten with an h, as 09h00, and colored](images/regex-tester-result.png)

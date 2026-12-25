@@ -4,6 +4,7 @@ using CincoVertice.MyTools.Ui.RegexTester.Models;
 using CincoVertice.MyTools.Ui.RegexTester.Services;
 using CincoVertice.MyTools.Ui.RegexTester.Views;
 using CincoVertice.MyTools.Ui.Win.Behaviors;
+using CincoVertice.MyTools.Ui.Win.Notes;
 
 namespace CincoVertice.MyTools.Ui.Win.RegexTester;
 
@@ -52,7 +53,11 @@ public partial class RegexTesterForm : Form, IRegexTesterView
 
         // Rescaling sets one font over all the explanation; this also rescales the window once, when it's dropped on
         // another monitor
-        DpiFollower.Attach(this, _ => WriteExplanation());
+        DpiFollower.Attach(this, _ =>
+        {
+            NumberTabs();
+            WriteExplanation();
+        });
     }
 
     public event EventHandler? InputChanged;
@@ -204,17 +209,7 @@ public partial class RegexTesterForm : Form, IRegexTesterView
             return;
         }
 
-        bool isWriting = ReplacementBox.Focused;
-        (int start, int length) = (ReplacementBox.SelectionStart, ReplacementBox.SelectionLength);
-
-        ResultTabs.SelectedTab = isResult ? ResultPage : MatchesPage;
-
-        // WinForms gives the focus to the tab chosen, from under a replacement being typed
-        if (isWriting)
-        {
-            ReplacementBox.Focus();
-            ReplacementBox.Select(start, length);
-        }
+        ChooseTab(isResult ? ResultPage : MatchesPage);
     }
 
     public void ShowExplanation(IReadOnlyList<RegexExplanationModel> lines)
@@ -272,6 +267,74 @@ public partial class RegexTesterForm : Form, IRegexTesterView
     {
         SampleBox.Select(start, length);
         SampleBox.ScrollToCaret();
+    }
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        // Ctrl and a number: a tab. Always taken, even past the last one: RichEdit would change the line spacing
+        if ((keyData & Keys.Modifiers) == Keys.Control && NoteTabButton.IndexOfKey(keyData & Keys.KeyCode) is int tab)
+        {
+            if (tab < ResultTabs.TabCount)
+            {
+                ChooseTab(ResultTabs.TabPages[tab]);
+            }
+
+            return true;
+        }
+
+        return base.ProcessCmdKey(ref msg, keyData);
+    }
+
+    // WinForms gives the focus to the tab chosen, from under what's being typed: it goes back to where it was, unless
+    // that was in the tab left
+    private void ChooseTab(TabPage page)
+    {
+        Control? focused = ActiveControl;
+
+        while (focused is ContainerControl { ActiveControl: Control inner })
+        {
+            focused = inner;
+        }
+
+        bool goesBack = focused is { Focused: true } && !ResultTabs.Contains(focused);
+        (int start, int length) = focused is TextBoxBase box ? (box.SelectionStart, box.SelectionLength) : (0, 0);
+
+        ResultTabs.SelectedTab = page;
+
+        if (goesBack && focused is { Focused: false })
+        {
+            focused.Focus();
+            (focused as TextBoxBase)?.Select(start, length);
+        }
+    }
+
+    // The number Ctrl and it choose each tab with, as the notes' tabs show it, drawn for the monitor's scaling
+    private void NumberTabs()
+    {
+        ImageList? before = ResultTabs.ImageList;
+        var badges = new ImageList { ColorDepth = ColorDepth.Depth32Bit };
+
+        for (int i = 0; i < ResultTabs.TabCount; i++)
+        {
+            using Bitmap badge = NoteTabButton.BadgeOf(NoteTabButton.NumberOf(i) ?? string.Empty, ResultTabs.Font);
+
+            if (i == 0)
+            {
+                // Once it has its handle, it copies each picture added; before, it keeps the picture, freed here
+                badges.ImageSize = badge.Size;
+                _ = badges.Handle;
+            }
+
+            badges.Images.Add(badge);
+        }
+
+        ResultTabs.ImageList = badges;
+        before?.Dispose();
+
+        for (int i = 0; i < ResultTabs.TabCount; i++)
+        {
+            ResultTabs.TabPages[i].ImageIndex = i;
+        }
     }
 
     private static CodeBackground[] BackgroundsOf(IReadOnlyList<RegexHighlightModel> highlights) =>

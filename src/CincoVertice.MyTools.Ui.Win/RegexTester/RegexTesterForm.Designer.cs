@@ -18,6 +18,11 @@ partial class RegexTesterForm
             components.Dispose();
         }
 
+        if (disposing)
+        {
+            ResultTabs?.ImageList?.Dispose();
+        }
+
         base.Dispose(disposing);
     }
 

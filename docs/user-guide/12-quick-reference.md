@@ -107,6 +107,12 @@ All other actions have no default hotkey. Add them in `hotkeys.cfg`.
 | F6 | Move the caret to the other side |
 | Ctrl+Z / Ctrl+Y | Undo / redo on that side |
 
+## Regex tester
+
+| Key | Effect |
+|---|---|
+| Ctrl+1 to Ctrl+4 | Matches, Result, In words, Quick reference |
+
 ---
 
 ← Previous: [Troubleshooting](11-troubleshooting.md) | [Contents](README.md) | Next: [Window Zones](13-window-zones.md) →

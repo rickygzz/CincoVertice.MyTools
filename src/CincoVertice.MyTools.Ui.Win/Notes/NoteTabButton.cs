@@ -1,4 +1,5 @@
 ﻿using System.Drawing.Drawing2D;
+using System.Drawing.Text;
 using System.Globalization;
 
 namespace CincoVertice.MyTools.Ui.Win.Notes;
@@ -32,6 +33,30 @@ public sealed class NoteTabButton : ToolStripButton
         Keys.D0 or Keys.NumPad0 => 9,
         _ => null,
     };
+
+    /// <summary>A number's badge as a picture, for tabs that aren't buttons (a TabControl's image list).</summary>
+    public static Bitmap BadgeOf(string number, Font tabFont)
+    {
+        int size = BadgeSizeOf(tabFont);
+        var badge = new Bitmap(size, size);
+        using Graphics graphics = Graphics.FromImage(badge);
+        using Font font = BadgeFontOf(tabFont);
+        using var brush = new SolidBrush(BadgeColor);
+        using var format = new StringFormat(StringFormat.GenericTypographic)
+        {
+            Alignment = StringAlignment.Center,
+            LineAlignment = StringAlignment.Center,
+        };
+
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        graphics.FillEllipse(brush, 0, 0, size - 1, size - 1);
+
+        // Not TextRenderer: GDI has no transparency, and leaves dark edges on a picture that has it
+        graphics.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+        graphics.DrawString(number, font, Brushes.White, new RectangleF(0, 0, size, size), format);
+
+        return badge;
+    }
 
     /// <summary>The number shown before the title; null for none, as past the tenth tab.</summary>
     [System.ComponentModel.Browsable(false)]
@@ -78,7 +103,7 @@ public sealed class NoteTabButton : ToolStripButton
 
         int size = BadgeSize;
         var badge = new Rectangle(Padding.Left + 3, (Height - size) / 2, size, size);
-        using var font = new Font(Font.FontFamily, Font.Size * 0.8f, FontStyle.Bold, Font.Unit);
+        using Font font = BadgeFontOf(Font);
         using var brush = new SolidBrush(BadgeColor);
         SmoothingMode smoothing = e.Graphics.SmoothingMode;
 
@@ -94,8 +119,13 @@ public sealed class NoteTabButton : ToolStripButton
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
     }
 
-    // A circle about as high as a capital letter and a half: a digit fits in it at any scaling
-    private int BadgeSize => (int)Math.Round(Font.GetHeight() * 1.05f);
+    private int BadgeSize => BadgeSizeOf(Font);
 
     private int Gap => Math.Max(2, BadgeSize / 4);
+
+    // A circle about as high as a capital letter and a half: a digit fits in it at any scaling
+    private static int BadgeSizeOf(Font font) => (int)Math.Round(font.GetHeight() * 1.05f);
+
+    private static Font BadgeFontOf(Font font) =>
+        new(font.FontFamily, font.Size * 0.8f, FontStyle.Bold, font.Unit);
 }
