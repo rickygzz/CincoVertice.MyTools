@@ -233,6 +233,8 @@ partial class RegexTesterForm
         MainSplit.Size = new Size(900, 500);
         MainSplit.SplitterDistance = 520;
         MainSplit.TabIndex = 1;
+        MainSplit.SplitterMoving += MainSplit_SplitterMoving;
+        MainSplit.SplitterMoved += MainSplit_SplitterMoved;
         //
         // SampleBox
         //
@@ -432,6 +434,7 @@ partial class RegexTesterForm
         Name = "RegexTesterForm";
         Text = "Regex tester";
         FormClosing += RegexTesterForm_FormClosing;
+        ResizeEnd += RegexTesterForm_ResizeEnd;
         PatternPanel.ResumeLayout(false);
         PatternPanel.PerformLayout();
         OptionsPanel.ResumeLayout(false);

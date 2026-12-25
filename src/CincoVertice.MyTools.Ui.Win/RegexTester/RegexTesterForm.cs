@@ -36,6 +36,9 @@ public partial class RegexTesterForm : Form, IRegexTesterView
     private IReadOnlyList<RegexExplanationModel> _explanation = [];
     private readonly List<int> _explanationStarts = [];
 
+    // While the user drags the divider, which also moves as the window is laid out
+    private bool _isDividerDragged;
+
     // While the boxes are filled here, not by the user
     private bool _isShowing;
 
@@ -64,7 +67,7 @@ public partial class RegexTesterForm : Form, IRegexTesterView
 
     public event EventHandler? CopyResultRequested;
 
-    public event EventHandler<RegexWindowModel>? WindowClosing;
+    public event EventHandler<RegexWindowModel>? WindowChanged;
 
     public RegexInputModel Input => new(
         PatternBox.Text,
@@ -491,12 +494,28 @@ public partial class RegexTesterForm : Form, IRegexTesterView
     private void CopyResultButton_Click(object? sender, EventArgs e) =>
         CopyResultRequested?.Invoke(this, EventArgs.Empty);
 
-    private void RegexTesterForm_FormClosing(object? sender, FormClosingEventArgs e)
+    private void MainSplit_SplitterMoving(object? sender, SplitterCancelEventArgs e) => _isDividerDragged = true;
+
+    private void MainSplit_SplitterMoved(object? sender, SplitterEventArgs e)
+    {
+        if (_isDividerDragged)
+        {
+            _isDividerDragged = false;
+            TellWindow();
+        }
+    }
+
+    private void RegexTesterForm_ResizeEnd(object? sender, EventArgs e) => TellWindow();
+
+    private void RegexTesterForm_FormClosing(object? sender, FormClosingEventArgs e) => TellWindow();
+
+    // At each change, not only at closing: the app may be ended without closing its windows
+    private void TellWindow()
     {
         // Its normal size, also while it's maximized or minimized
         Size size = WindowState == FormWindowState.Normal ? Size : RestoreBounds.Size;
 
-        WindowClosing?.Invoke(
+        WindowChanged?.Invoke(
             this,
             new RegexWindowModel(
                 size.Width,

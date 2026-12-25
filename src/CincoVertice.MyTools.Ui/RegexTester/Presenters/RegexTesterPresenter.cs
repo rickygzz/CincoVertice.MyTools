@@ -35,7 +35,7 @@ public sealed class RegexTesterPresenter
         _view.ExampleChosen += (_, example) => OnExampleChosen(example);
         _view.ExplanationChosen += (_, line) => OnExplanationChosen(line);
         _view.CopyResultRequested += (_, _) => OnCopyResultRequested();
-        _view.WindowClosing += (_, window) => _settings.SaveWindow(window);
+        _view.WindowChanged += (_, window) => _settings.SaveWindow(window);
     }
 
     public void Start()

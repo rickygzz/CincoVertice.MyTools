@@ -264,6 +264,24 @@ public sealed class RegexTesterFormTests : IDisposable
         Assert.Equal(@"(\d)", form.Pattern.SelectedText);
     }
 
+    [Fact]
+    public void DraggingTheDivider_SavesItAtOnce_ButNotLayingOutTheWindow()
+    {
+        // Arrange
+        var store = new JsonFileRegexTesterSettingsStore(Path.Combine(_folder, "regextester.json"));
+        using RegexTesterForm form = Open(new RegexInputModel("a", "abc"));
+        form.Width += 50;
+        RegexWindowModel? before = store.LoadWindow();
+
+        // Act: as a drag does, telling where it goes, then moving it
+        form.Divider.OnSplitterMoving(new SplitterCancelEventArgs(300, 10, 300, 0));
+        form.Divider.SplitterDistance = 300;
+
+        // Assert
+        Assert.Null(before);
+        Assert.Equal(300, Math.Round(store.LoadWindow()!.TextPart * form.Divider.Width));
+    }
+
     [Theory]
     [InlineData(1, 6)]
     [InlineData(2, 7)]

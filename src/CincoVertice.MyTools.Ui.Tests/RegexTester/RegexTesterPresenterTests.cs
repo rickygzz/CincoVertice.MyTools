@@ -205,7 +205,7 @@ public class RegexTesterPresenterTests
     }
 
     [Fact]
-    public void Window_IsSavedAtClosing_AndShownAtStart()
+    public void Window_IsSavedWhenChanged_AndShownAtStart()
     {
         // Arrange
         var window = new RegexWindowModel(1000, 700, true, 0.4);
@@ -213,7 +213,7 @@ public class RegexTesterPresenterTests
         RegexWindowModel? first = _view.Window;
 
         // Act
-        _view.RaiseWindowClosing(window);
+        _view.RaiseWindowChanged(window);
         Start();
 
         // Assert
@@ -366,7 +366,7 @@ public class RegexTesterPresenterTests
 
         public void SelectPart(bool isReplacement, int start, int length) => SelectedPart = (isReplacement, start, length);
 
-        public event EventHandler<RegexWindowModel>? WindowClosing;
+        public event EventHandler<RegexWindowModel>? WindowChanged;
 
         public IReadOnlyList<RegexHighlightModel> ReplacedHighlights { get; private set; } = [];
 
@@ -378,7 +378,7 @@ public class RegexTesterPresenterTests
 
         public void RaiseCopyResult() => CopyResultRequested?.Invoke(this, EventArgs.Empty);
 
-        public void RaiseWindowClosing(RegexWindowModel window) => WindowClosing?.Invoke(this, window);
+        public void RaiseWindowChanged(RegexWindowModel window) => WindowChanged?.Invoke(this, window);
 
         public void ShowResultTab(bool isResult) => IsResultTab = isResult;
 

@@ -27,8 +27,8 @@ public interface IRegexTesterView
     /// <summary>Raised to copy the text replaced.</summary>
     event EventHandler? CopyResultRequested;
 
-    /// <summary>Raised with the window as it is, when it closes.</summary>
-    event EventHandler<RegexWindowModel>? WindowClosing;
+    /// <summary>Raised with the window as it is, once the user resized it or moved its divider, and when it closes.</summary>
+    event EventHandler<RegexWindowModel>? WindowChanged;
 
     /// <summary>What the user wrote and ticked.</summary>
     RegexInputModel Input { get; }
@@ -64,7 +64,7 @@ public interface IRegexTesterView
     /// <summary>Selects a part of the pattern, or of the replacement, and gives that box the focus.</summary>
     void SelectPart(bool isReplacement, int start, int length);
 
-    /// <summary>Gives the window the size it was closed with, before it's shown.</summary>
+    /// <summary>Gives the window the size it had last, before it's shown.</summary>
     void ShowWindow(RegexWindowModel window);
 
     void WriteClipboard(string text);

@@ -95,7 +95,7 @@ The submenus have the smaller parts:
 - At most 1000 matches are shown; the status bar says when there are more.
 - A pattern that takes more than a second on the text is stopped, with a message: a part that repeats inside another part that repeats, as `(a+)+`, can try without end on a text that almost matches.
 - The text keeps its own undo: **Ctrl+Z** and **Ctrl+Y** undo and redo what you typed, never the colors.
-- The pattern, the options, the text and the replacement are kept, in `config\regextester.json`, so the next window starts with them, even after a restart. So are the window's size and where its divider is, when you close it.
+- The pattern, the options, the text and the replacement are kept, in `config\regextester.json`, so the next window starts with them, even after a restart. So are the window's size and where its divider is, as soon as you change them.
 
 ---
 
