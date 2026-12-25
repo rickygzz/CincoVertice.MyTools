@@ -9,4 +9,11 @@ public sealed record RegexResultModel(
     IReadOnlyList<RegexMatchModel> Matches,
     bool HasMore,
     string? Error,
-    string? Replaced);
+    string? Replaced)
+{
+    /// <summary>
+    ///     Where each match's replacement is in <see cref="Replaced"/>, at most
+    ///     <see cref="Services.RegexRunner.MaxMatches"/>.
+    /// </summary>
+    public IReadOnlyList<RegexReplacementModel> Replacements { get; init; } = [];
+}

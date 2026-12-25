@@ -21,6 +21,12 @@ public interface IRegexTesterView
     /// <summary>Raised with an example the user chose in the Examples menu.</summary>
     event EventHandler<RegexExampleModel>? ExampleChosen;
 
+    /// <summary>Raised to copy the text replaced.</summary>
+    event EventHandler? CopyResultRequested;
+
+    /// <summary>Raised with the window as it is, when it closes.</summary>
+    event EventHandler<RegexWindowModel>? WindowClosing;
+
     /// <summary>What the user wrote and ticked.</summary>
     RegexInputModel Input { get; }
 
@@ -38,8 +44,18 @@ public interface IRegexTesterView
     /// <summary>How many matches there are, or why the pattern can't run (a problem).</summary>
     void ShowStatus(string text, bool isProblem);
 
-    /// <summary>The text with every match replaced; null to show there's no replacement.</summary>
-    void ShowReplaced(string? text);
+    /// <summary>
+    ///     The text with every match replaced, with these parts of it colored; null to show there's no replacement.
+    /// </summary>
+    void ShowReplaced(string? text, IReadOnlyList<RegexHighlightModel> highlights);
+
+    /// <summary>Shows the text replaced beside the text, or else the matches: they take turns in one place.</summary>
+    void ShowResultTab(bool isResult);
+
+    /// <summary>Gives the window the size it was closed with, before it's shown.</summary>
+    void ShowWindow(RegexWindowModel window);
+
+    void WriteClipboard(string text);
 
     /// <summary>
     ///     Writes the pattern with this selection and gives it the focus, so the user types on; ticks ^ and $ at each

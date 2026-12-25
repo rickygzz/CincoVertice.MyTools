@@ -1,4 +1,5 @@
 ﻿using CincoVertice.Common.Ui.Win.Controls.Rtf;
+using CincoVertice.Common.WinApi.Libs;
 using CincoVertice.MyTools.Ui.RegexTester.Models;
 using CincoVertice.MyTools.Ui.RegexTester.Services;
 using CincoVertice.MyTools.Ui.RegexTester.Views;
@@ -8,7 +9,8 @@ namespace CincoVertice.MyTools.Ui.Win.RegexTester;
 
 /// <summary>
 ///     Regex tester view: the pattern and its options, the text with its matches colored (<see cref="CodeTextControl"/>,
-///     whose undo leaves the colors out), the list of matches and groups, and the text replaced.
+///     whose undo leaves the colors out), and beside it, as tall, the list of matches and
+///     groups or the text replaced, in two tabs.
 ///     <see cref="Ui.RegexTester.Presenters.RegexTesterPresenter"/> decides what it shows; the form tells it of a change
 ///     once the user pauses (<see cref="InputTimer"/>), so a long text isn't run at every key.
 /// </summary>
@@ -52,6 +54,10 @@ public partial class RegexTesterForm : Form, IRegexTesterView
 
     public event EventHandler<RegexExampleModel>? ExampleChosen;
 
+    public event EventHandler? CopyResultRequested;
+
+    public event EventHandler<RegexWindowModel>? WindowClosing;
+
     public RegexInputModel Input => new(
         PatternBox.Text,
         SampleBox.Text,
@@ -65,6 +71,18 @@ public partial class RegexTesterForm : Form, IRegexTesterView
 
     /// <summary>The matches list, for the tests.</summary>
     internal ListView Matches => MatchesList;
+
+    /// <summary>The Matches and Result tabs, for the tests.</summary>
+    internal TabControl Tabs => ResultTabs;
+
+    /// <summary>The text replaced and its button, for the tests.</summary>
+    internal (CodeTextControl Box, Button Copy) Result => (ResultBox, CopyResultButton);
+
+    /// <summary>The replacement box, for the tests.</summary>
+    internal TextBox Replacement => ReplacementBox;
+
+    /// <summary>The divider between the text and the tabs, for the tests.</summary>
+    internal SplitContainer Divider => MainSplit;
 
     /// <summary>The pattern box, for the tests.</summary>
     internal TextBox Pattern => PatternBox;
@@ -111,7 +129,7 @@ public partial class RegexTesterForm : Form, IRegexTesterView
     }
 
     public void ShowHighlights(IReadOnlyList<RegexHighlightModel> highlights) =>
-        SampleBox.SetBackgrounds([.. highlights.Select(part => new CodeBackground(part.Start, part.Length, ColorOf(part)))]);
+        SampleBox.SetBackgrounds(BackgroundsOf(highlights));
 
     public void ShowRows(IReadOnlyList<RegexRowModel> rows)
     {
@@ -146,11 +164,55 @@ public partial class RegexTesterForm : Form, IRegexTesterView
         StatusLabel.ForeColor = isProblem ? Color.Firebrick : SystemColors.ControlText;
     }
 
-    public void ShowReplaced(string? text)
+    public void ShowReplaced(string? text, IReadOnlyList<RegexHighlightModel> highlights)
     {
-        ResultBox.Text = text?.ReplaceLineEndings(Environment.NewLine) ?? string.Empty;
-        ResultLabel.Enabled = text is not null;
+        string shown = text ?? string.Empty;
+
+        if (ResultBox.Text != shown)
+        {
+            // Kept where it was scrolled to: a change of the replacement would go back to the top of a long text
+            int line = ResultBox.GetLineFromCharIndex(ResultBox.GetCharIndexFromPosition(Point.Empty));
+
+            ResultBox.SetCode(shown);
+            _ = User32.SendMessage(ResultBox.Handle, User32.EM_LINESCROLL, 0, line);
+        }
+
+        ResultBox.SetBackgrounds(BackgroundsOf(highlights));
+        ResultLabel.Text = text is null ? "Write what to replace with, above" : "The text, with each match replaced";
+        CopyResultButton.Enabled = shown.Length > 0;
     }
+
+    public void ShowResultTab(bool isResult)
+    {
+        bool isWriting = ReplacementBox.Focused;
+        (int start, int length) = (ReplacementBox.SelectionStart, ReplacementBox.SelectionLength);
+
+        ResultTabs.SelectedTab = isResult ? ResultPage : MatchesPage;
+
+        // WinForms gives the focus to the tab chosen, from under a replacement being typed
+        if (isWriting)
+        {
+            ReplacementBox.Focus();
+            ReplacementBox.Select(start, length);
+        }
+    }
+
+    public void ShowWindow(RegexWindowModel window)
+    {
+        // It may have been saved on a larger screen than this one
+        Rectangle area = Screen.FromPoint(Cursor.Position).WorkingArea;
+
+        Size = new Size(Math.Min(window.Width, area.Width), Math.Min(window.Height, area.Height));
+
+        // The divider keeps its part of the width as the window grows, so before it's maximized
+        MainSplit.SplitterDistance = Math.Clamp(
+            (int)Math.Round(MainSplit.Width * Math.Clamp(window.TextPart, 0, 1)),
+            MainSplit.Panel1MinSize,
+            MainSplit.Width - MainSplit.SplitterWidth - MainSplit.Panel2MinSize);
+        WindowState = window.IsMaximized ? FormWindowState.Maximized : FormWindowState.Normal;
+    }
+
+    public void WriteClipboard(string text) => Clipboard.SetText(text);
 
     public void ShowPattern(RegexEditModel pattern, bool eachLine)
     {
@@ -170,6 +232,9 @@ public partial class RegexTesterForm : Form, IRegexTesterView
         SampleBox.Select(start, length);
         SampleBox.ScrollToCaret();
     }
+
+    private static CodeBackground[] BackgroundsOf(IReadOnlyList<RegexHighlightModel> highlights) =>
+        [.. highlights.Select(part => new CodeBackground(part.Start, part.Length, ColorOf(part)))];
 
     // An item per part, in a submenu per group: what it writes beside its title, what it matches as its tooltip.
     // The items are made here, from the list, so their Click is wired here.
@@ -311,6 +376,23 @@ public partial class RegexTesterForm : Form, IRegexTesterView
     {
         InputTimer.Stop();
         InputChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void CopyResultButton_Click(object? sender, EventArgs e) =>
+        CopyResultRequested?.Invoke(this, EventArgs.Empty);
+
+    private void RegexTesterForm_FormClosing(object? sender, FormClosingEventArgs e)
+    {
+        // Its normal size, also while it's maximized or minimized
+        Size size = WindowState == FormWindowState.Normal ? Size : RestoreBounds.Size;
+
+        WindowClosing?.Invoke(
+            this,
+            new RegexWindowModel(
+                size.Width,
+                size.Height,
+                WindowState == FormWindowState.Maximized,
+                (double)MainSplit.SplitterDistance / MainSplit.Width));
     }
 
     private void MatchesList_SelectedIndexChanged(object? sender, EventArgs e)

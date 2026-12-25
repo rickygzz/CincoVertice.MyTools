@@ -148,6 +148,79 @@ public class RegexTesterPresenterTests
         Assert.Equal(new string('a', RegexTesterPresenter.MaxShownLength) + "…", _view.Rows[0].Value);
     }
 
+    [Fact]
+    public void ReplacedParts_AreColoredAsTheirMatches_ButNotOneThatBecameNothing()
+    {
+        // Act: the second match becomes nothing
+        Start(new RegexInputModel(@"\d(x)?", "a1x b2 c3x", "$1"));
+
+        // Assert
+        Assert.Equal("ax b cx", _view.Replaced);
+        Assert.Equal(
+            [
+                new RegexHighlightModel(1, 1, RegexHighlightKind.Match),
+                new RegexHighlightModel(6, 1, RegexHighlightKind.Match),
+            ],
+            _view.ReplacedHighlights);
+    }
+
+    [Fact]
+    public void WritingAReplacement_ShowsTheResult_AndEmptyingItTheMatches_AndNothingElseChangesTheTab()
+    {
+        // Arrange
+        Start(new RegexInputModel("a", "abc", "x"));
+        bool? atStart = _view.IsResultTab;
+
+        // Act
+        _view.Input = _view.Input with { Pattern = "b" };
+        _view.RaiseInputChanged();
+        bool? forPattern = _view.IsResultTab;
+        _view.Input = _view.Input with { Replacement = "xy" };
+        _view.RaiseInputChanged();
+        bool? written = _view.IsResultTab;
+        _view.Input = _view.Input with { Replacement = "" };
+        _view.RaiseInputChanged();
+
+        // Assert
+        Assert.Equal((null, null, true, false), (atStart, forPattern, written, _view.IsResultTab));
+    }
+
+    [Fact]
+    public void CopyResult_CopiesItWithTheSystemsLineBreaks_AndNothingWithoutAResult()
+    {
+        // Arrange
+        Start(new RegexInputModel("b", "a\nb", ""));
+        _view.RaiseCopyResult();
+        string? without = _view.Copied;
+        _view.Input = _view.Input with { Replacement = "c" };
+        _view.RaiseInputChanged();
+
+        // Act
+        _view.RaiseCopyResult();
+
+        // Assert
+        Assert.Null(without);
+        Assert.Equal("a" + Environment.NewLine + "c", _view.Copied);
+        Assert.Equal("Result copied.", _view.Status);
+    }
+
+    [Fact]
+    public void Window_IsSavedAtClosing_AndShownAtStart()
+    {
+        // Arrange
+        var window = new RegexWindowModel(1000, 700, true, 0.4);
+        Start();
+        RegexWindowModel? first = _view.Window;
+
+        // Act
+        _view.RaiseWindowClosing(window);
+        Start();
+
+        // Assert
+        Assert.Null(first);
+        Assert.Equal(window, _view.Window);
+    }
+
     private sealed class FakeStore : IRegexTesterSettingsStore
     {
         public RegexInputModel? Saved { get; set; }
@@ -157,6 +230,12 @@ public class RegexTesterPresenterTests
         public RegexInputModel? Load() => Saved;
 
         public void Save(RegexInputModel input) => SaveCalls.Add(input);
+
+        public RegexWindowModel? Window { get; set; }
+
+        public RegexWindowModel? LoadWindow() => Window;
+
+        public void SaveWindow(RegexWindowModel window) => Window = window;
     }
 
     [Fact]
@@ -251,7 +330,30 @@ public class RegexTesterPresenterTests
 
         public void ShowStatus(string text, bool isProblem) => (Status, IsProblem) = (text, isProblem);
 
-        public void ShowReplaced(string? text) => Replaced = text;
+        public void ShowReplaced(string? text, IReadOnlyList<RegexHighlightModel> highlights) =>
+            (Replaced, ReplacedHighlights) = (text, highlights);
+
+        public event EventHandler? CopyResultRequested;
+
+        public event EventHandler<RegexWindowModel>? WindowClosing;
+
+        public IReadOnlyList<RegexHighlightModel> ReplacedHighlights { get; private set; } = [];
+
+        public bool? IsResultTab { get; set; }
+
+        public RegexWindowModel? Window { get; private set; }
+
+        public string? Copied { get; private set; }
+
+        public void RaiseCopyResult() => CopyResultRequested?.Invoke(this, EventArgs.Empty);
+
+        public void RaiseWindowClosing(RegexWindowModel window) => WindowClosing?.Invoke(this, window);
+
+        public void ShowResultTab(bool isResult) => IsResultTab = isResult;
+
+        public void ShowWindow(RegexWindowModel window) => Window = window;
+
+        public void WriteClipboard(string text) => Copied = text;
 
         public void SelectText(int start, int length) => Selected = (start, length);
     }

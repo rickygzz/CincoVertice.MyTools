@@ -50,9 +50,10 @@ public static class RegexRunner
                 matches.Add(ToModel(regex, match, matches.Count + 1));
             }
 
-            string? replaced = input.Replacement.Length > 0 ? regex.Replace(input.Text, input.Replacement) : null;
+            List<RegexReplacementModel> replacements = [];
+            string? replaced = input.Replacement.Length > 0 ? Replace(regex, input, replacements) : null;
 
-            return new RegexResultModel(matches, hasMore, null, replaced);
+            return new RegexResultModel(matches, hasMore, null, replaced) { Replacements = replacements };
         }
         catch (RegexMatchTimeoutException)
         {
@@ -63,6 +64,30 @@ public static class RegexRunner
                     + "a part that repeats inside another that repeats, as (a+)+, can try without end.",
                 null);
         }
+    }
+
+    // As Regex.Replace with the replacement's text, which doesn't say where each one went
+    private static string Replace(Regex regex, RegexInputModel input, List<RegexReplacementModel> replacements)
+    {
+        int number = 0;
+        int shift = 0;
+
+        return regex.Replace(
+            input.Text,
+            match =>
+            {
+                string text = match.Result(input.Replacement);
+                number++;
+
+                if (number <= MaxMatches)
+                {
+                    replacements.Add(new RegexReplacementModel(number, match.Index + shift, text.Length));
+                }
+
+                shift += text.Length - match.Length;
+
+                return text;
+            });
     }
 
     private static RegexOptions OptionsOf(RegexInputModel input)

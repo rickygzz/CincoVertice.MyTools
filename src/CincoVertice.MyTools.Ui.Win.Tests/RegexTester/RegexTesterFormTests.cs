@@ -1,5 +1,6 @@
 ﻿using System.Drawing;
 using System.Windows.Forms;
+using CincoVertice.Common.Ui.Win.Controls.Rtf;
 using CincoVertice.MyTools.Ui.RegexTester.Models;
 using CincoVertice.MyTools.Ui.RegexTester.Presenters;
 using CincoVertice.MyTools.Ui.RegexTester.Services;
@@ -156,6 +157,87 @@ public sealed class RegexTesterFormTests : IDisposable
             list.Items.Cast<ListViewItem>().Select(item => (item.Text, item.SubItems[1].Text)));
         button.Checked = false;
         Assert.False(list.Visible);
+    }
+
+    [Fact]
+    public void WritingAReplacement_ShowsTheResultAsTallAsTheText_WithEachReplacedPartColored()
+    {
+        // Arrange
+        using RegexTesterForm form = Open(new RegexInputModel(@"\d", "a1 b2", ""));
+        Assert.Equal("Matches", form.Tabs.SelectedTab?.Text);
+        Assert.False(form.Result.Copy.Enabled);
+
+        // Act
+        form.Replacement.Focus();
+        form.Replacement.Text = "<$0>";
+        form.Replacement.Select(2, 0);
+        Thread.Sleep(400);
+        Application.DoEvents();
+
+        // Assert
+        CodeTextControl box = form.Result.Box;
+        Assert.Equal("Result", form.Tabs.SelectedTab?.Text);
+        Assert.Equal((true, 2, 0), (form.Replacement.Focused, form.Replacement.SelectionStart, form.Replacement.SelectionLength));
+        Assert.Equal("a<1> b<2>", box.Text);
+        Assert.True(form.Result.Copy.Enabled);
+        Assert.True(box.Visible && box.Height > form.Sample.Height * 0.85, $"{box.Height} of {form.Sample.Height}");
+        Assert.Equal(
+            [
+                box.BackColor.ToArgb(),
+                RegexTesterForm.ColorOf(new RegexHighlightModel(0, 1, RegexHighlightKind.Match)).ToArgb(),
+                RegexTesterForm.ColorOf(new RegexHighlightModel(0, 1, RegexHighlightKind.OtherMatch)).ToArgb(),
+            ],
+            new[] { 0, 1, 6 }.Select(i =>
+            {
+                box.Select(i, 1);
+
+                return box.SelectionBackColor.ToArgb();
+            }));
+    }
+
+    [Fact]
+    public void ChangingTheReplacement_KeepsWhereALongResultIsScrolledTo()
+    {
+        // Arrange: scrolled to line 200 of 500
+        string text = string.Join('\n', Enumerable.Range(1, 500).Select(i => $"line {i}"));
+        using RegexTesterForm form = Open(new RegexInputModel("line", text, "row"));
+        form.Tabs.SelectedIndex = 1;
+        CodeTextControl box = form.Result.Box;
+        box.Select(box.TextLength, 0);
+        box.ScrollToCaret();
+        box.Select(box.GetFirstCharIndexFromLine(200), 0);
+        box.ScrollToCaret();
+        int before = FirstLineOf(box);
+
+        // Act
+        form.Replacement.Text = "longer row";
+        Thread.Sleep(400);
+        Application.DoEvents();
+
+        // Assert
+        Assert.StartsWith("longer row 1\n", box.Text);
+        Assert.True(before > 100);
+        Assert.InRange(FirstLineOf(box), before - 1, before + 1);
+    }
+
+    private static int FirstLineOf(CodeTextControl box) =>
+        box.GetLineFromCharIndex(box.GetCharIndexFromPosition(Point.Empty));
+
+    [Fact]
+    public void Window_OpensWithTheSizeAndTheDividerItWasClosedWith()
+    {
+        // Arrange
+        RegexTesterForm first = Open(new RegexInputModel("a", "abc"));
+        first.Size = new Size(840, 560);
+        first.Divider.SplitterDistance = 300;
+        first.Close();
+
+        // Act: Open saves the input again, which keeps the window
+        using RegexTesterForm second = Open(new RegexInputModel("a", "abc"));
+
+        // Assert
+        Assert.Equal(new Size(840, 560), second.Size);
+        Assert.InRange(second.Divider.SplitterDistance, 299, 301);
     }
 
     [Theory]

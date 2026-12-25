@@ -5,8 +5,8 @@ using CincoVertice.MyTools.Ui.RegexTester.Models;
 namespace CincoVertice.MyTools.Ui.RegexTester.Services;
 
 /// <summary>
-///     What the regex tester had last in a JSON file: the pattern, its options, the text and the replacement. A missing
-///     or broken file gives nothing, so the window starts empty.
+///     What the regex tester had last in a JSON file: the pattern, its options, the text and the replacement, and the
+///     window's size. A missing or broken file gives nothing, so the window starts empty.
 /// </summary>
 public sealed class JsonFileRegexTesterSettingsStore : IRegexTesterSettingsStore
 {
@@ -38,13 +38,22 @@ public sealed class JsonFileRegexTesterSettingsStore : IRegexTesterSettingsStore
                 input.Replacement,
                 input.IgnoreCase,
                 input.Multiline,
-                input.DotAll));
+                input.DotAll,
+                LoadWindow()));
+
+    public RegexWindowModel? LoadWindow() => JsonSettingsFile.Read<SettingsFile>(FilePath)?.Window;
+
+    public void SaveWindow(RegexWindowModel window) =>
+        JsonSettingsFile.Write(
+            FilePath,
+            (JsonSettingsFile.Read<SettingsFile>(FilePath) ?? new SettingsFile()) with { Window = window });
 
     private sealed record SettingsFile(
-        string? Pattern,
-        string? Text,
-        string? Replacement,
+        string? Pattern = null,
+        string? Text = null,
+        string? Replacement = null,
         bool IgnoreCase = false,
         bool Multiline = false,
-        bool DotAll = false);
+        bool DotAll = false,
+        RegexWindowModel? Window = null);
 }

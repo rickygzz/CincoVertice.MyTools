@@ -53,11 +53,15 @@ partial class RegexTesterForm
         ValueColumn = new ColumnHeader();
         PlaceColumn = new ColumnHeader();
         MatchesLabel = new Label();
-        ReplacePanel = new TableLayoutPanel();
+        ResultTabs = new TabControl();
+        MatchesPage = new TabPage();
+        ResultPage = new TabPage();
+        ResultPanel = new TableLayoutPanel();
         ReplaceLabel = new Label();
         ReplacementBox = new TextBox();
         ResultLabel = new Label();
-        ResultBox = new TextBox();
+        CopyResultButton = new Button();
+        ResultBox = new CincoVertice.Common.Ui.Win.Controls.Rtf.CodeTextControl();
         StatusBar = new StatusStrip();
         StatusLabel = new ToolStripStatusLabel();
         InputTimer = new System.Windows.Forms.Timer(components);
@@ -67,7 +71,10 @@ partial class RegexTesterForm
         MainSplit.Panel1.SuspendLayout();
         MainSplit.Panel2.SuspendLayout();
         MainSplit.SuspendLayout();
-        ReplacePanel.SuspendLayout();
+        ResultTabs.SuspendLayout();
+        MatchesPage.SuspendLayout();
+        ResultPage.SuspendLayout();
+        ResultPanel.SuspendLayout();
         StatusBar.SuspendLayout();
         SuspendLayout();
         //
@@ -86,13 +93,17 @@ partial class RegexTesterForm
         PatternPanel.Controls.Add(ReferenceButton, 4, 0);
         PatternPanel.Controls.Add(OptionsPanel, 1, 1);
         PatternPanel.SetColumnSpan(OptionsPanel, 4);
+        PatternPanel.Controls.Add(ReplaceLabel, 0, 2);
+        PatternPanel.Controls.Add(ReplacementBox, 1, 2);
+        PatternPanel.SetColumnSpan(ReplacementBox, 4);
         PatternPanel.Dock = DockStyle.Top;
         PatternPanel.Name = "PatternPanel";
         PatternPanel.Padding = new Padding(6, 6, 6, 0);
-        PatternPanel.RowCount = 2;
+        PatternPanel.RowCount = 3;
         PatternPanel.RowStyles.Add(new RowStyle());
         PatternPanel.RowStyles.Add(new RowStyle());
-        PatternPanel.Size = new Size(900, 66);
+        PatternPanel.RowStyles.Add(new RowStyle());
+        PatternPanel.Size = new Size(900, 98);
         PatternPanel.TabIndex = 0;
         //
         // PatternLabel
@@ -163,7 +174,7 @@ partial class RegexTesterForm
         ReferenceList.MultiSelect = false;
         ReferenceList.ShowItemToolTips = true;
         ReferenceList.Name = "ReferenceList";
-        ReferenceList.Size = new Size(380, 380);
+        ReferenceList.Size = new Size(380, 500);
         ReferenceList.TabIndex = 5;
         ReferenceList.UseCompatibleStateImageBehavior = false;
         ReferenceList.View = View.Details;
@@ -219,9 +230,8 @@ partial class RegexTesterForm
         MainSplit.Name = "MainSplit";
         MainSplit.Panel1.Controls.Add(SampleBox);
         MainSplit.Panel1.Controls.Add(TextLabel);
-        MainSplit.Panel2.Controls.Add(MatchesList);
-        MainSplit.Panel2.Controls.Add(MatchesLabel);
-        MainSplit.Size = new Size(900, 380);
+        MainSplit.Panel2.Controls.Add(ResultTabs);
+        MainSplit.Size = new Size(900, 500);
         MainSplit.SplitterDistance = 520;
         MainSplit.TabIndex = 1;
         //
@@ -281,30 +291,54 @@ partial class RegexTesterForm
         MatchesLabel.TabIndex = 0;
         MatchesLabel.Text = "&Matches: choose one to select it in the text";
         //
-        // ReplacePanel
+        // ResultTabs
         //
-        ReplacePanel.ColumnCount = 2;
-        ReplacePanel.ColumnStyles.Add(new ColumnStyle());
-        ReplacePanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        ReplacePanel.Controls.Add(ReplaceLabel, 0, 0);
-        ReplacePanel.Controls.Add(ReplacementBox, 1, 0);
-        ReplacePanel.Controls.Add(ResultLabel, 0, 1);
-        ReplacePanel.Controls.Add(ResultBox, 1, 1);
-        ReplacePanel.Dock = DockStyle.Bottom;
-        ReplacePanel.Name = "ReplacePanel";
-        ReplacePanel.Padding = new Padding(6);
-        ReplacePanel.RowCount = 2;
-        ReplacePanel.RowStyles.Add(new RowStyle());
-        ReplacePanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-        ReplacePanel.Size = new Size(900, 130);
-        ReplacePanel.TabIndex = 2;
+        ResultTabs.Controls.Add(MatchesPage);
+        ResultTabs.Controls.Add(ResultPage);
+        ResultTabs.Dock = DockStyle.Fill;
+        ResultTabs.Name = "ResultTabs";
+        ResultTabs.SelectedIndex = 0;
+        ResultTabs.TabIndex = 0;
+        //
+        // MatchesPage
+        //
+        MatchesPage.Controls.Add(MatchesList);
+        MatchesPage.Controls.Add(MatchesLabel);
+        MatchesPage.Name = "MatchesPage";
+        MatchesPage.TabIndex = 0;
+        MatchesPage.Text = "Matches";
+        MatchesPage.UseVisualStyleBackColor = true;
+        //
+        // ResultPage
+        //
+        ResultPage.Controls.Add(ResultBox);
+        ResultPage.Controls.Add(ResultPanel);
+        ResultPage.Name = "ResultPage";
+        ResultPage.TabIndex = 1;
+        ResultPage.Text = "Result";
+        ResultPage.UseVisualStyleBackColor = true;
+        //
+        // ResultPanel
+        //
+        ResultPanel.AutoSize = true;
+        ResultPanel.ColumnCount = 2;
+        ResultPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        ResultPanel.ColumnStyles.Add(new ColumnStyle());
+        ResultPanel.Controls.Add(ResultLabel, 0, 0);
+        ResultPanel.Controls.Add(CopyResultButton, 1, 0);
+        ResultPanel.Dock = DockStyle.Top;
+        ResultPanel.Name = "ResultPanel";
+        ResultPanel.RowCount = 1;
+        ResultPanel.RowStyles.Add(new RowStyle());
+        ResultPanel.Size = new Size(368, 31);
+        ResultPanel.TabIndex = 0;
         //
         // ReplaceLabel
         //
         ReplaceLabel.Anchor = AnchorStyles.Left;
         ReplaceLabel.AutoSize = true;
         ReplaceLabel.Name = "ReplaceLabel";
-        ReplaceLabel.TabIndex = 0;
+        ReplaceLabel.TabIndex = 6;
         ReplaceLabel.Text = "&Replace with";
         //
         // ReplacementBox
@@ -313,27 +347,38 @@ partial class RegexTesterForm
         ReplacementBox.Font = new Font("Consolas", 11F);
         ReplacementBox.Name = "ReplacementBox";
         ReplacementBox.PlaceholderText = "What each match becomes: $1 or ${name} for a group, $0 for the whole match";
-        ReplacementBox.TabIndex = 1;
+        ReplacementBox.TabIndex = 7;
         ReplacementBox.TextChanged += Input_Changed;
         //
         // ResultLabel
         //
-        ResultLabel.AutoSize = true;
+        ResultLabel.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+        ResultLabel.AutoEllipsis = true;
         ResultLabel.Name = "ResultLabel";
-        ResultLabel.Padding = new Padding(0, 4, 0, 0);
-        ResultLabel.TabIndex = 2;
-        ResultLabel.Text = "Result";
+        ResultLabel.Size = new Size(260, 15);
+        ResultLabel.TabIndex = 0;
+        ResultLabel.Text = "Write what to replace with, above";
+        //
+        // CopyResultButton
+        //
+        CopyResultButton.Anchor = AnchorStyles.Right;
+        CopyResultButton.AutoSize = true;
+        CopyResultButton.Enabled = false;
+        CopyResultButton.Name = "CopyResultButton";
+        CopyResultButton.TabIndex = 1;
+        CopyResultButton.Text = "&Copy result";
+        CopyResultButton.UseVisualStyleBackColor = true;
+        CopyResultButton.Click += CopyResultButton_Click;
         //
         // ResultBox
         //
+        ResultBox.BorderStyle = BorderStyle.None;
         ResultBox.Dock = DockStyle.Fill;
-        ResultBox.Font = new Font("Consolas", 11F);
-        ResultBox.Multiline = true;
         ResultBox.Name = "ResultBox";
         ResultBox.ReadOnly = true;
-        ResultBox.ScrollBars = ScrollBars.Both;
-        ResultBox.TabIndex = 3;
-        ResultBox.WordWrap = false;
+        ResultBox.BackColor = SystemColors.Window;
+        ResultBox.TabIndex = 1;
+        ResultBox.Text = "";
         //
         // StatusBar
         //
@@ -359,12 +404,12 @@ partial class RegexTesterForm
         ClientSize = new Size(900, 620);
         Controls.Add(MainSplit);
         Controls.Add(ReferenceList);
-        Controls.Add(ReplacePanel);
         Controls.Add(PatternPanel);
         Controls.Add(StatusBar);
         MinimumSize = new Size(600, 400);
         Name = "RegexTesterForm";
         Text = "Regex tester";
+        FormClosing += RegexTesterForm_FormClosing;
         PatternPanel.ResumeLayout(false);
         PatternPanel.PerformLayout();
         OptionsPanel.ResumeLayout(false);
@@ -372,11 +417,15 @@ partial class RegexTesterForm
         MainSplit.Panel1.ResumeLayout(false);
         MainSplit.Panel1.PerformLayout();
         MainSplit.Panel2.ResumeLayout(false);
-        MainSplit.Panel2.PerformLayout();
         ((System.ComponentModel.ISupportInitialize)MainSplit).EndInit();
         MainSplit.ResumeLayout(false);
-        ReplacePanel.ResumeLayout(false);
-        ReplacePanel.PerformLayout();
+        ResultTabs.ResumeLayout(false);
+        MatchesPage.ResumeLayout(false);
+        MatchesPage.PerformLayout();
+        ResultPage.ResumeLayout(false);
+        ResultPage.PerformLayout();
+        ResultPanel.ResumeLayout(false);
+        ResultPanel.PerformLayout();
         StatusBar.ResumeLayout(false);
         StatusBar.PerformLayout();
         ResumeLayout(false);
@@ -408,11 +457,15 @@ partial class RegexTesterForm
     private ColumnHeader ValueColumn;
     private ColumnHeader PlaceColumn;
     private Label MatchesLabel;
-    private TableLayoutPanel ReplacePanel;
+    private TabControl ResultTabs;
+    private TabPage MatchesPage;
+    private TabPage ResultPage;
+    private TableLayoutPanel ResultPanel;
     private Label ReplaceLabel;
     private TextBox ReplacementBox;
     private Label ResultLabel;
-    private TextBox ResultBox;
+    private Button CopyResultButton;
+    private CincoVertice.Common.Ui.Win.Controls.Rtf.CodeTextControl ResultBox;
     private StatusStrip StatusBar;
     private ToolStripStatusLabel StatusLabel;
     private System.Windows.Forms.Timer InputTimer;

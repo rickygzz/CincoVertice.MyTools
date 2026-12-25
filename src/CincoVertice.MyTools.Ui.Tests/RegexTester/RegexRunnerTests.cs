@@ -1,6 +1,8 @@
 ﻿using CincoVertice.MyTools.Ui.RegexTester.Models;
 using CincoVertice.MyTools.Ui.RegexTester.Services;
 using Xunit;
+using Regex = System.Text.RegularExpressions.Regex;
+using RegexOptions = System.Text.RegularExpressions.RegexOptions;
 
 namespace CincoVertice.MyTools.Ui.Tests.RegexTester;
 
@@ -110,5 +112,23 @@ public class RegexRunnerTests
         Assert.Empty(result.Matches);
         Assert.Null(result.Error);
         Assert.Null(result.Replaced);
+    }
+
+    [Theory]
+    [InlineData(@"(\w)(\d)", "a1 b2", "$2-$1$$")]
+    [InlineData("^", "ab\ncd", "> ")]
+    [InlineData("b", "abcb", "[$`|$&|$'|$_]")]
+    [InlineData("(?<n>b)|c", "abc", "${n}!")]
+    public void Replaced_IsAsRegexReplace_AndSaysWhereEachOneWent(string pattern, string text, string replacement)
+    {
+        // Act
+        RegexResultModel result = RegexRunner.Run(new RegexInputModel(pattern, text, replacement, Multiline: true));
+
+        // Assert
+        var regex = new Regex(pattern, RegexOptions.Multiline);
+        Assert.Equal(regex.Replace(text, replacement), result.Replaced);
+        Assert.Equal(
+            regex.Matches(text).Select(match => match.Result(replacement)),
+            result.Replacements.Select(part => result.Replaced!.Substring(part.Start, part.Length)));
     }
 }

@@ -63,4 +63,23 @@ public sealed class JsonFileRegexTesterSettingsStoreTests : IDisposable
         // Act / Assert
         Assert.Equal(new RegexInputModel("a+", "", ""), _store.Load());
     }
+
+    [Fact]
+    public void TheWindowAndTheInput_AreSavedEachKeepingTheOther()
+    {
+        // Arrange
+        var input = new RegexInputModel("a", "b", "c");
+        var window = new RegexWindowModel(900, 600, true, 0.55);
+
+        // Act
+        _store.SaveWindow(window);
+        _store.Save(input);
+        RegexWindowModel? afterInput = _store.LoadWindow();
+        _store.SaveWindow(window with { Width = 800 });
+
+        // Assert
+        Assert.Equal(window, afterInput);
+        Assert.Equal(window with { Width = 800 }, _store.LoadWindow());
+        Assert.Equal(input, _store.Load());
+    }
 }

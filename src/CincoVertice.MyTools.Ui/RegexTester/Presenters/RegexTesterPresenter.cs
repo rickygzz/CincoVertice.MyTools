@@ -8,7 +8,8 @@ namespace CincoVertice.MyTools.Ui.RegexTester.Presenters;
 /// <summary>
 ///     Runs the pattern on the text at each pause in typing (<see cref="RegexRunner"/>) and shows what it gives: the
 ///     matches colored in the text, every other one in another color, and each group in its own over them; a row per
-///     match and per group; and the text replaced. What was written is kept for the next window.
+///     match and per group; and the text replaced, what each match became in its match's color. What was written and the
+///     window's size are kept for the next window.
 /// </summary>
 public sealed class RegexTesterPresenter
 {
@@ -18,19 +19,30 @@ public sealed class RegexTesterPresenter
     private readonly IRegexTesterView _view;
     private readonly IRegexTesterSettingsStore _settings;
 
+    // The replacement and the text replaced, as run last
+    private string _replacement = string.Empty;
+    private string? _replaced;
+
     public RegexTesterPresenter(IRegexTesterView view, IRegexTesterSettingsStore settings)
     {
         _view = view;
         _settings = settings;
 
-        _view.InputChanged += (_, _) => Update(save: true);
+        _view.InputChanged += (_, _) => OnInputChanged();
         _view.RowChosen += (_, row) => OnRowChosen(row);
         _view.PieceChosen += (_, request) => OnPieceChosen(request);
         _view.ExampleChosen += (_, example) => OnExampleChosen(example);
+        _view.CopyResultRequested += (_, _) => OnCopyResultRequested();
+        _view.WindowClosing += (_, window) => _settings.SaveWindow(window);
     }
 
     public void Start()
     {
+        if (_settings.LoadWindow() is RegexWindowModel window)
+        {
+            _view.ShowWindow(window);
+        }
+
         _view.ShowInput(_settings.Load() ?? new RegexInputModel(string.Empty, string.Empty));
         Update(save: false);
     }
@@ -67,7 +79,7 @@ public sealed class RegexTesterPresenter
             new RegexHighlightModel(
                 match.Index,
                 match.Length,
-                match.Number % 2 == 1 ? RegexHighlightKind.Match : RegexHighlightKind.OtherMatch),
+                KindOf(match.Number)),
             .. match.Groups
                 .Where(group => group.Success && group.Length > 0)
                 .Select(group => new RegexHighlightModel(
@@ -76,6 +88,14 @@ public sealed class RegexTesterPresenter
                     RegexHighlightKind.Group,
                     group.Number)),
         ]),
+    ];
+
+    /// <summary>What each match became, in its match's color; nothing for one that became no text.</summary>
+    public static IReadOnlyList<RegexHighlightModel> ReplacedHighlightsOf(RegexResultModel result) =>
+    [
+        .. result.Replacements
+            .Where(part => part.Length > 0)
+            .Select(part => new RegexHighlightModel(part.Start, part.Length, KindOf(part.Number))),
     ];
 
     public static string StatusOf(RegexInputModel input, RegexResultModel result)
@@ -100,6 +120,9 @@ public sealed class RegexTesterPresenter
 
         return result.HasMore ? $"{matches} shown; there are more" : matches;
     }
+
+    private static RegexHighlightKind KindOf(int number) =>
+        number % 2 == 1 ? RegexHighlightKind.Match : RegexHighlightKind.OtherMatch;
 
     private static string NameOf(RegexGroupModel group) =>
         group.Name is string name ? $"  {name}" : $"  Group {group.Number}";
@@ -128,11 +151,36 @@ public sealed class RegexTesterPresenter
         _view.ShowHighlights(HighlightsOf(result));
         _view.ShowRows(RowsOf(result));
         _view.ShowStatus(StatusOf(input, result), isProblem: result.Error is not null);
-        _view.ShowReplaced(result.Replaced);
+        _view.ShowReplaced(result.Replaced, ReplacedHighlightsOf(result));
+        _replacement = input.Replacement;
+        _replaced = result.Replaced;
 
         if (save)
         {
             _settings.Save(input);
+        }
+    }
+
+    // A replacement being written shows what it gives, and one emptied the matches again; anything else leaves the tab
+    private void OnInputChanged()
+    {
+        string before = _replacement;
+
+        Update(save: true);
+
+        if (_replacement != before)
+        {
+            _view.ShowResultTab(_replacement.Length > 0);
+        }
+    }
+
+    // With Windows' line breaks, which the text box doesn't keep
+    private void OnCopyResultRequested()
+    {
+        if (!string.IsNullOrEmpty(_replaced))
+        {
+            _view.WriteClipboard(_replaced.ReplaceLineEndings(Environment.NewLine));
+            _view.ShowStatus("Result copied.", isProblem: false);
         }
     }
 

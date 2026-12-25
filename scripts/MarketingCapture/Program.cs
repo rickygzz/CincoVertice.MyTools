@@ -897,6 +897,15 @@ internal static class Program
             "Meet at the station: 09:00\nTrain departure: 09:45\nLunch by the park: 13:30\nBack home: 19:15",
             "$1h$2"))).Start();
         Capture(form, "regex-tester", new Size(1000, 620));
+
+        // A replacement, with what it gives beside the text
+        var replacing = new RegexTesterForm();
+        new RegexTesterPresenter(replacing, new SampleRegexSettings(new RegexInputModel(
+            @"(\d{1,2}):(\d{2})",
+            "Meet at the station: 09:00\nTrain departure: 09:45\nLunch by the park: 13:30\nBack home: 19:15",
+            "$1h$2"))).Start();
+        replacing.ShowResultTab(true);
+        Capture(replacing, "regex-tester-result", new Size(1000, 620));
     }
 
     // The guide in the help window, at the page of the diagram editor, with its picture; never config\help.json
@@ -1037,6 +1046,12 @@ internal static class Program
     private sealed class SampleRegexSettings(RegexInputModel input) : IRegexTesterSettingsStore
     {
         public RegexInputModel? Load() => input;
+
+        public RegexWindowModel? LoadWindow() => null;
+
+        public void SaveWindow(RegexWindowModel window)
+        {
+        }
 
         public void Save(RegexInputModel input)
         {
