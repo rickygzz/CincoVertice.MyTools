@@ -767,10 +767,17 @@ internal sealed class RegexPatternParser
             if (_pattern[_at] == '\\')
             {
                 _at++;
+                char letter = _pattern[_at];
 
                 if (ReadClass() is (string One, string Many) words)
                 {
-                    items.Add(words.One);
+                    // One by one, so they read as one list with the rest
+                    items.AddRange(letter switch
+                    {
+                        'w' => ["a letter", "a digit", "\"_\""],
+                        's' => ["a space", "a tab", "a line break"],
+                        _ => [words.One],
+                    });
                     continue;
                 }
 

@@ -256,8 +256,8 @@ public sealed class RegexTesterFormTests : IDisposable
 
         // Assert
         Assert.Equal("In words", form.Tabs.SelectedTab?.Text);
-        Assert.Contains("(\\d)   group 1, kept as $1: a digit\n", form.Words.Text);
-        Assert.Contains("$1   what group 1 matched\n", form.Words.Text);
+        Assert.Contains("2.  (\\d)   group 1, kept as $1: a digit\n", form.Words.Text);
+        Assert.Contains("2.  $1   what group 1 matched\n", form.Words.Text);
         Assert.Equal(@"(\d)", form.Pattern.SelectedText);
     }
 

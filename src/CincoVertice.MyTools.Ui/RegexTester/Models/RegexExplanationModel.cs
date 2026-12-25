@@ -12,4 +12,8 @@ public sealed record RegexExplanationModel(
     int Start = 0,
     int Length = 0,
     bool IsReplacement = false,
-    bool IsHeading = false);
+    bool IsHeading = false)
+{
+    /// <summary>Its step under its heading: 3, or 3.1 for the first part inside the third; empty for a heading.</summary>
+    public string Number { get; init; } = string.Empty;
+}

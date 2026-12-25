@@ -273,7 +273,7 @@ public partial class RegexTesterForm : Form, IRegexTesterView
     private static CodeBackground[] BackgroundsOf(IReadOnlyList<RegexHighlightModel> highlights) =>
         [.. highlights.Select(part => new CodeBackground(part.Start, part.Length, ColorOf(part)))];
 
-    // A paragraph per line: the part as written, then what it means, further in for what's inside another
+    // A paragraph per line: its number, the part as written, then what it means, further in for what's inside another
     private void WriteExplanation()
     {
         int indent = DpiFollower.Scaled(18, DeviceDpi);
@@ -297,6 +297,11 @@ public partial class RegexTesterForm : Form, IRegexTesterView
             WordsBox.Select(WordsBox.TextLength, 0);
             WordsBox.SelectionIndent = margin + (line.IsHeading ? 0 : indent * (line.Level + 1));
             WordsBox.SelectionHangingIndent = line.IsHeading ? 0 : indent;
+
+            if (line.Number.Length > 0)
+            {
+                Write(line.Number + ".  ", WordsBox.Font, SystemColors.GrayText);
+            }
 
             if (line.Part.Length > 0)
             {

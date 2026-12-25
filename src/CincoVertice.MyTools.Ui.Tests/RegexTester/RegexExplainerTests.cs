@@ -23,13 +23,13 @@ public class RegexExplainerTests
         Assert.Equal(
             [
                 new(0, "", "The pattern finds, in order:", IsHeading: true),
-                new(0, @"(\d{1,2})", "group 1, kept as $1: 1 or 2 digits", 0, 9),
-                new(0, ":", "the character \":\"", 9, 1),
-                new(0, @"(\d{2})", "group 2, kept as $2: exactly 2 digits", 10, 7),
+                new(0, @"(\d{1,2})", "group 1, kept as $1: 1 or 2 digits", 0, 9) { Number = "1" },
+                new(0, ":", "the character \":\"", 9, 1) { Number = "2" },
+                new(0, @"(\d{2})", "group 2, kept as $2: exactly 2 digits", 10, 7) { Number = "3" },
                 new(0, "", "Each match is replaced with, in order:", IsHeading: true),
-                new(0, "$1", "what group 1 matched", 0, 2, IsReplacement: true),
-                new(0, "h", "the letter \"h\"", 2, 1, IsReplacement: true),
-                new(0, "$2", "what group 2 matched", 3, 2, IsReplacement: true),
+                new(0, "$1", "what group 1 matched", 0, 2, IsReplacement: true) { Number = "1" },
+                new(0, "h", "the letter \"h\"", 2, 1, IsReplacement: true) { Number = "2" },
+                new(0, "$2", "what group 2 matched", 3, 2, IsReplacement: true) { Number = "3" },
             ],
             lines);
     }
@@ -40,7 +40,8 @@ public class RegexExplainerTests
     [InlineData(@"\w+?", @"\w+? = one or more letters, digits or _, as few as possible")]
     [InlineData(@"\d?\s*", @"\d? = a digit, optional", @"\s* = zero or more spaces, tabs or line breaks")]
     [InlineData("[a-z.]{3,}", "[a-z.]{3,} = 3 or more characters, each a to z or \".\"")]
-    [InlineData("[^\\s\"]", "[^\\s\"] = any character but a space, tab or line break or a quotation mark")]
+    [InlineData("[^\\s\"]", "[^\\s\"] = any character but a space, a tab, a line break or a quotation mark")]
+    [InlineData(@"[\w.]+", @"[\w.]+ = one or more characters, each a letter, a digit, ""_"" or "".""")]
     [InlineData("[a-z-[aeiou]]", "[a-z-[aeiou]] = a to z, except \"a\", \"e\", \"i\", \"o\" or \"u\"")]
     [InlineData("[]a-]", "[]a-] = \"]\", \"a\" or \"-\"")]
     [InlineData("a{,2}", "a{,2} = the text \"a{,2}\"")]
@@ -78,6 +79,18 @@ public class RegexExplainerTests
         Assert.Equal(
             "The pattern finds one of these:",
             RegexExplainer.Explain(new RegexInputModel("a|b", ""))[0].Meaning);
+    }
+
+    [Fact]
+    public void Explain_NumbersEachStep_ThoseInsideAnotherAfterItsNumber_AndTheReplacementFromOne()
+    {
+        // Act
+        IEnumerable<string> numbers = RegexExplainer
+            .Explain(new RegexInputModel(@"a(\d(b\s)|c)\d", "", "$1-"))
+            .Select(line => line.Number);
+
+        // Assert
+        Assert.Equal(["", "1", "2", "2.1", "2.1.1", "2.1.2", "2.1.2.1", "2.1.2.2", "2.2", "3", "", "1", "2"], numbers);
     }
 
     [Fact]

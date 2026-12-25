@@ -31,8 +31,8 @@ The **In words** tab reads the pattern and the replacement back to you, a line p
 ![The In words tab telling a pattern for dates: the edge of a word, the day as 1 or 2 digits, May or June, and an optional time](images/regex-tester-words.png)
 
 - Each line has the part as you wrote it, then what it means: `\d{1,2}` is *1 or 2 digits*. A space at its start or end shows as `␣`.
-- What's inside a group is under it, further in, or beside it when it's one simple thing. A group says how the replacement can use it, as *kept as $1*.
-- Under the pattern comes the replacement: `$1` is *what group 1 matched*.
+- The steps are numbered, in the order they're matched. What's inside a group is under it, as 3.1 and 3.2 inside step 3, or beside it when it's one simple thing. A group says how the replacement can use it, as *kept as $1*.
+- Under the pattern comes the replacement, numbered from 1 again: `$1` is *what group 1 matched*.
 - **Click a line** to select that part in the pattern, or in the replacement, ready to change.
 - It follows the options: `^` is *the start of the text*, or *the start of a line* with **^ and $ at each line** ticked.
 

@@ -44,7 +44,7 @@ public static class RegexExplainer
             Heading(alternatives.Count > 1 ? "The pattern finds one of these:" : "The pattern finds, in order:"),
         ];
 
-        AddLines(lines, RegexPatternParser.LinesOf(alternatives, 0), 0, input.Pattern);
+        AddLines(lines, RegexPatternParser.LinesOf(alternatives, 0), string.Empty, 0, input.Pattern);
 
         if (input.Replacement.Length > 0)
         {
@@ -60,18 +60,22 @@ public static class RegexExplainer
     private static void AddLines(
         List<RegexExplanationModel> lines,
         IReadOnlyList<RegexExplanationNode> parts,
+        string above,
         int level,
         string pattern)
     {
-        foreach (RegexExplanationNode part in parts)
+        for (int i = 0; i < parts.Count; i++)
         {
+            RegexExplanationNode part = parts[i];
+            string number = $"{above}{i + 1}";
+
             lines.Add(new RegexExplanationModel(
                 level,
                 Shown(pattern[part.Start..part.End]),
                 part.Meaning,
                 part.Start,
-                part.End - part.Start));
-            AddLines(lines, part.Children, level + 1, pattern);
+                part.End - part.Start) { Number = number });
+            AddLines(lines, part.Children, number + ".", level + 1, pattern);
         }
     }
 
@@ -94,10 +98,14 @@ public static class RegexExplainer
     {
         var text = new StringBuilder();
         int textStart = 0;
+        int step = 0;
         int at = 0;
 
         void Add(int start, int end, string meaning) => lines.Add(
-            new RegexExplanationModel(0, Shown(replacement[start..end]), meaning, start, end - start, IsReplacement: true));
+            new RegexExplanationModel(0, Shown(replacement[start..end]), meaning, start, end - start, IsReplacement: true)
+            {
+                Number = $"{++step}",
+            });
 
         void AddText()
         {
