@@ -204,6 +204,25 @@ public class RegexTesterPresenterTests
         Assert.Equal("Result copied.", _view.Status);
     }
 
+    [Theory]
+    [InlineData(false, "a+", "Pattern copied.")]
+    [InlineData(true, "$0", "Replacement copied.")]
+    public void CopyInput_CopiesItAsWritten_AndNothingWhenEmpty(bool isReplacement, string expected, string status)
+    {
+        // Arrange
+        Start();
+        _view.RaiseCopyInput(isReplacement);
+        string? empty = _view.Copied;
+        _view.Input = new RegexInputModel("a+", "aa", "$0");
+
+        // Act: at once, before the pause that runs it
+        _view.RaiseCopyInput(isReplacement);
+
+        // Assert
+        Assert.Null(empty);
+        Assert.Equal((expected, status), (_view.Copied, _view.Status));
+    }
+
     [Fact]
     public void Window_IsSavedWhenChanged_AndShownAtStart()
     {
@@ -375,6 +394,10 @@ public class RegexTesterPresenterTests
         public RegexWindowModel? Window { get; private set; }
 
         public string? Copied { get; private set; }
+
+        public event EventHandler<bool>? CopyInputRequested;
+
+        public void RaiseCopyInput(bool isReplacement) => CopyInputRequested?.Invoke(this, isReplacement);
 
         public void RaiseCopyResult() => CopyResultRequested?.Invoke(this, EventArgs.Empty);
 

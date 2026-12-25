@@ -12,6 +12,7 @@ A window to write a regular expression and see at once what it matches in a text
   - **^ and $ at each line**: `^` and `$` match at the start and end of each line, not only of the whole text.
   - **. matches new lines too**: `.` matches any character, a new line included.
 - **Replace with**, under the options: what each match becomes. `$1` is group 1, `${name}` a named group, `$0` the whole match, and `$$` a `$`.
+- The **copy icon** beside the pattern, and the one beside the replacement, copy what that box has, as written, to paste into another program.
 - **Text to try it on**, on the left: paste or type a sample. Each match is colored yellow, the next one orange, and so on, so two matches side by side are told apart. Each group has a color of its own over its match: group 1 blue, group 2 green, group 3 pink, group 4 lavender, group 5 teal, then blue again.
 - **Matches**, a tab on the right: a row per match, `Match 1`, `Match 2`..., with what it matched and where, then a row per group under it, gray, by its number or its name. A new line in a value shows as `↵` and a tab as `→`. Choose a row to select that part of the text and scroll to it.
 - **Result**, the tab beside it: the whole text with every match replaced, beside your text and as tall. What each match became is colored yellow or orange, as its match is. **Copy result** copies all of it. Writing a replacement shows this tab, and emptying it goes back to **Matches**.
@@ -98,6 +99,7 @@ The submenus have the smaller parts:
 - A group that took no part in a match, as an optional `(x)?`, shows `(took no part)`.
 - At most 1000 matches are shown; the status bar says when there are more.
 - A pattern that takes more than a second on the text is stopped, with a message: a part that repeats inside another part that repeats, as `(a+)+`, can try without end on a text that almost matches.
+- Other programs have their own rules, so a pattern that works here may not run there. Visual Studio Code's search refuses a "preceded by" part with no limit to its length, as `(?<=name:\s*)`: give it one, as `(?<=name:\s{0,20})`.
 - The text keeps its own undo: **Ctrl+Z** and **Ctrl+Y** undo and redo what you typed, never the colors.
 - The pattern, the options, the text and the replacement are kept, in `config\regextester.json`, so the next window starts with them, even after a restart. So are the window's size and where its divider is, as soon as you change them.
 

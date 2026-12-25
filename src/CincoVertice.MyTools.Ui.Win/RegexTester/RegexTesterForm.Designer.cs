@@ -21,6 +21,8 @@ partial class RegexTesterForm
         if (disposing)
         {
             ResultTabs?.ImageList?.Dispose();
+            CopyPatternButton?.Image?.Dispose();
+            CopyReplacementButton?.Image?.Dispose();
         }
 
         base.Dispose(disposing);
@@ -36,6 +38,9 @@ partial class RegexTesterForm
     {
         components = new System.ComponentModel.Container();
         PatternPanel = new TableLayoutPanel();
+        ButtonTips = new ToolTip(components);
+        CopyPatternButton = new Button();
+        CopyReplacementButton = new Button();
         PatternLabel = new Label();
         PatternBox = new TextBox();
         AddButton = new Button();
@@ -89,20 +94,22 @@ partial class RegexTesterForm
         //
         // PatternPanel
         //
-        PatternPanel.ColumnCount = 4;
+        PatternPanel.ColumnCount = 5;
         PatternPanel.ColumnStyles.Add(new ColumnStyle());
         PatternPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
         PatternPanel.ColumnStyles.Add(new ColumnStyle());
         PatternPanel.ColumnStyles.Add(new ColumnStyle());
+        PatternPanel.ColumnStyles.Add(new ColumnStyle());
         PatternPanel.Controls.Add(PatternLabel, 0, 0);
         PatternPanel.Controls.Add(PatternBox, 1, 0);
-        PatternPanel.Controls.Add(AddButton, 2, 0);
-        PatternPanel.Controls.Add(ExamplesButton, 3, 0);
+        PatternPanel.Controls.Add(CopyPatternButton, 2, 0);
+        PatternPanel.Controls.Add(AddButton, 3, 0);
+        PatternPanel.Controls.Add(ExamplesButton, 4, 0);
         PatternPanel.Controls.Add(OptionsPanel, 1, 1);
-        PatternPanel.SetColumnSpan(OptionsPanel, 3);
+        PatternPanel.SetColumnSpan(OptionsPanel, 4);
         PatternPanel.Controls.Add(ReplaceLabel, 0, 2);
         PatternPanel.Controls.Add(ReplacementBox, 1, 2);
-        PatternPanel.SetColumnSpan(ReplacementBox, 3);
+        PatternPanel.Controls.Add(CopyReplacementButton, 2, 2);
         PatternPanel.Dock = DockStyle.Top;
         PatternPanel.Name = "PatternPanel";
         PatternPanel.Padding = new Padding(6, 6, 6, 0);
@@ -130,12 +137,26 @@ partial class RegexTesterForm
         PatternBox.TabIndex = 1;
         PatternBox.TextChanged += Input_Changed;
         //
+        // CopyPatternButton
+        //
+        CopyPatternButton.AccessibleName = "Copy the pattern";
+        CopyPatternButton.Anchor = AnchorStyles.Left;
+        CopyPatternButton.Enabled = false;
+        CopyPatternButton.FlatAppearance.BorderSize = 0;
+        CopyPatternButton.FlatStyle = FlatStyle.Flat;
+        CopyPatternButton.Name = "CopyPatternButton";
+        CopyPatternButton.Size = new Size(28, 26);
+        CopyPatternButton.TabIndex = 2;
+        CopyPatternButton.UseVisualStyleBackColor = true;
+        CopyPatternButton.Click += CopyPatternButton_Click;
+        ButtonTips.SetToolTip(CopyPatternButton, "Copy the pattern");
+        //
         // AddButton
         //
         AddButton.Anchor = AnchorStyles.Left;
         AddButton.AutoSize = true;
         AddButton.Name = "AddButton";
-        AddButton.TabIndex = 2;
+        AddButton.TabIndex = 3;
         AddButton.Text = "&Add ▾";
         AddButton.UseVisualStyleBackColor = true;
         AddButton.Click += AddButton_Click;
@@ -151,7 +172,7 @@ partial class RegexTesterForm
         ExamplesButton.Anchor = AnchorStyles.Left;
         ExamplesButton.AutoSize = true;
         ExamplesButton.Name = "ExamplesButton";
-        ExamplesButton.TabIndex = 3;
+        ExamplesButton.TabIndex = 4;
         ExamplesButton.Text = "&Examples ▾";
         ExamplesButton.UseVisualStyleBackColor = true;
         ExamplesButton.Click += ExamplesButton_Click;
@@ -380,6 +401,20 @@ partial class RegexTesterForm
         ReplacementBox.TabIndex = 7;
         ReplacementBox.TextChanged += Input_Changed;
         //
+        // CopyReplacementButton
+        //
+        CopyReplacementButton.AccessibleName = "Copy the replacement";
+        CopyReplacementButton.Anchor = AnchorStyles.Left;
+        CopyReplacementButton.Enabled = false;
+        CopyReplacementButton.FlatAppearance.BorderSize = 0;
+        CopyReplacementButton.FlatStyle = FlatStyle.Flat;
+        CopyReplacementButton.Name = "CopyReplacementButton";
+        CopyReplacementButton.Size = new Size(28, 26);
+        CopyReplacementButton.TabIndex = 8;
+        CopyReplacementButton.UseVisualStyleBackColor = true;
+        CopyReplacementButton.Click += CopyReplacementButton_Click;
+        ButtonTips.SetToolTip(CopyReplacementButton, "Copy the replacement");
+        //
         // ResultLabel
         //
         ResultLabel.Anchor = AnchorStyles.Left | AnchorStyles.Right;
@@ -467,6 +502,9 @@ partial class RegexTesterForm
     #endregion
 
     private TableLayoutPanel PatternPanel;
+    private ToolTip ButtonTips;
+    private Button CopyPatternButton;
+    private Button CopyReplacementButton;
     private Label PatternLabel;
     private TextBox PatternBox;
     private Button AddButton;

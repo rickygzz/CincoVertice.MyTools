@@ -56,6 +56,7 @@ public partial class RegexTesterForm : Form, IRegexTesterView
         DpiFollower.Attach(this, _ =>
         {
             NumberTabs();
+            DrawCopyIcons();
             WriteExplanation();
         });
     }
@@ -71,6 +72,8 @@ public partial class RegexTesterForm : Form, IRegexTesterView
     public event EventHandler<RegexExplanationModel>? ExplanationChosen;
 
     public event EventHandler? CopyResultRequested;
+
+    public event EventHandler<bool>? CopyInputRequested;
 
     public event EventHandler<RegexWindowModel>? WindowChanged;
 
@@ -93,6 +96,9 @@ public partial class RegexTesterForm : Form, IRegexTesterView
 
     /// <summary>The text replaced and its button, for the tests.</summary>
     internal (CodeTextControl Box, Button Copy) Result => (ResultBox, CopyResultButton);
+
+    /// <summary>The copy buttons beside the pattern and the replacement, for the tests.</summary>
+    internal (Button Pattern, Button Replacement) CopyInput => (CopyPatternButton, CopyReplacementButton);
 
     /// <summary>The explanation, for the tests.</summary>
     internal RichTextBox Words => WordsBox;
@@ -337,6 +343,17 @@ public partial class RegexTesterForm : Form, IRegexTesterView
         }
     }
 
+    private void DrawCopyIcons()
+    {
+        foreach (Button button in new[] { CopyPatternButton, CopyReplacementButton })
+        {
+            Image? before = button.Image;
+            button.Image = ToolbarIcons.DrawGlyph(
+                ToolbarGlyphs.Copy, DpiFollower.Scaled(16, DeviceDpi), SystemColors.ControlText);
+            before?.Dispose();
+        }
+    }
+
     private static CodeBackground[] BackgroundsOf(IReadOnlyList<RegexHighlightModel> highlights) =>
         [.. highlights.Select(part => new CodeBackground(part.Start, part.Length, ColorOf(part)))];
 
@@ -528,6 +545,9 @@ public partial class RegexTesterForm : Form, IRegexTesterView
 
     private void Input_Changed(object? sender, EventArgs e)
     {
+        CopyPatternButton.Enabled = PatternBox.TextLength > 0;
+        CopyReplacementButton.Enabled = ReplacementBox.TextLength > 0;
+
         if (_isShowing)
         {
             return;
@@ -553,6 +573,10 @@ public partial class RegexTesterForm : Form, IRegexTesterView
             ExplanationChosen?.Invoke(this, line);
         }
     }
+
+    private void CopyPatternButton_Click(object? sender, EventArgs e) => CopyInputRequested?.Invoke(this, false);
+
+    private void CopyReplacementButton_Click(object? sender, EventArgs e) => CopyInputRequested?.Invoke(this, true);
 
     private void CopyResultButton_Click(object? sender, EventArgs e) =>
         CopyResultRequested?.Invoke(this, EventArgs.Empty);

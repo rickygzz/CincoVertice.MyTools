@@ -301,6 +301,26 @@ public sealed class RegexTesterFormTests : IDisposable
     }
 
     [Fact]
+    public void CopyButtons_AskForTheirOwnBox_AndAreOffWhileItsEmpty()
+    {
+        // Arrange: another form without a presenter, so nothing goes to the clipboard
+        using RegexTesterForm opened = Open(new RegexInputModel("a", "abc", ""));
+        using var form = new RegexTesterForm { StartPosition = FormStartPosition.Manual, Location = new Point(-5000, 100) };
+        var asked = new List<bool>();
+        form.CopyInputRequested += (_, isReplacement) => asked.Add(isReplacement);
+        form.ShowInput(new RegexInputModel("a", "abc", "b"));
+        form.Show();
+
+        // Act
+        form.CopyInput.Pattern.PerformClick();
+        form.CopyInput.Replacement.PerformClick();
+
+        // Assert
+        Assert.Equal([false, true], asked);
+        Assert.Equal((true, false), (opened.CopyInput.Pattern.Enabled, opened.CopyInput.Replacement.Enabled));
+    }
+
+    [Fact]
     public void DraggingTheDivider_SavesItAtOnce_ButNotLayingOutTheWindow()
     {
         // Arrange

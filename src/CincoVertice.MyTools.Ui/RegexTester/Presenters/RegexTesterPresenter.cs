@@ -35,6 +35,7 @@ public sealed class RegexTesterPresenter
         _view.ExampleChosen += (_, example) => OnExampleChosen(example);
         _view.ExplanationChosen += (_, line) => OnExplanationChosen(line);
         _view.CopyResultRequested += (_, _) => OnCopyResultRequested();
+        _view.CopyInputRequested += (_, isReplacement) => OnCopyInputRequested(isReplacement);
         _view.WindowChanged += (_, window) => _settings.SaveWindow(window);
     }
 
@@ -192,6 +193,17 @@ public sealed class RegexTesterPresenter
         {
             _view.WriteClipboard(_replaced.ReplaceLineEndings(Environment.NewLine));
             _view.ShowStatus("Result copied.", isProblem: false);
+        }
+    }
+
+    private void OnCopyInputRequested(bool isReplacement)
+    {
+        string text = isReplacement ? _view.Input.Replacement : _view.Input.Pattern;
+
+        if (text.Length > 0)
+        {
+            _view.WriteClipboard(text);
+            _view.ShowStatus(isReplacement ? "Replacement copied." : "Pattern copied.", isProblem: false);
         }
     }
 

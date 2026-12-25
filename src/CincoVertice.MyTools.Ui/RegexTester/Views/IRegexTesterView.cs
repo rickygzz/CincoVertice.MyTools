@@ -27,6 +27,9 @@ public interface IRegexTesterView
     /// <summary>Raised to copy the text replaced.</summary>
     event EventHandler? CopyResultRequested;
 
+    /// <summary>Raised to copy the pattern (false) or the replacement (true) as written.</summary>
+    event EventHandler<bool>? CopyInputRequested;
+
     /// <summary>Raised with the window as it is, once the user resized it or moved its divider, and when it closes.</summary>
     event EventHandler<RegexWindowModel>? WindowChanged;
 
