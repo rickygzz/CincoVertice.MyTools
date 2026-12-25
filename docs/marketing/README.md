@@ -48,7 +48,7 @@ On Windows with the repository's .NET SDK and dependencies available, run from t
 ```
 
 The helper builds into `artifacts/marketing-capture`, opens the real application forms with sample data, and saves
-fifty-four window-only PNGs in `docs/user-guide/images`, which the guide's pages and the app's help window show. It also
+fifty-eight window-only PNGs in `docs/user-guide/images`, which the guide's pages and the app's help window show. It also
 regenerates `docs/tutorials/samples/weekend-plan.svg`, the editable diagram shown in the capture. It briefly shows each demo window while Windows paints it, then disposes it.
 
 To retake only some while working on them, name them without `.png`:

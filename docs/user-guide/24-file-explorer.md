@@ -66,6 +66,9 @@ Each pane has tabs above its list, each with a folder of its own. They look and 
 - **Ctrl+T** or the **+** button opens a new tab at `C:\`. A **middle click** on a folder, in the list or the tree, opens it in a new tab.
 - **Ctrl+W** (or **Ctrl+F4**) or a **middle click** on a tab closes it. A pane always keeps one.
 - **Right-click** a tab for its menu: **New tab**, **Duplicate tab**, which opens another at the same folder beside it, sorted the same, **Add to favorites** or **Remove from favorites**, for the tab's folder, and **Close tab**.
+
+![The menu of the Recipes tab: New tab, Duplicate tab, Add to favorites and Close tab](images/file-explorer-tab-menu.png)
+
 - **Ctrl** and a tab's number (**Ctrl+1** to **Ctrl+9**, then **Ctrl+0** for the tenth) shows that tab of the pane you're using.
 - **Ctrl+Tab** and **Ctrl+Shift+Tab** go to the next and the one before.
 - Drag a tab left or right to move it.

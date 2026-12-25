@@ -43,6 +43,8 @@ It says what each part matches, not what the whole pattern is for. While the pat
 
 The **Quick reference** tab, the last one on the right, lists the parts of a pattern and what each means. **Basics** has the ones used most (`.`, `\d`, `\w`, `\s`, `[abc]`, `^` and `$`, `*` `+` `?`, `{n,m}`, groups and `a|b`); **More** has their opposites, ranges, word boundaries, escaping, lazy counts, named groups and back references, lookarounds, and `$1`, `${name}` and `$0` for the replacement. Point at a row to read the whole of a description that is cut. As with **In words**, writing a replacement leaves this tab shown.
 
+![The Quick reference tab beside the sample plan: the basic parts of a pattern, then more, each with its meaning](images/regex-tester-reference.png)
+
 ## Examples
 
 **Examples**, beside **Add**, has ready-made patterns to use as they are or start from; pointing at one says what it matches. Choosing one writes its pattern, its options and, for some, a replacement, and runs it on your text. If the text box is empty, the example's own sample goes in too, so you see it work, including what it doesn't match.

@@ -26,7 +26,8 @@ Try these first:
 - **Tray > Hotkeys...:** see every shortcut, and press a new one to assign it.
 
 There is more in the tray: custom window layouts, a color picker, a mouse spotlight, Keep Awake, text transforms
-(**Ctrl+Alt+X**), hotstrings, a JSON editor (**Ctrl+Alt+J**), a regex tester, and scripts for repeated tasks.
+(**Ctrl+Alt+X**), hotstrings, a JSON editor (**Ctrl+Alt+J**), a regex tester that explains patterns in
+plain English, and scripts for repeated tasks.
 
 [Screenshots and first steps](https://github.com/rickygzz/CincoVertice.MyTools#see-it-in-action) ·
 [Download the latest release](https://github.com/rickygzz/CincoVertice.MyTools/releases/latest) ·

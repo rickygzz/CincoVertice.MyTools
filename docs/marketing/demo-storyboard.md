@@ -52,6 +52,8 @@ captioning makes the demo understandable without audio.
 | Copies spaced evenly | Select a box → Ctrl+drag a copy to the right → drag it until the equal-gap marks show → drop | [Working with shapes](../user-guide/05-diagram-editor.md#working-with-shapes) |
 | A shape turned around | Select a sample cylinder with text and an image → Ctrl+R → Flip horizontally → the text stays level | [Working with shapes](../user-guide/05-diagram-editor.md#working-with-shapes) |
 | JSON made readable | Ctrl+Alt+J → paste a sample one-line JSON → Format → open the tree → search `stops[].name` | [JSON editor](../user-guide/18-json-editor.md) |
+| A pattern in plain English | Regex tester → Examples → Dates, times and numbers → Date, year first → In words → click a step, its part is selected in the pattern | [In words](../user-guide/20-regex-tester.md#in-words) |
+| A replacement you can see | Regex tester → paste a sample plan → `(\d{1,2}):(\d{2})` → Replace with `$1h$2` → the Result tab, each change colored → Copy result | [Regex tester](../user-guide/20-regex-tester.md#the-window) |
 | Text fixed in place | Select sample lines in Notepad → Ctrl+Alt+X → Sort lines | [Text transforms](../user-guide/17-text-transforms.md) |
 | A phrase typed for you | Add `omw = On my way!` to hotstrings.cfg → save → type `omw` and Space in Notepad | [Hotstrings](../user-guide/19-hotstrings.md) |
 | Which window has the keys | Two sample windows side by side → click one → tap Right Ctrl twice | [App spotlight](../user-guide/14-mouse-spotlight.md#app-spotlight) |
@@ -59,6 +61,7 @@ captioning makes the demo understandable without audio.
 | Two folders side by side | Ctrl+Alt+F → a folder of sample photos → F6, the second pane → open a backup folder there → select two files → F7, copied across | [Two panes](../user-guide/24-file-explorer.md#two-panes) |
 | A look without opening | File explorer → Alt+P → arrow down through sample pictures, a note and a JSON file → each shows on the right | [Preview](../user-guide/24-file-explorer.md#preview) |
 | Around by the path | File explorer → click › after a folder → choose one inside it → click a folder's name, choose the one beside it → Recent, back to the first | [Moving around](../user-guide/24-file-explorer.md#moving-around) |
+| A second look at a folder | File explorer → right-click a tab → Duplicate tab → sort the copy by size → right-click it → Add to favorites, and it shows in the tree | [Tabs](../user-guide/24-file-explorer.md#tabs) |
 | From a folder to another tool | Right-click a sample folder → Open in PowerShell → back, select two text files → WinMerge → Compare (with WinMerge installed) | [The right-click menu](../user-guide/24-file-explorer.md#the-right-click-menu) |
 | Folders you can tell apart | File explorer → View → Material icons → open the sample folders → Dark | [Material icons](../user-guide/24-file-explorer.md#material-icons) |
 | The tray menu at a glance | Right-click the tray icon → the tools, each with its icon → Keep awake → right-click again, now ticked | [The tray menu](../user-guide/01-getting-started.md#the-tray-icon-and-menu) |

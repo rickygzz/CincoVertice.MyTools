@@ -914,6 +914,14 @@ internal static class Program
             "Leave on 14 May at 09:00\nBack on 17 May at 19:15\nNext trip: 6 June",
             "${month} ${day}"))).Start();
         Capture(words, "regex-tester-words", new Size(1000, 620), () => ((TabControl)words.Controls.Find("ResultTabs", true)[0]).SelectedIndex = 2);
+
+        // The quick reference beside the same sample
+        var reference = new RegexTesterForm();
+        new RegexTesterPresenter(reference, new SampleRegexSettings(new RegexInputModel(
+            @"(\d{1,2}):(\d{2})",
+            "Meet at the station: 09:00\nTrain departure: 09:45\nLunch by the park: 13:30\nBack home: 19:15",
+            "$1h$2"))).Start();
+        Capture(reference, "regex-tester-reference", new Size(1000, 620), () => ((TabControl)reference.Controls.Find("ResultTabs", true)[0]).SelectedIndex = 3);
     }
 
     // The guide in the help window, at the page of the diagram editor, with its picture; never config\help.json
@@ -1449,7 +1457,7 @@ internal static class Program
     ///     The file explorer on a disk that exists only here, so no folder, drive or date of this computer shows.
     /// </summary>
     private static void FileExplorer(
-        string name, FileExplorerSettingsModel settings, string? selected = null, string? menuOf = null)
+        string name, FileExplorerSettingsModel settings, string? selected = null, string? menuOf = null, int? tabMenuOf = null)
     {
         var form = new FileExplorerForm();
         var presenter = new FileExplorerPresenter(form, new SampleDisk(), new NoFileOperations(), new NoFileClipboard(),
@@ -1474,6 +1482,7 @@ internal static class Program
                 for (int i = 0; i < 3; i++) Pump();
                 if (menuOf is not null) OpenItemMenu(form, list, index);
             }
+            if (tabMenuOf is int tab) OpenTabMenu(form.Controls.Find("LeftPane", true).Single(), tab);
         });
         presenter.Dispose();
     }
@@ -1491,6 +1500,17 @@ internal static class Program
         Field<ContextMenuStrip>("ItemMenu").Show(list.PointToScreen(new Point(150, row.Top + (row.Height / 2))));
     }
 
+    /// <summary>The menu of a right-click on a tab, under it.</summary>
+    private static void OpenTabMenu(Control pane, int tab)
+    {
+        var menu = (ContextMenuStrip)pane.GetType()
+            .GetMethod("PrepareTabMenu", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .Invoke(pane, [tab])!;
+        var tabs = (ToolStrip)pane.Controls.Find("TabStrip", true).Single();
+        Rectangle button = tabs.Items[tab].Bounds;
+        menu.Show(tabs.PointToScreen(new Point(button.Left + (button.Width / 2), button.Bottom - 2)));
+    }
+
     private static readonly string[] ExplorerFavorites = [@"D:\Trips", @"D:\Trips\Photos", @"D:\Recipes"];
 
     private static void FileExplorers()
@@ -1503,6 +1523,7 @@ internal static class Program
             new([trips, new([@"D:\Backup\Trips"])], IsTwoPanes: true, Favorites: ExplorerFavorites, IsDark: false),
             selected: "Weekend plan.md");
         FileExplorer("file-explorer-menu", new([trips], Favorites: ExplorerFavorites, IsDark: false), menuOf: "Photos");
+        FileExplorer("file-explorer-tab-menu", new([trips], Favorites: ExplorerFavorites[..2], IsDark: false), tabMenuOf: 2);
         FileExplorer("file-explorer-dark", new([trips], IsPreviewShown: true, Favorites: ExplorerFavorites,
             IsDark: true, Icons: FileIconStyle.Material), selected: "Weekend plan.md");
     }

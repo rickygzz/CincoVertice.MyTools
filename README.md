@@ -53,7 +53,7 @@ Windows may ask you to confirm an unsigned application; see [Troubleshooting](do
 | Choose your own shortcuts | See every action with its shortcut; press a new one to assign it | Tray → **Hotkeys...** · [Guide](docs/user-guide/02-hotkeys.md#the-hotkeys-window) |
 | Save time on repeated steps | Run scripts from the tray or a shortcut | [First shortcut tutorial](docs/user-guide/16-tutorials.md#8-make-a-shortcut-for-a-repeated-task) |
 | Read, search, or fix JSON | Colors, a tree of values, JMESPath search, schema checks, repair, and conversions | **Ctrl+Alt+J** · [Guide](docs/user-guide/18-json-editor.md) |
-| Try a regular expression | See its matches and groups colored in your own sample text | Tray → **Regex tester** · [Guide](docs/user-guide/20-regex-tester.md) |
+| Write or understand a regular expression | See its matches in your own text, what a replacement gives beside it, and the pattern explained in plain English, step by step | Tray → **Regex tester** · [Guide](docs/user-guide/20-regex-tester.md) |
 | Tidy source-code formatting | Check C# and JavaScript files and choose which formatting fixes to apply | [Code review guide](docs/user-guide/09-code-review.md) |
 
 ## See it in action
@@ -143,7 +143,8 @@ show as you type; **Tab** puts a list item a level in, and the toolbar inserts e
 
 Press **Ctrl+Alt+F**. Each tab is a folder, and **F6** shows a second one beside it: **F7** copies what's selected
 across, **F8** moves it. **Alt+P** previews pictures, text, code, and Markdown. Click any folder in the path to jump
-to one beside it, and keep the ones you use most as favorites. The right-click menu has **Open in PowerShell**, plus
+to one beside it, and keep the ones you use most as favorites. Right-click a tab to duplicate it or add its folder to
+them. The right-click menu of a folder has **Open in PowerShell**, plus
 Git Bash, VS Code, 7-Zip, and WinMerge when you have them; Windows' own menu is one click further.
 
 ![The file explorer with numbered tabs, a folder tree with favorites, a folder of trip photos, and the selected photo of a lake in the preview](docs/user-guide/images/file-explorer.png)
@@ -270,7 +271,7 @@ repair almost-JSON, check a schema, and convert to YAML or CSV.
     <td width="50%"><a href="docs/user-guide/21-keyboard.md"><img src="docs/user-guide/images/keyboard.png" alt="The Keyboard window showing the default hotkeys on a drawn keyboard"></a><br><b>Keyboard</b>: your hotkeys on their keys, or what each key types.</td>
   </tr>
   <tr>
-    <td><a href="docs/user-guide/20-regex-tester.md"><img src="docs/user-guide/images/regex-tester.png" alt="The regex tester coloring the times in a sample plan, with their groups listed"></a><br><b>Regex tester</b>: matches and groups colored as you type.</td>
+    <td><a href="docs/user-guide/20-regex-tester.md#in-words"><img src="docs/user-guide/images/regex-tester-words.png" alt="The regex tester telling a pattern for dates in numbered steps, beside a sample text with its matches colored"></a><br><b>Regex tester</b>: matches colored as you type, and the pattern explained in plain English.</td>
     <td><a href="docs/user-guide/07-config-editor.md"><img src="docs/user-guide/images/config-editor.png" alt="hotkeys.cfg in the config editor with a problem underlined and names offered"></a><br><b>Config editor</b>: colors, suggestions, and problems shown as you type.</td>
   </tr>
   <tr>
