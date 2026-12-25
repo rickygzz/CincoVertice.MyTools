@@ -10,7 +10,7 @@ namespace CincoVertice.MyTools.Ui.Win.RegexTester;
 /// <summary>
 ///     Regex tester view: the pattern and its options, the text with its matches colored (<see cref="CodeTextControl"/>,
 ///     whose undo leaves the colors out), and beside it, as tall, the list of matches and
-///     groups, the text replaced, or the pattern told in words, in three tabs.
+///     groups, the text replaced, the pattern told in words, or the quick reference, in tabs.
 ///     <see cref="Ui.RegexTester.Presenters.RegexTesterPresenter"/> decides what it shows; the form tells it of a change
 ///     once the user pauses (<see cref="InputTimer"/>), so a long text isn't run at every key.
 /// </summary>
@@ -104,8 +104,8 @@ public partial class RegexTesterForm : Form, IRegexTesterView
     /// <summary>The Examples menu, for the tests.</summary>
     internal ContextMenuStrip Examples => ExampleMenu;
 
-    /// <summary>The quick reference and its button, for the tests.</summary>
-    internal (CheckBox Button, ListView List) Reference => (ReferenceButton, ReferenceList);
+    /// <summary>The quick reference, for the tests.</summary>
+    internal ListView Reference => ReferenceList;
 
     /// <summary>The color a part is shown in, for the tests.</summary>
     internal static Color ColorOf(RegexHighlightModel highlight) => highlight.Kind switch
@@ -195,7 +195,8 @@ public partial class RegexTesterForm : Form, IRegexTesterView
 
     public void ShowResultTab(bool isResult)
     {
-        if (ResultTabs.SelectedTab == WordsPage)
+        // The user is reading another tab
+        if (ResultTabs.SelectedTab == WordsPage || ResultTabs.SelectedTab == ReferencePage)
         {
             return;
         }
@@ -414,8 +415,10 @@ public partial class RegexTesterForm : Form, IRegexTesterView
         ReferenceList.EndUpdate();
     }
 
-    private void ReferenceButton_CheckedChanged(object? sender, EventArgs e) =>
-        ReferenceList.Visible = ReferenceButton.Checked;
+    // The descriptions take the width the patterns leave
+    private void ReferenceList_Resize(object? sender, EventArgs e) =>
+        ReferenceDescriptionColumn.Width =
+            Math.Max(ReferencePatternColumn.Width, ReferenceList.ClientSize.Width - ReferencePatternColumn.Width);
 
     private void ExamplesButton_Click(object? sender, EventArgs e) =>
         ExampleMenu.Show(ExamplesButton, new Point(0, ExamplesButton.Height));

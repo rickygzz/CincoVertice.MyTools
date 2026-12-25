@@ -53,8 +53,8 @@ public interface IRegexTesterView
     void ShowReplaced(string? text, IReadOnlyList<RegexHighlightModel> highlights);
 
     /// <summary>
-    ///     Shows the text replaced beside the text, or else the matches: they take turns in one place. The explanation,
-    ///     when the user chose that tab, stays.
+    ///     Shows the text replaced beside the text, or else the matches: they take turns in one place. When the
+    ///     user chose another tab, that one stays.
     /// </summary>
     void ShowResultTab(bool isResult);
 

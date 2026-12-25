@@ -16,6 +16,7 @@ A window to write a regular expression and see at once what it matches in a text
 - **Matches**, a tab on the right: a row per match, `Match 1`, `Match 2`..., with what it matched and where, then a row per group under it, gray, by its number or its name. A new line in a value shows as `↵` and a tab as `→`. Choose a row to select that part of the text and scroll to it.
 - **Result**, the tab beside it: the whole text with every match replaced, beside your text and as tall. What each match became is colored yellow or orange, as its match is. **Copy result** copies all of it. Writing a replacement shows this tab, and emptying it goes back to **Matches**.
 - **In words**, the third tab: the pattern and the replacement told in plain English (see [In words](#in-words)).
+- **Quick reference**, the last tab: the parts of a pattern and what each means (see [Quick reference](#quick-reference)).
 - The status bar says how many matches there are, or why the pattern can't run.
 
 Drag the divider between the text and the tabs to give either more room.
@@ -40,7 +41,7 @@ It says what each part matches, not what the whole pattern is for. While the pat
 
 ## Quick reference
 
-**Quick reference**, at the right of the pattern, shows or hides a list beside the matches: the parts of a pattern and what each means. **Basics** has the ones used most (`.`, `\d`, `\w`, `\s`, `[abc]`, `^` and `$`, `*` `+` `?`, `{n,m}`, groups and `a|b`); **More** has their opposites, ranges, word boundaries, escaping, lazy counts, named groups and back references, lookarounds, and `$1`, `${name}` and `$0` for the replacement. Point at a row to read the whole of a description the column cuts.
+The **Quick reference** tab, the last one on the right, lists the parts of a pattern and what each means. **Basics** has the ones used most (`.`, `\d`, `\w`, `\s`, `[abc]`, `^` and `$`, `*` `+` `?`, `{n,m}`, groups and `a|b`); **More** has their opposites, ranges, word boundaries, escaping, lazy counts, named groups and back references, lookarounds, and `$1`, `${name}` and `$0` for the replacement. Point at a row to read the whole of a description that is cut. As with **In words**, writing a replacement leaves this tab shown.
 
 ## Examples
 

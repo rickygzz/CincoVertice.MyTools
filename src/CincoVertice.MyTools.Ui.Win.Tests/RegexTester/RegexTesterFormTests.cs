@@ -140,23 +140,26 @@ public sealed class RegexTesterFormTests : IDisposable
     }
 
     [Fact]
-    public void QuickReference_IsHiddenAtFirst_AndItsButtonShowsAndHidesIt_WithEveryRow()
+    public void QuickReference_IsATab_WithEveryRow_AsWideAsTheTab_AndWritingAReplacementLeavesIt()
     {
         // Arrange
-        using RegexTesterForm form = Open(new RegexInputModel("", ""));
-        (CheckBox button, ListView list) = form.Reference;
+        using RegexTesterForm form = Open(new RegexInputModel("a", "abc"));
+        ListView list = form.Reference;
         Assert.False(list.Visible);
 
         // Act
-        button.Checked = true;
+        form.Tabs.SelectedIndex = 3;
+        form.Replacement.Text = "x";
+        Thread.Sleep(400);
+        Application.DoEvents();
 
         // Assert
+        Assert.Equal("Quick reference", form.Tabs.SelectedTab?.Text);
         Assert.True(list.Visible);
+        Assert.Equal(list.ClientSize.Width, list.Columns[0].Width + list.Columns[1].Width);
         Assert.Equal(
             RegexReference.All.Select(row => (row.Pattern, row.Description)),
             list.Items.Cast<ListViewItem>().Select(item => (item.Text, item.SubItems[1].Text)));
-        button.Checked = false;
-        Assert.False(list.Visible);
     }
 
     [Fact]

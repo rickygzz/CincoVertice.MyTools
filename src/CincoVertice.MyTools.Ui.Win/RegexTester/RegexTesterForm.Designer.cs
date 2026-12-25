@@ -35,7 +35,7 @@ partial class RegexTesterForm
         PatternBox = new TextBox();
         AddButton = new Button();
         ExamplesButton = new Button();
-        ReferenceButton = new CheckBox();
+        ReferencePage = new TabPage();
         ReferenceList = new ListView();
         ReferencePatternColumn = new ColumnHeader();
         ReferenceDescriptionColumn = new ColumnHeader();
@@ -78,27 +78,26 @@ partial class RegexTesterForm
         ResultPage.SuspendLayout();
         ResultPanel.SuspendLayout();
         WordsPage.SuspendLayout();
+        ReferencePage.SuspendLayout();
         StatusBar.SuspendLayout();
         SuspendLayout();
         //
         // PatternPanel
         //
-        PatternPanel.ColumnCount = 5;
+        PatternPanel.ColumnCount = 4;
         PatternPanel.ColumnStyles.Add(new ColumnStyle());
         PatternPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        PatternPanel.ColumnStyles.Add(new ColumnStyle());
         PatternPanel.ColumnStyles.Add(new ColumnStyle());
         PatternPanel.ColumnStyles.Add(new ColumnStyle());
         PatternPanel.Controls.Add(PatternLabel, 0, 0);
         PatternPanel.Controls.Add(PatternBox, 1, 0);
         PatternPanel.Controls.Add(AddButton, 2, 0);
         PatternPanel.Controls.Add(ExamplesButton, 3, 0);
-        PatternPanel.Controls.Add(ReferenceButton, 4, 0);
         PatternPanel.Controls.Add(OptionsPanel, 1, 1);
-        PatternPanel.SetColumnSpan(OptionsPanel, 4);
+        PatternPanel.SetColumnSpan(OptionsPanel, 3);
         PatternPanel.Controls.Add(ReplaceLabel, 0, 2);
         PatternPanel.Controls.Add(ReplacementBox, 1, 2);
-        PatternPanel.SetColumnSpan(ReplacementBox, 4);
+        PatternPanel.SetColumnSpan(ReplacementBox, 3);
         PatternPanel.Dock = DockStyle.Top;
         PatternPanel.Name = "PatternPanel";
         PatternPanel.Padding = new Padding(6, 6, 6, 0);
@@ -157,31 +156,28 @@ partial class RegexTesterForm
         ExampleMenu.Name = "ExampleMenu";
         ExampleMenu.ShowItemToolTips = true;
         //
-        // ReferenceButton
+        // ReferencePage
         //
-        ReferenceButton.Anchor = AnchorStyles.Left;
-        ReferenceButton.Appearance = Appearance.Button;
-        ReferenceButton.AutoSize = true;
-        ReferenceButton.Name = "ReferenceButton";
-        ReferenceButton.TabIndex = 4;
-        ReferenceButton.Text = "Quick re&ference";
-        ReferenceButton.UseVisualStyleBackColor = true;
-        ReferenceButton.CheckedChanged += ReferenceButton_CheckedChanged;
+        ReferencePage.Controls.Add(ReferenceList);
+        ReferencePage.Name = "ReferencePage";
+        ReferencePage.TabIndex = 3;
+        ReferencePage.Text = "Quick reference";
+        ReferencePage.UseVisualStyleBackColor = true;
         //
         // ReferenceList
         //
         ReferenceList.Columns.AddRange(new ColumnHeader[] { ReferencePatternColumn, ReferenceDescriptionColumn });
-        ReferenceList.Dock = DockStyle.Right;
+        ReferenceList.BorderStyle = BorderStyle.None;
+        ReferenceList.Dock = DockStyle.Fill;
         ReferenceList.FullRowSelect = true;
         ReferenceList.HeaderStyle = ColumnHeaderStyle.None;
         ReferenceList.MultiSelect = false;
         ReferenceList.ShowItemToolTips = true;
         ReferenceList.Name = "ReferenceList";
-        ReferenceList.Size = new Size(380, 500);
-        ReferenceList.TabIndex = 5;
+        ReferenceList.TabIndex = 0;
         ReferenceList.UseCompatibleStateImageBehavior = false;
         ReferenceList.View = View.Details;
-        ReferenceList.Visible = false;
+        ReferenceList.Resize += ReferenceList_Resize;
         //
         // ReferencePatternColumn
         //
@@ -299,6 +295,7 @@ partial class RegexTesterForm
         ResultTabs.Controls.Add(MatchesPage);
         ResultTabs.Controls.Add(ResultPage);
         ResultTabs.Controls.Add(WordsPage);
+        ResultTabs.Controls.Add(ReferencePage);
         ResultTabs.Dock = DockStyle.Fill;
         ResultTabs.Name = "ResultTabs";
         ResultTabs.SelectedIndex = 0;
@@ -429,7 +426,6 @@ partial class RegexTesterForm
         AutoScaleMode = AutoScaleMode.Dpi;
         ClientSize = new Size(900, 620);
         Controls.Add(MainSplit);
-        Controls.Add(ReferenceList);
         Controls.Add(PatternPanel);
         Controls.Add(StatusBar);
         MinimumSize = new Size(600, 400);
@@ -451,6 +447,7 @@ partial class RegexTesterForm
         ResultPage.ResumeLayout(false);
         ResultPage.PerformLayout();
         WordsPage.ResumeLayout(false);
+        ReferencePage.ResumeLayout(false);
         ResultPanel.ResumeLayout(false);
         ResultPanel.PerformLayout();
         StatusBar.ResumeLayout(false);
@@ -468,7 +465,7 @@ partial class RegexTesterForm
     private ContextMenuStrip PieceMenu;
     private Button ExamplesButton;
     private ContextMenuStrip ExampleMenu;
-    private CheckBox ReferenceButton;
+    private TabPage ReferencePage;
     private ListView ReferenceList;
     private ColumnHeader ReferencePatternColumn;
     private ColumnHeader ReferenceDescriptionColumn;
