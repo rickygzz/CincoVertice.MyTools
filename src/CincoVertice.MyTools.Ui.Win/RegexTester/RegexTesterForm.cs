@@ -10,7 +10,7 @@ namespace CincoVertice.MyTools.Ui.Win.RegexTester;
 /// <summary>
 ///     Regex tester view: the pattern and its options, the text with its matches colored (<see cref="CodeTextControl"/>,
 ///     whose undo leaves the colors out), and beside it, as tall, the list of matches and
-///     groups or the text replaced, in two tabs.
+///     groups, the text replaced, or the pattern told in words, in three tabs.
 ///     <see cref="Ui.RegexTester.Presenters.RegexTesterPresenter"/> decides what it shows; the form tells it of a change
 ///     once the user pauses (<see cref="InputTimer"/>), so a long text isn't run at every key.
 /// </summary>
@@ -18,6 +18,7 @@ public partial class RegexTesterForm : Form, IRegexTesterView
 {
     private static readonly Color _matchColor = Color.FromArgb(255, 236, 140);
     private static readonly Color _otherMatchColor = Color.FromArgb(255, 205, 130);
+    private static readonly Color _partColor = Color.FromArgb(0, 80, 160);
 
     // A color per group number, again from the first past the last
     private static readonly Color[] _groupColors =
@@ -31,6 +32,10 @@ public partial class RegexTesterForm : Form, IRegexTesterView
 
     private IReadOnlyList<RegexRowModel> _rows = [];
 
+    // The explanation shown, and where each line starts in its box, which wraps them
+    private IReadOnlyList<RegexExplanationModel> _explanation = [];
+    private readonly List<int> _explanationStarts = [];
+
     // While the boxes are filled here, not by the user
     private bool _isShowing;
 
@@ -42,8 +47,9 @@ public partial class RegexTesterForm : Form, IRegexTesterView
         FillExampleMenu();
         FillReference();
 
-        // Nothing is made from the DPI here; this rescales the window once, when it's dropped on another monitor
-        DpiFollower.Attach(this, _ => { });
+        // Rescaling sets one font over all the explanation; this also rescales the window once, when it's dropped on
+        // another monitor
+        DpiFollower.Attach(this, _ => WriteExplanation());
     }
 
     public event EventHandler? InputChanged;
@@ -53,6 +59,8 @@ public partial class RegexTesterForm : Form, IRegexTesterView
     public event EventHandler<RegexPieceRequestModel>? PieceChosen;
 
     public event EventHandler<RegexExampleModel>? ExampleChosen;
+
+    public event EventHandler<RegexExplanationModel>? ExplanationChosen;
 
     public event EventHandler? CopyResultRequested;
 
@@ -77,6 +85,9 @@ public partial class RegexTesterForm : Form, IRegexTesterView
 
     /// <summary>The text replaced and its button, for the tests.</summary>
     internal (CodeTextControl Box, Button Copy) Result => (ResultBox, CopyResultButton);
+
+    /// <summary>The explanation, for the tests.</summary>
+    internal RichTextBox Words => WordsBox;
 
     /// <summary>The replacement box, for the tests.</summary>
     internal TextBox Replacement => ReplacementBox;
@@ -184,6 +195,11 @@ public partial class RegexTesterForm : Form, IRegexTesterView
 
     public void ShowResultTab(bool isResult)
     {
+        if (ResultTabs.SelectedTab == WordsPage)
+        {
+            return;
+        }
+
         bool isWriting = ReplacementBox.Focused;
         (int start, int length) = (ReplacementBox.SelectionStart, ReplacementBox.SelectionLength);
 
@@ -195,6 +211,27 @@ public partial class RegexTesterForm : Form, IRegexTesterView
             ReplacementBox.Focus();
             ReplacementBox.Select(start, length);
         }
+    }
+
+    public void ShowExplanation(IReadOnlyList<RegexExplanationModel> lines)
+    {
+        // Typing in the text changes nothing of it: it stays scrolled where it was
+        if (!_explanation.SequenceEqual(lines))
+        {
+            _explanation = lines;
+            WriteExplanation();
+        }
+    }
+
+    public void SelectPart(bool isReplacement, int start, int length)
+    {
+        TextBox box = isReplacement ? ReplacementBox : PatternBox;
+
+        // Typed in since the explanation was written, it may be shorter
+        start = Math.Min(start, box.TextLength);
+        box.Focus();
+        box.Select(start, Math.Min(length, box.TextLength - start));
+        box.ScrollToCaret();
     }
 
     public void ShowWindow(RegexWindowModel window)
@@ -235,6 +272,60 @@ public partial class RegexTesterForm : Form, IRegexTesterView
 
     private static CodeBackground[] BackgroundsOf(IReadOnlyList<RegexHighlightModel> highlights) =>
         [.. highlights.Select(part => new CodeBackground(part.Start, part.Length, ColorOf(part)))];
+
+    // A paragraph per line: the part as written, then what it means, further in for what's inside another
+    private void WriteExplanation()
+    {
+        int indent = DpiFollower.Scaled(18, DeviceDpi);
+        int margin = DpiFollower.Scaled(6, DeviceDpi);
+
+        using var partFont = new Font("Consolas", WordsBox.Font.Size);
+        using var headingFont = new Font(WordsBox.Font, FontStyle.Bold);
+
+        _explanationStarts.Clear();
+        WordsBox.Clear();
+
+        foreach (RegexExplanationModel line in _explanation)
+        {
+            // A line between the pattern and the replacement
+            if (line.IsHeading && _explanationStarts.Count > 0)
+            {
+                WordsBox.AppendText("\n");
+            }
+
+            _explanationStarts.Add(WordsBox.TextLength);
+            WordsBox.Select(WordsBox.TextLength, 0);
+            WordsBox.SelectionIndent = margin + (line.IsHeading ? 0 : indent * (line.Level + 1));
+            WordsBox.SelectionHangingIndent = line.IsHeading ? 0 : indent;
+
+            if (line.Part.Length > 0)
+            {
+                Write(line.Part, partFont, _partColor);
+                Write("   ", WordsBox.Font, WordsBox.ForeColor);
+            }
+
+            Write(line.Meaning + "\n", line.IsHeading ? headingFont : WordsBox.Font, WordsBox.ForeColor);
+        }
+
+        WordsBox.Select(0, 0);
+        WordsBox.ScrollToCaret();
+    }
+
+    private void Write(string text, Font font, Color color)
+    {
+        WordsBox.Select(WordsBox.TextLength, 0);
+        WordsBox.SelectionFont = font;
+        WordsBox.SelectionColor = color;
+        WordsBox.SelectedText = text;
+    }
+
+    /// <summary>The line of the explanation at a character of its box; null when there's none.</summary>
+    internal RegexExplanationModel? ExplanationAt(int character)
+    {
+        int line = _explanationStarts.FindLastIndex(start => start <= character);
+
+        return line < 0 ? null : _explanation[line];
+    }
 
     // An item per part, in a submenu per group: what it writes beside its title, what it matches as its tooltip.
     // The items are made here, from the list, so their Click is wired here.
@@ -376,6 +467,17 @@ public partial class RegexTesterForm : Form, IRegexTesterView
     {
         InputTimer.Stop();
         InputChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    // Not a drag, which selects some of it to copy
+    private void WordsBox_MouseClick(object? sender, MouseEventArgs e)
+    {
+        if (e.Button == MouseButtons.Left
+            && WordsBox.SelectionLength == 0
+            && ExplanationAt(WordsBox.GetCharIndexFromPosition(e.Location)) is RegexExplanationModel line)
+        {
+            ExplanationChosen?.Invoke(this, line);
+        }
     }
 
     private void CopyResultButton_Click(object? sender, EventArgs e) =>

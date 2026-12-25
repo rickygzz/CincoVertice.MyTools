@@ -8,7 +8,8 @@ namespace CincoVertice.MyTools.Ui.RegexTester.Presenters;
 /// <summary>
 ///     Runs the pattern on the text at each pause in typing (<see cref="RegexRunner"/>) and shows what it gives: the
 ///     matches colored in the text, every other one in another color, and each group in its own over them; a row per
-///     match and per group; and the text replaced, what each match became in its match's color. What was written and the
+///     match and per group; and the text replaced, what each match became in its match's color. The pattern and
+///     the replacement are told in words too (<see cref="RegexExplainer"/>). What was written and the
 ///     window's size are kept for the next window.
 /// </summary>
 public sealed class RegexTesterPresenter
@@ -32,6 +33,7 @@ public sealed class RegexTesterPresenter
         _view.RowChosen += (_, row) => OnRowChosen(row);
         _view.PieceChosen += (_, request) => OnPieceChosen(request);
         _view.ExampleChosen += (_, example) => OnExampleChosen(example);
+        _view.ExplanationChosen += (_, line) => OnExplanationChosen(line);
         _view.CopyResultRequested += (_, _) => OnCopyResultRequested();
         _view.WindowClosing += (_, window) => _settings.SaveWindow(window);
     }
@@ -152,6 +154,7 @@ public sealed class RegexTesterPresenter
         _view.ShowRows(RowsOf(result));
         _view.ShowStatus(StatusOf(input, result), isProblem: result.Error is not null);
         _view.ShowReplaced(result.Replaced, ReplacedHighlightsOf(result));
+        _view.ShowExplanation(RegexExplainer.Explain(input));
         _replacement = input.Replacement;
         _replaced = result.Replaced;
 
@@ -171,6 +174,14 @@ public sealed class RegexTesterPresenter
         if (_replacement != before)
         {
             _view.ShowResultTab(_replacement.Length > 0);
+        }
+    }
+
+    private void OnExplanationChosen(RegexExplanationModel line)
+    {
+        if (!line.IsHeading)
+        {
+            _view.SelectPart(line.IsReplacement, line.Start, line.Length);
         }
     }
 

@@ -906,6 +906,14 @@ internal static class Program
             "$1h$2"))).Start();
         replacing.ShowResultTab(true);
         Capture(replacing, "regex-tester-result", new Size(1000, 620));
+
+        // A date with named groups, told in words
+        var words = new RegexTesterForm();
+        new RegexTesterPresenter(words, new SampleRegexSettings(new RegexInputModel(
+            @"\b(?<day>\d{1,2}) (?<month>May|June)( at (\d{1,2}):\d{2})?",
+            "Leave on 14 May at 09:00\nBack on 17 May at 19:15\nNext trip: 6 June",
+            "${month} ${day}"))).Start();
+        Capture(words, "regex-tester-words", new Size(1000, 620), () => ((TabControl)words.Controls.Find("ResultTabs", true)[0]).SelectedIndex = 2);
     }
 
     // The guide in the help window, at the page of the diagram editor, with its picture; never config\help.json

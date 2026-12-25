@@ -14,7 +14,8 @@ A window to write a regular expression and see at once what it matches in a text
 - **Replace with**, under the options: what each match becomes. `$1` is group 1, `${name}` a named group, `$0` the whole match, and `$$` a `$`.
 - **Text to try it on**, on the left: paste or type a sample. Each match is colored yellow, the next one orange, and so on, so two matches side by side are told apart. Each group has a color of its own over its match: group 1 blue, group 2 green, group 3 pink, group 4 lavender, group 5 teal, then blue again.
 - **Matches**, a tab on the right: a row per match, `Match 1`, `Match 2`..., with what it matched and where, then a row per group under it, gray, by its number or its name. A new line in a value shows as `↵` and a tab as `→`. Choose a row to select that part of the text and scroll to it.
-- **Result**, the other tab on the right: the whole text with every match replaced, beside your text and as tall. What each match became is colored yellow or orange, as its match is. **Copy result** copies all of it. Writing a replacement shows this tab, and emptying it goes back to **Matches**.
+- **Result**, the tab beside it: the whole text with every match replaced, beside your text and as tall. What each match became is colored yellow or orange, as its match is. **Copy result** copies all of it. Writing a replacement shows this tab, and emptying it goes back to **Matches**.
+- **In words**, the third tab: the pattern and the replacement told in plain English (see [In words](#in-words)).
 - The status bar says how many matches there are, or why the pattern can't run.
 
 Drag the divider between the text and the tabs to give either more room.
@@ -22,6 +23,20 @@ Drag the divider between the text and the tabs to give either more room.
 ![The Result tab beside the sample plan: each time rewritten with an h, as 09h00, and colored](images/regex-tester-result.png)
 
 Everything is run again once you pause typing, a quarter of a second after the last key.
+
+## In words
+
+The **In words** tab reads the pattern and the replacement back to you, a line per part, and follows as you type.
+
+![The In words tab telling a pattern for dates: the edge of a word, the day as 1 or 2 digits, May or June, and an optional time](images/regex-tester-words.png)
+
+- Each line has the part as you wrote it, then what it means: `\d{1,2}` is *1 or 2 digits*. A space at its start or end shows as `␣`.
+- What's inside a group is under it, further in, or beside it when it's one simple thing. A group says how the replacement can use it, as *kept as $1*.
+- Under the pattern comes the replacement: `$1` is *what group 1 matched*.
+- **Click a line** to select that part in the pattern, or in the replacement, ready to change.
+- It follows the options: `^` is *the start of the text*, or *the start of a line* with **^ and $ at each line** ticked.
+
+It says what each part matches, not what the whole pattern is for. While the pattern has a mistake there's nothing to tell, and the status bar says what's wrong. Once you choose this tab it stays: writing a replacement doesn't switch to **Result**.
 
 ## Quick reference
 

@@ -21,6 +21,9 @@ public interface IRegexTesterView
     /// <summary>Raised with an example the user chose in the Examples menu.</summary>
     event EventHandler<RegexExampleModel>? ExampleChosen;
 
+    /// <summary>Raised with a line of the explanation the user clicked.</summary>
+    event EventHandler<RegexExplanationModel>? ExplanationChosen;
+
     /// <summary>Raised to copy the text replaced.</summary>
     event EventHandler? CopyResultRequested;
 
@@ -49,8 +52,17 @@ public interface IRegexTesterView
     /// </summary>
     void ShowReplaced(string? text, IReadOnlyList<RegexHighlightModel> highlights);
 
-    /// <summary>Shows the text replaced beside the text, or else the matches: they take turns in one place.</summary>
+    /// <summary>
+    ///     Shows the text replaced beside the text, or else the matches: they take turns in one place. The explanation,
+    ///     when the user chose that tab, stays.
+    /// </summary>
     void ShowResultTab(bool isResult);
+
+    /// <summary>Shows the pattern and the replacement told in words, a line per part.</summary>
+    void ShowExplanation(IReadOnlyList<RegexExplanationModel> lines);
+
+    /// <summary>Selects a part of the pattern, or of the replacement, and gives that box the focus.</summary>
+    void SelectPart(bool isReplacement, int start, int length);
 
     /// <summary>Gives the window the size it was closed with, before it's shown.</summary>
     void ShowWindow(RegexWindowModel window);

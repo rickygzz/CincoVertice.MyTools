@@ -221,6 +221,25 @@ public class RegexTesterPresenterTests
         Assert.Equal(window, _view.Window);
     }
 
+    [Fact]
+    public void ExplanationChosen_SelectsItsPart_ButNotAHeading()
+    {
+        // Arrange
+        Start(new RegexInputModel(@"a(\d)", "", "<$1>"));
+
+        // Act
+        _view.RaiseExplanationChosen(_view.Explanation[0]);
+        (bool, int, int)? heading = _view.SelectedPart;
+        _view.RaiseExplanationChosen(_view.Explanation[2]);
+        (bool, int, int)? pattern = _view.SelectedPart;
+        _view.RaiseExplanationChosen(_view.Explanation[5]);
+
+        // Assert
+        Assert.Null(heading);
+        Assert.Equal((false, 1, 4), pattern);
+        Assert.Equal((true, 1, 2), _view.SelectedPart);
+    }
+
     private sealed class FakeStore : IRegexTesterSettingsStore
     {
         public RegexInputModel? Saved { get; set; }
@@ -334,6 +353,18 @@ public class RegexTesterPresenterTests
             (Replaced, ReplacedHighlights) = (text, highlights);
 
         public event EventHandler? CopyResultRequested;
+
+        public event EventHandler<RegexExplanationModel>? ExplanationChosen;
+
+        public IReadOnlyList<RegexExplanationModel> Explanation { get; private set; } = [];
+
+        public (bool IsReplacement, int Start, int Length)? SelectedPart { get; private set; }
+
+        public void RaiseExplanationChosen(RegexExplanationModel line) => ExplanationChosen?.Invoke(this, line);
+
+        public void ShowExplanation(IReadOnlyList<RegexExplanationModel> lines) => Explanation = lines;
+
+        public void SelectPart(bool isReplacement, int start, int length) => SelectedPart = (isReplacement, start, length);
 
         public event EventHandler<RegexWindowModel>? WindowClosing;
 

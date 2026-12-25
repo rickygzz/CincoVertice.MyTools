@@ -57,6 +57,8 @@ partial class RegexTesterForm
         MatchesPage = new TabPage();
         ResultPage = new TabPage();
         ResultPanel = new TableLayoutPanel();
+        WordsPage = new TabPage();
+        WordsBox = new RichTextBox();
         ReplaceLabel = new Label();
         ReplacementBox = new TextBox();
         ResultLabel = new Label();
@@ -75,6 +77,7 @@ partial class RegexTesterForm
         MatchesPage.SuspendLayout();
         ResultPage.SuspendLayout();
         ResultPanel.SuspendLayout();
+        WordsPage.SuspendLayout();
         StatusBar.SuspendLayout();
         SuspendLayout();
         //
@@ -295,6 +298,7 @@ partial class RegexTesterForm
         //
         ResultTabs.Controls.Add(MatchesPage);
         ResultTabs.Controls.Add(ResultPage);
+        ResultTabs.Controls.Add(WordsPage);
         ResultTabs.Dock = DockStyle.Fill;
         ResultTabs.Name = "ResultTabs";
         ResultTabs.SelectedIndex = 0;
@@ -317,6 +321,28 @@ partial class RegexTesterForm
         ResultPage.TabIndex = 1;
         ResultPage.Text = "Result";
         ResultPage.UseVisualStyleBackColor = true;
+        //
+        // WordsPage
+        //
+        WordsPage.Controls.Add(WordsBox);
+        WordsPage.Name = "WordsPage";
+        WordsPage.TabIndex = 2;
+        WordsPage.Text = "In words";
+        WordsPage.UseVisualStyleBackColor = true;
+        //
+        // WordsBox
+        //
+        WordsBox.BackColor = SystemColors.Window;
+        WordsBox.BorderStyle = BorderStyle.None;
+        WordsBox.DetectUrls = false;
+        WordsBox.Dock = DockStyle.Fill;
+        WordsBox.Font = new Font("Segoe UI", 10F);
+        WordsBox.Name = "WordsBox";
+        WordsBox.ReadOnly = true;
+        WordsBox.ScrollBars = RichTextBoxScrollBars.Vertical;
+        WordsBox.TabIndex = 0;
+        WordsBox.Text = "";
+        WordsBox.MouseClick += WordsBox_MouseClick;
         //
         // ResultPanel
         //
@@ -424,6 +450,7 @@ partial class RegexTesterForm
         MatchesPage.PerformLayout();
         ResultPage.ResumeLayout(false);
         ResultPage.PerformLayout();
+        WordsPage.ResumeLayout(false);
         ResultPanel.ResumeLayout(false);
         ResultPanel.PerformLayout();
         StatusBar.ResumeLayout(false);
@@ -461,6 +488,8 @@ partial class RegexTesterForm
     private TabPage MatchesPage;
     private TabPage ResultPage;
     private TableLayoutPanel ResultPanel;
+    private TabPage WordsPage;
+    private RichTextBox WordsBox;
     private Label ReplaceLabel;
     private TextBox ReplacementBox;
     private Label ResultLabel;

@@ -240,6 +240,27 @@ public sealed class RegexTesterFormTests : IDisposable
         Assert.InRange(second.Divider.SplitterDistance, 299, 301);
     }
 
+    [Fact]
+    public void InWords_TellsThePattern_AndAClickedLineSelectsItsPart_AndWritingAReplacementLeavesTheTab()
+    {
+        // Arrange
+        using RegexTesterForm form = Open(new RegexInputModel(@"a(\d)", "a1", ""));
+        form.Tabs.SelectedIndex = 2;
+
+        // Act
+        form.Replacement.Text = "<$1>";
+        Thread.Sleep(400);
+        Application.DoEvents();
+        RegexExplanationModel? line = form.ExplanationAt(form.Words.Text.IndexOf("kept as", StringComparison.Ordinal));
+        form.SelectPart(line!.IsReplacement, line.Start, line.Length);
+
+        // Assert
+        Assert.Equal("In words", form.Tabs.SelectedTab?.Text);
+        Assert.Contains("(\\d)   group 1, kept as $1: a digit\n", form.Words.Text);
+        Assert.Contains("$1   what group 1 matched\n", form.Words.Text);
+        Assert.Equal(@"(\d)", form.Pattern.SelectedText);
+    }
+
     [Theory]
     [InlineData(1, 6)]
     [InlineData(2, 7)]

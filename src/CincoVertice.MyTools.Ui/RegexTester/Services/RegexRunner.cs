@@ -90,7 +90,7 @@ public static class RegexRunner
             });
     }
 
-    private static RegexOptions OptionsOf(RegexInputModel input)
+    internal static RegexOptions OptionsOf(RegexInputModel input)
     {
         RegexOptions options = RegexOptions.None;
 
