@@ -55,6 +55,7 @@ partial class RegexTesterForm
         IgnoreCaseCheckBox = new CheckBox();
         MultilineCheckBox = new CheckBox();
         DotAllCheckBox = new CheckBox();
+        VsCodeCheckBox = new CheckBox();
         MainSplit = new SplitContainer();
         SampleBox = new CincoVertice.Common.Ui.Win.Controls.Rtf.CodeTextControl();
         TextLabel = new Label();
@@ -221,6 +222,7 @@ partial class RegexTesterForm
         OptionsPanel.Controls.Add(IgnoreCaseCheckBox);
         OptionsPanel.Controls.Add(MultilineCheckBox);
         OptionsPanel.Controls.Add(DotAllCheckBox);
+        OptionsPanel.Controls.Add(VsCodeCheckBox);
         OptionsPanel.Dock = DockStyle.Fill;
         OptionsPanel.Name = "OptionsPanel";
         OptionsPanel.TabIndex = 5;
@@ -248,6 +250,16 @@ partial class RegexTesterForm
         DotAllCheckBox.TabIndex = 2;
         DotAllCheckBox.Text = ". matches &new lines too";
         DotAllCheckBox.CheckedChanged += Input_Changed;
+        //
+        // VsCodeCheckBox
+        //
+        VsCodeCheckBox.AutoSize = true;
+        VsCodeCheckBox.Margin = new Padding(24, 3, 3, 3);
+        VsCodeCheckBox.Name = "VsCodeCheckBox";
+        VsCodeCheckBox.TabIndex = 3;
+        VsCodeCheckBox.Text = "Check for &VS Code";
+        VsCodeCheckBox.CheckedChanged += Input_Changed;
+        ButtonTips.SetToolTip(VsCodeCheckBox, "Tell what VS Code's search and find would refuse, or do another way");
         //
         // MainSplit
         //
@@ -519,6 +531,7 @@ partial class RegexTesterForm
     private CheckBox IgnoreCaseCheckBox;
     private CheckBox MultilineCheckBox;
     private CheckBox DotAllCheckBox;
+    private CheckBox VsCodeCheckBox;
     private SplitContainer MainSplit;
     private CincoVertice.Common.Ui.Win.Controls.Rtf.CodeTextControl SampleBox;
     private Label TextLabel;

@@ -25,7 +25,8 @@ public sealed class JsonFileRegexTesterSettingsStore : IRegexTesterSettingsStore
                 file.Replacement ?? string.Empty,
                 file.IgnoreCase,
                 file.Multiline,
-                file.DotAll)
+                file.DotAll,
+                file.ChecksVsCode)
             : null;
 
     // Kept in the window only when it can't be written
@@ -39,7 +40,8 @@ public sealed class JsonFileRegexTesterSettingsStore : IRegexTesterSettingsStore
                 input.IgnoreCase,
                 input.Multiline,
                 input.DotAll,
-                LoadWindow()));
+                LoadWindow(),
+                input.ChecksVsCode));
 
     public RegexWindowModel? LoadWindow() => JsonSettingsFile.Read<SettingsFile>(FilePath)?.Window;
 
@@ -55,5 +57,6 @@ public sealed class JsonFileRegexTesterSettingsStore : IRegexTesterSettingsStore
         bool IgnoreCase = false,
         bool Multiline = false,
         bool DotAll = false,
-        RegexWindowModel? Window = null);
+        RegexWindowModel? Window = null,
+        bool ChecksVsCode = false);
 }

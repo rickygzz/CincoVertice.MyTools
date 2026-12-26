@@ -29,7 +29,7 @@ public sealed class JsonFileRegexTesterSettingsStoreTests : IDisposable
     public void SaveThenLoad_GivesItBack()
     {
         // Arrange
-        var input = new RegexInputModel(@"(\d+)\s*""", "line 1\nline \"2\"", "$1", true, false, true);
+        var input = new RegexInputModel(@"(\d+)\s*""", "line 1\nline \"2\"", "$1", true, false, true, true);
 
         // Act
         _store.Save(input);

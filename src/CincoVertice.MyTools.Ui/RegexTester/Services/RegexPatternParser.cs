@@ -5,7 +5,8 @@ namespace CincoVertice.MyTools.Ui.RegexTester.Services;
 
 /// <summary>
 ///     Reads a pattern .NET has accepted into its parts, by .NET's own rules: which { is a count, which group a \10 is,
-///     what's text inside [ ]. It's only for telling them in words; <see cref="RegexRunner"/> runs the pattern.
+///     what's text inside [ ]. It's for telling them in words, and, through <see cref="Tokens"/>, for checking them
+///     against another program's rules (<see cref="VsCodeRegexChecker"/>); <see cref="RegexRunner"/> runs the pattern.
 /// </summary>
 internal sealed class RegexPatternParser
 {
@@ -13,7 +14,12 @@ internal sealed class RegexPatternParser
     private const int MaxDepth = 200;
 
     private readonly string _pattern;
+    private readonly Regex _regex;
     private readonly HashSet<string> _groups;
+    private readonly HashSet<RegexToken> _tokens = [];
+
+    // The longest text each group can match, for the references to it
+    private readonly Dictionary<string, long?> _groupLengths = [];
 
     private int _at;
     private int _depth;
@@ -22,8 +28,14 @@ internal sealed class RegexPatternParser
     public RegexPatternParser(string pattern, Regex regex)
     {
         _pattern = pattern;
-        _groups = [.. regex.GetGroupNames()];
+        _regex = regex;
+
+        // A named group can be referred to by its number too
+        _groups = [.. regex.GetGroupNames(), .. regex.GetGroupNumbers().Select(number => number.ToString(CultureInfo.InvariantCulture))];
     }
+
+    /// <summary>What was read, as written, in order; a group is before what's in it.</summary>
+    public IEnumerable<RegexToken> Tokens => _tokens.OrderBy(token => token.Start).ThenByDescending(token => token.End);
 
     private bool IsAtEnd => _at >= _pattern.Length;
 
@@ -110,7 +122,16 @@ internal sealed class RegexPatternParser
 
             RegexExplanationNode part = ReadPart(options);
 
+            // Before its count is part of it
+            int partEnd = _at;
+
             ReadCount(part, options);
+
+            if (part.IsQuantified)
+            {
+                Note(RegexTokenKind.Counted, part.Start, partEnd);
+            }
+
             Add(parts, part);
         }
 
@@ -148,11 +169,49 @@ internal sealed class RegexPatternParser
             ? null
             : text,
         IgnoresCase = ignoresCase,
+        MaxLength = text.Length,
         IsSimple = true,
     };
 
+    // One with a plural is a character; one without is a place, or matches nothing
     private RegexExplanationNode Simple(int start, string lead, string? plural = null) =>
-        new() { Start = start, End = _at, Lead = lead, Plural = plural, IsSimple = true };
+        new()
+        {
+            Start = start,
+            End = _at,
+            Lead = lead,
+            Plural = plural,
+            MaxLength = plural is null ? 0 : 1,
+            IsSimple = true,
+        };
+
+    private void Note(RegexTokenKind kind, int start, int end, long? maxLength = 0) =>
+        _tokens.Add(new RegexToken(kind, start, end, maxLength));
+
+    // The longest of the alternatives, each as long as its parts together; null when there's no limit
+    private static long? LongestOf(IReadOnlyList<IReadOnlyList<RegexExplanationNode>> alternatives)
+    {
+        long longest = 0;
+
+        foreach (IReadOnlyList<RegexExplanationNode> parts in alternatives)
+        {
+            long length = 0;
+
+            foreach (RegexExplanationNode part in parts)
+            {
+                if (part.MaxLength is not long partLength)
+                {
+                    return null;
+                }
+
+                length = Math.Min(length + partLength, int.MaxValue);
+            }
+
+            longest = Math.Max(longest, length);
+        }
+
+        return longest;
+    }
 
     // Spaces and # comments, which (?x) lets a pattern have
     private void SkipSpaces()
@@ -190,6 +249,7 @@ internal sealed class RegexPatternParser
         int start = _at;
 
         _at = _pattern.IndexOf(')', _at) + 1;
+        Note(RegexTokenKind.Comment, start, _at);
 
         return Simple(start, "a comment, which matches nothing");
     }
@@ -217,6 +277,7 @@ internal sealed class RegexPatternParser
 
         _at++;
         options = changed;
+        Note(RegexTokenKind.Options, start, _at);
 
         return Simple(start, words.Length > 0 ? "from here on, " + words : "nothing");
     }
@@ -279,19 +340,27 @@ internal sealed class RegexPatternParser
                 return ReadEscape(start, options.HasFlag(RegexOptions.IgnoreCase));
 
             case '.':
+                Note(RegexTokenKind.Sign, start, _at);
+
                 return options.HasFlag(RegexOptions.Singleline)
                     ? Simple(start, "any character, even a line break", "characters of any kind, even line breaks")
                     : Simple(start, "any character but a line break", "characters of any kind but line breaks");
 
             case '^':
+                Note(RegexTokenKind.Sign, start, _at);
+
                 return Simple(start, isEachLine ? "the start of a line" : "the start of the text");
 
             case '$':
+                Note(RegexTokenKind.Sign, start, _at);
+
                 return Simple(
                     start,
                     isEachLine ? "the end of a line" : "the end of the text, or before a line break that ends it");
 
             default:
+                Note(RegexTokenKind.Text, start, _at);
+
                 return LiteralOf(character.ToString(), start, _at, options.HasFlag(RegexOptions.IgnoreCase));
         }
     }
@@ -323,6 +392,8 @@ internal sealed class RegexPatternParser
         _at = isLazy ? _at + 1 : end;
         part.End = _at;
         part.IsQuantified = true;
+        part.MaxLength = max == 0 || part.MaxLength == 0 ? 0 : Math.Min(max * part.MaxLength ?? -1, int.MaxValue);
+        part.MaxLength = part.MaxLength < 0 ? null : part.MaxLength;
 
         if (part.Plural is string plural && RegexWords.HowMany(min, max) is string howMany)
         {
@@ -428,9 +499,17 @@ internal sealed class RegexPatternParser
     {
         if (IsAtEnd || _pattern[_at] != '?')
         {
-            return options.HasFlag(RegexOptions.ExplicitCapture)
-                ? ReadInside(start, "this part", options)
-                : ReadInside(start, Kept((++_unnamed).ToString(CultureInfo.InvariantCulture)), options, isCapture: true);
+            if (options.HasFlag(RegexOptions.ExplicitCapture))
+            {
+                return ReadInside(start, "this part", options);
+            }
+
+            string number = (++_unnamed).ToString(CultureInfo.InvariantCulture);
+            RegexExplanationNode group = ReadInside(start, Kept(number), options, isCapture: true);
+
+            _groupLengths[number] = group.MaxLength;
+
+            return group;
         }
 
         _at++;
@@ -468,13 +547,20 @@ internal sealed class RegexPatternParser
             // (?<a-b>...) takes back what b kept, and keeps in a what's between
             string takesBack = names.Length > 1 ? $"what group {NameOf(names[1])} kept last is dropped" : string.Empty;
 
-            return names[0].Length == 0
-                ? ReadInside(start, "this part, after which " + takesBack, options)
-                : ReadInside(
-                    start,
-                    Kept(names[0]) + (takesBack.Length > 0 ? $", after which {takesBack}" : string.Empty),
-                    options,
-                    isCapture: true);
+            if (names[0].Length == 0)
+            {
+                return ReadInside(start, "this part, after which " + takesBack, options);
+            }
+
+            RegexExplanationNode named = ReadInside(
+                start,
+                Kept(names[0]) + (takesBack.Length > 0 ? $", after which {takesBack}" : string.Empty),
+                options,
+                isCapture: true);
+
+            _groupLengths[names[0]] = named.MaxLength;
+
+            return named;
         }
 
         string words = ReadOptionLetters(ref options);
@@ -519,6 +605,7 @@ internal sealed class RegexPatternParser
         IReadOnlyList<IReadOnlyList<RegexExplanationNode>> alternatives = ReadAlternatives(options);
 
         _at++;
+        Note(RegexTokenKind.Group, start, _at, LongestOf(alternatives));
 
         IReadOnlyList<RegexExplanationNode> lines = alternatives.Count > 1
             ? LinesOf(alternatives, inside)
@@ -529,6 +616,7 @@ internal sealed class RegexPatternParser
             Start = start,
             End = _at,
             Lead = condition,
+            MaxLength = LongestOf(alternatives),
             Children = test is null ? lines : [test, .. lines],
         };
     }
@@ -540,6 +628,11 @@ internal sealed class RegexPatternParser
         List<IReadOnlyList<RegexExplanationNode>> alternatives = ReadAlternatives(options);
 
         _at++;
+
+        long? longest = LongestOf(alternatives);
+        bool isLook = _pattern[start..inside] is "(?=" or "(?!" or "(?<=" or "(?<!";
+
+        Note(RegexTokenKind.Group, start, _at, longest);
 
         string? inline = null;
 
@@ -568,6 +661,9 @@ internal sealed class RegexPatternParser
             Inline = inline,
             Tail = inline is null && alternatives.Count > 1 ? ", one of these" : string.Empty,
             IsCapture = isCapture,
+
+            // A look ahead or behind takes no text of its own
+            MaxLength = isLook ? 0 : longest,
             Children = inline is null ? LinesOf(alternatives, inside) : [],
         };
     }
@@ -596,21 +692,37 @@ internal sealed class RegexPatternParser
         if (place is not null)
         {
             _at++;
+            Note(RegexTokenKind.Escape, start, _at);
 
             return Simple(start, place);
         }
 
         if (ReadClass() is (string One, string Many) words)
         {
+            Note(RegexTokenKind.Escape, start, _at);
+
             return Simple(start, words.One, words.Many);
         }
 
         if (ReadReference() is string name)
         {
-            return Simple(start, $"the same text as group {NameOf(name)} matched");
+            Note(RegexTokenKind.Reference, start, _at);
+
+            RegexExplanationNode reference = Simple(start, $"the same text as group {NameOf(name)} matched");
+
+            reference.MaxLength = _groupLengths.GetValueOrDefault(
+                char.IsAsciiDigit(name[0])
+                    ? _regex.GroupNameFromNumber(int.Parse(name, NumberStyles.None, CultureInfo.InvariantCulture))
+                    : name);
+
+            return reference;
         }
 
-        return LiteralOf(ReadEscapedCharacter().ToString(), start, _at, ignoresCase);
+        char character = ReadEscapedCharacter();
+
+        Note(RegexTokenKind.Escape, start, _at);
+
+        return LiteralOf(character.ToString(), start, _at, ignoresCase);
     }
 
     // \d, \w, \s, \p{..} and their opposites, after the \; null, having read nothing, for anything else
@@ -735,6 +847,8 @@ internal sealed class RegexPatternParser
     {
         (string items, bool isNot) = ReadSetItems(ignoresCase);
 
+        Note(RegexTokenKind.Set, start, _at);
+
         return isNot
             ? Simple(start, $"any character but {items}", $"characters, none of them {items}")
             : Simple(start, items, $"characters, each {items}");
@@ -752,12 +866,18 @@ internal sealed class RegexPatternParser
             _at++;
         }
 
+        if (_pattern[_at] == ']')
+        {
+            Note(RegexTokenKind.SetText, _at, _at + 1);
+        }
+
         // A ] right after the [ is only text
         for (bool isFirst = true; isFirst || _pattern[_at] != ']'; isFirst = false)
         {
             // -[...] at the end takes those out
             if (!isFirst && IsNext("-["))
             {
+                Note(RegexTokenKind.SetSubtraction, _at, _at + 2);
                 _at += 2;
                 except = Except(ReadSetItems(ignoresCase));
 
@@ -766,11 +886,18 @@ internal sealed class RegexPatternParser
 
             if (_pattern[_at] == '\\')
             {
-                _at++;
+                int slash = _at++;
                 char letter = _pattern[_at];
 
                 if (ReadClass() is (string One, string Many) words)
                 {
+                    Note(RegexTokenKind.SetEscape, slash, _at);
+
+                    if (IsNext("-") && _pattern[_at + 1] is not (']' or '['))
+                    {
+                        Note(RegexTokenKind.SetText, _at, _at + 1);
+                    }
+
                     // One by one, so they read as one list with the rest
                     items.AddRange(letter switch
                     {
@@ -793,6 +920,7 @@ internal sealed class RegexPatternParser
 
                 if (_pattern[_at] == '[')
                 {
+                    Note(RegexTokenKind.SetSubtraction, _at - 1, _at + 1);
                     _at++;
                     items.Add(RegexWords.Of(from));
                     hasLetters |= char.IsLetter(from);
@@ -836,8 +964,11 @@ internal sealed class RegexPatternParser
             return _pattern[_at++];
         }
 
-        _at++;
+        int start = _at++;
+        char character = ReadEscapedCharacter();
 
-        return ReadEscapedCharacter();
+        Note(RegexTokenKind.SetEscape, start, _at);
+
+        return character;
     }
 }

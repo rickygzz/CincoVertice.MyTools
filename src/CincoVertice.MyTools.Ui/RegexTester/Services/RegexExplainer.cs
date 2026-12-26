@@ -22,6 +22,7 @@ public static class RegexExplainer
 
         Regex regex;
         IReadOnlyList<IReadOnlyList<RegexExplanationNode>> alternatives;
+        RegexCompatibilityModel? compatibility = VsCodeRegexChecker.Check(input);
 
         try
         {
@@ -41,6 +42,7 @@ public static class RegexExplainer
 
         List<RegexExplanationModel> lines =
         [
+            .. compatibility?.Lines ?? [],
             Heading(alternatives.Count > 1 ? "The pattern finds one of these:" : "The pattern finds, in order:"),
         ];
 
@@ -80,7 +82,7 @@ public static class RegexExplainer
     }
 
     // Spaces at its ends would look like none
-    private static string Shown(string part)
+    internal static string Shown(string part)
     {
         string oneLine = part.Replace("\r\n", "↵").Replace('\n', '↵').Replace('\r', '↵').Replace('\t', '→');
 
@@ -137,7 +139,7 @@ public static class RegexExplainer
         AddText();
     }
 
-    private static (int Length, string Meaning)? ReadReference(string replacement, int at, Regex regex)
+    internal static (int Length, string Meaning)? ReadReference(string replacement, int at, Regex regex)
     {
         if (replacement[at] != '$' || at + 1 == replacement.Length)
         {

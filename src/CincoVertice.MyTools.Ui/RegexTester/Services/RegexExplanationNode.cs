@@ -31,6 +31,9 @@ internal sealed class RegexExplanationNode
     /// <summary>How many times, as said after <see cref="Lead"/>.</summary>
     public string Times { get; set; } = string.Empty;
 
+    /// <summary>The longest text it can match; null with no limit.</summary>
+    public long? MaxLength { get; set; }
+
     public bool IsCapture { get; init; }
 
     public bool IsQuantified { get; set; }

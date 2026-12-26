@@ -36,6 +36,7 @@ public class RegexExplainerTests
 
     [Theory]
     [InlineData("abc+", "ab = the text \"ab\"", "c+ = the letter \"c\", one or more times")]
+    [InlineData(@"(?<n>a)\1", @"(?<n>a) = group ""n"", kept as ${n}: the letter ""a""", @"\1 = the same text as group 1 matched")]
     [InlineData(@"a\.b", @"a\.b = the text ""a.b""")]
     [InlineData(@"\w+?", @"\w+? = one or more letters, digits or _, as few as possible")]
     [InlineData(@"\d?\s*", @"\d? = a digit, optional", @"\s* = zero or more spaces, tabs or line breaks")]

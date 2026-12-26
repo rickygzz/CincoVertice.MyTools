@@ -124,6 +124,15 @@ public sealed class RegexTesterPresenter
         return result.HasMore ? $"{matches} shown; there are more" : matches;
     }
 
+    /// <summary>What to say of VS Code after the matches; nothing when it isn't checked.</summary>
+    public static string StatusOf(RegexCompatibilityModel? vsCode) => vsCode switch
+    {
+        null => string.Empty,
+        { IsRefused: true } => ". VS Code can't use it: see In words (Ctrl+3)",
+        { IsSame: false } => ". VS Code does it differently: see In words (Ctrl+3)",
+        _ => ". Works in VS Code",
+    };
+
     private static RegexHighlightKind KindOf(int number) =>
         number % 2 == 1 ? RegexHighlightKind.Match : RegexHighlightKind.OtherMatch;
 
@@ -150,10 +159,13 @@ public sealed class RegexTesterPresenter
     {
         RegexInputModel input = _view.Input;
         RegexResultModel result = RegexRunner.Run(input);
+        RegexCompatibilityModel? vsCode = VsCodeRegexChecker.Check(input);
 
         _view.ShowHighlights(HighlightsOf(result));
         _view.ShowRows(RowsOf(result));
-        _view.ShowStatus(StatusOf(input, result), isProblem: result.Error is not null);
+        _view.ShowStatus(
+            StatusOf(input, result) + StatusOf(vsCode),
+            isProblem: result.Error is not null || vsCode is { IsRefused: true });
         _view.ShowReplaced(result.Replaced, ReplacedHighlightsOf(result));
         _view.ShowExplanation(RegexExplainer.Explain(input));
         _replacement = input.Replacement;
@@ -221,7 +233,8 @@ public sealed class RegexTesterPresenter
         example.Replacement,
         example.IgnoreCase,
         example.Multiline,
-        example.DotAll);
+        example.DotAll,
+        input.ChecksVsCode);
 
     private void OnExampleChosen(RegexExampleModel example)
     {

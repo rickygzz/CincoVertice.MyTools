@@ -204,6 +204,29 @@ public class RegexTesterPresenterTests
         Assert.Equal("Result copied.", _view.Status);
     }
 
+    [Fact]
+    public void CheckingForVsCode_SaysSoInTheStatus_AndTellsWhyAboveTheWords()
+    {
+        // Arrange
+        Start();
+        _view.Input = new RegexInputModel(@"(?<=a\s*)b", "ab", "", ChecksVsCode: true);
+
+        // Act
+        _view.RaiseInputChanged();
+
+        // Assert
+        Assert.Equal("1 match. VS Code can't use it: see In words (Ctrl+3)", _view.Status);
+        Assert.True(_view.IsProblem);
+        Assert.Equal("VS Code can't use this pattern:", _view.Explanation[0].Meaning);
+        Assert.Equal("The pattern finds, in order:", _view.Explanation[2].Meaning);
+
+        // Act: an example keeps the tick, saved for the next window
+        _view.RaiseExampleChosen(RegexExamples.All[0]);
+
+        // Assert
+        Assert.True(_store.SaveCalls[^1].ChecksVsCode);
+    }
+
     [Theory]
     [InlineData(false, "a+", "Pattern copied.")]
     [InlineData(true, "$0", "Replacement copied.")]

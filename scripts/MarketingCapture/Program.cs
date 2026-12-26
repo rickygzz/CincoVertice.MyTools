@@ -922,6 +922,15 @@ internal static class Program
             "Meet at the station: 09:00\nTrain departure: 09:45\nLunch by the park: 13:30\nBack home: 19:15",
             "$1h$2"))).Start();
         Capture(reference, "regex-tester-reference", new Size(1000, 620), () => ((TabControl)reference.Controls.Find("ResultTabs", true)[0]).SelectedIndex = 3);
+
+        // What VS Code would refuse of a pattern, and what to write there
+        var checking = new RegexTesterForm();
+        new RegexTesterPresenter(checking, new SampleRegexSettings(new RegexInputModel(
+            @"(?<=time:\s*)(?<hour>\d{1,2})\:(\d{2})",
+            "Meet at the station, time: 09:00\nTrain departure, time: 09:45\nBack home, time: 19:15",
+            "${hour}h$1",
+            ChecksVsCode: true))).Start();
+        Capture(checking, "regex-tester-vscode", new Size(1000, 620), () => ((TabControl)checking.Controls.Find("ResultTabs", true)[0]).SelectedIndex = 2);
     }
 
     // The guide in the help window, at the page of the diagram editor, with its picture; never config\help.json

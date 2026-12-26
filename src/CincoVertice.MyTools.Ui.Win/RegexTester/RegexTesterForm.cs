@@ -83,7 +83,8 @@ public partial class RegexTesterForm : Form, IRegexTesterView
         ReplacementBox.Text,
         IgnoreCaseCheckBox.Checked,
         MultilineCheckBox.Checked,
-        DotAllCheckBox.Checked);
+        DotAllCheckBox.Checked,
+        VsCodeCheckBox.Checked);
 
     /// <summary>The text box, for the tests.</summary>
     internal CodeTextControl Sample => SampleBox;
@@ -140,6 +141,7 @@ public partial class RegexTesterForm : Form, IRegexTesterView
             IgnoreCaseCheckBox.Checked = input.IgnoreCase;
             MultilineCheckBox.Checked = input.Multiline;
             DotAllCheckBox.Checked = input.DotAll;
+            VsCodeCheckBox.Checked = input.ChecksVsCode;
 
             // A new text: undo starts here. The same text (an example on the user's) keeps its undo.
             if (SampleBox.Text != input.Text)

@@ -11,6 +11,7 @@ A window to write a regular expression and see at once what it matches in a text
   - **Ignore case**: letters match in either case.
   - **^ and $ at each line**: `^` and `$` match at the start and end of each line, not only of the whole text.
   - **. matches new lines too**: `.` matches any character, a new line included.
+- **Check for VS Code**, beside them: tells whether the pattern works in Visual Studio Code too (see [Patterns for VS Code](#patterns-for-vs-code)).
 - **Replace with**, under the options: what each match becomes. `$1` is group 1, `${name}` a named group, `$0` the whole match, and `$$` a `$`.
 - The **copy icon** beside the pattern, and the one beside the replacement, copy what that box has, as written, to paste into another program.
 - **Text to try it on**, on the left: paste or type a sample. Each match is colored yellow, the next one orange, and so on, so two matches side by side are told apart. Each group has a color of its own over its match: group 1 blue, group 2 green, group 3 pink, group 4 lavender, group 5 teal, then blue again.
@@ -41,6 +42,27 @@ The **In words** tab reads the pattern and the replacement back to you, a line p
 - It follows the options: `^` is *the start of the text*, or *the start of a line* with **^ and $ at each line** ticked.
 
 It says what each part matches, not what the whole pattern is for. While the pattern has a mistake there's nothing to tell, and the status bar says what's wrong. Once you choose this tab it stays: writing a replacement doesn't switch to **Result**.
+
+## Patterns for VS Code
+
+Visual Studio Code reads patterns by other rules than .NET, so one that works here may be refused there. Tick **Check for VS Code** and the status bar says whether yours works there, both in the search in all files and in the find in one file. When it doesn't, the **In words** tab (**Ctrl+3**) starts with why: a line per part, with what to write instead. Click a line to select that part.
+
+![Check for VS Code ticked: the In words tab says VS Code can't use the pattern, with a look behind that needs a limit and a backslash that isn't needed, each with what to write](images/regex-tester-vscode.png)
+
+What it finds most often:
+
+| Part | In VS Code |
+|---|---|
+| `(?<=name:\s*)` | its search needs a limit to what comes before: `(?<=name:\s{0,20})` |
+| `\-`, `\"`, `\#` | a backslash that isn't needed is refused: write `-`, `"`, `#` |
+| `{`, `}` or `]` as text | needs a backslash: `\{` |
+| `(?i)` at the start | the **Aa** button of its search does it |
+| `\A`, `\Z`, `(?>…)`, `(?#…)` | it doesn't have them |
+| `${name}` in the replacement | only text: write the group's number, as `$1` |
+| `$1` with named groups before it | may be another group: VS Code counts named groups in order with the rest, .NET after them |
+| `\n` in the replacement | a line break there, two characters here |
+
+It also says when a pattern runs there but does something else, as `^`, which is the start of any line there. The check knows the rules, but doesn't run VS Code: a new version may change them. VS Code ignores case unless its **Aa** button is on.
 
 ## Quick reference
 
@@ -99,7 +121,7 @@ The submenus have the smaller parts:
 - A group that took no part in a match, as an optional `(x)?`, shows `(took no part)`.
 - At most 1000 matches are shown; the status bar says when there are more.
 - A pattern that takes more than a second on the text is stopped, with a message: a part that repeats inside another part that repeats, as `(a+)+`, can try without end on a text that almost matches.
-- Other programs have their own rules, so a pattern that works here may not run there. Visual Studio Code's search refuses a "preceded by" part with no limit to its length, as `(?<=name:\s*)`: give it one, as `(?<=name:\s{0,20})`.
+- Other programs have their own rules, so a pattern that works here may not run there. For Visual Studio Code, tick **Check for VS Code**.
 - The text keeps its own undo: **Ctrl+Z** and **Ctrl+Y** undo and redo what you typed, never the colors.
 - The pattern, the options, the text and the replacement are kept, in `config\regextester.json`, so the next window starts with them, even after a restart. So are the window's size and where its divider is, as soon as you change them.
 
