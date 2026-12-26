@@ -48,6 +48,7 @@ partial class FilePaneControl
         TabMenu = new ContextMenuStrip(components);
         NewTabItem = new ToolStripMenuItem();
         DuplicateTabItem = new ToolStripMenuItem();
+        CopyTabPathItem = new ToolStripMenuItem();
         AddTabFavoriteItem = new ToolStripMenuItem();
         RemoveTabFavoriteItem = new ToolStripMenuItem();
         CloseTabItem = new ToolStripMenuItem();
@@ -172,7 +173,7 @@ partial class FilePaneControl
         //
         // TabMenu
         //
-        TabMenu.Items.AddRange(new ToolStripItem[] { NewTabItem, DuplicateTabItem, AddTabFavoriteItem, RemoveTabFavoriteItem, CloseTabItem });
+        TabMenu.Items.AddRange(new ToolStripItem[] { NewTabItem, DuplicateTabItem, CopyTabPathItem, AddTabFavoriteItem, RemoveTabFavoriteItem, CloseTabItem });
         TabMenu.Name = "TabMenu";
         //
         // NewTabItem
@@ -187,6 +188,12 @@ partial class FilePaneControl
         DuplicateTabItem.Name = "DuplicateTabItem";
         DuplicateTabItem.Text = "&Duplicate tab";
         DuplicateTabItem.Click += DuplicateTabItem_Click;
+        //
+        // CopyTabPathItem
+        //
+        CopyTabPathItem.Name = "CopyTabPathItem";
+        CopyTabPathItem.Text = "Copy folder's &path";
+        CopyTabPathItem.Click += CopyTabPathItem_Click;
         //
         // AddTabFavoriteItem
         //
@@ -241,6 +248,7 @@ partial class FilePaneControl
     private ContextMenuStrip TabMenu;
     private ToolStripMenuItem NewTabItem;
     private ToolStripMenuItem DuplicateTabItem;
+    private ToolStripMenuItem CopyTabPathItem;
     private ToolStripMenuItem AddTabFavoriteItem;
     private ToolStripMenuItem RemoveTabFavoriteItem;
     private ToolStripMenuItem CloseTabItem;

@@ -211,6 +211,28 @@ public sealed class FileExplorerFormTests : IDisposable
     }
 
     [Fact]
+    public void TheTabMenu_CopiesThePathOfTheTabRightClicked_NotOfTheOneShown()
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange
+            string lake = Path.Combine(_folder, "Lake");
+            _settings.Settings = new FileExplorerSettingsModel([new FilePaneSettingsModel([_folder, lake], 0)]);
+            using FileExplorerForm form = Open(out FileExplorerPresenter presenter);
+            List<string> copied = [];
+            form.CopyPathRequested += (_, e) => copied.AddRange(e.Paths);
+
+            // Act
+            form.LeftFiles.PrepareTabMenu(1).Items["CopyTabPathItem"]!.PerformClick();
+
+            // Assert
+            Assert.Equal([lake], copied);
+            Assert.Equal(_folder, form.LeftFiles.AddressText);
+            presenter.Dispose();
+        });
+    }
+
+    [Fact]
     public void TheTabMenu_AddsTheFolderOfTheTabRightClickedToTheFavorites_OrRemovesIt_AlsoOnceMoved()
     {
         StaThread.Run(() =>

@@ -1234,6 +1234,8 @@ public partial class FileExplorerForm : Form, IFileExplorerView
 
     private void Pane_TabDuplicateRequested(object? sender, FileTabModel e) => TabDuplicateRequested?.Invoke(this, e);
 
+    private void Pane_CopyPathRequested(object? sender, FilePathsModel e) => CopyPathRequested?.Invoke(this, e);
+
     private void Pane_FavoriteAdded(object? sender, string e) => FavoriteAdded?.Invoke(this, e);
 
     private void Pane_FavoriteRemoved(object? sender, string e) => FavoriteRemoved?.Invoke(this, e);

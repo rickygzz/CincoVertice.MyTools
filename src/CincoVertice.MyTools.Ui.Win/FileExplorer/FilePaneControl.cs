@@ -72,6 +72,9 @@ public partial class FilePaneControl : UserControl
 
     public event EventHandler<FileTabModel>? TabDuplicateRequested;
 
+    /// <summary>Raised to copy the path of a tab's folder.</summary>
+    public event EventHandler<FilePathsModel>? CopyPathRequested;
+
     /// <summary>Raised to add a tab's folder to the favorites.</summary>
     public event EventHandler<string>? FavoriteAdded;
 
@@ -517,6 +520,9 @@ public partial class FilePaneControl : UserControl
 
     // The folder of the tab the menu is for
     private string MenuFolder => (string)TabButtons[_menuTab].Tag!;
+
+    private void CopyTabPathItem_Click(object? sender, EventArgs e) =>
+        CopyPathRequested?.Invoke(this, new FilePathsModel(Pane, [MenuFolder]));
 
     private void AddTabFavoriteItem_Click(object? sender, EventArgs e) => FavoriteAdded?.Invoke(this, MenuFolder);
 

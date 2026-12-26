@@ -416,6 +416,7 @@ partial class FileExplorerForm
         LeftPane.TabChosen += Pane_TabChosen;
         LeftPane.TabCloseRequested += Pane_TabCloseRequested;
         LeftPane.TabDuplicateRequested += Pane_TabDuplicateRequested;
+        LeftPane.CopyPathRequested += Pane_CopyPathRequested;
         LeftPane.FavoriteAdded += Pane_FavoriteAdded;
         LeftPane.FavoriteRemoved += Pane_FavoriteRemoved;
         LeftPane.TabMoved += Pane_TabMoved;
@@ -442,6 +443,7 @@ partial class FileExplorerForm
         RightPane.TabChosen += Pane_TabChosen;
         RightPane.TabCloseRequested += Pane_TabCloseRequested;
         RightPane.TabDuplicateRequested += Pane_TabDuplicateRequested;
+        RightPane.CopyPathRequested += Pane_CopyPathRequested;
         RightPane.FavoriteAdded += Pane_FavoriteAdded;
         RightPane.FavoriteRemoved += Pane_FavoriteRemoved;
         RightPane.TabMoved += Pane_TabMoved;
