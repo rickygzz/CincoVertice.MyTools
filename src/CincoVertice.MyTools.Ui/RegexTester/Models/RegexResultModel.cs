@@ -16,4 +16,7 @@ public sealed record RegexResultModel(
     ///     <see cref="Services.RegexRunner.MaxMatches"/>.
     /// </summary>
     public IReadOnlyList<RegexReplacementModel> Replacements { get; init; } = [];
+
+    /// <summary>Whether <see cref="Error"/> is a mistake in the pattern, not the time it took.</summary>
+    public bool IsMistake { get; init; }
 }

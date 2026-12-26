@@ -7,13 +7,16 @@ namespace CincoVertice.MyTools.Ui.RegexTester.Services;
 /// <summary>
 ///     Tells a pattern and its replacement in words, a line per part, with what's inside a group under it. It says what
 ///     the parts mean with the options ticked: ^ is the start of each line only with that one.
+///     A pattern that has a mistake, or finds nothing, is told why (<see cref="RegexMistakeExplainer"/>,
+///     <see cref="RegexMismatchExplainer"/>).
 /// </summary>
 public static class RegexExplainer
 {
     /// <summary>A longer part is cut: it's there to be recognized, and the lines under it tell all of it.</summary>
     public const int MaxPartLength = 40;
 
-    public static IReadOnlyList<RegexExplanationModel> Explain(RegexInputModel input)
+    /// <param name="isUnmatched">Whether it finds nothing in its text, to tell why first.</param>
+    public static IReadOnlyList<RegexExplanationModel> Explain(RegexInputModel input, bool isUnmatched = false)
     {
         if (input.Pattern.Length == 0)
         {
@@ -23,17 +26,26 @@ public static class RegexExplainer
         Regex regex;
         IReadOnlyList<IReadOnlyList<RegexExplanationNode>> alternatives;
         RegexCompatibilityModel? compatibility = VsCodeRegexChecker.Check(input);
+        IReadOnlyList<RegexExplanationModel> mismatch = [];
 
         try
         {
             RegexOptions options = RegexRunner.OptionsOf(input);
 
             regex = new Regex(input.Pattern, options);
-            alternatives = new RegexPatternParser(input.Pattern, regex).Parse(options);
+            
+            var parser = new RegexPatternParser(input.Pattern, regex);
+
+            alternatives = parser.Parse(options);
+
+            if (isUnmatched && input.Text.Length > 0)
+            {
+                mismatch = RegexMismatchExplainer.Explain(input, alternatives, parser.Tokens);
+            }
         }
-        catch (ArgumentException)
+        catch (RegexParseException ex)
         {
-            return [Heading("The pattern isn't complete or has a mistake: see below, in the status bar.")];
+            return RegexMistakeExplainer.Explain(input.Pattern, ex);
         }
         catch (FormatException ex)
         {
@@ -42,6 +54,7 @@ public static class RegexExplainer
 
         List<RegexExplanationModel> lines =
         [
+            .. mismatch,
             .. compatibility?.Lines ?? [],
             Heading(alternatives.Count > 1 ? "The pattern finds one of these:" : "The pattern finds, in order:"),
         ];

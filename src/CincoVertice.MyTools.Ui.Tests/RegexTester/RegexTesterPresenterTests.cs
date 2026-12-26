@@ -132,6 +132,9 @@ public class RegexTesterPresenterTests
         // Act / Assert
         Assert.Equal("No match", RegexTesterPresenter.StatusOf(new("x", ""), new([], false, null, null)));
         Assert.Equal(
+            "No match: In words (Ctrl+3) says why",
+            RegexTesterPresenter.StatusOf(new("x", "a"), new([], false, null, null)));
+        Assert.Equal(
             "1000 matches shown; there are more",
             RegexTesterPresenter.StatusOf(
                 new("x", ""),
@@ -202,6 +205,24 @@ public class RegexTesterPresenterTests
         Assert.Null(without);
         Assert.Equal("a" + Environment.NewLine + "c", _view.Copied);
         Assert.Equal("Result copied.", _view.Status);
+    }
+
+    [Theory]
+    [InlineData("b", "a", "No match: In words (Ctrl+3) says why", "Why it finds nothing in the text:")]
+    [InlineData("(a", "a", "at offset 2. Not enough )'s. See In words (Ctrl+3)", "The pattern can't be used yet, because of this:")]
+    [InlineData("a", "a", "1 match", "The pattern finds, in order:")]
+    public void APatternWithNoMatch_IsToldWhyInWords(string pattern, string text, string status, string heading)
+    {
+        // Arrange
+        Start();
+        _view.Input = new RegexInputModel(pattern, text);
+
+        // Act
+        _view.RaiseInputChanged();
+
+        // Assert
+        Assert.EndsWith(status, _view.Status);
+        Assert.Equal(heading, _view.Explanation[0].Meaning);
     }
 
     [Fact]

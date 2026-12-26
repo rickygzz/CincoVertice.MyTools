@@ -19,7 +19,7 @@ A window to write a regular expression and see at once what it matches in a text
 - **Result**, the tab beside it: the whole text with every match replaced, beside your text and as tall. What each match became is colored yellow or orange, as its match is. **Copy result** copies all of it. Writing a replacement shows this tab, and emptying it goes back to **Matches**.
 - **In words**, the third tab: the pattern and the replacement told in plain English (see [In words](#in-words)).
 - **Quick reference**, the last tab: the parts of a pattern and what each means (see [Quick reference](#quick-reference)).
-- The status bar says how many matches there are, or why the pattern can't run.
+- The status bar says how many matches there are, or why the pattern can't run. With no match, **In words** says why (see [When it finds nothing](#when-it-finds-nothing)).
 
 Each tab shows its number: **Ctrl+1** to **Ctrl+4** choose it, and what you were typing keeps the caret, so you can look at a tab and go on.
 
@@ -41,7 +41,18 @@ The **In words** tab reads the pattern and the replacement back to you, a line p
 - **Click a line** to select that part in the pattern, or in the replacement, ready to change.
 - It follows the options: `^` is *the start of the text*, or *the start of a line* with **^ and $ at each line** ticked.
 
-It says what each part matches, not what the whole pattern is for. While the pattern has a mistake there's nothing to tell, and the status bar says what's wrong. Once you choose this tab it stays: writing a replacement doesn't switch to **Result**.
+It says what each part matches, not what the whole pattern is for. Once you choose this tab it stays: writing a replacement doesn't switch to **Result**.
+
+### When it finds nothing
+
+When the status bar says **No match**, the **In words** tab (**Ctrl+3**) starts with why:
+
+![The In words tab telling why a pattern finds nothing: the hour of a departure is found on line 2, but the h after it isn't, since the text goes on with a colon](images/regex-tester-why.png)
+
+- **A small change that makes it match**, when there is one: an option to tick, a space left at the pattern's end, `\n` instead of `\r\n`, or a text whose `(`, `.` or `$` need a `\`.
+- **How far it gets**, when there is none: the part of the pattern that is found and the first place it is, then the part that isn't right after it and what the text has there instead. The step number is the one in the list below. With choices (`cat|dog`), each of the first five is told.
+
+When the pattern has a **mistake**, as a `(` never closed, the tab shows the part with it and what to write instead. Click a line to select that part.
 
 ## Patterns for VS Code
 

@@ -931,6 +931,13 @@ internal static class Program
             "${hour}h$1",
             ChecksVsCode: true))).Start();
         Capture(checking, "regex-tester-vscode", new Size(1000, 620), () => ((TabControl)checking.Controls.Find("ResultTabs", true)[0]).SelectedIndex = 2);
+
+        // Why a pattern finds nothing: how far it gets, and what the text has there
+        var unmatched = new RegexTesterForm();
+        new RegexTesterPresenter(unmatched, new SampleRegexSettings(new RegexInputModel(
+            @"departure: (\d{2})h(\d{2})",
+            "Meet at the station: 09:00\nTrain departure: 09:45\nLunch by the park: 13:30\nBack home: 19:15"))).Start();
+        Capture(unmatched, "regex-tester-why", new Size(1000, 620), () => ((TabControl)unmatched.Controls.Find("ResultTabs", true)[0]).SelectedIndex = 2);
     }
 
     // The guide in the help window, at the page of the diagram editor, with its picture; never config\help.json

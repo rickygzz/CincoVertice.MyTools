@@ -106,7 +106,6 @@ public class RegexExplainerTests
     }
 
     [Theory]
-    [InlineData("[", "The pattern isn't complete or has a mistake: see below, in the status bar.")]
     [InlineData("", "Write a pattern to read it in words.")]
     public void Explain_WithNothingToTell_SaysWhy(string pattern, string expected)
     {

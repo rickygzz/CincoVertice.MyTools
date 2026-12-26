@@ -30,7 +30,7 @@ public static class RegexRunner
         }
         catch (ArgumentException ex)
         {
-            return new RegexResultModel([], false, ex.Message, null);
+            return new RegexResultModel([], false, ex.Message, null) { IsMistake = true };
         }
 
         try

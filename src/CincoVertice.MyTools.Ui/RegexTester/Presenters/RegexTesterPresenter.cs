@@ -105,7 +105,7 @@ public sealed class RegexTesterPresenter
     {
         if (result.Error is string error)
         {
-            return error;
+            return result.IsMistake ? $"{error} See In words (Ctrl+3)" : error;
         }
 
         if (input.Pattern.Length == 0)
@@ -116,7 +116,7 @@ public sealed class RegexTesterPresenter
         int count = result.Matches.Count;
         string matches = count switch
         {
-            0 => "No match",
+            0 => input.Text.Length > 0 ? "No match: In words (Ctrl+3) says why" : "No match",
             1 => "1 match",
             _ => $"{count} matches",
         };
@@ -167,7 +167,9 @@ public sealed class RegexTesterPresenter
             StatusOf(input, result) + StatusOf(vsCode),
             isProblem: result.Error is not null || vsCode is { IsRefused: true });
         _view.ShowReplaced(result.Replaced, ReplacedHighlightsOf(result));
-        _view.ShowExplanation(RegexExplainer.Explain(input));
+        _view.ShowExplanation(RegexExplainer.Explain(
+            input,
+            isUnmatched: result.Error is null && result.Matches.Count == 0));
         _replacement = input.Replacement;
         _replaced = result.Replaced;
 
@@ -192,7 +194,7 @@ public sealed class RegexTesterPresenter
 
     private void OnExplanationChosen(RegexExplanationModel line)
     {
-        if (!line.IsHeading)
+        if (line.Part.Length > 0)
         {
             _view.SelectPart(line.IsReplacement, line.Start, line.Length);
         }
