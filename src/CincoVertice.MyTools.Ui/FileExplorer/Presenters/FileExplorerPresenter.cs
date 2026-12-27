@@ -269,21 +269,22 @@ public sealed class FileExplorerPresenter : IDisposable
     {
         string folder = tab.Folder;
         bool showsHidden = _showsHidden;
-        IReadOnlyList<FileEntryModel> entries;
+        IReadOnlyList<FileEntryModel> entries = [];
+        string? nearest = null;
         string? error = null;
 
         try
         {
-            entries = await Task.Run(() => _files.List(folder, showsHidden));
+            // A folder gone is looked for first: it is common, and its exception would stop a debugger
+            (entries, nearest) = await Task.Run(() =>
+                !_files.FolderExists(folder) && NearestExisting(folder) is string found
+                    ? ([], found)
+                    : (_files.List(folder, showsHidden), (string?)null));
         }
-        catch (DirectoryNotFoundException) when (NearestExisting(folder) is string nearest && tab.Version == version)
+        catch (DirectoryNotFoundException) when (NearestExisting(folder) is not null)
         {
-            // The folder shown was deleted or renamed: its nearest folder still there, as Windows Explorer does
-            tab.History.Replace(nearest);
-            ShowTabs(pane);
-            Load(pane, [folder]);
-
-            return;
+            // Gone since it was looked for
+            nearest = NearestExisting(folder);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SecurityException)
         {
@@ -293,6 +294,16 @@ public sealed class FileExplorerPresenter : IDisposable
 
         if (tab.Version != version)
         {
+            return;
+        }
+
+        if (nearest is not null)
+        {
+            // The folder shown was deleted or renamed: its nearest folder still there, as Windows Explorer does
+            tab.History.Replace(nearest);
+            ShowTabs(pane);
+            Load(pane, [folder]);
+
             return;
         }
 
