@@ -7,7 +7,7 @@ namespace CincoVertice.MyTools.Ui.Win.FileExplorer;
 
 /// <summary>
 ///     The path of the folder shown as buttons, one per folder: a click lists the folders beside it (the drives for
-///     the first), to go to one, a middle click opens it in a new tab, the › after a folder lists its folders, « lists
+///     the first), to go to one, a double click goes to the folder itself, a middle click opens it in a new tab, the › after a folder lists its folders, « lists
 ///     those left out of a long path, and a click on the empty part asks to type a path instead. Lists show their
 ///     folder of the path ticked. It only draws and says what was chosen.
 /// </summary>
@@ -24,6 +24,9 @@ public sealed class PathBarControl : Control
     private string? _waitingFor;
     private string? _ticked;
     private bool _isDark;
+
+    // The release that ends a double click is no click of its own
+    private bool _isDoubleClick;
 
     public PathBarControl()
     {
@@ -118,6 +121,14 @@ public sealed class PathBarControl : Control
     internal void ClickFolder(string title) =>
         ShowBeside(_parts.First(part => part.Kind == PartKind.Crumb && _crumbs[part.Index].Title == title));
 
+    /// <summary>The middle of a folder's button; for the tests.</summary>
+    internal Point MiddleOf(string title)
+    {
+        Rectangle bounds = _parts.First(part => part.Kind == PartKind.Crumb && _crumbs[part.Index].Title == title).Bounds;
+
+        return new Point(bounds.Left + bounds.Width / 2, bounds.Top + bounds.Height / 2);
+    }
+
     /// <summary>Closes the list shown, as Esc would; for the tests.</summary>
     internal void CloseList() => _menu.Close();
 
@@ -202,9 +213,37 @@ public sealed class PathBarControl : Control
         SetHot(null);
     }
 
+    // The first click asked for the list of the folders beside it, shown or still being read: it goes away
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        base.OnMouseDown(e);
+        _isDoubleClick = e is { Button: MouseButtons.Left, Clicks: 2 }
+            && PartAt(e.Location) is { Kind: PartKind.Crumb };
+
+        if (_isDoubleClick)
+        {
+            string path = _crumbs[PartAt(e.Location)!.Index].Path;
+
+            _menu.Close();
+            ForgetList();
+
+            if (path != Folder)
+            {
+                Choose(path, inNewTab: false);
+            }
+        }
+    }
+
     protected override void OnMouseUp(MouseEventArgs e)
     {
         base.OnMouseUp(e);
+
+        if (_isDoubleClick)
+        {
+            _isDoubleClick = false;
+
+            return;
+        }
 
         if (e.Button is not (MouseButtons.Left or MouseButtons.Middle))
         {
@@ -370,7 +409,9 @@ public sealed class PathBarControl : Control
         }
     }
 
-    private void Menu_Closed(object? sender, ToolStripDropDownClosedEventArgs e)
+    private void Menu_Closed(object? sender, ToolStripDropDownClosedEventArgs e) => ForgetList();
+
+    private void ForgetList()
     {
         _open = null;
         _waitingFor = null;

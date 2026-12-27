@@ -1,6 +1,7 @@
 ﻿using System.Drawing;
 using System.Windows.Forms;
 using CincoVertice.Common.WinApi.Libs;
+using CincoVertice.Common.WinApi.Libs.Enums;
 using CincoVertice.MyTools.Ui.FileExplorer.Interfaces;
 using CincoVertice.MyTools.Ui.FileExplorer.Models;
 using CincoVertice.MyTools.Ui.FileExplorer.Presenters;
@@ -101,6 +102,44 @@ public sealed class FileExplorerFormTests : IDisposable
 
             // Assert
             Until(() => form.TreeSelection == Path.Combine(_folder, "Mountains"));
+            presenter.Dispose();
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ThePathBar_GoesToAFolderDoubleClicked_WithoutItsList(bool isListShown)
+    {
+        StaThread.Run(() =>
+        {
+            // Arrange
+            using FileExplorerForm form = Open(out FileExplorerPresenter presenter);
+            PathBarControl bar = form.LeftFiles.PathButtons;
+            string folder = Path.GetFileName(_folder);
+            presenter.Navigate(Path.Combine(_folder, "Lake"));
+            Until(() => bar.ShownTitles.LastOrDefault() == "Lake");
+            Point middle = bar.MiddleOf(folder);
+            nint place = (middle.Y << 16) | middle.X;
+
+            // Act: as Windows sends a double click, the second before or after the first one's list is shown
+            User32.PostMessage(bar.Handle, WM.WM_LBUTTONDOWN, 1, place);
+            User32.PostMessage(bar.Handle, WM.WM_LBUTTONUP, 0, place);
+
+            if (isListShown)
+            {
+                Until(() => bar.ListShown.Count > 0);
+            }
+
+            User32.PostMessage(bar.Handle, WM.WM_LBUTTONDBLCLK, 1, place);
+            User32.PostMessage(bar.Handle, WM.WM_LBUTTONUP, 0, place);
+            Until(() => form.LeftFiles.AddressText == _folder);
+            Task.Delay(200).Wait();
+            Application.DoEvents();
+
+            // Assert
+            Assert.Equal(folder, bar.ShownTitles[^1]);
+            Assert.Empty(bar.ListShown);
             presenter.Dispose();
         });
     }
