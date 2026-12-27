@@ -1,4 +1,5 @@
-﻿using CincoVertice.MyTools.Ui.FileExplorer.Presenters;
+﻿using CincoVertice.Common.WinApi.Helpers;
+using CincoVertice.MyTools.Ui.FileExplorer.Presenters;
 using CincoVertice.MyTools.Ui.FileExplorer.Services;
 using CincoVertice.MyTools.Ui.Help.Services;
 using CincoVertice.MyTools.Ui.Win.Behaviors;
@@ -34,6 +35,7 @@ public sealed class FileExplorerWindowService
         {
             var form = new FileExplorerForm { Icon = _appIcon.Current };
             form.FormClosed += Form_FormClosed;
+            form.FolderSizesRequested += Form_FolderSizesRequested;
             _help.OpenOnF1(form, () => HelpTopics.FileExplorer);
 
             string profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -63,6 +65,24 @@ public sealed class FileExplorerWindowService
 
         _form.Restore();
         _form.Activate();
+    }
+
+    // A window per folder asked for; it stays when the explorer closes, and opens it again to show something
+    private void Form_FolderSizesRequested(object? sender, string e)
+    {
+        var form = new FolderSizeForm(_form?.IsShownDark ?? DarkMode.IsOn()) { Icon = _appIcon.Current };
+        var presenter = new FolderSizePresenter(form, new DiskFolderSizeReader(), e);
+        presenter.ShowRequested += (_, path) =>
+        {
+            Open();
+            _presenter?.Navigate(path);
+        };
+        form.FormClosed += (_, _) => presenter.Dispose();
+        _help.OpenOnF1(form, () => HelpTopics.FolderSizes);
+        form.CenterOnCursor();
+        form.ActivateWhenShown();
+        form.Show();
+        presenter.Start();
     }
 
     // Windows Explorer's Quick access, those that are there

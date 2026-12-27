@@ -43,9 +43,9 @@ The list's columns are Name, Date modified, Type and Size. Click a column's titl
 
 ## The right-click menu
 
-A right click on files or folders, in the list or the tree, or the menu key, shows a short menu at once: **Open**, **Open in new tab** (folders), **Cut**, **Copy**, **Rename**, **Delete**, **Copy as path**, **Add to favorites** or **Remove from favorites**, **Show in Windows Explorer** and **Properties** (**Alt+Enter**).
+A right click on files or folders, in the list or the tree, or the menu key, shows a short menu at once: **Open**, **Open in new tab** (folders), **Cut**, **Copy**, **Rename**, **Delete**, **Folder sizes...** (one folder), **Copy as path**, **Add to favorites** or **Remove from favorites**, **Show in Windows Explorer** and **Properties** (**Alt+Enter**).
 
-![The right-click menu of a Photos folder: open, open in a new tab or in PowerShell, cut, copy, rename, delete, copy as path, favorites, properties and more options](images/file-explorer-menu.png)
+![The right-click menu of a Photos folder: open, open in a new tab or in PowerShell, cut, copy, rename, delete, folder sizes, copy as path, favorites, properties and more options](images/file-explorer-menu.png)
 
 On one folder, **Open in PowerShell** opens PowerShell there (PowerShell 7 when it's installed, else Windows PowerShell), and **Open in Git Bash** opens Git Bash there when Git for Windows is installed. Each opens in its own window, which is Windows Terminal when that's your default terminal.
 
@@ -57,7 +57,7 @@ Three more show, each with its program's icon, when their programs are installed
 
 **Show more options** at its end opens Windows' own menu for them: open with, share, send to, and what other programs add, such as an archiver's or a version control's commands. Windows takes a moment to gather those, as with Windows 11's own menu. To go straight to it, hold **Shift** while you right-click, or press **Shift+F10**; Shift also shows the longer menu, as in Windows Explorer.
 
-A right click on an empty part of the list has the folder's commands: **New folder**, **Paste**, **Refresh**, **Copy folder's path**, **Open in Windows Explorer**, **Open in Code**, **Open in PowerShell**, **Open in Git Bash** and **Add to favorites**.
+A right click on an empty part of the list has the folder's commands: **New folder**, **Paste**, **Refresh**, **Folder sizes...**, **Copy folder's path**, **Open in Windows Explorer**, **Open in Code**, **Open in PowerShell**, **Open in Git Bash** and **Add to favorites**.
 
 ## Tabs
 
@@ -83,6 +83,20 @@ The tabs open the next time as you left them, each sorted as it was.
 
 - **F7** (**Copy to other pane**) copies what's selected to the folder the other pane shows.
 - **F8** (**Move to other pane**) moves it there.
+
+## What takes up the space
+
+**Folder sizes...** shows which folders and files take the most space in a folder, everything inside them counted. Right-click a folder or a drive, in the list or the tree, or an empty part of the list for the folder shown (**Ctrl+Shift+S**, or **View > Folder sizes...**).
+
+![The folder sizes of a trip: Videos takes most of it, then Photos and a zip file, each with its size, a bar for its part and how many files are in it](images/folder-sizes.png)
+
+- The largest come first, folders and files together, each with its size, its part of the folder as a bar, and how many files are in it.
+- **Double-click** a folder, or press **Enter**, to see what takes the space in it; **Backspace** goes back up. It was all measured already, so this is at once.
+- **Largest files** on the toolbar lists the 200 largest files in the folder and all those inside it, wherever they are.
+- **Double-click** a file, or right-click anything and choose **Show in the file explorer**, to see it there, where you can delete or move it. Then **F5** measures again.
+- A whole drive can take a while: the status bar says how much was measured so far, and **Stop** (**Esc**) shows that much. The file explorer can be used meanwhile.
+
+The sizes are the files' own, hidden ones included, which can differ a little from what they take on the disk. Links to other folders aren't followed. OneDrive files that are only online count as taking nothing. Folders Windows doesn't let you open can't be measured, and the status bar says how many there were, so a drive's total can be less than the space Windows says is used.
 
 ## Preview
 

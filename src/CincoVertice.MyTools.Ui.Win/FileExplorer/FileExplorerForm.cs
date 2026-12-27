@@ -139,6 +139,9 @@ public partial class FileExplorerForm : Form, IFileExplorerView
 
     public event EventHandler<FilePathsModel>? CutRequested;
 
+    /// <summary>Raised with a folder to see what takes the space in it, in a window of its own.</summary>
+    public event EventHandler<string>? FolderSizesRequested;
+
     public event EventHandler<FilePathsModel>? CopyPathRequested;
 
     public event EventHandler<int>? PasteRequested;
@@ -565,6 +568,9 @@ public partial class FileExplorerForm : Form, IFileExplorerView
             case Keys.Control | Keys.B:
                 TreeToggled?.Invoke(this, EventArgs.Empty);
                 return true;
+            case Keys.Control | Keys.Shift | Keys.S:
+                FolderSizesRequested?.Invoke(this, ActivePane.Folder);
+                return true;
             case Keys.Control | Keys.H:
                 HiddenToggled?.Invoke(this, EventArgs.Empty);
                 return true;
@@ -861,6 +867,7 @@ public partial class FileExplorerForm : Form, IFileExplorerView
 
         OpenInTabItem.Visible = areFolders;
         OpenInCodeItem.Visible = _hasCode;
+        ItemSizesItem.Visible = isOne && areFolders;
         OpenInPowerShellItem.Visible = isOne && areFolders;
         OpenInGitBashItem.Visible = isOne && areFolders && _hasGitBash;
         RenameItem.Visible = isOne && !isFromTree;
@@ -1319,6 +1326,12 @@ public partial class FileExplorerForm : Form, IFileExplorerView
 
     private void DeleteItem_Click(object? sender, EventArgs e) =>
         DeleteRequested?.Invoke(this, new FileDeleteModel(_menuPane, _menuPaths));
+
+    private void ItemSizesItem_Click(object? sender, EventArgs e) =>
+        FolderSizesRequested?.Invoke(this, _menuPaths[0]);
+
+    private void FolderSizesItem_Click(object? sender, EventArgs e) =>
+        FolderSizesRequested?.Invoke(this, ActivePane.Folder);
 
     private void CopyPathsItem_Click(object? sender, EventArgs e) => CopyPathRequested?.Invoke(this, MenuSelection);
 

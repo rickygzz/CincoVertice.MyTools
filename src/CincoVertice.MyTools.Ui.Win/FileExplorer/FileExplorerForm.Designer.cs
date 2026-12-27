@@ -96,6 +96,9 @@ partial class FileExplorerForm
         DeleteItem = new ToolStripMenuItem();
         ItemPlacesSeparator = new ToolStripSeparator();
         CopyPathsItem = new ToolStripMenuItem();
+        FolderSizesItem = new ToolStripMenuItem();
+        ItemSizesItem = new ToolStripMenuItem();
+        ViewSizesItem = new ToolStripMenuItem();
         AddFavoriteItemsItem = new ToolStripMenuItem();
         ShowItemsInExplorerItem = new ToolStripMenuItem();
         OpenInCodeItem = new ToolStripMenuItem();
@@ -226,7 +229,7 @@ partial class FileExplorerForm
         // ViewMenu
         //
         ViewMenu.DisplayStyle = ToolStripItemDisplayStyle.Text;
-        ViewMenu.DropDownItems.AddRange(new ToolStripItem[] { TwoPanesItem, PreviewItem, HiddenItem, TreeItem, IconsSeparator, WindowsIconsItem, MaterialIconsItem, ZoomSeparator, ZoomInItem, ZoomOutItem, ResetZoomItem, ViewSeparator, AddFavoriteItem });
+        ViewMenu.DropDownItems.AddRange(new ToolStripItem[] { TwoPanesItem, PreviewItem, HiddenItem, TreeItem, IconsSeparator, WindowsIconsItem, MaterialIconsItem, ZoomSeparator, ZoomInItem, ZoomOutItem, ResetZoomItem, ViewSeparator, ViewSizesItem, AddFavoriteItem });
         ViewMenu.Name = "ViewMenu";
         ViewMenu.Text = "&View";
         //
@@ -525,7 +528,7 @@ partial class FileExplorerForm
         //
         // BackgroundMenu
         //
-        BackgroundMenu.Items.AddRange(new ToolStripItem[] { NewFolderItem, PasteItem, BackgroundSeparator, RefreshItem, CopyPathItem, ShowInExplorerItem, OpenFolderInCodeItem, OpenFolderInPowerShellItem, OpenFolderInGitBashItem, AddFavoriteMenuItem });
+        BackgroundMenu.Items.AddRange(new ToolStripItem[] { NewFolderItem, PasteItem, BackgroundSeparator, RefreshItem, FolderSizesItem, CopyPathItem, ShowInExplorerItem, OpenFolderInCodeItem, OpenFolderInPowerShellItem, OpenFolderInGitBashItem, AddFavoriteMenuItem });
         BackgroundMenu.Name = "BackgroundMenu";
         BackgroundMenu.Opening += BackgroundMenu_Opening;
         //
@@ -553,6 +556,26 @@ partial class FileExplorerForm
         RefreshItem.ShortcutKeyDisplayString = "F5";
         RefreshItem.Text = "&Refresh";
         RefreshItem.Click += RefreshButton_Click;
+        //
+        // FolderSizesItem
+        //
+        FolderSizesItem.Name = "FolderSizesItem";
+        FolderSizesItem.ShortcutKeyDisplayString = "Ctrl+Shift+S";
+        FolderSizesItem.Text = "Folder si&zes...";
+        FolderSizesItem.Click += FolderSizesItem_Click;
+        //
+        // ItemSizesItem
+        //
+        ItemSizesItem.Name = "ItemSizesItem";
+        ItemSizesItem.Text = "Folder si&zes...";
+        ItemSizesItem.Click += ItemSizesItem_Click;
+        //
+        // ViewSizesItem
+        //
+        ViewSizesItem.Name = "ViewSizesItem";
+        ViewSizesItem.ShortcutKeyDisplayString = "Ctrl+Shift+S";
+        ViewSizesItem.Text = "Folder si&zes...";
+        ViewSizesItem.Click += FolderSizesItem_Click;
         //
         // CopyPathItem
         //
@@ -593,7 +616,7 @@ partial class FileExplorerForm
         //
         // ItemMenu
         //
-        ItemMenu.Items.AddRange(new ToolStripItem[] { OpenItem, OpenInTabItem, OpenInCodeItem, OpenInPowerShellItem, OpenInGitBashItem, ItemSeparator, CutItem, CopyItem, RenameItem, DeleteItem, ItemPlacesSeparator, CopyPathsItem, AddFavoriteItemsItem, RemoveFavoriteItem, ShowItemsInExplorerItem, SevenZipItem, WinMergeItem, PropertiesItem, MoreOptionsSeparator, MoreOptionsItem });
+        ItemMenu.Items.AddRange(new ToolStripItem[] { OpenItem, OpenInTabItem, OpenInCodeItem, OpenInPowerShellItem, OpenInGitBashItem, ItemSeparator, CutItem, CopyItem, RenameItem, DeleteItem, ItemPlacesSeparator, ItemSizesItem, CopyPathsItem, AddFavoriteItemsItem, RemoveFavoriteItem, ShowItemsInExplorerItem, SevenZipItem, WinMergeItem, PropertiesItem, MoreOptionsSeparator, MoreOptionsItem });
         ItemMenu.Name = "ItemMenu";
         //
         // RemoveFavoriteItem
@@ -839,6 +862,9 @@ partial class FileExplorerForm
     private ToolStripMenuItem DeleteItem;
     private ToolStripSeparator ItemPlacesSeparator;
     private ToolStripMenuItem CopyPathsItem;
+    private ToolStripMenuItem FolderSizesItem;
+    private ToolStripMenuItem ItemSizesItem;
+    private ToolStripMenuItem ViewSizesItem;
     private ToolStripMenuItem AddFavoriteItemsItem;
     private ToolStripMenuItem ShowItemsInExplorerItem;
     private ToolStripMenuItem OpenInCodeItem;

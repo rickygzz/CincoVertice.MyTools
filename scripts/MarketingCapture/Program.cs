@@ -1540,8 +1540,46 @@ internal static class Program
             selected: "Weekend plan.md");
         FileExplorer("file-explorer-menu", new([trips], Favorites: ExplorerFavorites, IsDark: false), menuOf: "Photos");
         FileExplorer("file-explorer-tab-menu", new([trips], Favorites: ExplorerFavorites[..2], IsDark: false), tabMenuOf: 2);
+        FolderSizes();
         FileExplorer("file-explorer-dark", new([trips], IsPreviewShown: true, Favorites: ExplorerFavorites,
             IsDark: true, Icons: FileIconStyle.Material), selected: "Weekend plan.md");
+    }
+
+    // What takes the space in the trip's folder
+    private static void FolderSizes()
+    {
+        var form = new FolderSizeForm(isDark: false);
+        var presenter = new FolderSizePresenter(form, new SampleSizes(), @"D:\Trips");
+        presenter.Start();
+        Capture(form, "folder-sizes", new Size(900, 420), () =>
+        {
+            for (int i = 0; i < 3; i++) Pump();
+        });
+        presenter.Dispose();
+    }
+
+    private sealed class SampleSizes : IFolderSizeReader
+    {
+        public FolderSizeNodeModel Read(
+            string folder, IProgress<FolderSizeProgressModel>? progress, CancellationToken cancellation)
+        {
+            var root = new FolderSizeNodeModel(folder, null)
+            {
+                Files =
+                [
+                    new("Lake photos.zip", 482_344_960), new("Tickets.zip", 184_320), new("Booking.json", 1_310),
+                    new("Packing list.md", 268), new("Weekend plan.md", 225),
+                ],
+            };
+            FolderSizeNodeModel Inside(string name, int files, long size) => new(name, root)
+            {
+                Files = [.. Enumerable.Range(1, files).Select(i => new FolderSizeFileModel($"{name} {i}", size))],
+            };
+            root.Folders = [Inside("Maps", 12, 6_300_000), Inside("Music", 38, 7_900_000), Inside("Photos", 214, 4_100_000), Inside("Videos", 9, 236_000_000)];
+            root.AddUp();
+
+            return root;
+        }
     }
 
     /// <summary>A small disk of trip files, held in memory.</summary>

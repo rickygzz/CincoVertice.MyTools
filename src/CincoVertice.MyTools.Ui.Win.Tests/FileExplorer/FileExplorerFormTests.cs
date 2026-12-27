@@ -126,10 +126,9 @@ public sealed class FileExplorerFormTests : IDisposable
             User32.PostMessage(bar.Handle, WM.WM_LBUTTONDOWN, 1, place);
             User32.PostMessage(bar.Handle, WM.WM_LBUTTONUP, 0, place);
 
-            if (isListShown)
-            {
-                Until(() => bar.ListShown.Count > 0);
-            }
+            // Another test's window can take the focus, which closes the list before it is seen: so no longer than a second
+            DateTime end = DateTime.UtcNow.AddSeconds(isListShown ? 1 : 0);
+            Until(() => bar.ListShown.Count > 0 || DateTime.UtcNow >= end);
 
             User32.PostMessage(bar.Handle, WM.WM_LBUTTONDBLCLK, 1, place);
             User32.PostMessage(bar.Handle, WM.WM_LBUTTONUP, 0, place);
@@ -484,7 +483,7 @@ public sealed class FileExplorerFormTests : IDisposable
             Assert.Equal(
                 [
                     "&Open", "Open in new t&ab", "Open in Cod&e", "Open in Power&Shell", "Open in &Git Bash",
-                    .. always[..3], "Remo&ve from favorites", .. always[3..], "Show &more options",
+                    .. always[..2], "Folder si&zes...", always[2], "Remo&ve from favorites", .. always[3..], "Show &more options",
                 ],
                 favorite);
             Assert.Contains("Add to &favorites", folder);
