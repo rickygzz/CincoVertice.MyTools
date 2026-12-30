@@ -33,6 +33,7 @@ public class MarkdownPreviewControl : RichTextBox
     private MarkdownDocumentModel? _document;
     private bool _isDark;
     private int _laidOutWidth;
+    private bool _isLayingOut;
     private float _zoom = 1;
 
     // The wheel turned with Ctrl, not a whole notch yet
@@ -219,8 +220,9 @@ public class MarkdownPreviewControl : RichTextBox
     {
         base.OnClientSizeChanged(e);
 
-        // Tables and code boxes are as wide as the page was laid out
-        if (LaysOutWhenResized && !IsLaidOutAtWidth && ClientSize.Width > 0)
+        // Tables and code boxes are as wide as the page was laid out. Not while laying out, whose texts show and hide the
+        // scroll bar: one inside another left the box read only, and the outer one looked for its marks forever
+        if (!_isLayingOut && LaysOutWhenResized && !IsLaidOutAtWidth && ClientSize.Width > 0)
         {
             LayOut();
         }
@@ -260,12 +262,12 @@ public class MarkdownPreviewControl : RichTextBox
     // The page as RTF, as wide as the box, then the marks taken out, kept as where the links and headings are
     private void LayOut()
     {
-        if (_document is null)
+        if (_document is null || _isLayingOut)
         {
             return;
         }
 
-        _laidOutWidth = ClientSize.Width;
+        _isLayingOut = true;
 
         var scroll = default(POINT);
         _ = User32.SendMessage(Handle, User32.EM_GETSCROLLPOS, 0, ref scroll);
@@ -283,27 +285,43 @@ public class MarkdownPreviewControl : RichTextBox
         {
             ReadOnly = false;
 
-            // Some room on the right, as there is on the left
-            int pixels = Math.Max(0, ClientSize.Width - LogicalToDeviceUnits(16));
-            HelpRtfModel page = MarkdownRtfWriter.Write(_document, (int)(pixels * 1440 / PixelsPerInch()), _isDark);
-            Rtf = page.Rtf;
+            // Again when the page showed or hid the scroll bar, so it's as wide as the box then is. At most three times:
+            // where only the narrower page needs no scroll bar, it goes back and forth, and the third is that one
+            for (int pass = 0; pass < 3 && (pass == 0 || !IsLaidOutAtWidth); pass++)
+            {
+                WritePage(_document);
+            }
 
-            ApplyZoom();
-
-            TakeMarks(page.Marks);
-            ReadEmoji();
+            _laidOutWidth = ClientSize.Width;
             ReadOnly = true;
             Select(0, 0);
             _ = User32.SendMessage(Handle, User32.EM_SETSCROLLPOS, 0, ref scroll);
         }
         finally
         {
+            _isLayingOut = false;
+
             if (isDrawn)
             {
                 _ = User32.SendMessage(Handle, User32.WM_SETREDRAW, 1, 0);
                 Invalidate();
             }
         }
+    }
+
+    private void WritePage(MarkdownDocumentModel document)
+    {
+        _laidOutWidth = ClientSize.Width;
+
+        // Some room on the right, as there is on the left
+        int pixels = Math.Max(0, _laidOutWidth - LogicalToDeviceUnits(16));
+        HelpRtfModel page = MarkdownRtfWriter.Write(document, (int)(pixels * 1440 / PixelsPerInch()), _isDark);
+        Rtf = page.Rtf;
+
+        ApplyZoom();
+
+        TakeMarks(page.Marks);
+        ReadEmoji();
     }
 
     // Read first: RichEdit may have put it back to 1 with the new text, and WinForms sets only a change

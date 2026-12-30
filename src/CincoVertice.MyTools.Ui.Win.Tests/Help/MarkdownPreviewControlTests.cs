@@ -67,6 +67,50 @@ public sealed class MarkdownPreviewControlTests
         AssertTableFits(page);
     }
 
+    [Theory]
+    [InlineData(3)]
+    [InlineData(6)]
+    [InlineData(40)]
+    public void TheWidthChanged_WhereTheScrollBarComesAndGoes_LaysThePageOutOnce_WithoutHanging(int paragraphs)
+    {
+        // Arrange: on a thread of its own, left behind should it hang
+        Exception? failure = null;
+        int width = 0;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                using Form form = Shown(out MarkdownPreviewControl page);
+                page.ShowDocument(MarkdownParser.Parse(string.Join("\n\n", Enumerable.Range(0, paragraphs)
+                    .Select(i => $"## Heading {i}\n\nSome words that wrap in a narrow box, and [a link](a.md)."))));
+
+                // Act
+                for (width = 900; width >= 150; width -= 25)
+                {
+                    form.ClientSize = new Size(width, 500);
+
+                    // Assert: every mark taken out, so each link is where its words are
+                    Assert.True(page.IsLaidOutAtWidth && page.ReadOnly);
+                    Assert.Equal(paragraphs, page.Links.Count);
+                    page.Select(page.Links[^1].Start, page.Links[^1].Length);
+                    Assert.Equal("a link", page.SelectedText);
+                }
+            }
+            catch (Exception ex)
+            {
+                failure = ex;
+            }
+        })
+        {
+            IsBackground = true,
+        };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+
+        Assert.True(thread.Join(TimeSpan.FromSeconds(30)), $"It hung at a width of {width}.");
+        Assert.Null(failure);
+    }
+
     // The words of the last column reach nearly to the box's right edge, and none past it
     private static void AssertTableFits(MarkdownPreviewControl page)
     {
