@@ -12,7 +12,7 @@ public static class ActiveWindowOnTop
     public const string NoWindow = "there's no window to keep on top.";
 
     public const string Refused =
-        "Windows didn't let My Tools change that window: it may run as administrator.";
+        "Windows didn't let My Tools change that window: it may run as administrator, or not be responding.";
 
     /// <param name="isOnTop">Which; null to switch it.</param>
     /// <returns>The window's title, and whether it is on top now.</returns>

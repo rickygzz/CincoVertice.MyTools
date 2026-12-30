@@ -463,6 +463,25 @@ public class MarkdownParserTests
             .Select(inline => inline.Link)
             .OfType<string>();
 
+    [Theory]
+    [InlineData("*item\n")]
+    [InlineData("_a ")]
+    [InlineData("**a ")]
+    [InlineData("*a _b ")]
+    [InlineData("***a ")]
+    public async Task Emphasis_ThatNeverCloses_StaysAsWritten_WithoutTakingLongerAtEachMark(string item)
+    {
+        // Arrange: at 30 of them it took over ten seconds, twice as long at each one more
+        string text = string.Concat(Enumerable.Repeat(item, 500)).TrimEnd();
+
+        // Act
+        Task<MarkdownDocumentModel> parsing = Task.Run(() => MarkdownParser.Parse(text), TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Same(parsing, await Task.WhenAny(parsing, Task.Delay(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)));
+        Assert.All((await parsing).Blocks.SelectMany(block => block.Inlines), inline => Assert.Equal(default, inline.Style));
+    }
+
     // Above this file, wherever the tests were built
     private static string UserGuideFolder([CallerFilePath] string source = "")
     {

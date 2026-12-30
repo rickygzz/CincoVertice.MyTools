@@ -226,7 +226,7 @@ public sealed partial class MarkdownInlineParser
 
         int run = RunLength(text, i);
         int length = run >= 2 ? 2 : 1;
-        int close = CanOpen(text, i, run) ? FindEmphasisEnd(text, i + length, mark, length) : -1;
+        int close = CanOpen(text, i, run) ? FindEmphasisEnd(level, i + length, mark, length) : -1;
 
         if (close < 0)
         {
@@ -394,12 +394,52 @@ public sealed partial class MarkdownInlineParser
     }
 
     // Where the closing marks begin: after a word, never inside a code span
-    private static int FindEmphasisEnd(string text, int start, char mark, int length)
+    private static int FindEmphasisEnd(InlineLevel level, int start, char mark, int length)
     {
-        (int run, int marks) = FindClosingRun(text, start, mark, length);
+        FindClosings(level);
+        (int run, int marks) = ClosingRunOf(level, start, mark, length);
 
         // "***both***": the last two close the bold, the one before them the italic inside it
         return run < 0 ? -1 : run + marks - length;
+    }
+
+    // The end of every emphasis of the level, once, the last first: each then finds the ones inside it known. Looked for
+    // again at each mark before them, the time doubled with each one that isn't closed: 30 lines of *item took minutes
+    private static void FindClosings(InlineLevel level)
+    {
+        if (level.HasClosings)
+        {
+            return;
+        }
+
+        level.HasClosings = true;
+        string text = level.Text;
+
+        for (int i = text.Length - 1; i >= 0; i--)
+        {
+            if (text[i] is not ('*' or '_') || (i > 0 && text[i - 1] == text[i]))
+            {
+                continue;
+            }
+
+            int run = RunLength(text, i);
+
+            if (CanOpen(text, i, run))
+            {
+                _ = ClosingRunOf(level, i + run, text[i], run);
+            }
+        }
+    }
+
+    private static (int Start, int Marks) ClosingRunOf(InlineLevel level, int start, char mark, int length)
+    {
+        if (!level.Closings.TryGetValue((start, length), out (int Start, int Marks) closing))
+        {
+            closing = FindClosingRun(level, start, mark, length);
+            level.Closings[(start, length)] = closing;
+        }
+
+        return closing;
     }
 
     /// <returns>
@@ -407,8 +447,9 @@ public sealed partial class MarkdownInlineParser
     ///     has; (-1, 0) when there's none. Emphasis that opens inside is skipped to its own end, so in
     ///     "*a **b** c*" the italic doesn't end at the bold's closing marks.
     /// </returns>
-    private static (int Start, int Marks) FindClosingRun(string text, int start, char mark, int length)
+    private static (int Start, int Marks) FindClosingRun(InlineLevel level, int start, char mark, int length)
     {
+        string text = level.Text;
         int i = start;
 
         while (i < text.Length)
@@ -449,7 +490,7 @@ public sealed partial class MarkdownInlineParser
             // Emphasis of its own: past the marks that close it, the first of their run; the rest can close this one
             if (!isAfterWord && CanOpen(text, i, marks))
             {
-                (int inner, _) = FindClosingRun(text, after, mark, marks);
+                (int inner, _) = ClosingRunOf(level, after, mark, marks);
 
                 if (inner >= 0)
                 {
@@ -616,5 +657,10 @@ public sealed partial class MarkdownInlineParser
         public StringBuilder Plain { get; } = new();
 
         public int Index { get; set; }
+
+        /// <summary>Where the emphasis opened just before a place, by so many marks, closes, as far as looked for.</summary>
+        public Dictionary<(int Start, int Length), (int Start, int Marks)> Closings { get; } = [];
+
+        public bool HasClosings { get; set; }
     }
 }

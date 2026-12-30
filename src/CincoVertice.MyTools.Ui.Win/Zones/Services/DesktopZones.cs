@@ -87,6 +87,12 @@ public sealed class DesktopZones : IZoneDesktop
 
     public bool IsMaximized(nint window) => User32.IsZoomed(window);
 
-    public void SetMaximized(nint window, bool isMaximized) =>
-        WinUser.ShowWindow(window, isMaximized ? SW.SW_SHOWMAXIMIZED : SW.SW_RESTORE);
+    // Not when its program isn't responding: Windows would wait for it, and this one with it
+    public void SetMaximized(nint window, bool isMaximized)
+    {
+        if (!User32.IsHungAppWindow(window))
+        {
+            WinUser.ShowWindow(window, isMaximized ? SW.SW_SHOWMAXIMIZED : SW.SW_RESTORE);
+        }
+    }
 }

@@ -131,4 +131,18 @@ public class RegexRunnerTests
             regex.Matches(text).Select(match => match.Result(replacement)),
             result.Replacements.Select(part => result.Replaced!.Substring(part.Start, part.Length)));
     }
+
+    [Fact]
+    public async Task ManySlowMatches_EachWithinTheLimit_AreStoppedTogether()
+    {
+        // Arrange: every line tries all the ways to share its a's before it finds its x
+        string text = string.Concat(Enumerable.Repeat(new string('a', 20) + "x\n", 500));
+
+        // Act
+        Task<RegexResultModel> running = Task.Run(() => RegexRunner.Run(new RegexInputModel("(a+)+b|x", text, "-")), TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Same(running, await Task.WhenAny(running, Task.Delay(TimeSpan.FromSeconds(15), TestContext.Current.CancellationToken)));
+        Assert.Contains("more than 1 second", (await running).Error);
+    }
 }

@@ -1,4 +1,5 @@
-﻿using System.Text.RegularExpressions;
+﻿using System.Diagnostics;
+using System.Text.RegularExpressions;
 using CincoVertice.MyTools.Ui.RegexTester.Models;
 
 namespace CincoVertice.MyTools.Ui.RegexTester.Services;
@@ -33,6 +34,9 @@ public static class RegexRunner
             return new RegexResultModel([], false, ex.Message, null) { IsMistake = true };
         }
 
+        // .NET's limit is for each match: many slow ones, each within it, would add up
+        var elapsed = Stopwatch.StartNew();
+
         try
         {
             List<RegexMatchModel> matches = [];
@@ -47,11 +51,12 @@ public static class RegexRunner
                     break;
                 }
 
+                ThrowIfOver(elapsed);
                 matches.Add(ToModel(regex, match, matches.Count + 1));
             }
 
             List<RegexReplacementModel> replacements = [];
-            string? replaced = input.Replacement.Length > 0 ? Replace(regex, input, replacements) : null;
+            string? replaced = input.Replacement.Length > 0 ? Replace(regex, input, replacements, elapsed) : null;
 
             return new RegexResultModel(matches, hasMore, null, replaced) { Replacements = replacements };
         }
@@ -67,7 +72,11 @@ public static class RegexRunner
     }
 
     // As Regex.Replace with the replacement's text, which doesn't say where each one went
-    private static string Replace(Regex regex, RegexInputModel input, List<RegexReplacementModel> replacements)
+    private static string Replace(
+        Regex regex,
+        RegexInputModel input,
+        List<RegexReplacementModel> replacements,
+        Stopwatch elapsed)
     {
         int number = 0;
         int shift = 0;
@@ -76,6 +85,7 @@ public static class RegexRunner
             input.Text,
             match =>
             {
+                ThrowIfOver(elapsed);
                 string text = match.Result(input.Replacement);
                 number++;
 
@@ -88,6 +98,14 @@ public static class RegexRunner
 
                 return text;
             });
+    }
+
+    private static void ThrowIfOver(Stopwatch elapsed)
+    {
+        if (elapsed.Elapsed > Timeout)
+        {
+            throw new RegexMatchTimeoutException();
+        }
     }
 
     internal static RegexOptions OptionsOf(RegexInputModel input)
