@@ -216,6 +216,9 @@ public partial class NotesForm : Form, INotesView
     internal void ClickExport(NoteExportFormat format) =>
         (format == NoteExportFormat.Pdf ? ExportPdfItem : ExportHtmlItem).PerformClick();
 
+    /// <summary>Whether the preview is to be laid out once typing pauses, for tests.</summary>
+    internal bool IsPreviewPending => PreviewTimer.Enabled;
+
     /// <summary>The preview, its page laid out now rather than once typing pauses, for tests.</summary>
     internal MarkdownPreviewControl Preview
     {
@@ -588,6 +591,12 @@ public partial class NotesForm : Form, INotesView
 
     public void ShowPreviewDocument(MarkdownDocumentModel document)
     {
+        // A window can still be activated while it closes: its timer, started again, would find the preview gone
+        if (IsDisposed || Disposing)
+        {
+            return;
+        }
+
         bool isFirst = _pendingPreview is null && PreviewBox.TextLength == 0;
         _pendingPreview = document;
         PreviewTimer.Stop();
@@ -1231,7 +1240,14 @@ public partial class NotesForm : Form, INotesView
 
     private void AutosaveTimer_Tick(object? sender, EventArgs e) => AutosaveDue?.Invoke(this, EventArgs.Empty);
 
-    private void NotesForm_Activated(object? sender, EventArgs e) => WindowActivated?.Invoke(this, EventArgs.Empty);
+    private void NotesForm_Activated(object? sender, EventArgs e)
+    {
+        // Not while it closes: its notes' boxes are going
+        if (!IsDisposed && !Disposing)
+        {
+            WindowActivated?.Invoke(this, EventArgs.Empty);
+        }
+    }
 
     private void NotesForm_FormClosing(object? sender, FormClosingEventArgs e)
     {

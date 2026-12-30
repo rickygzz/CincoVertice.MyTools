@@ -1,6 +1,7 @@
 ﻿using System.Drawing;
 using System.Windows.Forms;
 using CincoVertice.Common.WinApi.Libs;
+using CincoVertice.MyTools.Ui.Help.Services;
 using CincoVertice.MyTools.Ui.Notes.Interfaces;
 using CincoVertice.MyTools.Ui.Notes.Models;
 using CincoVertice.MyTools.Ui.Notes.Presenters;
@@ -352,6 +353,26 @@ public sealed class NotesFormTests : IDisposable
         // Assert
         Assert.False(form.IsPreviewShown);
         Assert.False(_settings.Saved!.IsPreviewShown);
+    }
+
+    [Fact]
+    public void APage_ShownOnceTheWindowIsClosed_IsLeftOut_NotLaidOutLater()
+    {
+        // Arrange: a preview shown, its window closed
+        using NotesForm form = Open();
+        Type(form.EditorOf(0), "# Trip");
+        form.PressKey(Keys.Control | Keys.P);
+        Assert.NotEqual(0, form.Preview.TextLength);
+        Type(form.EditorOf(0), "\n\ntent");
+        Assert.True(form.IsPreviewPending);
+        form.Close();
+        Assert.False(form.IsPreviewPending);
+
+        // Act: as the window being activated while it closes does
+        form.ShowPreviewDocument(MarkdownParser.Parse("# Late"));
+
+        // Assert: its timer would lay the page out in a box that is gone, which crashed
+        Assert.False(form.IsPreviewPending);
     }
 
     [Fact]
