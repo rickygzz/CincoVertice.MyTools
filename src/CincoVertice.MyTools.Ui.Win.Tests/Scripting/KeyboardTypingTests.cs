@@ -1,8 +1,11 @@
 ﻿using System.Drawing;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using CincoVertice.Common.WinApi.Helpers;
+using CincoVertice.Common.WinApi.Hotkey;
 using CincoVertice.Common.WinApi.Libs;
 using CincoVertice.Common.WinApi.Libs.Enums;
+using CincoVertice.Common.WinApi.Libs.Structs;
 using CincoVertice.MyTools.Ui.Hotstrings.Models;
 using CincoVertice.MyTools.Ui.Win.Hotstrings.Services;
 using Xunit;
@@ -19,6 +22,7 @@ public class KeyboardTypingTests
 {
     private const uint MAPVK_VK_TO_VSC = 0;
     private const byte KeyDown = 0x80;
+    private const FSModifiers CtrlAlt = FSModifiers.MOD_CONTROL | FSModifiers.MOD_ALT;
 
     [Fact]
     public void SendUnicodeText_TypesEveryCharacter_WhateverTheLayout()
@@ -77,6 +81,53 @@ public class KeyboardTypingTests
 
         // Assert
         Assert.Equal(expected, box.Text);
+    }
+
+    [Theory]
+    [InlineData(KeyCode.VK_RMENU, true)]
+    [InlineData(KeyCode.VK_LMENU, false)]
+    public void ACtrlAltHotkey_WithAltGrHeld_TypesItsCharacter_AndWithLeftAltRuns(KeyCode alt, bool types)
+    {
+        // Arrange: a hotkey on a key AltGr types with, on a layout that has it
+        InputLanguage before = InputLanguage.CurrentInputLanguage;
+        using Form form = TypingInTheForeground(out TextBox box);
+
+        try
+        {
+            InputLanguage.CurrentInputLanguage = InputLanguage.InstalledInputLanguages.Cast<InputLanguage>()
+                .FirstOrDefault(l => AltGrTyping.Types(CtrlAlt, KeyCode.D2, l.Handle)) ?? before;
+            Pump();
+            (KeyCode key, string expected) = FirstAltGrCharacter();
+            using var hotkeys = new Hotkey();
+            int runs = 0;
+            Assert.True(hotkeys.TryRegisterHotKey(
+                new HotkeyData(CtrlAlt | FSModifiers.MOD_NOREPEAT, key, (_, _) => runs++), out string error), error);
+
+            // Act: held while the hotkey comes, as by hand; twice, so the hotkey is seen to be back after the first
+            Hold(KeyCode.VK_LCONTROL, alt);
+
+            try
+            {
+                for (int i = 0; i < 2; i++)
+                {
+                    InputSimulator.SendShortcut(0, key);
+                    Pump();
+                }
+            }
+            finally
+            {
+                Release(alt, KeyCode.VK_LCONTROL);
+                Pump();
+            }
+
+            // Assert
+            Assert.Equal(types ? expected + expected : string.Empty, box.Text);
+            Assert.Equal(types ? 0 : 2, runs);
+        }
+        finally
+        {
+            InputLanguage.CurrentInputLanguage = before;
+        }
     }
 
     /// <summary>
@@ -145,6 +196,21 @@ public class KeyboardTypingTests
         User32.UnregisterHotKey(0, Id);
 
         return false;
+    }
+
+    private static void Hold(params KeyCode[] keys) =>
+        Send(keys, KeyboardInputDwFlags.KEYEVENTF_KEYDOWN);
+
+    private static void Release(params KeyCode[] keys) =>
+        Send(keys, KeyboardInputDwFlags.KEYEVENTF_KEYUP);
+
+    private static void Send(KeyCode[] keys, KeyboardInputDwFlags flags)
+    {
+        // Right Alt is the extended Alt
+        INPUT[] inputs = [.. keys.Select(key => InputSimulator.KeyboardInput(
+            key,
+            key == KeyCode.VK_RMENU ? flags | KeyboardInputDwFlags.KEYEVENTF_EXTENDEDKEY : flags))];
+        User32.SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
     }
 
     /// <summary>A text box of several lines in the window in front, with the keyboard focus.</summary>

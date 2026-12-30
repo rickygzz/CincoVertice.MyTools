@@ -160,7 +160,7 @@ To turn a hotkey off, put `#` at the start of its line.
 - A shortcut needs at least one modifier, except for `F1` to `F24`.
 - A modifier key cannot be the main key.
 - Use `Plus` for the + key. Typing a bare `+` as the key gives an error.
-- A character typed with AltGr is refused, and so is `AltGr` itself: Windows sees it as Ctrl+Alt, so a hotkey on it would stop you from typing those characters. Scripts can still press it with `keyboard.press("AltGr+...")` (see [Scripts](08-scripts.md)).
+- `AltGr` can't be part of a shortcut, nor can a character typed with it, such as `@` on a Spanish keyboard: write its key, as `Ctrl+Alt+2`. Windows sees AltGr as Ctrl+Alt, so My Tools tells them apart: where AltGr and the key type a character in your layout, AltGr types it, and Ctrl with the left Alt runs the hotkey. Scripts can still press it with `keyboard.press("AltGr+...")` (see [Scripts](08-scripts.md)).
 
 ## Script hotkeys with a value
 
@@ -203,7 +203,7 @@ A bad line never blocks the good ones. Each bad line is reported and skipped, an
 - `'<text>' has no key, only modifiers.`
 - `'<text>' needs a modifier (Ctrl, Alt, Shift or Win).`
 - `No key types '<c>' on the current keyboard layout.`
-- `'<c>' is typed with AltGr, and a hotkey on its key would stop you from typing it.`
+- `'<c>' is typed with AltGr, which a hotkey can't have; write its key instead, e.g. Ctrl+Alt+2.`
 - `'<text>' has AltGr, which can't be part of a hotkey: Windows sees it as Ctrl+Alt.`
 
 The app does not retry a shortcut Windows refused. Free the shortcut in the other program, or pick another one, then choose **Reload hotkeys**.

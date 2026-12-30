@@ -225,7 +225,7 @@ public sealed class KeyboardPresenter
         if (TypedWithAltGr(key) is { } typed)
         {
             lines.Add($"But {(_layout.HasAltGr ? "AltGr" : "Ctrl+Alt")}+{name} types {Shown(typed.Text)} in this "
-                + "layout: a hotkey on it would take that character from your typing.");
+                + "layout: with AltGr held, a hotkey on it types that instead.");
         }
 
         lines.AddRange(onKey

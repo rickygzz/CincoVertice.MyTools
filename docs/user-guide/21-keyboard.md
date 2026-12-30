@@ -15,7 +15,7 @@ Press **F1** in the window to open this page.
 - A **green** key runs an action with the keys held chosen: its name is written on the key, with the value after the shortcut for a script, as `PrTemplate (app1)`.
 - A **blue dot** at the top right: the key runs something with other keys held. Click it to see what.
 - The modifier keys chosen are **blue**.
-- With Ctrl and Alt chosen, a key with an **orange** border types a character with **AltGr** in your layout, as € on E in a Spanish layout. Windows takes Ctrl+Alt as AltGr, so a hotkey there would take that character from your typing. These are the keys to leave alone.
+- With Ctrl and Alt chosen, a key with an **orange** border types a character with **AltGr** in your layout, as € on E in a Spanish layout. A hotkey there runs with Ctrl and the left Alt; with AltGr, the key types its character as always.
 
 Click a key to see, under the keyboard, every hotkey on it, with the ones of the keys held chosen first, or that the combination is free.
 

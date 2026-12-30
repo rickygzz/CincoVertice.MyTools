@@ -79,12 +79,12 @@ public class KeyboardPresenterTests
         // Act
         _view.Click(E);
 
-        // Assert: free, but it would take € away
+        // Assert: free, but AltGr there keeps typing €
         Assert.Equal(KeyCapState.TypesWithAltGr | KeyCapState.Chosen, _view.Key(E).State);
         Assert.Equal(KeyCapState.Bound | KeyCapState.TypesWithAltGr, _view.Key(One).State);
         Assert.Equal(
             "Ctrl+Alt+E is free." + Environment.NewLine
-            + "But AltGr+E types € in this layout: a hotkey on it would take that character from your typing.",
+            + "But AltGr+E types € in this layout: with AltGr held, a hotkey on it types that instead.",
             _view.Details);
     }
 
