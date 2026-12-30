@@ -205,6 +205,8 @@ The video you opened is never changed.
 | Find the pointer while presenting | Tap **Left Ctrl twice**, then move the pointer; a click or key dismisses the spotlight | [Mouse spotlight](14-mouse-spotlight.md) |
 | Keep the screen on temporarily | **Ctrl+Alt+K** turns Keep Awake on; press it again when finished | [Keep Awake](06-mouse-mover.md#keeping-the-computer-awake) |
 | Find a file and check it without opening it | **Ctrl+Alt+F**, open a folder, then press **Alt+P** and select a picture, text or Markdown file | [File explorer](24-file-explorer.md) |
+| Find what fills a folder or a drive | **Ctrl+Alt+F**, open the folder, then press **Ctrl+Shift+S**; double-click a folder to see what takes the space in it | [Folder sizes](24-file-explorer.md#what-takes-up-the-space) |
 | Read a regular expression you were given | Tray → **Regex tester**, paste it as the pattern, then choose the **In words** tab | [Regex tester](20-regex-tester.md#in-words) |
+| Find out why a pattern matches nothing | In the **Regex tester**, enter the pattern and your text; when it says **No match**, press **Ctrl+3** | [When it finds nothing](20-regex-tester.md#when-it-finds-nothing) |
 
 [Quick shortcut reference](12-quick-reference.md) · [All tools and settings](README.md)

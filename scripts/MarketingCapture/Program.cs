@@ -1,5 +1,7 @@
 using System.Drawing.Imaging;
 using CincoVertice.Common.Application.Calculator;
+using CincoVertice.Common.Application.CodeStandard.Models;
+using CincoVertice.Common.Application.CodeStandard.Services;
 using CincoVertice.Common.Application.Scripting;
 using CincoVertice.Common.WinApi.Libs;
 using CincoVertice.MyTools.Ui.Calculator.Interfaces;
@@ -25,6 +27,9 @@ using CincoVertice.MyTools.Ui.Keyboard.Presenters;
 using CincoVertice.MyTools.Ui.RegexTester.Interfaces;
 using CincoVertice.MyTools.Ui.RegexTester.Models;
 using CincoVertice.MyTools.Ui.RegexTester.Presenters;
+using CincoVertice.MyTools.Ui.SettingsBackup.Models;
+using CincoVertice.MyTools.Ui.Win.CodeReview;
+using CincoVertice.MyTools.Ui.Win.SettingsBackup;
 using CincoVertice.MyTools.Ui.Win.Help;
 using CincoVertice.MyTools.Ui.Win.Help.Services;
 using CincoVertice.MyTools.Ui.Win.Keyboard;
@@ -133,6 +138,8 @@ internal static class Program
             open: tools => ((ToolStripDropDownButton)tools.Items["CodeBlockMenu"]!).ShowDropDown());
         CalculatorTranslations();
         FileExplorers();
+        CodeReview();
+        SettingsRestore();
     }
 
     /// <param name="shown">What to do once the form is on the screen, such as opening one of its menus.</param>
@@ -1543,6 +1550,68 @@ internal static class Program
         FolderSizes();
         FileExplorer("file-explorer-dark", new([trips], IsPreviewShown: true, Favorites: ExplorerFavorites,
             IsDark: true, Icons: FileIconStyle.Material), selected: "Weekend plan.md");
+    }
+
+    // The checker's own results on three small files, written to a temporary folder and shown as if they were in another
+    private static void CodeReview()
+    {
+        const string Folder = @"D:\Projects\TripPlanner";
+        var files = new Dictionary<string, string>
+        {
+            ["PackingList.cs"] = "namespace TripPlanner;\n\npublic class PackingList\n{\n    //Things to take\n"
+                + "    public int Count { get; set; }\n\n\n    public bool IsReady()\n    {\n        if(Count > 0)\n        {\n"
+                + "            return true;   \n        }\n\n        return false;\n    }\n}\n",
+            ["Route.cs"] = "namespace TripPlanner;\n\npublic class Route\n{\n    public int Stops { get; set; }\n\n"
+                + "    public int Days(int perDay)\n    {\n        return Math.Max( 1, Stops / perDay );\n    }\n\n}\n",
+            ["Weather.cs"] = "namespace TripPlanner;\n\npublic class Weather\n{\n    public bool IsSunny { get; set; }\n}\n",
+            ["map.js"] = "function show(stop) {\n  const name = stop.name;\n\n    return name;\n}\n",
+        };
+        string temporary = Directory.CreateTempSubdirectory("marketing").FullName;
+        List<FileCheckResultModel> results;
+        try
+        {
+            foreach (var (name, text) in files) File.WriteAllText(Path.Combine(temporary, name), text);
+            results = new CodeCheckerService(CodeLanguageModel.All).CheckFolder(temporary);
+        }
+        finally
+        {
+            Directory.Delete(temporary, recursive: true);
+        }
+        foreach (FileCheckResultModel result in results)
+        {
+            result.FilePath = Path.Combine(Folder, Path.GetFileName(result.FilePath));
+        }
+
+        var form = new CodeReviewForm();
+        Capture(form, "code-review", new Size(860, 480), () =>
+        {
+            form.InitializeConsoleOutput();
+            form.ShowCheckingFolder(Folder);
+            form.ShowCheckResults(Folder, results);
+            for (int i = 0; i < 3; i++) Pump();
+        });
+    }
+
+    // The review of a restore, before anything is changed
+    private static void SettingsRestore()
+    {
+        static SettingsFileModel FileOf(string path, SettingsChangeKind change) => new(
+            path, change, change == SettingsChangeKind.NotInBackup ? null : [], string.Empty, string.Empty);
+        var plan = new SettingsRestorePlanModel(@"D:\Backup\my-tools-settings.zip",
+        [
+            FileOf("hotkeys.cfg", SettingsChangeKind.Changed), FileOf("hotstrings.cfg", SettingsChangeKind.Changed),
+            FileOf("zones.cfg", SettingsChangeKind.Changed), FileOf(@"scripts\TripMessage.mts", SettingsChangeKind.Added),
+            FileOf(@"images\Tent.svg", SettingsChangeKind.NotInBackup),
+            FileOf("recording.cfg", SettingsChangeKind.Same), FileOf("activity.cfg", SettingsChangeKind.Same),
+            FileOf(@"scripts\PasteAsText.mts", SettingsChangeKind.Same),
+        ]);
+        var form = new SettingsRestoreForm(plan, (_, _) => { });
+        Capture(form, "settings-restore", shown: () =>
+        {
+            var list = (ListView)form.Controls.Find("FilesList", searchAllChildren: true).Single();
+            list.SelectedIndices.Add(0);
+            list.Focus();
+        });
     }
 
     // What takes the space in the trip's folder

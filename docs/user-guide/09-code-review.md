@@ -2,6 +2,8 @@
 
 This tool checks C# and JavaScript source files against a fixed set of formatting rules and can rewrite the files to follow them. The rules are built in; you can choose which fixers a fix runs (see [Choosing the fixers](#choosing-the-fixers)). It works on files in the folder you choose and all its subfolders: `.cs` files with the C# rules, and `.js`, `.mjs` and `.cjs` files with the [JavaScript rules](#javascript). It skips the folders `bin`, `obj`, `.git`, `.vs` and `node_modules`, and files ending `.Designer.cs`, `.g.cs`, `.g.i.cs` and `.min.js`.
 
+![A check of a sample folder: three files with issues, each issue with its line, its code and what is wrong, and a summary at the end](images/code-review.png)
+
 Use the tray items **Check folder for standard...** and **Fix folder for standard > Fix a folder...**. You can also give them hotkeys with the actions `CheckFolder` and `FixFolder`. Do not use **File > Code review** in the main window; it opens an empty window.
 
 ## Check a folder

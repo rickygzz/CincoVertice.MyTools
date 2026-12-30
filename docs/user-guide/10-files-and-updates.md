@@ -45,6 +45,8 @@ Choose **Back up or restore settings** from the tray menu, then **Back up settin
 
 To restore, choose **Restore settings from a backup...** and pick the ZIP file. Nothing changes yet: a window lists each file the restore writes, **Replaced** or **Added**, and each file your settings have that the backup doesn't. Files that are the same are left alone and not listed. Select a text file and choose **Compare** (or double-click it) to see your version and the backup's side by side; pictures and files over 64 MB can't be compared.
 
+![The restore window: three settings files to be replaced, a script to be added, and an image that is kept since the backup doesn't have it](images/settings-restore.png)
+
 Files the backup doesn't have, such as diagram recovery copies or images added since, are kept unless you tick **Also delete the files the backup doesn't have**. When you choose **Restore**, My Tools first saves your settings as they are to a ZIP in the `backups` folder next to the exe (`settings-before-restore-` and the date and time; the last 10 are kept), then writes each file whole. To undo a restore, restore that ZIP the same way.
 
 Close My Tools' other windows before restoring, and exit and reopen My Tools after: an open window, such as the calculator, may write its settings from before over the restored ones. `BackUpSettings` and `RestoreSettings` can also be bound to hotkeys. The backup covers the files in `config`, not Windows registry settings such as **Start with Windows**, nor the installed Roboto font.

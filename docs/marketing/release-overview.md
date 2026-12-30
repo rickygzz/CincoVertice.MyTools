@@ -17,7 +17,7 @@ Try these first:
 - **Ctrl+Alt+N:** keep notes in Markdown tabs, saved as you type, with tasks, nested lists, tables, colored code
   blocks, emoji, a preview, and search across all notes; export one as HTML or PDF.
 - **Ctrl+Alt+F:** find and handle files in tabs, with two folders side by side, a preview, favorite folders, and
-  Windows' own right-click menu when you need it.
+  a view of which folders and files take the most space.
 - **Ctrl+Alt+C:** calculate or convert; try `10 km to mi`. Translate a line too: `en: Bom dia` (online, through
   Google Translate).
 - **Ctrl+Alt+D:** draw a diagram with shapes and tables, restyled from the bar above the selection, or write a
@@ -27,7 +27,7 @@ Try these first:
 
 There is more in the tray: custom window layouts, a color picker, a mouse spotlight, Keep Awake, text transforms
 (**Ctrl+Alt+X**), hotstrings, a JSON editor (**Ctrl+Alt+J**), a regex tester that explains patterns in
-plain English, and scripts for repeated tasks.
+plain English, and why one finds nothing, and scripts for repeated tasks.
 
 [Screenshots and first steps](https://github.com/rickygzz/CincoVertice.MyTools#see-it-in-action) ·
 [Download the latest release](https://github.com/rickygzz/CincoVertice.MyTools/releases/latest) ·

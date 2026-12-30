@@ -44,7 +44,7 @@ Windows may ask you to confirm an unsigned application; see [Troubleshooting](do
 | Put a plan into a picture | Draw shapes, connectors, and tables, or write a Mermaid flowchart that lays itself out; save editable SVG and export PNG or PDF | **Ctrl+Alt+D** · [Tutorial](docs/user-guide/16-tutorials.md#5-draw-a-plan-you-can-share) |
 | Fix the text you selected | Change its case, sort or trim lines, encode or decode it, format JSON, in any program | **Ctrl+Alt+X** · [Guide](docs/user-guide/17-text-transforms.md) |
 | Keep notes that are always there | Write in Markdown, a tab per note, with tasks, nested lists, tables, colored code, emoji, a preview, and search; each is saved as you type, and exports to HTML or PDF | **Ctrl+Alt+N** · [Guide](docs/user-guide/23-notes.md) |
-| Find and handle files quickly | Browse in tabs and two folders side by side, preview pictures, text and Markdown, keep favorite and recent folders, and open a folder in PowerShell, Git Bash, or VS Code | **Ctrl+Alt+F** · [Guide](docs/user-guide/24-file-explorer.md) |
+| Find and handle files quickly | Browse in tabs and two folders side by side, preview pictures, text and Markdown, keep favorite and recent folders, and see which folders take the most space | **Ctrl+Alt+F** · [Guide](docs/user-guide/24-file-explorer.md) |
 | Stop typing the same phrase | Type a short name, such as `btw`, and get the full text | Tray → **Edit hotkeys...**, then `hotstrings.cfg` · [Guide](docs/user-guide/19-hotstrings.md) |
 | Keep your workspace organized | Design window zones and drop windows into them | **Shift while dragging a window** · [Tutorial](docs/user-guide/16-tutorials.md#6-set-up-a-workspace-that-fits-your-task) |
 | Reuse a color you see | Pick a screen color, copy its values, and explore matching shades | **Ctrl+Alt+P** · [Guide](docs/user-guide/04-snipping.md#picking-a-color-from-the-screen) |
@@ -53,7 +53,7 @@ Windows may ask you to confirm an unsigned application; see [Troubleshooting](do
 | Choose your own shortcuts | See every action with its shortcut; press a new one to assign it | Tray → **Hotkeys...** · [Guide](docs/user-guide/02-hotkeys.md#the-hotkeys-window) |
 | Save time on repeated steps | Run scripts from the tray or a shortcut | [First shortcut tutorial](docs/user-guide/16-tutorials.md#8-make-a-shortcut-for-a-repeated-task) |
 | Read, search, or fix JSON | Colors, a tree of values, JMESPath search, schema checks, repair, and conversions | **Ctrl+Alt+J** · [Guide](docs/user-guide/18-json-editor.md) |
-| Write or understand a regular expression | See its matches in your own text, what a replacement gives beside it, and the pattern explained in plain English, step by step | Tray → **Regex tester** · [Guide](docs/user-guide/20-regex-tester.md) |
+| Write or understand a regular expression | See its matches in your own text, what a replacement gives beside it, and the pattern explained in plain English: what each part does, why it finds nothing, and what VS Code would refuse | Tray → **Regex tester** · [Guide](docs/user-guide/20-regex-tester.md) |
 | Tidy source-code formatting | Check C# and JavaScript files and choose which formatting fixes to apply | [Code review guide](docs/user-guide/09-code-review.md) |
 
 ## See it in action
@@ -142,16 +142,19 @@ show as you type; **Tab** puts a list item a level in, and the toolbar inserts e
 **Useful for:** sorting photos, comparing a folder with its backup, or finding a file without opening five of them.
 
 Press **Ctrl+Alt+F**. Each tab is a folder, and **F6** shows a second one beside it: **F7** copies what's selected
-across, **F8** moves it. **Alt+P** previews pictures, text, code, and Markdown. Click any folder in the path to jump
-to one beside it, and keep the ones you use most as favorites. Right-click a tab to duplicate it or add its folder to
-them. The right-click menu of a folder has **Open in PowerShell**, plus
-Git Bash, VS Code, 7-Zip, and WinMerge when you have them; Windows' own menu is one click further.
+across, **F8** moves it. **Alt+P** previews pictures, text, code, and Markdown. Double-click a folder in the path to
+go to it, or click it to choose one beside it. Right-click a tab to duplicate it, copy its folder's path, or keep the
+folder as a favorite.
+
+Disk filling up? **Ctrl+Shift+S** shows which folders and files take the most space, everything inside them counted.
+A folder's right-click menu has **Open in PowerShell**, plus Git Bash, VS Code, 7-Zip, and WinMerge when you have
+them; Windows' own menu is one click further.
 
 ![The file explorer with numbered tabs, a folder tree with favorites, a folder of trip photos, and the selected photo of a lake in the preview](docs/user-guide/images/file-explorer.png)
 
 ![Two folders side by side in the file explorer, a trip and its backup, each with its own tabs and path](docs/user-guide/images/file-explorer-two-panes.png)
 
-[File explorer guide](docs/user-guide/24-file-explorer.md) · [Two panes](docs/user-guide/24-file-explorer.md#two-panes) · [Right-click menu](docs/user-guide/24-file-explorer.md#the-right-click-menu)
+[File explorer guide](docs/user-guide/24-file-explorer.md) · [Two panes](docs/user-guide/24-file-explorer.md#two-panes) · [What takes up the space](docs/user-guide/24-file-explorer.md#what-takes-up-the-space) · [Right-click menu](docs/user-guide/24-file-explorer.md#the-right-click-menu)
 
 ### Calculate, convert, and get back to work
 
@@ -293,6 +296,14 @@ repair almost-JSON, check a schema, and convert to YAML or CSV.
   <tr>
     <td><a href="docs/user-guide/24-file-explorer.md#material-icons"><img src="docs/user-guide/images/file-explorer-dark.png" alt="The file explorer in dark colors with Material icons, previewing a Markdown plan"></a><br><b>Material icons</b>: folders and files you can tell apart at a glance, in light or dark.</td>
     <td><a href="docs/user-guide/01-getting-started.md#the-tray-icon-and-menu"><img src="docs/user-guide/images/help-window.png" alt="The help window showing a page of the guide with its picture"></a><br><b>Help, built in</b>: <b>F1</b> opens the guide at the page you need, with pictures and search.</td>
+  </tr>
+  <tr>
+    <td><a href="docs/user-guide/24-file-explorer.md#what-takes-up-the-space"><img src="docs/user-guide/images/folder-sizes.png" alt="The folder sizes of a trip: Videos takes most of it, then Photos and a zip file, each with its size and a bar"></a><br><b>Folder sizes</b>: which folders and files take the most space.</td>
+    <td><a href="docs/user-guide/20-regex-tester.md#when-it-finds-nothing"><img src="docs/user-guide/images/regex-tester-why.png" alt="The regex tester telling how far a pattern gets in the sample text, and which part of it isn't there"></a><br><b>Why a pattern finds nothing</b>: how far it gets, and what the text has there instead.</td>
+  </tr>
+  <tr>
+    <td><a href="docs/user-guide/10-files-and-updates.md#back-up-or-restore-settings"><img src="docs/user-guide/images/settings-restore.png" alt="The restore window listing the settings files a backup would replace or add, and one it would keep"></a><br><b>Restoring settings</b>: every file it would change, listed before anything changes.</td>
+    <td><a href="docs/user-guide/09-code-review.md"><img src="docs/user-guide/images/code-review.png" alt="A code standard check of a sample folder, listing each file's issues with their line and what is wrong"></a><br><b>Code review</b>: formatting issues in C# and JavaScript files, by file and line.</td>
   </tr>
 </table>
 
