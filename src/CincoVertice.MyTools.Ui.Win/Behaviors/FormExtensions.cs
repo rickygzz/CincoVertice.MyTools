@@ -40,6 +40,43 @@ public static class FormExtensions
     }
 
     /// <summary>
+    ///     Moves the form to the screen the mouse cursor is on, centered on the cursor, maximized there if it was. An
+    ///     open form already on that screen stays where the user put it.
+    /// </summary>
+    public static void MoveToCursorScreen(this Form form)
+    {
+        Point cursor = Cursor.Position;
+        Screen screen = Screen.FromPoint(cursor);
+
+        if (!form.Visible || !Screen.FromControl(form).Equals(screen))
+        {
+            form.MoveInto(screen.WorkingArea, cursor);
+        }
+    }
+
+    /// <summary>Moves the form into the area, centered on the cursor, smaller when it wouldn't fit.</summary>
+    internal static void MoveInto(this Form form, Rectangle area, Point cursor)
+    {
+        // A maximized form keeps to its screen: its place only changes while it isn't
+        bool isMaximized = form.WindowState == FormWindowState.Maximized;
+
+        if (isMaximized)
+        {
+            form.WindowState = FormWindowState.Normal;
+        }
+
+        // On a screen with another scaling the first move changes its size, so it's placed again at the new one
+        form.Location = PlacedAt(cursor, form.Size, area);
+        form.Size = new Size(Math.Min(form.Width, area.Width), Math.Min(form.Height, area.Height));
+        form.Location = PlacedAt(cursor, form.Size, area);
+
+        if (isMaximized)
+        {
+            form.WindowState = FormWindowState.Maximized;
+        }
+    }
+
+    /// <summary>
     ///     Where a window of this size goes to be centered on the cursor, moved inside the area where it would leave
     ///     it; one larger than the area starts at its top left corner.
     /// </summary>

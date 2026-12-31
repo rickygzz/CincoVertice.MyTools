@@ -4,7 +4,7 @@ A window to find and handle files, quicker to open and to move around in than Wi
 
 ![The file explorer with numbered tabs, a folder tree with favorites, a folder of trip photos, and the selected photo of a lake in the preview on the right](images/file-explorer.png)
 
-Open it with **Ctrl+Alt+F**, or from the tray menu, **File explorer**. Asking again while it's open brings it to the front. Press **F1** in the window to open this page.
+Open it with **Ctrl+Alt+F**, or from the tray menu, **File explorer**. It opens on the screen the mouse is on. Asking again while it's open brings it to the front, and moves it to the mouse's screen if it's on another one. Press **F1** in the window to open this page.
 
 If you used My Tools before this version, your `hotkeys.cfg` has no line for it yet: give `OpenFileExplorer` a shortcut in the **Hotkeys** window (see [Hotkeys](02-hotkeys.md)), or open it from the tray menu.
 

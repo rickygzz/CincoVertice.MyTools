@@ -9,8 +9,9 @@ using CincoVertice.MyTools.Ui.Win.Shell.Services;
 namespace CincoVertice.MyTools.Ui.Win.FileExplorer.Services;
 
 /// <summary>
-///     The one file explorer window: asking for it while it's open brings it to the front. Its tabs, favorites and
-///     size are kept in config\fileexplorer.json; the user's icon associations are config\fileexplorericons.json.
+///     The one file explorer window: asking for it while it's open brings it to the front, on the screen the
+///     mouse is on. Its tabs, favorites and size are kept in config\fileexplorer.json; the user's icon
+///     associations are config\fileexplorericons.json.
 /// </summary>
 public sealed class FileExplorerWindowService
 {
@@ -58,12 +59,13 @@ public sealed class FileExplorerWindowService
             _presenter.Start();
 
             // At the pointer, at the size the session gave it, where the user is looking
-            form.CenterOnCursor();
+            form.MoveToCursorScreen();
             form.ActivateWhenShown();
             form.Show();
         }
 
         _form.Restore();
+        _form.MoveToCursorScreen();
         _form.Activate();
     }
 

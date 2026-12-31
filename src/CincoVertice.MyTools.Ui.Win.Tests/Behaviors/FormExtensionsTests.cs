@@ -1,4 +1,5 @@
 ﻿using System.Drawing;
+using System.Windows.Forms;
 using CincoVertice.MyTools.Ui.Win.Behaviors;
 using Xunit;
 
@@ -27,5 +28,28 @@ public class FormExtensionsTests
         Assert.Equal(
             new Point(1920, 0),
             FormExtensions.PlacedAt(new Point(3830, 1035), new Size(2000, 1200), _area));
+    }
+
+    [Fact]
+    public void MoveInto_AMaximizedFormNotShownYet_MovesWhereItWillMaximize()
+    {
+        using var form = new Form { StartPosition = FormStartPosition.Manual, Size = _window };
+        form.WindowState = FormWindowState.Maximized;
+
+        form.MoveInto(_area, new Point(2880, 520));
+
+        Assert.Equal(FormWindowState.Maximized, form.WindowState);
+        form.WindowState = FormWindowState.Normal;
+        Assert.Equal(new Rectangle(new Point(2430, 220), _window), form.Bounds);
+    }
+
+    [Fact]
+    public void MoveInto_AFormLargerThanTheScreen_FitsIt()
+    {
+        using var form = new Form { StartPosition = FormStartPosition.Manual, Size = _window };
+
+        form.MoveInto(new Rectangle(1920, 0, 800, 500), new Point(2000, 100));
+
+        Assert.Equal(new Rectangle(1920, 0, 800, 500), form.Bounds);
     }
 }
